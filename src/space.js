@@ -12,6 +12,7 @@ import {
 import { rel, day, COLOUR, FACE } from './glsl.js';
 import * as R from './relativity.js';
 import { Probe, SIZE } from './probe.js';
+import { SHIP } from './ship.js';
 import { STOPS, EACH, YOU, BUCHDAHL, SUNWARD, orbAt } from './stops.js';
 
 const MAN = { tall: 0.33, from: 7 }; // half as long as the ship looks at this distance from a hole, in its rs: far too large, like the clock
@@ -245,54 +246,14 @@ vec3 dial(vec3 n, vec3 v, float D, float e) {
 uniform vec4 uMan, uManOut, uManOn; // the sphere around you; outwards, 1.5 of your middle's R^1.5; towards the eye, and whether
 #define TALL ${f4(MAN.tall)}
 #define FROM ${f4(MAN.from)}
-float limb(vec3 p, vec3 a, vec3 b, float r) { vec3 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0)) - r; }
-float join(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }
+#ifdef SHIP
 vec3 onBody(vec3 o) {
   float r = length(o), m = uMass[0], R_ = r * (1.0 + m / r) * (1.0 + m / r) / (4.0 * m), up = dot(o, uManOut.xyz) / r;
   vec3 side = (o / r - uManOut.xyz * up) * (FROM / TALL);
   return vec3(dot(side, cross(uManOut.xyz, uManOn.xyz)), up > 0.0 ? (pow(R_, 1.5) - uManOut.w) / (1.5 * sqrt(FROM) * TALL) : -9.0, dot(side, uManOn.xyz));
 }
-/** Your ship, a small shuttle: x is up, y forwards, z to its left. It is turned a little, so that one sees its roof. */
-vec3 aboard(vec3 p) { return vec3(p.x * 0.88 + p.z * 0.47, -p.y, p.z * 0.88 - p.x * 0.47); }
-float box(vec3 p, vec3 b, float r) { vec3 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - r; }
-float hull(vec3 s) {
-  float d = box(s, vec3(0.27, 0.80, 0.36), 0.06);
-  d = max(d, dot(s, vec3(0.80, 0.60, 0.0)) - 0.375); // the windshield
-  return max(d, dot(vec3(s.xy, abs(s.z)), vec3(0.30, 0.10, 0.95)) - 0.345); // the walls lean in
-}
-float man(vec3 p) {
-  vec3 s = aboard(p), a = vec3(s.xy, abs(s.z));
-  float d = hull(s);
-  d = min(d, box(a - vec3(-0.27, -0.10, 0.36), vec3(0.05, 0.42, 0.07), 0.02)); // what holds the engines
-  d = min(d, limb(a, vec3(-0.33, -0.80, 0.43), vec3(-0.33, 0.52, 0.43), 0.088));
-  return min(d, box(s - vec3(0.27, -0.45, 0.0), vec3(0.035, 0.22, 0.13), 0.02));
-}
-/** In the light of the sun. Its light gets redder and dimmer the deeper it is; it would be too dark to see, so only half of that is shown. */
-vec3 suit(vec3 o, vec3 v, float D) {
-  vec3 p = onBody(o), s = aboard(p); float e = 0.0015 * length(o), d = man(p);
-  vec3 n = normalize(vec3(man(onBody(o + vec3(e, 0, 0))) - d, man(onBody(o + vec3(0, e, 0))) - d, man(onBody(o + vec3(0, 0, e))) - d));
-  bool body = hull(s) < d + 0.004;
-  vec3 c = body ? vec3(0.66, 0.68, 0.70) : vec3(0.26, 0.28, 0.31), glow = vec3(0.0); float glass = 0.0;
-  if (body) {
-    float slope = dot(s, vec3(0.80, 0.60, 0.0)) - 0.375;
-    float pane = smoothstep(0.225, 0.215, abs(s.z)) * smoothstep(0.004, 0.012, abs(abs(s.z) - 0.075)) * smoothstep(0.20, 0.19, s.x) * smoothstep(-0.03, -0.02, s.x);
-    if (slope > -0.03) glass = pane;
-    else if (abs(s.z) > 0.2) { // the side: windows, a door, a stripe
-      vec2 w = vec2(abs(fract((s.y + 0.02) / 0.17) - 0.5) * 0.17, abs(s.x - 0.09));
-      glass = smoothstep(0.006, 0.0, max(w.x - 0.052, w.y - 0.055)) * step(s.y, 0.24) * step(-0.62, s.y);
-      c = mix(c, vec3(0.72, 0.10, 0.05), smoothstep(0.006, 0.0, abs(s.x + 0.075) - 0.022));
-      float door = max(abs(s.y + 0.36) - 0.10, abs(s.x + 0.02) - 0.18); c *= 1.0 - 0.6 * smoothstep(0.007, 0.002, abs(door));
-    }
-    c *= 1.0 - 0.35 * smoothstep(0.006, 0.002, abs(abs(s.y + 0.10) - 0.36)); // seams
-  } else if (s.x < -0.2) {
-    glow = vec3(2.6, 0.45, 0.10) * smoothstep(0.47, 0.51, s.y) + vec3(0.25, 0.80, 2.2) * smoothstep(0.020, 0.0, abs(s.x + 0.33)) * step(abs(s.y + 0.16), 0.46);
-  }
-  vec3 to = reflect(v, n);
-  c = c * (vec3(0.13, 0.14, 0.16) + 2.3 * max(dot(n, uSun), 0.0) + 0.55 * max(dot(n, -v), 0.0)) + 0.8 * pow(max(dot(to, uSun), 0.0), 30.0);
-  c = mix(c, vec3(1.0, 0.72, 0.36) * 0.75 + galaxy(to, 1.0, 2.0) * 3.0 + 3.0 * pow(max(dot(to, uSun), 0.0), 60.0), glass) + glow;
-  float m = uMass[0], r = length(o), dim = clamp(sqrt(max(1.0 - 4.0 * m / (r * (1.0 + m / r) * (1.0 + m / r)), 0.0)), 0.52, 1.0);
-  return shift(c, vec2(0.8, 0.2) * dot(c, LUM), dim * min(D, 1.2)) / (dim * dim) * 0.7;
-}
+${SHIP}
+#endif
 /** Bennu is a spinning top made of boulders. */
 float bumpy(vec3 n, int i) {
   float s = sin(uTurned[i]), c = cos(uTurned[i]);
@@ -465,7 +426,8 @@ void main() {
       vec3 o = x - uMan.xyz; float b = dot(o, v), disc = b * b - dot(o, o) + uMan.w * uMan.w;
 #ifdef MAP
       { vec3 at = o + v * clamp(-b, 0.0, l); if (length(at) < uMan.w + 2.0 * wide * (path + l)) bad = true; }
-#else
+#endif
+#ifdef SHIP
       if (disc > 0.0) {
         float t = max(-b - sqrt(disc), 0.0), to = min(-b + sqrt(disc), min(hit, 1.0) * l);
         for (int w = 0; w < 48 && t < to; w++) { vec3 z = x + v * t - uBody[0].xyz; float r = length(z), gap = man(onBody(z)) * r * TALL / FROM; if (gap < 0.25 * pix * (path + t) + 1e-5) { hit = t / l; who = ${N + 1}; hn = z; break; } t += max(0.8 * gap, 0.0004); }
@@ -529,8 +491,10 @@ void main() {
     }
 #endif
     if (who >= 0) {
-      if (who == ${N + 1}) c += T * suit(hn, v, D);
-      else if (who == ${N}) c += T * dial(hn, v, D, pix * (path + hit * l) / uDial.w);
+#ifdef SHIP
+      if (who == ${N + 1}) c += T * suit(hn, v, D); else
+#endif
+      if (who == ${N}) c += T * dial(hn, v, D, pix * (path + hit * l) / uDial.w);
       else if (uDense[who] < 0.99) c += T * surface(who, hn, v, D);
       T = 0.0; seen = min(seen, path + hit * l); done = true;
       break;
@@ -684,6 +648,7 @@ export class Space {
     // For a headset: one ray in 16 first, and then the pixels between them.
     const make = (defines, more) => new ShaderMaterial({ uniforms: this.uniforms, defines, vertexShader: FULL, fragmentShader: TRACE, depthTest: false, depthWrite: false, ...more });
     this.whole = this.material; this.few = make({ MAP: 1 }, { glslVersion: GLSL3 }); this.easy = make({ EASY: 1 });
+    this.withShip = [make({ SHIP: 1 }), make({ SHIP: 1, EASY: 1 })]; // larger; only built when one is about to need them
     this.sort = new ShaderMaterial({ uniforms: this.uniforms, glslVersion: GLSL3, vertexShader: FULL, fragmentShader: CELLS, depthTest: false, depthWrite: false });
     [this.map, this.cells] = ['uMap', 'uCell'].map((name) => {
       const t = new WebGLRenderTarget(8, 8, { count: 4, type: FloatType, format: RGBAFormat, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false });
@@ -971,6 +936,10 @@ void main() {
     this.size(8, 8); this.map.setSize(8, 8); this.cells.setSize(8, 8); this.uniforms.uIn.value.w = 0; if (!this.bodies) return;
     for (const [m, t] of [[this.few, this.map], [this.sort, this.cells], [this.easy, this.target], [this.whole, this.target]]) { this.quad.material = m; this.draw(renderer, t === this.target, t); }
   }
+  /** Of a pair, the one that can draw your ship. */
+  either(wide) { return this.watch ? this.withShip[+wide] : wide ? this.easy : this.whole; }
+  /** Someone fell in, and will soon see the ship from outside. */
+  ready(renderer) { for (const m of this.withShip) { const s = new Scene(), q = new Mesh(this.quad.geometry, m); q.frustumCulled = false; s.add(q); renderer.compileAsync?.(s, this.camera)?.catch?.(() => {}); } }
   render(renderer, look, view, w, h, dt) {
     const U = this.uniforms, B = this.back;
     this.size(w, h); this.tell(dt);
@@ -978,7 +947,7 @@ void main() {
     U.uView.value.copy(view); B.uView.value.copy(view); U.uWarp.value = B.uWarp.value = 0; this.part = 0; this.shown = null;
     U.uPix.value = (view.w - view.z) / h;
     B.uFrom.value.setFromMatrix4(_m.makeRotationFromQuaternion(look)).transpose(); B.uMap.value = this.smooth.texture;
-    this.draw(renderer);
+    this.quad.material = this.either(false); this.draw(renderer); this.quad.material = this.whole;
   }
   /** For a headset: one picture, `size` pixels long, in `parts` frames, each of which draws some of its tiles. It is of
    *  one moment and holds a little more than the eyes see; in every frame it is turned with the head and the ship. */
@@ -1001,7 +970,7 @@ void main() {
       this.cells.setSize(this.map.width, this.map.height); this.quad.material = this.sort; this.draw(renderer, false, this.cells);
     }
     U.uPart.value.set(this.part, this.parts);
-    this.quad.material = quick && (this.mapped || !this.part) ? this.easy : this.whole; if (!this.part) this.mapped = quick;
+    this.quad.material = quick && (this.mapped || !this.part) ? this.either(true) : this.either(false); if (!this.part) this.mapped = quick;
     this.part = (this.part + 1) % this.parts;
     this.draw(renderer, !this.part); this.quad.material = this.whole;
     if (!this.part) { [this.smooth, this.spare] = [this.spare, this.smooth]; this.shown = this.next; B.uMap.value = this.spare.texture; B.uView.value.copy(U.uView.value); B.uWarp.value = 1; }

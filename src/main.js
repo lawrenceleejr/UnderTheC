@@ -15,9 +15,9 @@ import * as R from './relativity.js';
 import { STOPS, SPACE_LIGHT, kg, WALK, WALK_LIGHT, YOU, lightAt } from './stops.js';
 import { BARN, BARN_LIGHT, LADDER, ladder, slam } from './barn.js';
 import { LAB, train } from './lab.js';
-import { LEVELS, TABLE, ahead as nextLevel, forget, keep, waits, way as path } from './levels.js';
+import { LEVELS, OUTSIDE, INSIDE, ahead as nextLevel, forget, keep, waits, way as path } from './levels.js';
 import { BELL, BELL_LIGHT, FRONT, REAR, along, last as wayEnd, measure } from './bell.js';
-import { BARN_NOTES, BELL_NOTES, LONG, TRACKS, WALK_NOTES, FLY_NOTES, HOLE, THREAD, NEVER, BACK, SAY, SYNC } from './notes.js';
+import { BARN_NOTES, BELL_NOTES, LONG, TRACKS, WALK_NOTES, FLY_NOTES, HOLE, SIGN, THREAD, NEVER, BACK, SAY, SYNC } from './notes.js';
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -294,6 +294,7 @@ function explore(silent) {
 }
 /** How to read the metric, number by number; then on with `back`. */
 function readTable(back) {
+  const TABLE = space.inside ? INSIDE : OUTSIDE;
   if (!set.mesh) show('mesh', true);
   const go = (n) => { const s = TABLE[n], end = () => { game.lit = null; quiet(); back?.(); }; game.lit = s.on; say(s.text, { action: { label: s.go, stay: n < TABLE.length - 1 && 'Enough', run: () => (TABLE[n + 1] ? go(n + 1) : end()), no: end } }); };
   quiet(); go(0);
@@ -843,12 +844,13 @@ function aboard(run, dt, look, vr, was) {
   if (run && !ending) {
     if (space.watch) space.outside(run, vr || calm.matches);
     const event = space.watch ? null : fly.step(run, look, input.move, input.boost, !vr);
-    if (event === 'horizon') { quiet(); sound.collapse(1.6); headset.knock(1, 300); navigator.vibrate?.(200); fly.course = null; game.sunk = false; }
+    if (event === 'horizon') { quiet(); sound.collapse(1.6); headset.knock(1, 300); navigator.vibrate?.(200); fly.course = null; game.sunk = false; space.ready(renderer); }
     if (space.inside && space.inside.t > 4.5 && !game.sunk && !turning) {
       game.sunk = true; say(HOLE, { hold: 5000 });
     }
     // Then one sees oneself from outside, and only then there is a way out.
-    if (space.inside && space.inside.t > 10.5 && !turning) cut(() => { space.leave(); game.sunk = false; say(THREAD, { hold: 9000 }); });
+    if (space.inside && space.inside.t > 8.5 && game.sunk === true && (set.mesh || vr)) { game.sunk = 2; say(SIGN, { hold: 4500 }); }
+    if (space.inside && space.inside.t > (game.sunk === 2 ? 13.5 : 10.5) && !turning) cut(() => { space.leave(); game.sunk = false; say(THREAD, { hold: 9000 }); });
     if (space.watch && space.watch.t > 8 && !game.sunk && !turning) { game.sunk = true; say(NEVER, { action: { label: 'Magic Way Out', run: () => cut(wayOut) } }); }
     if (event === 'ground' && game.bump !== true) { sound.thud(); headset.knock(0.8, 80); }
     game.bump = event === 'ground';
@@ -956,7 +958,7 @@ function state() {
   if (onGround()) return { lit: game.lit, chart: lab && { ...lab, ...guide } || bell && { ...bell, ...guide } || game.mode === 'barn' && { ...guide, c: game.c, b: walk.beta.x, x: at.x - BARN.x, late: town.time - s.at, fits: s.now.fits, lad: s.now, see, away: Math.hypot(at.z - BARN.z, at.y - BARN.y - 1.2) }, kind: 'walk', plus, c: game.c, gamma: walk.gamma, alpha: 1, psi: 1, own: today(), far: today() + ahead() };
   const h = space.here(), p = space.probe, k = p.scale;
   return {
-    inside: space.inside, drag: h.drag, beside: space.near < 10 && !space.dark && `${h.main.name.replace(/^the b/, 'B').replace(/^the /, 'The ')}, ${kg(h.main.M)}`, lit: game.lit, kind: 'fly', plus, c: game.c, gamma: h.g, alpha: Math.max(h.alpha, 1e-3), psi: h.psi, own: space.own - zero.own, far: space.lab - zero.far,
+    inside: space.inside, drag: h.drag, beside: space.near < 10 && !space.dark && `${h.main.name.replace(/^the b/, 'B').replace(/^the /, 'The ')}, ${kg(h.main.M)}`, lit: game.lit, kind: 'fly', plus, c: game.c, ...(space.inside ? { gamma: 1, psi: 1 } : { gamma: h.g, psi: h.psi }), alpha: Math.max(h.alpha, 1e-3), own: space.own - zero.own, far: space.lab - zero.far,
     race: space.lost ? { mine: space.own - space.edge[0], lab: space.lab - space.edge[1], full: Math.min(space.lab - space.edge[1], 1e300) } : p.seen && { mine: p.mine * k, tau: p.seen.tau * k, full: Math.max(6, p.mine) * k },
   };
 }

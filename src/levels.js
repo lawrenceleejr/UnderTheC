@@ -96,13 +96,21 @@ export const LEVELS = [
 ];
 
 /** How to read the metric: what is said, and which numbers light up. */
-export const TABLE = [
+export const OUTSIDE = [
   { on: [], text: 'This is the metric. It combines small steps in time and space into one interval that everyone agrees on.', go: 'Go on' },
   { on: ['00'], text: 'This number is for time. Far from any mass it is c². Near a mass it is smaller, because clocks run slow there.', go: 'What are these?' },
   { on: ['11', '22', '33'], text: 'These are for the three directions of space. Near a mass they are bigger than 1, because there is more space than you would measure from outside.', go: 'Why the signs?' },
   { on: ['00', '11', '22', '33'], text: 'Time and space have opposite signs. For light, the two parts add up to exactly 0.', go: 'Why the zeros?' },
   { on: ['12', '13', '21', '23', '31', '32'], text: 'The directions of space do not mix here.', go: 'And the rest?' },
   { on: ['01', '02', '03', '10', '20', '30'], text: 'These mix time and space. They are 0 unless something spins, because a spinning mass drags space around with it. Try it near Bennu, with slow light.', go: 'Got it' },
+];
+
+/** And inside a hole, where it is that of someone who falls in freely. */
+export const INSIDE = [
+  { on: [], text: 'This is the metric for someone who falls in. The one from outside does not reach past the edge.', go: 'Go on' },
+  { on: ['00'], text: 'The number for time has changed its sign. That means nothing can stay in one place here, not even light.', go: 'And the others?' },
+  { on: ['01', '02', '03', '10', '20', '30'], text: 'These mix time and space. Space flows inwards here, faster than light can move through it.', go: 'And the 1s?' },
+  { on: ['11', '22', '33'], text: 'Space itself is flat for you while you fall.', go: 'Got it' },
 ];
 
 /* ---------- what is yours to keep: levels done, orbs found ---------- */
