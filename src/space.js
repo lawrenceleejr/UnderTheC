@@ -635,10 +635,10 @@ void main() {
   }
   /** Over the horizon. From here on x stays where it was: that map ends there, and inside goes on. */
   cross(b) { this.inside = { ...this.beside(b), t: 0, all: ((2 / 3) * b.rs * b.unit) / this.c }; this.u = [0, 0, 0]; this.probe.clear(); }
-  /** On the way in. By one's own clock it goes ever faster; so it is shown ever slower. */
+  /** On the way in. By one's own clock it goes ever faster; so it is shown ever slower, and never gets to the end. */
   sink(dt) {
     const i = this.inside, was = i.R;
-    i.t += dt; i.R = Math.max(0.015, i.R * Math.exp(-dt / 6)); i.w = R.mul(i.w, Math.exp(-dt * 1.5)); // what falls, falls together
+    i.t += dt; i.R = Math.max(0.002, i.R / (1 + (i.R * dt) / 5)); i.w = R.mul(i.w, Math.exp(-dt * 1.5)); // what falls, falls together
     const own = i.all * (was ** 1.5 - i.R ** 1.5);
     this.own += own; this.far += own; // T
     this.spin += dt * 0.02;

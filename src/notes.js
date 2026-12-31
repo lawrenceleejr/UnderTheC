@@ -47,7 +47,7 @@ export const BELL_NOTES = Object.assign([
 export const LONG = 'Light is too fast here. The ladder does not fit, so the doors stay open.';
 /** Beside the rails in the town. */
 export const TRACKS = 'The marks on the tram are one metre apart for its passengers. The clocks at both ends agree for you, and disagree for them.';
-export const HOLE = 'You are inside, and there is no way out. Seen from outside, you fall forever. On your own watch it takes ';
+export const HOLE = 'You are inside a black hole, and there is no way out. You fall forever.';
 export const BACK = 'Nobody has ever done that.';
 export const SYNC = { done: 'Clocks synchronized in the lab frame.', not: 'Stand still to synchronize clocks.' };
 export const SAY = {

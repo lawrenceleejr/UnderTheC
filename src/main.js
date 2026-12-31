@@ -838,7 +838,7 @@ function aboard(run, dt, look, vr, was) {
     if (event === 'horizon') { quiet(); sound.collapse(1.6); headset.knock(1, 300); navigator.vibrate?.(200); fly.course = null; game.sunk = false; }
     if (space.inside && space.inside.t > 4.5 && !game.sunk && !turning) {
       game.sunk = true;
-      say(`${HOLE}${Math.max(1, Math.round(space.inside.all / 60))} minutes.`, { action: { label: 'Magic Way Out', run: () => cut(wayOut) } });
+      say(HOLE, { action: { label: 'Magic Way Out', run: () => cut(wayOut) } });
     }
     if (event === 'ground' && game.bump !== true) { sound.thud(); headset.knock(0.8, 80); }
     game.bump = event === 'ground';
