@@ -451,6 +451,7 @@ export class Space {
   spin = 0;
   probe = new Probe();
   inside = null; // the hole one has fallen into
+  part = 0; parts = 1; // of a picture for a headset
   grid = 0;
 
   constructor() {

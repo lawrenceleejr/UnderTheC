@@ -31,7 +31,7 @@ export class Headset {
     this.pointer = new Mesh(new ConeGeometry(0.018, 0.07, 4), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.85, depthTest: false }));
     this.pointer.geometry.rotateX(-Math.PI / 2);
     this.pointer.renderOrder = 41;
-    this.tools.add(this.wrist, this.words, this.race, this.chart, this.pointer, this.menu, this.tab, this.ray, this.dot, this.hands.left, this.hands.right);
+    this.tools.add(this.wrist, this.words, this.race, this.chart, this.pointer, this.menu, this.tab, this.ray, this.dot, this.hands.left, this.hands.right, this.hands.left.label, this.hands.right.label);
   }
 
   async supported() { try { return !!(await navigator.xr?.isSessionSupported('immersive-vr')); } catch { return false; } }
@@ -122,7 +122,7 @@ export class Headset {
     const lit = !!aim && (open || !!this.on);
     this.ray.visible = lit; this.dot.visible = lit && !!this.on;
     if (lit) { this.ray.position.copy(aim[0]); this.ray.quaternion.setFromUnitVectors(_v.set(0, 0, -1), aim[1]); this.ray.scale.set(1, 1, this.on?.d ?? 2.5); if (this.on) this.dot.position.copy(aim[0]).addScaledVector(aim[1], this.on.d); }
-    for (const k of ['left', 'right']) { const h = this.hands[k], t = this.grips[k]; h.visible = !!t; if (!t) continue; h.position.copy(t.position); h.quaternion.copy(t.orientation); h.label.visible = open || this.up < 40; }
+    for (const k of ['left', 'right']) { const h = this.hands[k], t = this.grips[k]; h.visible = !!t; if (!t) { h.label.visible = false; continue; } h.position.copy(t.position); h.quaternion.copy(t.orientation); h.label.visible = open || this.up < 40; h.label.position.copy(h.position).add(_v.set(0, 0.085, -0.03)); face(h.label, this.head); }
   }
 
   /** The tools live in the frame of the floor one stands on, as the head does. */
@@ -153,7 +153,7 @@ export class Headset {
     this.yaw ??= yaw;
     let d = yaw - this.yaw; d -= Math.round(d / 6.2831853) * 6.2831853;
     this.yaw += d * (1 - Math.exp(-dt * (Math.abs(d) > 0.5 ? 3 : 0.6)));
-    words.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.9, -0.62, -Math.cos(this.yaw) * 1.9));
+    words.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.6, -0.56, -Math.cos(this.yaw) * 1.6));
     words.rotation.set(-0.22, this.yaw, 0, 'YXZ');
     this.chart.visible = !!state.chart && !this.menu.visible; // low, to the right of the barn
     this.chart.position.copy(this.head).add(_v.set(0.80, -0.66, -1.40)); this.chart.rotation.set(-0.35, -0.55, 0, 'YXZ');
@@ -177,7 +177,7 @@ function controller(...names) {
   put(new CapsuleGeometry(0.0165, 0.075, 6, 16).rotateX(1.25), dark, 0, -0.004, 0.02); put(new CylinderGeometry(0.026, 0.024, 0.016, 24), dark, 0, 0.014, -0.026); put(new TorusGeometry(0.026, 0.0016, 8, 28).rotateX(Math.PI / 2), pale, 0, 0.022, -0.026);
   put(new CylinderGeometry(0.0075, 0.009, 0.012, 16), pale, 0, 0.028, -0.032); for (const x of [-0.011, 0.009]) put(new CylinderGeometry(0.0048, 0.0048, 0.005, 14), pale, x, 0.023, -0.012 - x * 0.3);
   const label = c.label = plane(0.10, 0.052, 400, 208), { g } = label; g.fillStyle = 'rgba(16,13,12,0.72)'; g.beginPath(); g.roundRect(0, 0, 400, 208, 36); g.fill(); g.fillStyle = '#f5eee6'; g.font = '400 58px Inter, sans-serif'; names.forEach((t, i) => g.fillText(t, 44, 84 + 78 * i)); label.map.needsUpdate = true;
-  label.position.set(0, 0.075, -0.045); label.rotation.x = -0.5; c.add(label); return c;
+  return c;
 }
 const _v = new Vector3(), _q = new Quaternion();
 const _m = new Matrix4();
