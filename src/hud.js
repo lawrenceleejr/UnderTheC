@@ -95,7 +95,7 @@ function cone(g, s, w, h, text, line) {
   if (s.trail.length > 1) line(INK, 1.8, ...s.trail.map(([x, t]) => X(x, t)));
   g.fillStyle = INK; g.beginPath(); g.arc(...at, 2.6, 0, 7); g.fill();
   g.restore();
-  text('later', at[0], -3, `400 11px ${SANS}`, DIM, 'center');
+  text('later', at[0], 11, `400 11px ${SANS}`, DIM, 'center');
   text('your past', at[0], h + 12, `400 11px ${SANS}`, DIM, 'center');
   if (Math.abs(b) > 0.04) text('your now', b > 0 ? w : 0, Math.max(22, Math.min(h - 4, X(12, (12 * Math.abs(b)) / s.c)[1] - 5)), `400 11px ${SANS}`, TEAL, b > 0 ? 'right' : 'left');
   text('12 m', w, at[1] + 12, `400 11px ${SANS}`, DIM, 'right');

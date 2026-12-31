@@ -36,7 +36,7 @@ export const FLY_NOTES = {
   },
   moon: {
     1: 'Look for the ring of stars far behind the Moon. In its middle is the Earth.',
-    4: 'Turn off your engines and fall. You feel nothing: this is what a straight line is, here.',
+    4: '{assist} to cut the engines, and fall. You feel nothing: this is what a straight line is, here.',
     6: 'Light can now circle all the way round, and come back.',
     7: 'And the Moon goes, too.',
   },
@@ -57,8 +57,8 @@ export const FLY_NOTES = {
 };
 export const HOLE = 'You crossed the horizon. For everyone else that takes forever; you are put back where you came from.';
 export const SAY = {
-  keys: { mesh: 'Press M', see: 'Press V', run: 'Hold Shift to run', go: 'Press Enter' },
-  touch: { mesh: 'Tap the net', see: 'Tap the eye', run: 'Push the left stick to its edge to run', go: 'Tap' },
-  pad: { mesh: 'Press Y', see: 'Press X', run: 'Press the left stick to run', go: 'Press A' },
-  xr: { mesh: 'Press A', see: 'Press B', run: 'Hold the left trigger to run', go: 'Pull the right trigger' },
+  keys: { assist: 'Press F', mesh: 'Press M', see: 'Press V', run: 'Hold Shift to run', go: 'Press Enter' },
+  touch: { assist: 'Tap the rocket', mesh: 'Tap the net', see: 'Tap the eye', run: 'Push the left stick to its edge to run', go: 'Tap' },
+  pad: { assist: 'Press B', mesh: 'Press Y', see: 'Press X', run: 'Press the left stick to run', go: 'Press A' },
+  xr: { assist: 'Press X', mesh: 'Press A', see: 'Press B', run: 'Hold the left trigger to run', go: 'Pull the right trigger' },
 };

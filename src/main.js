@@ -77,6 +77,7 @@ function toMode(mode) {
   for (const id of ['hud', 'shade', 'tools', 'count']) $(id).hidden = mode === 'title' || mode === 'end';
   if (mode === 'end') $('tools').hidden = false;
   scenes[mode === 'walk' || mode === 'title' ? 'walk' : 'fly'].add(rig);
+  $('t-assist').hidden = mode !== 'fly'; $('t-see').hidden = mode !== 'walk';
   input.active = mode === 'walk' || mode === 'fly';
   count();
 }
@@ -122,7 +123,7 @@ function show(k, on) {
   if (box?.type === 'checkbox') box.checked = on;
   if (k === 'mesh') $('t-mesh').setAttribute('aria-pressed', on);
   if (k === 'see') $('t-see').setAttribute('aria-pressed', on);
-  if (k === 'assist') fly.assist = on;
+  if (k === 'assist') { fly.assist = on; $('t-assist').setAttribute('aria-pressed', on); }
   if (k === 'shutter') lens.shutter = on ? 1 : 0;
   if (k === 'flare') lens.flare = on ? 1 : 0;
   if (KEPT.includes(k)) try { localStorage.setItem('under-the-c', JSON.stringify(Object.fromEntries(KEPT.map((q) => [q, set[q]])))); } catch { /* private window */ }
@@ -156,6 +157,7 @@ $('close').onclick = () => openOptions(false);
 $('t-options').onclick = () => openOptions(!game.options);
 $('t-mesh').onclick = () => act('mesh');
 $('t-see').onclick = () => act('see');
+$('t-assist').onclick = () => act('assist');
 $('gl').tabIndex = -1;
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && !document.pointerLockElement && game.mode !== 'title') openOptions(!game.options); });
 for (const k of Object.keys(set)) { const box = $(`o-${k}`); if (box?.type === 'checkbox') box.onchange = () => show(k, box.checked); show(k, set[k]); }

@@ -37,8 +37,8 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
 .icon { width: 48px; height: 48px; padding: 0; display: grid; place-items: center; filter: drop-shadow(0 0 4px rgba(8, 6, 4, 0.7)); }
 .icon svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 #t-mesh[aria-pressed='true'] { color: #6fd6cf; }
-#t-see[aria-pressed='true'] .off, #t-see[aria-pressed='false'] .on { display: none; }
-#t-see[aria-pressed='false'] { color: #6fd6cf; }
+#t-see[aria-pressed='true'] .off, #t-see[aria-pressed='false'] .on, #t-assist[aria-pressed='false'] .on { display: none; }
+#t-see[aria-pressed='false'], #t-assist[aria-pressed='false'] { color: #6fd6cf; }
 
 #say { position: fixed; left: 50%; bottom: max(12vh, 60px); transform: translateX(-50%); width: min(46ch, calc(100% - 48px)); text-align: center; pointer-events: none; font-size: 19px; line-height: 1.45; text-wrap: balance; text-shadow: 0 0 4px rgba(8, 6, 4, 0.8), 0 0 18px rgba(8, 6, 4, 0.9); opacity: 0; transition: opacity 0.45s; }
 #say.up { opacity: 1; }
@@ -60,7 +60,9 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
 }
 @media (max-height: 480px) {
   #say { bottom: 18px; width: calc(100% - 400px); min-width: 300px; left: 50%; right: auto; transform: translateX(-50%); font-size: 15px; }
-  #hud { width: 270px; height: 194px; top: 34px; }
+  #hud { width: 270px; height: 194px; top: 40px; }
+  #count { top: 14px; }
+  #shade { height: 250px; width: 420px; background: radial-gradient(ellipse 100% 100% at 0% 0%, rgba(10, 8, 7, 0.62), rgba(10, 8, 7, 0.44) 50%, transparent 100%); }
   #card { bottom: 16px; width: min(620px, calc(100% - 48px)); } #card p { margin-top: 8px; } h1 { font-size: 40px; }
 }
 

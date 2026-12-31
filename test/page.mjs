@@ -1,0 +1,207 @@
+// Plays the built game in a browser, faster than a person would: node test/page.mjs [name …]
+// Needs `npm run build`. Tests that run side by side have a browser each.
+import { chromium } from 'playwright';
+import { preview } from 'vite';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+
+const server = await preview({ root: fileURLToPath(new URL('..', import.meta.url)), preview: { port: 4179, strictPort: false }, logLevel: 'error' });
+const url = server.resolvedUrls.local[0];
+const IWER = fileURLToPath(new URL('../node_modules/iwer/build/iwer.min.js', import.meta.url));
+const args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+
+async function open(options, before) {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args });
+  const page = await browser.newPage(options);
+  page.bad = [];
+  page.on('console', (m) => { if (m.type() === 'error') page.bad.push(m.text().slice(0, 900)); });
+  page.on('pageerror', (e) => page.bad.push(e.stack));
+  if (before) await before(page);
+  await page.goto(url);
+  await page.waitForFunction('window.game?.ready || document.getElementById("error").textContent', null, { timeout: 60000 });
+  // Small and plain: a processor draws this.
+  await page.evaluate(() => { game.pace.level = 6; game.pace.tick = () => false; });
+  page.frames = (n) => page.evaluate((k) => new Promise((r) => { const to = game.frames + k, f = () => (game.frames >= to ? r() : setTimeout(f, 8)); f(); }), n);
+  return page;
+}
+const until = (page, f, arg) => page.waitForFunction(f, arg, { timeout: 50000, polling: 60 });
+const small = { viewport: { width: 480, height: 270 } };
+
+const tests = {
+  async 'a walk through all orbs'() {
+    const page = await open(small);
+    await page.click('#walk');
+    await until(page, () => game.mode === 'walk' && game.dark > 0.9);
+    const from = await page.evaluate(() => game.walk.x.z);
+    await page.keyboard.down('KeyW'); await page.frames(20); await page.keyboard.up('KeyW');
+    assert(await page.evaluate(() => game.walk.x.z) < from - 0.5, 'W walks ahead');
+    await page.evaluate(() => { game.input.look.x += 0.4; }); await page.frames(10);
+    assert(await page.evaluate(() => game.walk.yaw) < -0.3, 'the mouse turns the head');
+    const got = await page.evaluate(async () => {
+      const wait = (n) => new Promise((r) => { const to = game.frames + n, f = () => (game.frames >= to ? r() : setTimeout(f, 8)); f(); }), aims = [];
+      for (const o of game.town.orbs) if (o.left) { game.walk.x.x = o.x.x; game.walk.x.z = o.x.z; await wait(2); aims.push(game.aim); }
+      return { aims, orbs: game.orbs, blocked: game.town.orbs.filter((o) => game.town.blocked(o.x.x, o.x.z)).length };
+    });
+    assert.equal(got.orbs, 24); assert.equal(got.blocked, 0);
+    assert(got.aims.every((c, i) => !i || c < got.aims[i - 1]), 'each orb slows down light');
+    assert(Math.abs(got.aims.at(-1) - 3.6) < 1e-6);
+    // Run, with light at 3.6 m/s.
+    await until(page, () => game.c < 3.7);
+    const run = await page.evaluate(async () => {
+      game.walk.x.set(0, 0, 30); game.walk.yaw = 0; game.input.keys.add('KeyW'); game.input.keys.add('ShiftLeft');
+      const wait = (n) => new Promise((r) => { const to = game.frames + n, f = () => (game.frames >= to ? r() : setTimeout(f, 8)); f(); });
+      await wait(45);
+      const [a, b] = [game.town.time, game.walk.own]; await wait(5);
+      const out = { beta: game.walk.beta.length(), gamma: game.walk.gamma, rate: (game.town.time - a) / (game.walk.own - b) };
+      game.input.keys.clear();
+      return out;
+    });
+    assert(run.beta > 0.85 && run.beta < 1, `β = ${run.beta}`);
+    assert(Math.abs(run.rate / run.gamma - 1) < 0.03, 'my clock runs slow by γ');
+    await page.keyboard.press('KeyV'); await page.keyboard.press('KeyM'); await page.frames(4);
+    await page.click('#go');
+    await until(page, () => game.mode === 'fly' && game.space.place.id === 'saturn');
+    return page;
+  },
+
+  async 'orbs are seen where the Lorentz transform puts them'() {
+    const page = await open(small);
+    await page.evaluate(() => { game.goWalk(); game.dark = 1; }); await page.frames(3);
+    const off = await page.evaluate(async () => {
+      const { town, walk, camera, renderer, lens, rel } = game, out = [];
+      renderer.setAnimationLoop(null);
+      const { width: w, height: h } = lens.sharp, px = new Uint16Array(w * h * 4);
+      const half = (x) => { const e = (x >> 10) & 31, m = x & 1023; return e ? 2 ** (e - 15) * (1 + m / 1024) : m * 2 ** -24; };
+      for (const c of town.group.children) c.visible = c === town.orbMesh;
+      town.orbs.forEach((o, i) => { if (i !== 7) town.show(i, 0); });
+      const o = town.orbs[7].x;
+      for (const b of [0, 0.5, 0.8, 0.93]) {
+        camera.position.set(o.x + 4, o.y + 0.6, o.z + 9); camera.rotation.set(0, 0, 0); camera.updateMatrixWorld();
+        const v = [0.6 * b, 0, -0.8 * b], g = 1 / Math.sqrt(1 - b * b);
+        rel.uHead.value.copy(camera.position); rel.uBeta.value.set(...v); rel.uGamma.value = g; rel.uSee.value = 1; rel.uC.value = 5; rel.uNow.value = 50;
+        const r = [o.x - camera.position.x, o.y - camera.position.y, o.z - camera.position.z], l = Math.hypot(...r);
+        r[1] += 0.10 * Math.sin(1.3 * (50 - l / 5) + o.x * 3); // it bobs, and is seen late
+        const l2 = Math.hypot(...r), k = (g * g / (g + 1)) * (r[0] * v[0] + r[2] * v[2]) + g * l2, q = r.map((x, i) => x + v[i] * k);
+        const t = Math.tan((camera.fov * Math.PI) / 360), want = [(0.5 + (0.5 * q[0]) / -q[2] / t / camera.aspect) * w, (0.5 + (0.5 * q[1]) / -q[2] / t) * h];
+        renderer.setClearColor(0, 0); rel.uPost.value = 1; renderer.setRenderTarget(lens.sharp); renderer.clear(); renderer.render(town.group.parent, camera);
+        renderer.readRenderTargetPixels(lens.sharp, 0, 0, w, h, px);
+        let [s, x, y] = [0, 0, 0];
+        for (let i = 0; i < w * h; i++) if (half(px[i * 4]) > 1e-3) { s++; x += (i % w) + 0.5; y += Math.floor(i / w) + 0.5; }
+        out.push([b, s, x / s - want[0], y / s - want[1]]);
+      }
+      return out;
+    });
+    for (const [b, n, dx, dy] of off) assert(n > 0 && Math.hypot(dx, dy) < 1.6, `at β = ${b}: ${n} px, off by ${dx}, ${dy}`);
+    return page;
+  },
+
+  async 'the shadow of a hole has the size it should'() {
+    const page = await open(small);
+    await page.evaluate(() => { game.dark = 1; game.goFly(3); }); await page.frames(2);
+    const all = await page.evaluate(() => {
+      const { space, renderer, camera, rel } = game, out = [];
+      renderer.setAnimationLoop(null); rel.uPost.value = 0;
+      space.uniforms.uSteps.value = 400; space.uniforms.uStride.value = 0.1; space.next = 99;
+      const look = camera.quaternion.clone().identity(), view = space.uniforms.uView.value.clone();
+      for (const [R, t] of [[4, 1.2], [7, 0.6], [12, 0.35]]) {
+        space.fallen[0] = 1; space.measure(space.c); const rs = space.bodies[0].rs, m = rs / 4, r = 0.5 * (R * rs - 2 * m + Math.sqrt(R * rs * (R * rs - 4 * m)));
+        space.x = [0, 0, r]; space.u = [0, 0, 0]; space.turn.identity(); space.measure(space.c); space.fallen[0] = 1; space.measure(space.c);
+        const W = 401; space.render(renderer, look, view.set(-t, t, -t, t), W, W, 0);
+        const px = new Uint16Array(W * 4); renderer.readRenderTargetPixels(space.target, 0, (W - 1) / 2, W, 1, px);
+        let n = 0; for (let i = 0; i < W; i++) if (!px[i * 4] && !px[i * 4 + 1] && !px[i * 4 + 2]) n++;
+        out.push({ R, got: Math.atan((n / W) * t), want: Math.asin((Math.sqrt(27) / 2 / R) * Math.sqrt(1 - 1 / R)) });
+      }
+      return out;
+    });
+    for (const { R, got, want } of all) assert(Math.abs(got / want - 1) < 0.03, `from ${R} Schwarzschild radii: ${got} rad for ${want}`);
+    return page;
+  },
+
+  async 'a flight: Saturn falls in, and Earth is next'() {
+    const page = await open(small);
+    await page.click('#fly');
+    await until(page, () => game.mode === 'fly' && game.dark > 0.9);
+    const from = await page.evaluate(() => [...game.space.x]);
+    await page.keyboard.down('KeyW'); await page.frames(25); await page.keyboard.up('KeyW');
+    assert(await page.evaluate((a) => Math.hypot(...game.space.x.map((v, i) => v - a[i])), from) > 0.3, 'W flies ahead');
+    await page.evaluate(async () => { const s = game.space; while (s.orb()) { s.x = s.orb(); await new Promise((r) => setTimeout(r, 20)); } });
+    await until(page, () => game.space.bodies[0].gone);
+    await until(page, () => !document.getElementById('go').hidden);
+    await page.keyboard.press('Enter');
+    await until(page, () => game.space.place.id === 'earth' && game.dark > 0.5);
+    // Without engines one falls.
+    const fell = await page.evaluate(async () => {
+      game.c = game.aim = 14e3; game.act('assist'); const r0 = Math.hypot(...game.space.x), to = game.frames + 25;
+      await new Promise((r) => { const f = () => (game.frames >= to ? r() : setTimeout(f, 8)); f(); });
+      return r0 - Math.hypot(...game.space.x);
+    });
+    assert(fell > 0.001, `fell by ${fell}`);
+    return page;
+  },
+
+  async 'the end: you'() {
+    const page = await open(small);
+    await page.evaluate(() => { game.dark = 1; game.goFly(4); }); await page.frames(2);
+    const rate = await page.evaluate(() => game.space.here().alpha);
+    await page.evaluate(async () => { const s = game.space; while (s.orb()) { s.x = s.orb(); await new Promise((r) => setTimeout(r, 20)); } });
+    await until(page, () => game.space.fallen[2] > 0.3);
+    assert(await page.evaluate(() => game.space.here().alpha) < rate * 0.8, 'your own clock runs slow in your own field');
+    await until(page, () => game.mode === 'end');
+    assert.match(await page.textContent('#say p'), /You are a black hole/);
+    await page.click('#go');
+    await until(page, () => game.mode === 'title');
+    return page;
+  },
+
+  async 'a phone, with two thumbs'() {
+    const page = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    await page.tap('#walk');
+    await until(page, () => game.mode === 'walk' && game.dark > 0.9);
+    assert(await page.isVisible('.stick#left i') && await page.isVisible('.stick#right i'), 'both sticks are there');
+    const cdp = await page.context().newCDPSession(page), at = (dy, dx) => [{ x: 84, y: 746 + dy, id: 0 }, { x: 306 + dx, y: 746, id: 1 }];
+    const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    const was = await page.evaluate(() => [game.walk.x.z, game.walk.yaw]);
+    await send('touchStart', at(0, 0)); await send('touchMove', at(-30, 45)); await page.frames(18);
+    const now = await page.evaluate(() => [game.walk.x.z, game.walk.yaw]);
+    assert(now[0] < was[0] - 0.3, 'the left stick walks'); assert(now[1] < was[1] - 0.2, 'the right stick turns');
+    await send('touchEnd', []); await page.frames(3);
+    assert.equal(await page.evaluate(() => game.input.sticks.filter(Boolean).length), 0);
+    await page.tap('#t-options'); await page.waitForTimeout(500); await page.tap('#close');
+    assert(!(await page.evaluate(() => game.options)));
+    return page;
+  },
+
+  async 'a headset'() {
+    const page = await open({ viewport: { width: 640, height: 360 } }, async (p) => {
+      await p.addInitScript({ path: IWER });
+      await p.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime(); d.stereoEnabled = true; d.position.set(0, 1.62, 0); });
+    });
+    assert(await page.isVisible('#vr'), 'the button is there');
+    await page.click('#vr');
+    await until(page, () => game.renderer.xr.isPresenting && game.mode === 'walk' && game.dark > 0.9);
+    const was = await page.evaluate(() => [game.walk.x.z, game.rig.rotation.y]);
+    await page.evaluate(() => { device.controllers.left.updateAxes('thumbstick', 0, -1); }); await page.frames(18);
+    await page.evaluate(() => { device.controllers.left.updateAxes('thumbstick', 0, 0); device.controllers.right.updateAxes('thumbstick', 1, 0); }); await page.frames(4);
+    const now = await page.evaluate(() => [game.walk.x.z, game.rig.rotation.y, game.rel.uHead.value.y]);
+    assert(now[0] < was[0] - 0.3, 'the left stick walks'); assert(Math.abs(now[1] + Math.PI / 6) < 1e-6, 'one push of the right stick is 30°');
+    assert(now[2] > 1.5 && now[2] < 2.2, `eyes at ${now[2]} m`);
+    await page.evaluate(() => { device.controllers.right.updateAxes('thumbstick', 0, 0); game.goFly(1); }); await page.frames(6);
+    assert(await page.evaluate(() => game.headset.view.y > 0.5 && game.space.target.width > 200));
+    await page.evaluate(() => game.headset.session.end()); await until(page, () => !game.headset.session); await page.frames(3);
+    return page;
+  },
+};
+
+const want = process.argv.slice(2), list = Object.entries(tests).filter(([n]) => !want.length || want.some((w) => n.includes(w)));
+let failed = 0;
+const run = async ([name, f]) => {
+  const t = Date.now();
+  let page;
+  try { page = await f(); assert.deepEqual(page.bad, []); console.log(`ok    ${name} (${((Date.now() - t) / 1000).toFixed(0)} s)`); } catch (e) { failed++; console.log(`FAIL  ${name}\n${e.stack}`); }
+  await page?.context().browser().close();
+};
+// As many at a time as there are processors for.
+const queue = [...list], lanes = Math.max(1, Math.min(4, Math.floor((await import('node:os')).availableParallelism() / 2)));
+await Promise.all(Array.from({ length: lanes }, async () => { while (queue.length) await run(queue.shift()); }));
+await server.close();
+process.exit(failed ? 1 : 0);

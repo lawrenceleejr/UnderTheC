@@ -97,9 +97,9 @@ export class Input {
       const on = (i) => g.buttons[i]?.value ?? 0;
       m.x += a; m.z += b; m.y += on(7) - on(6); m.roll += on(4) - on(5);
       this.look.x += c * Math.abs(c) * 2.6 * dt; this.look.y += d * Math.abs(d) * 1.9 * dt;
-      if (on(10) || on(1)) this.boost = true;
+      if (on(10)) this.boost = true;
       const was = this.pad ?? [], now = g.buttons.map((x) => x.pressed);
-      [[0, 'go'], [2, 'see'], [3, 'mesh'], [9, 'options']].forEach(([i, what]) => { if (now[i] && !was[i]) this.act(what); });
+      [[0, 'go'], [2, 'see'], [3, 'mesh'], [1, 'assist'], [9, 'options']].forEach(([i, what]) => { if (now[i] && !was[i]) this.act(what); });
       this.pad = now;
       if (a || b || c || d) this.used = 'pad';
     }
