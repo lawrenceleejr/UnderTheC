@@ -163,9 +163,7 @@ vec3 surface(int i, vec3 n, vec3 k, float D) {
     c *= smoothstep(-0.004, 0.012, o);
     gloss = 1.0 * smoothstep(0.0, 0.01, o);
   } else {
-    vec4 v = grain3(q * 1.4, q);
-    c = vec3(0.80, 0.78, 0.74) * (0.75 + 0.4 * v.g);
-    c = mix(c, vec3(0.75, 0.16, 0.04), smoothstep(0.03, 0.02, abs(abs(q.y) - 0.35)));
+    return vec3(0.0); // you: 37 °C glows in no colour that your eyes have, and nobody has a lamp on you
   }
   float lit = sunlit(dot(m, uSun), u);
   if (kind == 1) lit = mix(lit, smoothstep(-0.12, 1.0, u + (1.0 - u) * mu) * (1.0 - u), 0.35);
@@ -223,7 +221,7 @@ void main() {
   float above = uGrid > 0.0 ? x.y - sheetAt(x.xz) : 1.0;
   bool done = false;
   for (int i = 0; i < uSteps; i++) {
-    float n = index(f.w), h = uStride * near;
+    float n = index(f.w), h = uStride * near * (1.0 - 0.7 * f.w);
     if (uGrid > 0.0) h = min(h, max(0.22, 0.55 * abs(above)));
     vec3 k1 = k + a * (0.5 * h / n), y = x + k1 * (h / n);
     f = field(y, near);
@@ -317,6 +315,7 @@ void main() {
     x = y;
     a = pull(f);
     k = k1 + a * (0.5 * h / n);
+    k *= index(f.w) / length(k); // light stays light
     // Out in the open: the rest of the bending in one go.
     bool out_ = length(x) > 8.0;
     for (int j = 0; j < ${N}; j++) if (uMass[j] > 1e-5 && (dot(x - uBody[j].xyz, k) < 0.0 || length(x - uBody[j].xyz) < 14.0 * uMass[j])) out_ = false;

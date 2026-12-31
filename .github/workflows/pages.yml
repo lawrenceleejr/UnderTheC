@@ -32,6 +32,7 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
   deploy:
+    if: github.ref == 'refs/heads/main' # the only branch that the Pages environment accepts
     needs: build
     runs-on: ubuntu-latest
     environment:

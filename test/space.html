@@ -20,11 +20,13 @@ window.draw = (o) => {
   s.measure(c); s.grid = o.grid ?? 0; s.uniforms.uGrid.value = s.grid;
   const look = new Quaternion().setFromEuler(new Euler(o.pitch ?? 0, o.yaw ?? 0, 0, 'YXZ'));
   const t = Math.tan((o.fov ?? 62) * Math.PI / 360);
+  if (o.steps) s.uniforms.uSteps.value = o.steps; if (o.stride) s.uniforms.uStride.value = o.stride;
   s.render(r, look, new Vector4(-t * w / h, t * w / h, -t, t), w, h, 0);
   rel.uExposure.value = o.exposure ?? 1; rel.uPost.value = 0;
   const cam = new PerspectiveCamera(o.fov ?? 62, w / h); cam.quaternion.copy(look); cam.updateMatrixWorld();
   const sc = new Scene(); sc.add(s.dome); if (o.lens) shoot(sc, cam, o, { turn: s.turn }); else { r.setRenderTarget(null); r.render(sc, cam); }
-  const px = new Float32Array(4); return s.here();
+  if (o.probe) { const px = new Uint16Array(4), half = (x) => { const e = (x >> 10) & 31, m = x & 1023; return (e === 31 ? (m ? NaN : Infinity) : e ? 2 ** (e - 15) * (1 + m / 1024) : m * 2 ** -24) * (x >> 15 ? -1 : 1); }; r.readRenderTargetPixels(s.target, w / 2, h / 2, 1, 1, px); console.log(o.steps, o.stride, [...px].map(half).join(' '), JSON.stringify(s.all.map((b) => [b.name, b.x, b.r, b.m, b.dense]))); }
+  return s.here();
 };
 import { Piazza } from '/src/piazza.js';
 import { Lens } from '/src/lens.js';

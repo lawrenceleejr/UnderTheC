@@ -127,12 +127,13 @@ export function ray(x, d, bodies, { stride = 0.12, steps = 4000, far = 400 } = {
     if (f.S > 0.97) return null;
     let near = Infinity;
     for (const b of bodies) near = Math.min(near, len(add(x, b.x, -1)) - 0.93 * b.m);
-    const h = (stride * near) / index(f.S);
+    const h = (stride * near * (1 - 0.7 * f.S)) / index(f.S);
     k = add(k, pull(f), h / 2);
     x = add(x, k, h);
     f = field(x, bodies);
     if (f.S >= 1) return null;
     k = add(k, pull(f), h / 2);
+    k = mul(k, index(f.S) / len(k)); // light stays light
     if (len(x) > far && dot(x, k) > 0) break;
   }
   return unit(k);

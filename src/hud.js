@@ -63,8 +63,8 @@ export function instruments(g, s) {
   text('your clock', 0, 101, `400 12px ${SANS}`, DIM); text(time(s.own), 166, 101, `400 13px ${MONO}`, INK, 'right');
   text(s.kind === 'walk' ? 'the town’s' : 'far away', 0, 119, `400 12px ${SANS}`, DIM); text(time(s.far), 166, 119, `400 13px ${MONO}`, INK, 'right');
   const rate = s.gamma / s.alpha;
-  text(s.kind === 'walk' ? '1 s of yours, there' : '1 s of yours, far off', 0, 137, `400 12px ${SANS}`, DIM);
-  text(`${rate > 99 ? Math.round(rate) : rate.toFixed(rate < 1.0095 ? 4 : 2)} s`, 184, 137, `400 13px ${MONO}`, INK, 'right');
+  text('1 s for you is', 0, 137, `400 12px ${SANS}`, DIM);
+  text(`${rate > 99 ? Math.round(rate) : rate.toFixed(rate < 1.0095 ? 4 : 2)} s`, 166, 137, `400 13px ${MONO}`, INK, 'right');
   if (s.lapse > 2) text(`all sped up ${Math.round(s.lapse)} ×`, 0, 155, `400 11px ${SANS}`, DIM);
 
   // The metric where I am, as a matrix. What is not zero stands out.
@@ -98,7 +98,7 @@ function cone(g, s, w, h, text, line) {
   g.fillStyle = INK; g.beginPath(); g.arc(...at, 2.6, 0, 7); g.fill();
   g.restore();
   text('later', at[0], 11, `400 11px ${SANS}`, DIM, 'center');
-  text('your past', at[0], h + 12, `400 11px ${SANS}`, DIM, 'center');
+  text('your past', at[0], h - 3, `400 11px ${SANS}`, DIM, 'center');
   if (Math.abs(b) > 0.04) text('your now', b > 0 ? w : 0, Math.max(22, Math.min(h - 4, X(12, (12 * Math.abs(b)) / s.c)[1] - 5)), `400 11px ${SANS}`, TEAL, b > 0 ? 'right' : 'left');
   text('12 m', w, at[1] + 12, `400 11px ${SANS}`, DIM, 'right');
 }

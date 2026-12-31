@@ -35,6 +35,9 @@ const act = {
   bennu: async () => { await page.evaluate(() => { game.dark = 1; game.goFly(3); game.space.next = 2; game.c = game.aim = 0.7; game.space.x = [-1, 0.6, 3.6]; }); await frames(10); },
   late: async () => { await page.evaluate(() => { game.dark = 1; game.goFly(4); game.space.next = 8; game.c = game.aim = 2.11e-4; }); await frames(10); },
   last: async () => { await page.evaluate(() => { game.dark = 1; game.goFly(4); game.space.next = 9; game.finish = 0; game.c = game.aim = 1.96e-4; }); await page.waitForFunction(() => game.space.fallen[2] > 0.5, null, { timeout: 60000, polling: 50 }); },
+  last1: async () => { await page.waitForFunction(() => game.space.fallen[2] > 0.8, null, { timeout: 60000, polling: 30 }); },
+  last2: async () => { await page.waitForFunction(() => game.space.fallen[2] > 0.96, null, { timeout: 60000, polling: 30 }); },
+  end: async () => { await page.waitForFunction(() => game.mode === 'end' && game.dark > 0.9, null, { timeout: 60000, polling: 30 }); },
   options: async () => { await page.evaluate(() => { game.act('options'); }); await page.waitForTimeout(700); },
 };
 for (const n of names.length ? names : Object.keys(act)) { await act[n](); await shot(n); }
