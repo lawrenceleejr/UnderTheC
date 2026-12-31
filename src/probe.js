@@ -3,7 +3,7 @@
 import * as R from './relativity.js';
 
 export const THROW = 2.4; // L/s of proper velocity, whatever c is: an arm knows nothing of light
-export const SIZE = 0.12; // L; like the orbs it is drawn larger than it could be
+export const SIZE = 0.09; // L; like the orbs it is drawn larger than it could be
 
 /** How long light takes between two places at rest, in units of time in which light goes `c` far
  *  from everything: ∫ n dl / c along the straight line. By Fermat, bending changes it only in second order. */

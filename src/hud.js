@@ -51,12 +51,12 @@ const pens = (g) => ({
 
 /** The metric where I am, as a matrix. What is not zero stands out. */
 export function matrix(g, s) {
-  const { text, line } = pens(g), right = [92, 150, 208, 266];
+  const { text, line } = pens(g), right = [122, 178, 234, 290];
   text('g', 0, 46, `400 22px ${MONO}`, TEAL); text('μν', 14, 52, `400 12px ${SANS}`, TEAL);
   metric(s, s.plus).forEach((r, i) => r.forEach((v, j) => text(v, right[j], 15 + i * 20, `400 14px ${MONO}`, v === '0' ? FAINT : TEAL, 'right')));
-  for (const [x, k] of [[36, 1], [276, -1]]) line(TEAL, 1.2, [x + 5 * k, 1], [x, 1], [x, 83], [x + 5 * k, 83]);
+  for (const [x, k] of [[36, 1], [300, -1]]) line(TEAL, 1.2, [x + 5 * k, 1], [x, 1], [x, 83], [x + 5 * k, 83]);
 }
-matrix.size = [278, 86];
+matrix.size = [302, 86];
 
 /** My watch and my ruler, white; beside them, gold, those of the town, or of someone far away. */
 export function watch(g, s) {
