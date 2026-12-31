@@ -84,7 +84,7 @@ Whatever spins drags space around with it, and the metric shows this as numbers 
 Approximations:
 
 - The curvature from the town's own gravity is ignored.
-- One body has the exact Schwarzschild metric. Two bodies together are correct to first post-Newtonian order. Spin is correct to first order, as in the slow limit of Kerr.
+- One body has the exact Schwarzschild metric. Two bodies together are correct to first post-Newtonian order. Spin is correct to first order, as in the slow limit of Kerr. At the fastest spin here, one edge of the shadow is 8% off.
 - Your own mass is a ball of water, and it does not move you.
 - Only GM/Rc² matters to the metric, so each body is magnified by its own factor, and they stand side by side. The bowling ball and you are to scale with each other. Each one pulls on you only when you are near it.
 - Time in space is sped up, and the clock and orbs are drawn larger than they could be.

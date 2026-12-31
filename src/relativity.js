@@ -106,6 +106,9 @@ function twist(k, x, bodies) {
 /** Schwarzschild's (areal) radius R ↔ isotropic r, for m = GM/(2c²). */
 export const areal = (r, m) => r * (1 + m / r) ** 2;
 export const isotropic = (R, m) => (R <= 8 * m * 0.5 ? m : 0.5 * (R - 2 * m + Math.sqrt(R * (R - 4 * m))));
+/** Light that goes in past the innermost circle it could run on does not come back; closer in, the first order of the
+ *  spin says too much. The circle is that of Kerr, for light that goes round with the spin. */
+export const noReturn = (b) => 0.97 * isotropic(4 * b.m * (1 + Math.cos((2 / 3) * Math.acos(-Math.min(1, len(b.spin) / (8 * b.m * b.m))))), b.m);
 
 /** One step of the ship, `dtau` of its own time. `s`: { x, u, t }, u = γβ as an observer at
  *  rest there measures it. `push`: thrust, in c per unit of time. `c` in units of x per unit
@@ -165,7 +168,7 @@ export function ray(x, d, bodies, { stride = 0.12, steps = 4000, far = 400 } = {
     k = add(k, add(pull(f), twist(k, x, bodies)), h / 2);
     x = add(x, k, h);
     f = field(x, bodies);
-    if (f.S >= 1 || bodies.some((b) => { const d = add(x, b.x, -1); return b.spin && len(d) < 2 * b.m && dot(d, k) < 0; })) return null; // that close to a spinning hole all that goes in stays in
+    if (f.S >= 1 || bodies.some((b) => { const d = add(x, b.x, -1); return b.spin && len(d) < noReturn(b) && dot(d, k) < 0; })) return null;
     k = add(k, add(pull(f), twist(k, x, bodies)), h / 2);
     k = mul(k, index(f.S) / len(k)); // light stays light
     if (len(x) > far && dot(x, k) > 0) break;

@@ -41,6 +41,7 @@ uniform float uWarp; uniform ivec2 uPart; // for a headset: finest in the middle
 float pix; // rad to a pixel, here
 uniform float uPix, uClock, uGrid, uStride, uAura;
 uniform float uTurned[${N + FAR}]; // how far each has turned
+uniform float uCatch; // no light comes back from that close to it
 uniform vec3 uTwist, uDrag; // 2GJ/c³ of the nearest; and how fast it drags space along here, times n
 uniform float uSoft; // of an invisible mass, that is spread out
 uniform vec4 uLamp; // a star behind it
@@ -520,7 +521,7 @@ void main() {
       T = 0.0; seen = min(seen, path + hit * l); done = true;
       break;
     }
-    if (f.w > 0.985 || (spun && dot(y - uBody[0].xyz, k) < 0.0 && distance(y, uBody[0].xyz) < 2.0 * uMass[0] && uDense[0] >= 0.99)) {
+    if (f.w > 0.985 || (spun && dot(y - uBody[0].xyz, k) < 0.0 && distance(y, uBody[0].xyz) < uCatch && uDense[0] >= 0.99)) {
       T = 0.0; done = true;
 #ifdef MAP
       code = 2;
@@ -658,7 +659,7 @@ export class Space {
       uSky: { value: new Matrix3() }, uGlow: { value: 0.34 }, uWay: { value: null }, uStars: { value: null }, uEarth: { value: null }, uNight: { value: null }, uMoon: { value: null }, uCloud: { value: null },
       uBody: vec4s(N + FAR), uMass: { value: new Float32Array(N + FAR) }, uDense: { value: new Float32Array(N + FAR) }, uKind: { value: new Int32Array(N + FAR) }, uRing: { value: -1 }, uOrb: vec4s(2), uDial: { value: new Vector4() }, uDialV: { value: new Vector3() }, uDialRate: { value: 1 }, uDialHand: { value: new Vector3() },
       uEye: { value: new Vector3() }, uVel: { value: new Vector3() }, uSun: { value: new Vector3(0, 1, 0) }, uTurn: { value: new Matrix3() }, uView: { value: new Vector4(-1, 1, -1, 1) },
-      uPod: { value: new Vector4() }, uAboard: { value: new Matrix3() }, uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uTurned: { value: new Float32Array(N + FAR) }, uTwist: { value: new Vector3() }, uDrag: { value: new Vector3() }, uSoft: { value: 0 }, uLamp: { value: new Vector4() }, uMan: { value: new Vector4() }, uManOut: { value: new Vector4() }, uManOn: { value: new Vector4() }, uSteps: { value: 90 }, uWarp: { value: 0 }, uPart: { value: new Vector2(0, 1) }, uIn: { value: new Vector4() }, uMap0: { value: null }, uMap1: { value: null }, uMap2: { value: null }, uMap3: { value: null }, uCell0: { value: null }, uCell1: { value: null }, uCell2: { value: null }, uCell3: { value: null },
+      uPod: { value: new Vector4() }, uAboard: { value: new Matrix3() }, uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uTurned: { value: new Float32Array(N + FAR) }, uTwist: { value: new Vector3() }, uCatch: { value: 0 }, uDrag: { value: new Vector3() }, uSoft: { value: 0 }, uLamp: { value: new Vector4() }, uMan: { value: new Vector4() }, uManOut: { value: new Vector4() }, uManOn: { value: new Vector4() }, uSteps: { value: 90 }, uWarp: { value: 0 }, uPart: { value: new Vector2(0, 1) }, uIn: { value: new Vector4() }, uMap0: { value: null }, uMap1: { value: null }, uMap2: { value: null }, uMap3: { value: null }, uCell0: { value: null }, uCell1: { value: null }, uCell2: { value: null }, uCell3: { value: null },
     };
     this.material = new ShaderMaterial({ uniforms: this.uniforms, vertexShader: FULL, fragmentShader: TRACE, depthTest: false, depthWrite: false });
     const quad = new Mesh(triangle(), this.material);
@@ -936,7 +937,7 @@ void main() {
     U.uSun.value.set(...SUNWARD).normalize();
     U.uAura.value = this.bodies[0].kind === 1 && !this.bodies[0].gone ? 1 - this.fallen.earth : 0;
     U.uClock.value += dt; const { x, bodies: [b] } = this, S = Math.min(R.field(x, this.feltAll).S, 0.95);
-    U.uTwist.value.set(...(b.spin ?? [0, 0, 0])); U.uDrag.value.set(...R.mul(R.drag(x, [b]), (1 + S) ** 3 / (1 - S))).clampLength(0, 0.9);
+    U.uCatch.value = b.spin && b.m > 0 ? R.noReturn(b) : 0; U.uTwist.value.set(...(b.spin ?? [0, 0, 0])); U.uDrag.value.set(...R.mul(R.drag(x, [b]), (1 + S) ** 3 / (1 - S))).clampLength(0, 0.9);
     U.uSoft.value = this.dark ? 0.5 : 0; U.uLamp.value.set(...(this.lamp ?? [0, 0, 0]), this.dark ? 1 : 0);
     // The sheet belongs to the nearest thing, and fades on the way to the next.
     const grid = deep && deep.R < 1.5 ? 0 : this.grid * Math.min(1, Math.max(0, (12 - this.near) / 3));

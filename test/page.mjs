@@ -29,7 +29,7 @@ const until = (page, f, arg) => page.waitForFunction(f, arg, { timeout: process.
 const small = { viewport: { width: 480, height: 270 } };
 
 /** What must have been seen at some steps, before one goes on. */
-const shown = { '4.1': () => game.breaks >= 1, '6.2': () => game.tears >= 1, '7.2': () => game.space.probe.now, '9.1': () => game.space.bodies[0].gone };
+const shown = { '4.1': () => game.breaks >= 1, '6.2': () => game.tears >= 1, '7.3': () => game.space.probe.now, '9.1': () => game.space.bodies[0].gone };
 /** Through level n, always with the first button. */
 const go = async (page, n) => {
   await until(page, (q) => game.level === game.levels[q], n);
@@ -154,17 +154,23 @@ const tests = {
       renderer.setAnimationLoop(null); rel.uPost.value = 0;
       space.uniforms.uSteps.value = 400; space.uniforms.uStride.value = 0.1; space.left.forEach((l) => l.fill(false)); const at = space.bodies[0].x;
       const look = camera.quaternion.clone().identity(), view = space.uniforms.uView.value.clone();
-      for (const [R, t] of [[4, 1.2], [7, 0.6], [12, 0.35]]) {
+      for (const spins of [false, true]) for (const [R, t] of [[4, 1.2], [7, 0.6], [12, 0.35]]) {
         space.fallen.bennu = 1; space.measure(space.c); const rs = space.bodies[0].rs, m = rs / 4, r = 0.5 * (R * rs - 2 * m + Math.sqrt(R * rs * (R * rs - 4 * m)));
         space.x = [at[0], at[1], at[2] + r]; space.u = [0, 0, 0]; space.turn.identity(); space.measure(space.c);
+        const spin = space.bodies[0].spin; if (!spins) for (const b of [...space.bodies, ...space.felt, ...space.feltAll]) b.spin = null;
         const W = 401; space.render(renderer, look, view.set(-t, t, -t, t), W, W, 0);
         const px = new Uint16Array(W * 4); renderer.readRenderTargetPixels(space.target, 0, (W - 1) / 2, W, 1, px);
-        let n = 0; for (let i = 0; i < W; i++) if (!px[i * 4] && !px[i * 4 + 1] && !px[i * 4 + 2]) n++;
-        out.push({ R, got: Math.atan((n / W) * t), want: Math.asin((Math.sqrt(27) / 2 / R) * Math.sqrt(1 - 1 / R)) });
+        // It spins, so its shadow is a little off to one side.
+        const dark = (i) => !px[i * 4] && !px[i * 4 + 1] && !px[i * 4 + 2], mid = (W - 1) / 2; let lo = mid, hi = mid; while (dark(lo - 1)) lo--; while (dark(hi + 1)) hi++; const n = hi - lo + 1;
+        const a = Math.hypot(...spin) / (8 * m * m), at_ = (i) => Math.sin(Math.atan(((2 * i + 1) / W - 1) * t)) * R * 2 / Math.sqrt(1 - 1 / R), by = (s) => 6 * Math.cos(Math.acos(-s * a) / 3) - s * a;
+        out.push({ R, spins, a, sides: [-at_(lo - 0.5), at_(hi + 0.5)].sort((p, q) => p - q), kerr: [by(1), by(-1)], got: Math.atan((n / W) * t), want: Math.asin((Math.sqrt(27) / 2 / R) * Math.sqrt(1 - 1 / R)) });
       }
       return out;
     });
-    for (const { R, got, want } of all) assert(Math.abs(got / want - 1) < 0.03, `from ${R} Schwarzschild radii: ${got} rad for ${want}`);
+    for (const { R, spins, a, sides, kerr, got, want } of all) {
+      if (!spins) assert(Math.abs(got / want - 1) < 0.03, `from ${R} Schwarzschild radii: ${got} rad for ${want}`);
+      else assert(sides.every((b, i) => Math.abs(b / kerr[i] - 1) < 0.10), `from ${R}, spin ${a}: edges at ${sides} GM/c² for ${kerr}`); // to first order in the spin
+    }
     return page;
   },
 
