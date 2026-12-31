@@ -4,6 +4,7 @@ import { C0 } from './relativity.js';
 import { BARN, LADDER, seenBy } from './barn.js';
 
 const [INK, DIM, FAINT, GOLD, TEAL] = ['#f5eee6', '#b3aaa0', 'rgba(245,238,230,0.34)', '#ffc46b', '#6fd6cf'];
+const RED = '#ff8d78'; // the barn
 const TAU = 2 * Math.PI;
 const SANS = 'Inter, sans-serif', MONO = "'IBM Plex Mono', monospace";
 
@@ -118,9 +119,9 @@ export function chart(g, s) {
     line(stroke, 1.4, p[0], p[1]); line(stroke, 1.4, p[2], p[3]);
   };
   g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip();
-  band((e, T) => [e * half, T], 'rgba(255,196,107,0.20)', GOLD);
+  band((e, T) => [e * half, T], 'rgba(255,122,98,0.22)', RED);
   band((e, T) => [lad.b * T + (e * LADDER.long) / 2 / lad.g, T], 'rgba(111,214,207,0.22)', TEAL);
-  if (fits) for (const e of [-1, 1]) line(GOLD, 6, at(e * half, 0), at(e * half, Math.max(c * hold, 0.25)));
+  if (fits) for (const e of [-1, 1]) line(RED, 6, at(e * half, 0), at(e * half, Math.max(c * hold, 0.25)));
   if (c < 200) { // now: a level line; or, for the eye, what light has brought by now
     const [mx, mt] = seenBy(b, x, c * late), p = [];
     for (let X = -22; X <= 22; X += 1) p.push(spot(X, mt - see * Math.hypot(X - mx, away)));
@@ -129,10 +130,10 @@ export function chart(g, s) {
   if (fits) for (const e of [-1, 1]) { g.fillStyle = INK; g.beginPath(); g.arc(...at(e * half, 0), 4.4, 0, TAU); g.fill(); }
   g.restore();
   const F = `400 14px ${SANS}`, y = h + 24;
-  text(`barn ${length(barn)}`, 0, y, F, GOLD); text(`ladder ${length(ladder)}`, w, y, F, TEAL, 'right');
-  const [u, v] = [at(-half, 0), at(half, 0)], apart = Math.abs(seenBy(b, half, 0)[1] - seenBy(b, -half, 0)[1]) / c;
+  text(`barn ${length(barn)}`, 0, y, F, RED); text(`ladder ${length(ladder)}`, w, y, F, TEAL, 'right');
+  const apart = Math.abs(seenBy(b, half, 0)[1] - seenBy(b, -half, 0)[1]) / c;
   if (fits) {
-    text(apart < 0.05 ? 'both slam' : `${apart.toFixed(1)} s apart`, w - 2, Math.min(h - 4, Math.max(14, Math.min(u[1], v[1]) - 12)), F, INK, 'right');
+    text(apart < 0.05 ? 'both slam' : `${apart.toFixed(1)} s apart`, w, b > 0.25 ? 14 : h - 6, F, INK, 'right');
   }
 }
 chart.size = [300, 262];

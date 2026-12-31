@@ -91,6 +91,10 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
   #panels #metric { width: 290px; } #panels #race { max-width: 300px; } #panels #chart { width: 250px; }
   #sync { right: 12px; top: 8px; width: 96px; font-size: 13px; }
 }
+@media (max-width: 720px) and (min-height: 481px) { /* a phone held upright: the diagram lies on the grass */
+  #panels #chart { position: fixed; left: calc(50% - 130px); bottom: 24px; width: 260px; } .barn #say { bottom: 258px; }
+  .barn.feet #panels #chart { left: calc(50% - 98px); bottom: 168px; width: 196px; padding: 8px 12px; } .barn.feet #say { bottom: 342px; }
+}
 @media (max-height: 480px) {
   #say, .watching #say { bottom: 18px; width: calc(100% - 400px); min-width: 300px; left: 50%; right: auto; transform: translateX(-50%); font-size: 15px; }
   #panels { width: 330px; right: auto; gap: 8px; } #panels #metric { width: 210px; } #panels #race { width: 230px; } #panels #chart { width: 226px; }

@@ -5,6 +5,7 @@
 A first-person game in the browser in which every orb you pick up makes light slower. It runs on a
 computer, on a phone and in a Meta Quest. Walk through special relativity, fly through general
 relativity, and end as a black hole: at 150 lb, you are the last thing whose gravity matters.
+Or stand by the barn, and see a ladder of 14 m fit into 12.
 
 After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-light/) by the MIT Game Lab.
 
@@ -17,11 +18,12 @@ After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-
 | Run, boost | Shift | left stick to its edge | left trigger | press left stick |
 | Change the speed of light | wheel, or [ and ] | slider | right grip and stick | cross left, right |
 | Fly to a thing (space) | 1 to 5, or N | its name | press left stick | Back |
+| At rest: barn, ladder or you (barn) | 1, 2, 3, or N | its name | press left stick | Back |
 | Launch a clock (space) | click or L | clock button | right trigger | A |
 | Watch and ruler | T | watch | left wrist | cross up |
 | Synchronize clocks (at rest) | R | button on the watch | Y | cross down |
 | Mesh and metric | M | net | A | Y |
-| Seen, or measured by rulers (town) | V | eye | B | X |
+| Seen, or measured by rulers (town, barn) | V | eye | B | X |
 | Engines on, off (space) | F | rocket | X | B |
 | Up, down, roll (space) | Space, C, Q, E | | left grip: down; right grip and stick: roll | triggers, bumpers |
 | Stay when asked to go on | K | button | Y | B |
@@ -31,6 +33,12 @@ After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-
 and it stays there. The town lies in open country, 100 m and more to walk each way. In space five things
 stand in one sky, from Saturn to a bowling ball, and the engines fly you to each. What you unlock in space
 stays until the end of the game.
+
+**The barn and the ladder.** The ladder runs through the barn again and again; the only control is the speed of
+light. From about 11 m/s down it is short enough for both doors to slam with it inside. In the barn's frame
+they slam at once, in the ladder's one after the other, and on your own feet it depends on how you walk. The
+diagram has space across and time upwards in the frame you are in; the white line is now. This mode begins
+with what rulers find, V shows what light brings.
 
 H hides everything but the picture. The signs of the metric are (+ − − −); (− + + +) is in the options.
 
@@ -42,6 +50,9 @@ H hides everything but the picture. The signs of the metric are (+ − − −);
 - **Effort is momentum.** Your legs and engines change γv, so you never reach c.
 - **Clocks.** Your watch tells the real time. The town's clocks agree with it until you run; then they get
   ahead by γ − 1 seconds in each of yours. You see the far ones late.
+- **Doors and ladder.** The ladder's γv is 10 m/s, whatever light does. Each point of a door is drawn at its own
+  moment, and its tip stays slower than light. You hear a slam when you see it. What rulers find has no Doppler
+  shift: things keep their own colours.
 - **Gravity.** Each pixel is a ray traced through the metric around bodies of their real mass and size, down
   to a bowling ball and you. What is more compact than 8/9 of its Schwarzschild radius falls in.
 - **The launched clock** falls along a geodesic by its own time, and you see it as late as its light is. That

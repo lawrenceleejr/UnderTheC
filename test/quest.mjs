@@ -17,4 +17,5 @@ await page.evaluate(() => { game.set('mesh', true); game.c = game.aim = 6; game.
 await frames(14); console.log(await page.evaluate(() => { const w = game.headset.wrist, n = w.position.clone().set(0, 0, 1).applyQuaternion(w.quaternion); return JSON.stringify({ left: !!game.headset.left, at: w.position.toArray().map((v) => +v.toFixed(2)), faces: n.toArray().map((v) => +v.toFixed(2)), head: game.headset.head.toArray() }); })); await page.screenshot({ path: 'shots/quest-town.png' });
 await page.evaluate(() => { game.set('mesh', false); game.set('open', true); game.goFly(1, 9.6); });
 await frames(4); await page.evaluate(() => game.act('go')); await frames(12); await page.screenshot({ path: 'shots/quest-space.png' });
+await page.evaluate(() => { game.goBarn(); game.dark = 1; game.town.ladder.way = -3; }); await frames(14); await page.screenshot({ path: 'shots/quest-barn.png' });
 await browser.close(); await server.close(); process.exit();

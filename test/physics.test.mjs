@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from '../src/relativity.js';
 import { Probe, delay, fall } from '../src/probe.js';
+import { BARN, BARN_LIGHT, DOOR, LADDER, ladder, seenBy, slam } from '../src/barn.js';
 import { table, planck, cie, SUN, WIDTH, TEMP } from '../src/spectrum.js';
 
 const near = (a, b, tol, what = '') => assert.ok(Math.abs(a - b) <= tol, `${what} ${a} is not within ${tol} of ${b}`);
@@ -156,4 +157,27 @@ test('a thrown clock is seen to land after it has landed', () => {
   p.launch(eye, [0, 0, 0], [0, 0, -1], 1);
   for (let i = 0; i < 2000 && !p.done; i++) p.step(0.01, 0.01, bodies, 1, eye);
   near(p.end.mine, 4.65 / (2.4 / 2.6), 0.03); near(p.mine, p.end.mine + 5, 0.03); near(p.end.tau, p.end.mine / 2.6, 0.02);
+});
+
+test('the ladder fits into the barn, and the doors never touch it', () => {
+  // The doors as the shader has them.
+  const body = DOOR.slice(DOOR.indexOf('t -='), DOOR.lastIndexOf('}')).replace(/float /g, 'let '), open = new Function('t', 'uSlam', 'clamp', 'exp', 'abs', 'sin', body);
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  let shut = 0;
+  for (const c of [...BARN_LIGHT, 11.5, 10, 8, 6.7, 5.5]) {
+    const l = slam(c), u = { x: 0, y: Math.max(0, l.hold), z: l.swing, w: l.fits ? 1 : 0 };
+    near(l.long, LADDER.long * Math.sqrt(1 - (l.v / c) ** 2), 1e-6, 'contracted');
+    if (l.fits) { shut++; assert.ok(l.long < BARN.long && l.hold > 0); assert.ok(open(l.hold / 2, u, clamp, Math.exp, Math.abs, Math.sin) < 0.06, 'shut'); }
+    for (let t = -4; t < 4; t += 0.005) {
+      const gap = BARN.door * (1 - Math.cos(Math.min(Math.PI / 2, open(t, u, clamp, Math.exp, Math.abs, Math.sin)))); // from the middle to the tip of a leaf
+      for (const s of [-1, 1]) if (Math.abs(s * BARN.long / 2 - l.v * t) < l.long / 2) assert.ok(gap > 0.03, `c = ${c}: a door touches it at ${t.toFixed(3)} s`);
+    }
+  }
+  assert.ok(shut >= 8);
+});
+test('one after the other for the ladder, at once for the barn', () => {
+  const c = 6, l = ladder(c), [xa, a] = seenBy(l.b, -BARN.long / 2, 0), [xb, b] = seenBy(l.b, BARN.long / 2, 0);
+  assert.ok(b < a, 'the far door is first'); near((a - b) / c, (l.g * l.v * BARN.long) / c ** 2, 1e-9);
+  assert.ok(xb > LADDER.long / 2 && xa < -LADDER.long / 2, 'neither end is at a door when it slams');
+  assert.deepEqual(seenBy(0, 6, 0), [6, 0]);
 });

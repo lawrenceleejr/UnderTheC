@@ -13,7 +13,7 @@ import { Panel, chart, length, matrix, race, reading, speed, time, watch } from 
 import { rel, day } from './glsl.js';
 import * as R from './relativity.js';
 import { STOPS, SPACE_LIGHT, WALK, WALK_LIGHT, YOU, lightAt } from './stops.js';
-import { BARN, BARN_LIGHT, LADDER, ladder } from './barn.js';
+import { BARN, BARN_LIGHT, LADDER, ladder, slam } from './barn.js';
 import { BARN_NOTES, LONG, WALK_NOTES, FLY_NOTES, HOLE, SAY, SYNC } from './notes.js';
 
 const $ = (id) => document.getElementById(id);
@@ -92,7 +92,7 @@ function toMode(mode) {
   $('t-assist').hidden = mode !== 'fly'; $('t-see').hidden = !onGround();
   input.active = onGround() || mode === 'fly';
   town.orbMesh.visible = town.haloMesh.visible = mode !== 'barn';
-  $('frames').hidden = mode !== 'barn';
+  $('frames').hidden = mode !== 'barn'; document.body.classList.toggle('barn', mode === 'barn');
   $('ways').hidden = $('names').hidden = mode !== 'fly';
   count();
 }
@@ -163,11 +163,12 @@ function settle(i) {
   const { ladder: s } = town;
   if (i === 2) {
     const x = Math.max(-14, Math.min(14, game.frame === 1 ? camera.position.x : BARN.x));
-    walk.x.set(x, town.ground(x, BARN.z + 10), BARN.z + 10); walk.yaw = walk.pitch = 0; headset.placed = null;
+    const z = BARN.z + Math.min(16, stand());
+    walk.x.set(x, town.ground(x, z), z); walk.yaw = walk.pitch = 0; headset.placed = null;
   }
   walk.w.set(0, 0, 0); walk.beta.set(0, 0, 0); walk.gamma = 1; walk.trail = [];
   gaze.set(0, 0); headset.fresh = true; rig.rotation.set(0, 0, 0);
-  game.frame = i; s.whole = i === 1; reach();
+  game.frame = i; document.body.classList.toggle('feet', i === 2); s.whole = i === 1; reach();
   s.way = s.from; s.told = [false, false]; game.dip = 1;
   [...$('frames').children].forEach((b, k) => b.setAttribute('aria-checked', k === i));
   lens.cut();
@@ -175,7 +176,7 @@ function settle(i) {
 }
 /** How far to step back, to have all of it in view. */
 function stand() {
-  const l = ladder(game.c), half = game.frame === 1 ? Math.min(20, l.g * (BARN.long / 2) + 1.5) : 10.2;
+  const l = ladder(game.c), half = game.frame === 1 ? Math.min(20, l.g * (BARN.long / 2) + 1.5) : 11;
   return headset.session ? 11 : Math.max(11, Math.min(33, half / (Math.tan((camera.fov * Math.PI) / 360) * camera.aspect)));
 }
 /** From where to where the ladder runs. In its own frame the slams are apart in time, and one waits for both. */
@@ -397,7 +398,7 @@ function opening(run, dt) {
 function beside(run, dt, look, vr) {
   const { ladder: s } = town;
   reach();
-  if (game.long !== (game.long = !s.now.fits) && game.long) say(LONG, { hint: true });
+  if (game.long !== (game.long = !slam(game.c).fits) && game.long) say(LONG, { hint: true });
   if (game.frame === 2) return onFoot(run, dt, look, vr);
   const l = ladder(game.c), mine = game.frame === 1 ? l.g : 1, d = stand();
   if (vr) { const spin = set.smooth ? headset.turn.x * 1.9 * dt : step(headset.turn.x) * Math.PI / 6; rig.rotation.y -= spin; }
@@ -418,7 +419,7 @@ function beside(run, dt, look, vr) {
   } else {
     const k = calm.matches || !set.sway ? 0 : 1, t = walk.own;
     camera.position.set(x, Math.max(BARN.y + 2.0, town.ground(x, z) + 1.3) + 0.004 * k * Math.sin(1.5 * t), z);
-    camera.rotation.set((touch ? -0.02 : -0.085) + gaze.y, gaze.x + 0.004 * k * Math.sin(0.4 * t), 0, 'YXZ');
+    camera.rotation.set((touch ? -0.02 : -0.06) + gaze.y, gaze.x + 0.004 * k * Math.sin(0.4 * t), 0, 'YXZ');
     head = camera.position;
   }
   walk.x.set(head.x, head.y - EYE, head.z);

@@ -268,6 +268,41 @@ const tests = {
     return page;
   },
 
+  async 'the barn: slams at once, or one after the other'() {
+    const page = await open(small);
+    await page.click('#barn');
+    await until(page, () => game.mode === 'barn' && game.dark > 0.9);
+    assert.equal(await page.evaluate(() => game.c), 6); assert.equal(await page.getAttribute('#frames button', 'aria-checked'), 'true');
+    assert(await page.evaluate(() => !document.getElementById("o-see").checked && game.rel.uSee.value < 1), 'rulers first');
+    const slams = async (from) => { // s of mine between the two
+      await page.evaluate((x) => { game.town.ladder.way = x; game.town.ladder.told = [false, false]; game.heard = []; }, from);
+      await until(page, () => game.heard.length > 1);
+      return page.evaluate(() => [game.heard[1][1] - game.heard[0][1], game.heard[0][0]]);
+    };
+    // The slam makes a noise.
+    const loud = await page.evaluate(async () => {
+      const { sound } = game, a = new AnalyserNode(sound.ctx, { fftSize: 4096 }), d = new Float32Array(4096); sound.out.connect(a);
+      const peak = async (ms) => { let p = 0; for (const t = performance.now(); performance.now() - t < ms;) { a.getFloatTimeDomainData(d); for (const x of d) p = Math.max(p, Math.abs(x)); await new Promise((r) => setTimeout(r, 15)); } return p; };
+      const before = await peak(200); sound.slam(1, 0); return [before, await peak(400)];
+    });
+    assert(loud[1] > 0.2 && loud[1] > 3 * loud[0], `peaks ${loud}`);
+    const both = await slams(-3); assert(Math.abs(both[0]) < 0.06, `${both[0]} s apart at the barn`);
+    await page.keyboard.press('Digit2'); await until(page, () => game.frame === 1 && game.dark > 0.9);
+    const late = await slams(-22), want = await page.evaluate(() => (10 * 12) / game.c ** 2);
+    assert(Math.abs(late[0] - want) < 0.12, `${late[0]} s apart for the ladder, not ${want}`); assert.equal(late[1], 1, 'the far door first');
+    assert(Math.abs(await page.evaluate(() => game.walk.gamma) - Math.hypot(1, 10 / 6)) < 1e-6);
+    // Light may go as fast as it likes: then the doors stay open.
+    await page.evaluate(() => { game.tune(3, true); }); await page.frames(3);
+    assert(await page.evaluate(() => !game.town.ladder.now.fits)); await page.evaluate(() => game.tune(9, true));
+    await page.keyboard.press('Digit3'); await until(page, () => game.frame === 2 && game.dark > 0.9);
+    const z = await page.evaluate(() => game.walk.x.z); await page.keyboard.down('KeyW'); await page.frames(20); await page.keyboard.up('KeyW');
+    assert(await page.evaluate(() => game.walk.x.z) < z - 0.5, 'one walks');
+    await page.keyboard.press('KeyV'); await page.frames(3);
+    await page.evaluate(() => game.goWalk()); await page.frames(3);
+    assert(await page.evaluate(() => document.getElementById("o-see").checked && game.town.orbMesh.visible && game.town.orbs[0].left), 'the town is as it was');
+    return page;
+  },
+
   async 'a headset'() {
     const page = await open({ viewport: { width: 640, height: 360 } }, async (p) => {
       await p.addInitScript({ path: IWER });
@@ -282,7 +317,9 @@ const tests = {
     const now = await page.evaluate(() => [game.walk.x.z, game.rig.rotation.y, game.rel.uHead.value.y]);
     assert(now[0] < was[0] - 0.3, 'the left stick walks'); assert(Math.abs(now[1] + Math.PI / 6) < 1e-6, 'one push of the right stick is 30°');
     assert(now[2] > 1.5 && now[2] < 2.2, `eyes at ${now[2]} m`);
-    await page.evaluate(() => { device.controllers.right.updateAxes('thumbstick', 0, 0); game.goFly(1); }); await page.frames(6);
+    await page.evaluate(() => { device.controllers.right.updateAxes('thumbstick', 0, 0); game.goBarn(); game.act('to1'); }); await until(page, () => game.frame === 1 && game.dark > 0.9); await page.frames(4);
+    assert(await page.evaluate(() => game.headset.tools.visible && Math.abs(game.rel.uHead.value.z - 111) < 1.5), 'beside the barn');
+    await page.evaluate(() => { game.goFly(1); }); await page.frames(6);
     assert(await page.evaluate(() => game.headset.view.y > 0.5 && game.space.target.width > 200));
     await page.evaluate(() => game.headset.session.end()); await until(page, () => !game.headset.session); await page.frames(3);
     return page;
