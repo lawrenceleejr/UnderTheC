@@ -60,7 +60,7 @@ export const LEVELS = [
       { frame: 0, see: true, s: 6, has: { lamp: true }, show: ['platform', 'train', 'crests', 'now'], text: 'There sound would not change. Light is still a little redder, as the lamp’s time runs slow.', go: 'Explore', stay: 'Again' },
     ],
   },
-  { id: 'bell', title: 'Bell’s spaceships', mode: 'bell', need: 20, slider: 'Make light faster, and the thread holds.', steps: [{ s: 8, ...TOUR[0], stay: undefined }, { ...TOUR[1], ask: true }, ...TOUR.slice(2)] },
+  { id: 'bell', title: 'Rockets', mode: 'bell', need: 20, slider: 'Make light faster, and the thread holds.', steps: [{ s: 8, ...TOUR[0], stay: undefined }, { ...TOUR[1], ask: true }, ...TOUR.slice(2)] },
   {
     id: 'warp', title: 'Curved spacetime', mode: 'fly', need: 4, sky: true, stop: 1, slider: 'Explore: slide, fly around, throw clocks.', steps: [
       { s: 0, mesh: true, text: 'Mass bends space. The net shows how: far out it is flat, near the Earth there is more room than you would think.', go: 'Go on' },

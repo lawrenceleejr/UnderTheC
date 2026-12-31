@@ -40,8 +40,8 @@ export const BARN_NOTES = [
 ];
 /** At Bell's ships, once one is through with the question. */
 export const BELL_NOTES = Object.assign([
-  'The ships stay as far apart as they were.',
-  'The front ship gets away from you. The loose thread stays as it is.',
+  'The rockets stay as far apart as they were.',
+  'The front rocket gets away from you. The loose thread stays as it is.',
   'Run along with them, and look again.',
 ], { free: 'Make light faster, and the thread holds.' });
 export const LONG = 'Light is too fast for this. The ladder stays too long, and the doors wait.';

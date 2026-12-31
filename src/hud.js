@@ -160,7 +160,7 @@ function ships(g, s) {
   if (c < 200) { const [mx, mt] = seenBy(b, x, ct), p = []; for (let X = -20; X <= 20; X += 1) p.push([px + k * (mx + X - o[0]), py - k * (mt - see * Math.hypot(X, away) - o[1])]); line(INK, 1.2, ...p); }
   g.restore();
   const F = `400 14px ${SANS}`, y = h + 24, m = measure(b, x, ct, c);
-  text(`ships ${length(m.apart)} apart`, 0, y, F, GOLD); text(`thread ${length(m.loose)}`, w, y, F, TEAL, 'right');
+  text(`rockets ${length(m.apart)} apart`, 0, y, F, GOLD); text(`thread ${length(m.loose)}`, w, y, F, TEAL, 'right');
 }
 
 /** The railway: platform gold, train red, light at 45°, and what happens on them. */

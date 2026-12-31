@@ -100,7 +100,7 @@ function toMode(mode) {
   town.orbMesh.visible = town.haloMesh.visible = !diagram();
   town.rockets.group.visible = mode === 'bell'; town.ladder.group.visible = mode !== 'bell' && mode !== 'lab'; town.train.group.visible = mode === 'lab'; game.step = null; space.bare = !!game.level && mode === 'fly';
   $('frames').hidden = !diagram(); document.body.classList.toggle('diagram', diagram());
-  [...$('frames').children].forEach((b, i) => { b.lastChild.textContent = (mode === 'lab' ? ['Platform', 'Train', 'You'] : mode === 'bell' ? ['Ground', 'Rear ship', 'You'] : ['Barn', 'Ladder', 'You'])[i]; });
+  [...$('frames').children].forEach((b, i) => { b.lastChild.textContent = (mode === 'lab' ? ['Platform', 'Train', 'You'] : mode === 'bell' ? ['Ground', 'Rear rocket', 'You'] : ['Barn', 'Ladder', 'You'])[i]; });
   $('ways').hidden = $('names').hidden = mode !== 'fly' || !!game.level;
   count();
 }
