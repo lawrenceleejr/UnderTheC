@@ -78,7 +78,7 @@ Whatever spins drags space around with it, and the metric shows this as numbers 
 - Your watch shows the real time. The town's clocks run ahead of it by γ − 1 seconds per second while you move.
 - In space, each pixel is a ray traced through the metric around bodies with their real masses and sizes. Anything more compact than 8/9 of its Schwarzschild radius collapses.
 - A launched clock follows a geodesic, and you see it with the delay of its light.
-- Inside a black hole the fall is shown in ever slower motion, so it never ends. Your clock shows the true time. By the clocks of the flat lab frame it takes forever to reach the edge.
+- Inside a black hole the fall is shown in ever slower motion, so it never ends. Your clock shows the true time. By the clocks of the flat lab frame it takes forever to reach the edge. The metric shown in there is that of someone in free fall (Gullstrand and Painlevé), because the one from outside stops at the edge.
 - Seen from outside, your ship is stretched the way loose dust would be. A real body this small next to so large a hole would feel little of it at the edge, and its light would be too faint to see.
 
 Approximations:
@@ -93,7 +93,7 @@ Approximations:
 In a headset, sit down. Point with a controller or a hand, and use the trigger or a pinch to press what the laser is on. Y opens the menu. The local metric is always at your right hand, and on the dashboard of the ship. The game puts your eyes at standing height, and does so again if you sit down or get up later.
 
 The picture is as fine as your screen allows, and gets coarser only below 24 frames a second. A headset keeps its
-own rate.
+own rate, and does not trace what the walls and the dashboard of the ship hide.
 
 ## Working on it
 
@@ -117,6 +117,7 @@ live link.
 | `src/space.js` | the ray tracer for curved spacetime |
 | `src/lens.js` | the camera: exposure, focus, motion blur, flares, film |
 | `src/walk.js`, `src/fly.js`, `src/input.js`, `src/xr.js` | feet, ship, hands, headset |
+| `src/pod.js`, `src/ship.js` | the ship from inside, and as seen from outside |
 | `src/sheet.js` | the menu and the buttons of a headset |
 | `src/pace.js` | how fine the picture can be on this machine |
 | `src/levels.js` | the chapters: their words, their order, what is kept |
