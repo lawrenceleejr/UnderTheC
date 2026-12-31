@@ -2,10 +2,10 @@
 // at rest; only then is it seen from mine (glsl.js).
 import {
   AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, DepthTexture, DoubleSide, Group, IcosahedronGeometry, InstancedBufferAttribute,
-  InstancedBufferGeometry, LessEqualCompare, LinearFilter, Mesh, OrthographicCamera, Points, RedFormat, Scene, ShaderMaterial, SphereGeometry, TorusGeometry, UnsignedIntType,
+  InstancedBufferGeometry, LessEqualCompare, LinearFilter, Matrix4, Mesh, OrthographicCamera, Points, RedFormat, Scene, ShaderMaterial, SphereGeometry, TorusGeometry, UnsignedIntType,
   Vector2, Vector3, WebGLRenderTarget,
 } from 'three';
-import { Matrix4, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { day, REL, COLOUR, DAY, PLACE } from './glsl.js';
 import * as S from './daylight.js';
