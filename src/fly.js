@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rel, COLOUR } from './glsl.js';
 import * as R from './relativity.js';
 import { STOPS, SUNWARD } from './stops.js';
+import { pod } from './pod.js';
 
 const THRUST = 1.25; // L/s²
 
@@ -115,7 +116,7 @@ export class Fly {
   looked = 9; // s since somebody steered
   cabin = new Group();
 
-  constructor(space) { this.space = space; this.cabin.add(cockpit()); }
+  constructor(space) { this.space = space; this.cabin.add(cockpit(), pod(METAL.uniforms)); }
 
   /** Where the engines push to get there: straight on, but round what is in the way. In L/s². */
   pilot(dt, face) {

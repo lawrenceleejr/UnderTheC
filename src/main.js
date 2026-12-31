@@ -9,7 +9,7 @@ import { Input, STICK } from './input.js';
 import { Eyes, Pace } from './pace.js';
 import { Sound } from './audio.js';
 import { Headset } from './xr.js';
-import { Panel, chart, length, matrix, race, reading, speed, time, watch } from './hud.js';
+import { metric, Panel, chart, length, matrix, race, reading, speed, time, watch } from './hud.js';
 import { rel, day } from './glsl.js';
 import * as R from './relativity.js';
 import { STOPS, SPACE_LIGHT, kg, WALK, WALK_LIGHT, YOU, lightAt } from './stops.js';
@@ -607,7 +607,7 @@ function frame(now, xrFrame) {
   const dt = Math.min(0.05, Math.max(0.001, ms / 1000)), run = vr ? (headset.menu.visible ? 0 : dt) : game.options ? 0 : dt;
   if (vr && headset.moved(dt)) cut(() => { headset.fresh = true; }); // sat down, or stood up
   if (!vr) { resize(); if (pace.tick(ms)) resize(); }
-  if (vr && game.mode === 'fly') eyes.tick(ms, headset.session.frameRate || 72);
+  if (vr && game.mode === 'fly') eyes.tick(ms, headset.session.frameRate || 72, _d.set(0, 0, -1).applyQuaternion(headset.look).z < -0.75);
   quality(vr);
   changeOver(dt);
   if (now > hush) quiet();
@@ -845,12 +845,12 @@ function aboard(run, dt, look, vr, was) {
     if (space.watch) space.outside(run, vr || calm.matches);
     const event = space.watch ? null : fly.step(run, look, input.move, input.boost, !vr);
     if (event === 'horizon') { quiet(); sound.collapse(1.6); headset.knock(1, 300); navigator.vibrate?.(200); fly.course = null; game.sunk = false; space.ready(renderer); }
-    if (space.inside && space.inside.t > 4.5 && !game.sunk && !turning) {
+    if (space.inside && space.inside.t > 4.5 && !game.sunk && !game.lit && !turning) {
       game.sunk = true; say(HOLE, { hold: 5000 });
     }
     // Then one sees oneself from outside, and only then there is a way out.
-    if (space.inside && space.inside.t > 8.5 && game.sunk === true && (set.mesh || vr)) { game.sunk = 2; say(SIGN, { hold: 4500 }); }
-    if (space.inside && space.inside.t > (game.sunk === 2 ? 13.5 : 10.5) && !turning) cut(() => { space.leave(); game.sunk = false; say(THREAD, { hold: 9000 }); });
+    if (space.inside && space.inside.t > 8.5 && game.sunk === true && !game.lit && (set.mesh || vr)) { game.sunk = 2; say(SIGN, { hold: 4500 }); }
+    if (space.inside && space.inside.t > (game.sunk === 2 ? 13.5 : 10.5) && !game.lit /* someone reads the metric */ && !turning) cut(() => { space.leave(); game.sunk = false; say(THREAD, { hold: 9000 }); });
     if (space.watch && space.watch.t > 8 && !game.sunk && !turning) { game.sunk = true; say(NEVER, { action: { label: 'Magic Way Out', run: () => cut(wayOut) } }); }
     if (event === 'ground' && game.bump !== true) { sound.thud(); headset.knock(0.8, 80); }
     game.bump = event === 'ground';
@@ -894,7 +894,7 @@ function aboard(run, dt, look, vr, was) {
   const to = orb ? see(orb.x, _v) : ending || space.lost ? null : see(STOPS[game.goal].at, _v);
   if (vr) {
     rig.position.copy(headset.seat).negate(); rig.updateMatrixWorld();
-    space.renderWide(renderer, headset.look, headset.view, ...eyes.now, run);
+    space.renderWide(renderer, headset.look, headset.view, ...eyes.now, run, { head: fly.cabin.visible ? _d.copy(headset.head).sub(headset.seat) : null, spin: fly.spin.length() });
     headset.place(state(), dt, to);
     expose(0.9, space.inside ? 1 : 1 / Math.max(here.alpha, 0.1), dt);
     renderer.render(scenes.fly, camera);
@@ -969,10 +969,10 @@ function read() {
   for (const k in on) { if ($(k).hidden === on[k]) $(k).hidden = !on[k]; if (on[k]) panels[k].draw(s); }
   if (s) { const t = speed(game.c), el = $('count').firstElementChild; if (el.textContent !== t) el.textContent = t; }
   if (game.mode === 'fly') [...ways.children].forEach((b, i) => { b.classList.toggle('here', space.near < 10 && i === space.order[0]); b.classList.toggle('goal', i === fly.course); });
-  $('learn').hidden = !(on.chart && game.step === null); $('read').hidden = !!game.lit || !!s?.inside;
+  $('learn').hidden = !(on.chart && game.step === null); $('read').hidden = !!game.lit || !!space.watch;
   if (on.watch) $('sync').disabled = !still();
 }
-game.state = state;
+game.state = state; game.metric = metric;
 
 const [_v, _d, _h, UP, _q, _e, _view] = [new Vector3(), new Vector3(), new Vector3(), new Vector3(0, 1, 0), new Quaternion(), new Quaternion(), new Vector4()], gaze = new Vector2();
 

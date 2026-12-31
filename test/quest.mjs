@@ -24,6 +24,7 @@ for (const what of process.argv.slice(2)) {
     h.clear = w.startsWith('clear');
     if (w === 'clearspace') { game.level = null; game.goFly(1, 8); game.dark = 1; }
     if (w === 'dash') { game.set('mesh', true); game.level = null; game.goFly(1, 8); game.dark = 1; device.controllers.left.position.set(-0.3, 0.6, -0.2); device.controllers.right.position.set(0.3, 0.6, -0.2); }
+    device.quaternion.set(0, 0, 0, 1); if (['back', 'side', 'top', 'down'].includes(w)) { game.set('mesh', false); game.level = null; game.goFly(1, 8); game.dark = 1; h.clear = true; const [x, y] = { back: [0, Math.PI], side: [0, 1.25], top: [0.9, 0], down: [-0.7, 0.7] }[w]; device.quaternion.set(Math.sin(x / 2) * Math.cos(y / 2), Math.sin(y / 2) * Math.cos(x / 2), -Math.sin(x / 2) * Math.sin(y / 2), Math.cos(x / 2) * Math.cos(y / 2)); }
     if (w === 'rings') { game.enter(5); game.tour(1); game.tour(2); game.dark = 1; }
     if (w === 'lost') { game.level = null; game.goFly(2, 15); game.dark = 1; setTimeout(() => { const s = game.space; s.cross(s.bodies[0]); s.leave(); s.watch.t = 4; s.watch.q = 4; }, 1500); }
     if (w === 'question') { game.enter(1); for (let i = 1; i <= 4; i++) game.tour(i); game.dark = 1; }

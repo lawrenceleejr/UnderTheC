@@ -37,9 +37,12 @@ vec2 craft(vec3 s) {
   return trim < d.x ? vec2(trim, 2.0) : d;
 }
 float man(vec3 p) { return craft(aboard(p)).x; }
+/** How much of a pixel, px wide, is covered by a line of half width w, d away from its middle; and by what lies below d = 0. */
+float seam(float d, float w, float px) { return clamp((w - d) / px + 0.5, 0.0, 1.0) - clamp((-w - d) / px + 0.5, 0.0, 1.0); }
+float below(float d, float px) { return clamp(0.5 - d / px, 0.0, 1.0); }
 /** In the light of the sun, the stars and its own lamps. o: from the hole. Its light gets redder and dimmer the deeper
  *  it is; it would be too dark to see, so only half of that is shown. */
-vec3 suit(vec3 o, vec3 v, float D) {
+vec3 suit(vec3 o, vec3 v, float D, float px) {
   vec3 s = aboard(onBody(o)); vec2 id = craft(s); float e = 0.0010 * length(o), d = id.x;
   vec3 n = normalize(vec3(man(onBody(o + vec3(e, 0, 0))) - d, man(onBody(o + vec3(0, e, 0))) - d, man(onBody(o + vec3(0, 0, e))) - d));
   // Light and view in the ship's own frame, for shadows from its parts.
@@ -54,24 +57,24 @@ vec3 suit(vec3 o, vec3 v, float D) {
     vec2 cell = at / vec2(0.21, 0.115); cell.x += 0.5 * mod(floor(cell.y), 2.0);
     vec2 edge = (0.5 - abs(fract(cell) - 0.5)) * vec2(0.21, 0.115);
     c = vec3(0.60, 0.62, 0.64) * (0.90 + 0.16 * hash(vec3(floor(cell), 1.0))) * (0.92 + 0.16 * textureLod(uGrain, at * 1.7, 1.0).r);
-    c *= 1.0 - 0.45 * smoothstep(0.0042, 0.0012, min(edge.x, edge.y));
+    c *= 1.0 - 0.45 * seam(min(edge.x, edge.y), 0.0028, px);
     float slope = dot(s, vec3(0.80, 0.60, 0.0)) - 0.355, up = s.x * 0.6 - s.y * 0.8;
     if (slope > -0.03 && ns.y > 0.3 && ns.x > 0.3) { // four panes in a dark frame
-      vec2 w = vec2(abs(s.z), s.x - 0.055); float frame = smoothstep(0.008, 0.0, max(w.x - 0.205, abs(w.y) - 0.118));
-      glass = frame * smoothstep(0.004, 0.009, abs(w.x - 0.098)) * smoothstep(0.004, 0.009, w.x) * smoothstep(0.106, 0.100, abs(w.y)) * smoothstep(0.194, 0.188, w.x);
+      vec2 w = vec2(abs(s.z), s.x - 0.055); float frame = below(max(w.x - 0.205, abs(w.y) - 0.118), px);
+      glass = below(max(w.x - 0.191, abs(w.y) - 0.103), px) * (1.0 - seam(abs(w.x - 0.098), 0.0065, px)) * (1.0 - seam(w.x, 0.0065, px));
       c = mix(c, vec3(0.05), frame);
     } else if (abs(ns.z) > 0.6) {
-      float belt = smoothstep(0.004, 0.0, abs(s.x + 0.055) - 0.016), thin = smoothstep(0.003, 0.0, abs(s.x + 0.090) - 0.005);
+      float belt = seam(abs(s.x + 0.055), 0.018, px), thin = seam(abs(s.x + 0.090), 0.0065, px);
       c = mix(c, vec3(0.62, 0.06, 0.035), max(belt, thin) * step(s.y, 0.70));
       float nth = floor(s.y / 0.135), in_ = (fract(s.y / 0.135) - 0.5) * 0.135; vec2 q = max(abs(vec2(in_, s.x - 0.075)) - vec2(0.030, 0.026), 0.0); float w = length(q) - 0.012;
-      if (nth > -4.5 && nth < 1.5 && nth != -3.0) { c = mix(c, vec3(0.05), smoothstep(0.012, 0.008, w)); glass = smoothstep(0.003, -0.002, w); }
-      float door = max(abs(s.y + 0.335) - 0.058, abs(s.x - 0.01) - 0.150); c *= 1.0 - 0.75 * smoothstep(0.006, 0.002, abs(door));
+      if (nth > -4.5 && nth < 1.5 && nth != -3.0) { c = mix(c, vec3(0.05), below(w - 0.010, px)); glass = below(w, px); }
+      float door = max(abs(s.y + 0.335) - 0.058, abs(s.x - 0.01) - 0.150); c *= 1.0 - 0.75 * seam(abs(door), 0.004, px);
     }
     if (ns.y < -0.6) c *= 0.75;
   } else if (id.y < 1.5) {
     float r = length(vec2(s.x + 0.255, abs(s.z) - 0.485));
     c = vec3(0.34, 0.36, 0.39) * (0.9 + 0.2 * textureLod(uGrain, s.yz * 2.0, 1.0).r); gloss = 0.22;
-    c *= 1.0 - 0.5 * smoothstep(0.004, 0.001, abs(abs(s.y + 0.03) - 0.24));
+    c *= 1.0 - 0.5 * seam(abs(abs(s.y + 0.03) - 0.24), 0.0026, px);
     if (s.y > 0.425) { c = vec3(0.10, 0.02, 0.01); glow = vec3(2.2, 0.34, 0.07) * (0.35 + 0.65 * max(dot(n, -v), 0.0)); gloss = 0.1; }
     else if (abs(s.x + 0.255) < 0.026 && s.y > -0.34 && s.y < 0.28) { float fin = smoothstep(0.25, 0.40, abs(fract(s.y * 26.0) - 0.5)); c *= 0.25; glow = vec3(0.12, 0.62, 1.9) * (0.15 + 0.85 * fin) * smoothstep(0.026, 0.018, abs(s.x + 0.255)); }
     if (s.y < -0.845) glow = vec3(0.3, 0.8, 2.0) * smoothstep(0.045, 0.02, r) * 1.5;

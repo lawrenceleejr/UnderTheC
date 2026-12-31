@@ -13,6 +13,7 @@ import { rel, day, COLOUR, FACE } from './glsl.js';
 import * as R from './relativity.js';
 import { Probe, SIZE } from './probe.js';
 import { SHIP } from './ship.js';
+import { POD } from './pod.js';
 import { STOPS, EACH, YOU, BUCHDAHL, SUNWARD, orbAt } from './stops.js';
 
 const MAN = { tall: 0.33, from: 7 }; // half as long as the ship looks at this distance from a hole, in its rs: far too large, like the clock
@@ -35,6 +36,7 @@ uniform vec4 uDial; uniform vec3 uDialV; uniform float uDialRate; uniform vec3 u
 uniform vec3 uEye, uVel, uSun;
 uniform mat3 uTurn; // from the picture to the frame at rest
 uniform vec4 uView; // tangents: left, right, bottom, top
+uniform vec4 uPod; uniform mat3 uAboard; // the eyes in the ship, and rad to be on the safe side; from the eyes' axes to the ship's
 uniform float uWarp; uniform ivec2 uPart; // for a headset: finest in the middle; and which tiles are drawn now, of how many
 float pix; // rad to a pixel, here
 uniform float uPix, uClock, uGrid, uStride, uAura;
@@ -343,6 +345,17 @@ void plunge(inout vec3 d, float D, inout float T, inout vec3 c) {
   d = uIn.xyz * cos(phi) + t * sin(phi);
 }
 
+${POD}
+/** Whether the ship itself hides what is there. */
+bool hidden(vec3 q) {
+  if (uPod.w <= 0.0) return false;
+  vec3 d = uAboard * q, mid = vec3(0.0, 0.1, -0.995); float off = acos(clamp(dot(d, mid), -1.0, 1.0)), by = uPod.w;
+#ifdef MAP
+  by += 16.0 * pix;
+#endif
+  if (off <= by) return false;
+  return !clearOf(uPod.xyz, (mid * sin(by) + d * sin(off - by)) / max(sin(off), 1e-4));
+}
 void main() {
   vec3 q; pix = uPix;
   if (uWarp > 0.5) { // uView: angles
@@ -352,6 +365,14 @@ void main() {
     pix *= FOVEA + 3.0 * (1.0 - FOVEA) * max(v.x * v.x, v.y * v.y);
     q = normalize(vec3(tan(a), -1.0));
   } else q = normalize(vec3(mix(uView.x, uView.y, vUv.x), mix(uView.z, uView.w, vUv.y), -1.0));
+  if (hidden(q)) {
+#ifdef MAP
+    o0 = o1 = o2 = o3 = vec4(0.0);
+#else
+    gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+#endif
+    return;
+  }
   // From the ship's frame to that of someone at rest here.
   vec3 e = uTurn * q;
   float g = 1.0 / sqrt(1.0 - dot(uVel, uVel)), p = dot(e, uVel);
@@ -492,7 +513,7 @@ void main() {
 #endif
     if (who >= 0) {
 #ifdef SHIP
-      if (who == ${N + 1}) c += T * suit(hn, v, D); else
+      if (who == ${N + 1}) c += T * suit(hn, v, D, pix * (path + hit * l) * FROM / (TALL * length(hn))); else
 #endif
       if (who == ${N}) c += T * dial(hn, v, D, pix * (path + hit * l) / uDial.w);
       else if (uDense[who] < 0.99) c += T * surface(who, hn, v, D);
@@ -637,7 +658,7 @@ export class Space {
       uSky: { value: new Matrix3() }, uGlow: { value: 0.34 }, uWay: { value: null }, uStars: { value: null }, uEarth: { value: null }, uNight: { value: null }, uMoon: { value: null }, uCloud: { value: null },
       uBody: vec4s(N + FAR), uMass: { value: new Float32Array(N + FAR) }, uDense: { value: new Float32Array(N + FAR) }, uKind: { value: new Int32Array(N + FAR) }, uRing: { value: -1 }, uOrb: vec4s(2), uDial: { value: new Vector4() }, uDialV: { value: new Vector3() }, uDialRate: { value: 1 }, uDialHand: { value: new Vector3() },
       uEye: { value: new Vector3() }, uVel: { value: new Vector3() }, uSun: { value: new Vector3(0, 1, 0) }, uTurn: { value: new Matrix3() }, uView: { value: new Vector4(-1, 1, -1, 1) },
-      uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uTurned: { value: new Float32Array(N + FAR) }, uTwist: { value: new Vector3() }, uDrag: { value: new Vector3() }, uSoft: { value: 0 }, uLamp: { value: new Vector4() }, uMan: { value: new Vector4() }, uManOut: { value: new Vector4() }, uManOn: { value: new Vector4() }, uSteps: { value: 90 }, uWarp: { value: 0 }, uPart: { value: new Vector2(0, 1) }, uIn: { value: new Vector4() }, uMap0: { value: null }, uMap1: { value: null }, uMap2: { value: null }, uMap3: { value: null }, uCell0: { value: null }, uCell1: { value: null }, uCell2: { value: null }, uCell3: { value: null },
+      uPod: { value: new Vector4() }, uAboard: { value: new Matrix3() }, uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uTurned: { value: new Float32Array(N + FAR) }, uTwist: { value: new Vector3() }, uDrag: { value: new Vector3() }, uSoft: { value: 0 }, uLamp: { value: new Vector4() }, uMan: { value: new Vector4() }, uManOut: { value: new Vector4() }, uManOn: { value: new Vector4() }, uSteps: { value: 90 }, uWarp: { value: 0 }, uPart: { value: new Vector2(0, 1) }, uIn: { value: new Vector4() }, uMap0: { value: null }, uMap1: { value: null }, uMap2: { value: null }, uMap3: { value: null }, uCell0: { value: null }, uCell1: { value: null }, uCell2: { value: null }, uCell3: { value: null },
     };
     this.material = new ShaderMaterial({ uniforms: this.uniforms, vertexShader: FULL, fragmentShader: TRACE, depthTest: false, depthWrite: false });
     const quad = new Mesh(triangle(), this.material);
@@ -942,7 +963,7 @@ void main() {
   ready(renderer) { for (const m of this.withShip) { const s = new Scene(), q = new Mesh(this.quad.geometry, m); q.frustumCulled = false; s.add(q); renderer.compileAsync?.(s, this.camera)?.catch?.(() => {}); } }
   render(renderer, look, view, w, h, dt) {
     const U = this.uniforms, B = this.back;
-    this.size(w, h); this.tell(dt);
+    this.size(w, h); this.tell(dt); U.uPod.value.w = 0;
     U.uTurn.value.setFromMatrix4(_m.makeRotationFromQuaternion(_q.copy(this.turn).multiply(look)));
     U.uView.value.copy(view); B.uView.value.copy(view); U.uWarp.value = B.uWarp.value = 0; this.part = 0; this.shown = null;
     U.uPix.value = (view.w - view.z) / h;
@@ -951,7 +972,7 @@ void main() {
   }
   /** For a headset: one picture, `size` pixels long, in `parts` frames, each of which draws some of its tiles. It is of
    *  one moment and holds a little more than the eyes see; in every frame it is turned with the head and the ship. */
-  renderWide(renderer, look, view, size, parts, dt) {
+  renderWide(renderer, look, view, size, parts, dt, { head = null, spin = 0 } = {}) {
     const U = this.uniforms, B = this.back;
     this.waits = (this.waits ?? 0) + dt;
     if (!this.part) {
@@ -962,6 +983,9 @@ void main() {
       this.next = now.clone(); this.last = now;
       if (way > 1e-4 && way < 0.5) this.next.premultiply(new Quaternion().slerp(by, Math.min(1.2, 0.12 / way)));
       U.uTurn.value.setFromMatrix4(_m.makeRotationFromQuaternion(this.next)); U.uView.value.set(...a); U.uWarp.value = 1; U.uPix.value = 1 / k;
+      // Behind the walls of the ship nothing needs to be traced, with room for two eyes, and for how all moves until the next picture.
+      U.uAboard.value.setFromMatrix4(_m.makeRotationFromQuaternion(_q.copy(this.turn).invert().multiply(this.next)));
+      if (head && head.length() < 0.35 && head.z > -0.22) U.uPod.value.set(head.x, head.y, head.z, 0.10 + 0.25 * spin); else U.uPod.value.w = 0;
     }
     const quick = this.quick !== false && !this.inside && renderer.extensions.has('EXT_color_buffer_float');
     if (!this.part && quick) {

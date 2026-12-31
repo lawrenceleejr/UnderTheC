@@ -53,12 +53,13 @@ export const EYES = [[560, 4], [700, 4], [900, 4], [1100, 4], [1250, 3], [1400, 
 export class Eyes {
   level = 4; n = 0; t = 0; good = 0; wait = 4; // s
   get now() { return EYES[this.level]; }
-  tick(ms, rate = 72) {
+  /** `ahead`: one looks out in front. The walls of the ship cost nothing, so what goes well there says little. */
+  tick(ms, rate = 72, ahead = true) {
     if (ms > 250) { this.n = this.t = 0; return; }
     this.n++; this.t += ms;
     if (this.n < 48 && !(this.n > 11 && this.t / this.n > 26)) return; // very late is seen at once
     const late = (this.t / this.n / 1000) * rate, s = this.t / 1000; this.n = this.t = 0;
     if (late > 1.12) { this.level = Math.max(0, this.level - (late > 1.6 ? 2 : 1)); if (this.good < 12) this.wait = Math.min(120, this.wait * 2); this.good = 0; }
-    else if ((this.good += s) > this.wait && this.level < EYES.length - 1) { this.level++; this.good = 0; }
+    else if (ahead && (this.good += s) > this.wait && this.level < EYES.length - 1) { this.level++; this.good = 0; }
   }
 }
