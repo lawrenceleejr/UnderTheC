@@ -2,7 +2,7 @@
 // middle, climbs while there is time, and gives up first what nobody misses. (After MAIA's pace.js.)
 export const LEVELS = [
   // size of the picture, taps of shutter and iris, light in the air, fine relief, steps of a ray, size of the traced sky, cost
-  { size: 1, taps: 13, bokeh: 56, shafts: 12, fine: 1, steps: 130, trace: 1, msaa: 4, cost: 1.3 },
+  { size: 1, taps: 13, bokeh: 56, shafts: 12, fine: 1, steps: 130, trace: 1.3, msaa: 4, cost: 1.5 },
   { size: 1, taps: 9, bokeh: 40, shafts: 7, fine: 1, steps: 105, trace: 1, msaa: 4, cost: 1.05 },
   { size: 0.86, taps: 9, bokeh: 32, shafts: 5, fine: 1, steps: 95, trace: 1, msaa: 4, cost: 0.77 },
   { size: 0.72, taps: 7, bokeh: 28, shafts: 4, fine: 1, steps: 88, trace: 1, msaa: 4, cost: 0.55 },

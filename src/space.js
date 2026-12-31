@@ -379,6 +379,28 @@ void main() {
   gl_FragColor = vec4(min(c, vec3(6000.0)), seen);
 }`;
 
+/** One ray a pixel leaves stairs at the edges of things. This finds the edges and smooths along them.
+ *  (After FXAA, by T. Lottes.) It works on what the eye makes of the light, so that suns stay small. */
+const SMOOTH = /* glsl */ `
+uniform sampler2D uMap; uniform vec2 uPx; uniform float uExposure; varying vec2 vUv;
+float eye(vec3 c) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)) * uExposure; return l / (1.0 + l); }
+vec3 pull(vec2 p) { vec3 c = texture2D(uMap, p).rgb; return c / (1.0 + dot(c, vec3(0.2126, 0.7152, 0.0722)) * uExposure); }
+void main() {
+  vec4 m = texture2D(uMap, vUv);
+  float a = eye(texture2D(uMap, vUv + uPx * vec2(-1.0, -1.0)).rgb), b = eye(texture2D(uMap, vUv + uPx * vec2(1.0, -1.0)).rgb);
+  float c = eye(texture2D(uMap, vUv + uPx * vec2(-1.0, 1.0)).rgb), d = eye(texture2D(uMap, vUv + uPx * vec2(1.0, 1.0)).rgb), e = eye(m.rgb);
+  float lo = min(e, min(min(a, b), min(c, d))), hi = max(e, max(max(a, b), max(c, d)));
+  gl_FragColor = m;
+  if (hi - lo < max(0.02, hi * 0.10) || e > max(max(a, b), max(c, d)) * 1.6) return; // no edge, or a star
+  vec2 g = vec2(c + d - a - b, a + c - b - d);
+  g = clamp(g / (min(abs(g.x), abs(g.y)) + max((a + b + c + d) * 0.03, 0.004)), -8.0, 8.0) * uPx;
+  vec3 p = 0.5 * (pull(vUv - g / 6.0) + pull(vUv + g / 6.0)), q = 0.5 * p + 0.25 * (pull(vUv - g * 0.5) + pull(vUv + g * 0.5));
+  float l = dot(q, vec3(0.2126, 0.7152, 0.0722)) * uExposure;
+  if (l < lo || l > hi) { q = p; l = dot(p, vec3(0.2126, 0.7152, 0.0722)) * uExposure; }
+  gl_FragColor.rgb = q / max(1.0 - l, 1e-3);
+}`;
+const FULL = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+
 const triangle = () => { const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); return g; };
 
 export class Space {
@@ -395,6 +417,7 @@ export class Space {
 
   constructor() {
     this.target = new WebGLRenderTarget(8, 8, { type: HalfFloatType, format: RGBAFormat, depthBuffer: false });
+    this.smooth = new WebGLRenderTarget(8, 8, { type: HalfFloatType, format: RGBAFormat, depthBuffer: false });
     const vec4s = (n) => ({ value: Array.from({ length: n }, () => new Vector4()) });
     this.uniforms = {
       uSpec: rel.uSpec, uColour: rel.uColour, uBeam: rel.uBeam, uExposure: { value: 1 }, uPost: { value: 1 }, uGrain: day.uGrain,
@@ -403,16 +426,18 @@ export class Space {
       uEye: { value: new Vector3() }, uVel: { value: new Vector3() }, uSun: { value: new Vector3(0, 1, 0) }, uTurn: { value: new Matrix3() }, uView: { value: new Vector4(-1, 1, -1, 1) },
       uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uSpin: { value: 0 }, uSteps: { value: 90 },
     };
-    this.material = new ShaderMaterial({ uniforms: this.uniforms, vertexShader: 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: TRACE, depthTest: false, depthWrite: false });
+    this.material = new ShaderMaterial({ uniforms: this.uniforms, vertexShader: FULL, fragmentShader: TRACE, depthTest: false, depthWrite: false });
     const quad = new Mesh(triangle(), this.material);
     quad.frustumCulled = false;
     this.scene = new Scene();
     this.scene.add(quad);
     this.camera = new Camera();
+    this.edges = new Mesh(triangle(), new ShaderMaterial({ uniforms: { uMap: { value: this.target.texture }, uPx: { value: new Vector2() }, uExposure: rel.uExposure }, vertexShader: FULL, fragmentShader: SMOOTH, depthTest: false, depthWrite: false }));
+    this.edges.frustumCulled = false;
 
     // How the picture is put behind the cockpit, by direction, so that it also fits an eye that has turned a little since.
     this.back = {
-      uMap: { value: this.target.texture }, uFrom: { value: new Matrix3() }, uView: this.uniforms.uView, uExposure: rel.uExposure, uPost: rel.uPost, uSpec: rel.uSpec, uColour: rel.uColour, uBeam: rel.uBeam, uDim: { value: 1 },
+      uMap: { value: this.smooth.texture }, uFrom: { value: new Matrix3() }, uView: this.uniforms.uView, uExposure: rel.uExposure, uPost: rel.uPost, uSpec: rel.uSpec, uColour: rel.uColour, uBeam: rel.uBeam, uDim: { value: 1 },
     };
     this.dome = new Mesh(triangle(), new ShaderMaterial({
       uniforms: this.back, depthWrite: false, depthFunc: 3,
@@ -577,7 +602,7 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
   /** Draw what is seen with tangents `view` from an eye turned by `look` in the ship. */
   render(renderer, look, view, w, h, dt) {
     const U = this.uniforms;
-    this.target.setSize(w, h);
+    this.target.setSize(w, h); this.smooth.setSize(w, h); this.edges.material.uniforms.uPx.value.set(1 / w, 1 / h);
     const zero = this.bodies[0].x, from = (x) => R.add(x, zero, -1); // small numbers, near the nearest
     U.uEye.value.set(...from(this.x));
     const g = Math.sqrt(1 + R.dot(this.u, this.u));
@@ -616,6 +641,8 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
     renderer.xr.enabled = false;
     renderer.setRenderTarget(this.target);
     renderer.render(this.scene, this.camera);
+    renderer.setRenderTarget(this.smooth);
+    renderer.render(this.edges, this.camera);
     renderer.setRenderTarget(to);
     renderer.xr.enabled = xr;
   }

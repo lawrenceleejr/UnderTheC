@@ -148,6 +148,7 @@ export function ray(x, d, bodies, { stride = 0.12, steps = 4000, far = 400 } = {
 /** The direction in which one at rest at x sees what is at y: the ray is aimed, traced, and aimed again. */
 export function sight(x, y, bodies) {
   const straight = unit(add(y, x, -1)), far = len(add(y, x, -1));
+  bodies = bodies.filter((b) => len(add(b.x, y, -1)) > 1e-6); // the middle of a thing is seen where its own field does not bend
   let d = straight;
   for (let k = 0; k < 6; k++) {
     let p = x, f = field(p, bodies), v = mul(d, (1 + f.S) ** 3 / (1 - f.S)), miss = null;
