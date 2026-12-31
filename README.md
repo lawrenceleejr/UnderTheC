@@ -93,7 +93,8 @@ Approximations:
 In a headset, sit down. Point with a controller or a hand, and use the trigger or a pinch to press what the laser is on. Y opens the menu. The local metric is always at your right hand, and on the dashboard of the ship. The game puts your eyes at standing height, and does so again if you sit down or get up later.
 
 The picture is as fine as your screen allows, and gets coarser only below 24 frames a second. A headset keeps its
-own rate, and does not trace what the walls and the dashboard of the ship hide.
+own rate, and does not trace what the walls and the dashboard of the ship hide. In space its picture is finest while you
+hardly move. The options there show its size, and can keep it fine.
 
 ## Working on it
 
