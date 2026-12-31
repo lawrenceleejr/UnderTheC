@@ -33,6 +33,7 @@ for (const what of process.argv.slice(2)) {
   await frames(what === 'words' ? 6 : 12); await page.waitForTimeout(what === 'words' ? 300 : 3500);
   if (process.env.TILES && what !== 'words') console.log(await page.evaluate(async () => { const out = []; for (let i = 0; i < 4; i++) { const { target: t, part, parts, uniforms: U } = game.space, n = 48, px = new Uint16Array(4 * n * n * 256); game.renderer.readRenderTargetPixels(t, 0, 0, 768, 768, px.length < 768 * 768 * 4 ? (window.pp = new Uint16Array(768 * 768 * 4)) : px); const p = window.pp ?? px; let s = ''; for (let y = 0; y < 5; y++) { for (let x = 0; x < 9; x++) { let q = 0; for (let k = 0; k < 256; k++) q += p[4 * ((y * 16 + (k >> 4)) * 768 + x * 16 + (k & 15)) + 3]; s += q ? '#' : '.'; } s += ' '; } out.push([part, parts, JSON.stringify(U.uPart.value), s].join(' ')); await new Promise((r) => setTimeout(r, 200)); } return out.join('\n'); }));
   if (what === 'falls') { await page.waitForFunction(() => game.falls, null, { timeout: 60000 }); await frames(20); }
+  if (what === 'lost') { await page.waitForFunction(() => game.space.shuttle.visible, null, { timeout: 60000 }); await page.evaluate(() => { const w = game.space.watch; w.t = 4; w.q = 7; }); await frames(6); }
   await page.screenshot({ path: `shots/look-quest-${what}.png`, timeout: 60000 }); console.log(what, await page.evaluate(() => `${game.mode} ${game.space.target.width}x${game.space.target.height}`));
 }
 await browser.close(); await server.close(); process.exit();

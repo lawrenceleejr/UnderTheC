@@ -850,7 +850,7 @@ function aboard(run, dt, look, vr, was) {
     }
     // Then one sees oneself from outside, and only then there is a way out.
     if (space.inside && space.inside.t > 8.5 && game.sunk === true && !game.lit && (set.mesh || vr)) { game.sunk = 2; say(SIGN, { hold: 4500 }); }
-    if (space.inside && space.inside.t > (game.sunk === 2 ? 13.5 : 10.5) && !game.lit /* someone reads the metric */ && !turning) cut(() => { space.leave(); game.sunk = false; say(THREAD, { hold: 9000 }); });
+    if (space.inside && space.inside.t > (game.sunk === 2 ? 13.5 : 10.5) && !game.lit /* someone reads the metric */ && !turning && (space.shuttle.done || space.inside.t > 25)) cut(() => { space.leave(); game.sunk = false; say(THREAD, { hold: 9000 }); });
     if (space.watch && space.watch.t > 8 && !game.sunk && !turning) { game.sunk = true; say(NEVER, { action: { label: 'Magic Way Out', run: () => cut(wayOut) } }); }
     if (event === 'ground' && game.bump !== true) { sound.thud(); headset.knock(0.8, 80); }
     game.bump = event === 'ground';

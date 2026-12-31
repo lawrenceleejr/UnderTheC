@@ -834,7 +834,7 @@ void main() {
     w.t += dt; w.q = Math.max(1.03 + k, w.q - 1.5 * dt * (1 - 1 / Math.max(w.q - k, 1.03) ** (2 / 3)));
     this.far += dt * this.scale; this.own += dt * this.scale * Math.max(0, 1 - 1 / Math.max(w.q - k, 1.03) ** (2 / 3)); // yours all but stops
     const mid = at(w.q), z = still ? 1 : Math.min(1, w.t / 7), far = (1.40 + 0.75 * z * z * (3 - 2 * z)) * b.rs, up = new Vector3(...n);
-    const to = up.clone().multiplyScalar(mid * (1 - 0.18 * z)), eye = side.clone().addScaledVector(up, 0.22).normalize().multiplyScalar(far).add(to), over = up.clone().applyAxisAngle(side, -0.5);
+    const to = up.clone().multiplyScalar(mid * (1 - 0.06 * z)), eye = side.clone().addScaledVector(up, 0.22).normalize().multiplyScalar(far).add(to), over = up.clone().applyAxisAngle(side, -0.5);
     if (!still) to.addScaledVector(over.clone().cross(side), 0.16 * far); // to the left of the clocks
     this.x = R.add(b.x, eye.toArray()); this.turn.setFromRotationMatrix(_m.lookAt(eye, to, over));
     w.front = side.clone().addScaledVector(up, -side.dot(up)).normalize();
