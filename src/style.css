@@ -91,6 +91,19 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
 #t-see[aria-pressed='true'] .off, #t-see[aria-pressed='false'] .on, #t-assist[aria-pressed='false'] .on { display: none; }
 #t-see[aria-pressed='false'], #t-assist[aria-pressed='false'] { color: #6fd6cf; }
 
+/* Who has the mouse. Held: no cursor, and what one cannot click steps back. Free: a cursor, and a word on how to take hold. */
+body.drag #gl { cursor: grab; } body.drag #gl:active { cursor: grabbing; }
+body.held #gl { cursor: none; }
+.held #tools .icon { opacity: 0.4; } .icon { transition: opacity 0.3s; }
+#esc { display: none; position: absolute; right: 12px; top: 46px; font-size: 14px; white-space: nowrap; text-shadow: 0 0 4px rgba(8, 6, 4, 0.9), 0 0 12px rgba(8, 6, 4, 0.8); }
+.held #esc { display: block; animation: settle 9s forwards; }
+@keyframes settle { 75% { opacity: 1; } to { opacity: 0.55; } }
+#grab { position: fixed; z-index: 1; left: 50%; top: 42%; transform: translate(-50%, -50%); padding: 14px 22px; border-radius: 12px; background: rgba(16, 13, 12, 0.72); font-size: 17px; pointer-events: none; white-space: nowrap; }
+body.title #tools > :not(#t-full) { display: none; }
+#t-full .off, .full #t-full .on { display: none; } .full #t-full .off { display: inline; }
+@media (max-width: 720px) { #tools #t-full { display: none; } } /* there it is in the options */
+#doors { padding: 16px 0 6px; } #doors svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; margin-right: 8px; vertical-align: -4px; }
+
 #say { position: fixed; left: 50%; bottom: max(12vh, 60px); transform: translateX(-50%); width: min(46ch, calc(100% - 48px)); text-align: center; pointer-events: none; font-size: 19px; line-height: 1.45; text-wrap: balance; text-shadow: 0 0 4px rgba(8, 6, 4, 0.8), 0 0 18px rgba(8, 6, 4, 0.9); opacity: 0; transition: opacity 0.45s; }
 #say.up { opacity: 1; }
 #say .row { justify-content: center; margin-top: 14px; }

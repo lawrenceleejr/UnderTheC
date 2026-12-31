@@ -89,14 +89,16 @@ function toMode(mode) {
   if (game.saw) { for (const k in game.saw) show(k, game.saw[k]); game.saw = null; }
   if (game.level || ['lab', 'barn', 'bell'].includes(mode)) { game.saw = { see: set.see, mesh: set.mesh }; show('see', mode === 'fly' ? set.see : false); }
   game.lit = null; game.rise = game.lift = 0; game.slow = 1; game.show = []; town.ladder.force = false;
+  // One rule: on foot and in the ship the mouse is held; at home, in the levels and in the options it is free.
   input.free = !!game.level; if (input.free) input.unlock();
   game.mode = mode; game.dip = 1; town.ladder.whole = false;
   document.body.classList.toggle('title', mode === 'title');
-  for (const id of ['tools', 'count']) $(id).hidden = mode === 'title' || mode === 'end';
+  $('tools').hidden = mode === 'end'; $('count').hidden = mode === 'title' || mode === 'end';
   $('launch').hidden = !(touch && mode === 'fly');
   scenes[mode === 'fly' || mode === 'end' ? 'fly' : 'walk'].add(rig);
   $('t-assist').hidden = mode !== 'fly'; $('t-see').hidden = !onGround();
   input.active = onGround() || mode === 'fly';
+  if (input.active && !game.options && !headset.session) input.lock();
   town.orbMesh.visible = town.haloMesh.visible = !diagram();
   town.rockets.group.visible = mode === 'bell'; town.ladder.group.visible = mode !== 'bell' && mode !== 'lab'; town.train.group.visible = mode === 'lab'; game.step = null; space.bare = !!game.level && mode === 'fly';
   $('frames').hidden = !diagram(); document.body.classList.toggle('diagram', diagram());
@@ -369,12 +371,13 @@ function show(k, on) {
 function openOptions(on) {
   game.options = on;
   $('options').classList.toggle('up', on); $('options').inert = !on;
-  if (on) { input.unlock(); input.still(); } else { $('gl').focus?.(); if (input.active) input.lock(); }
+  if (on) { input.unlock(); input.still(); } else { $('gl').focus?.(); input.lock(); }
 }
 function act(what, own = false) {
   if (what === 'home') return goHome();
   if (what === 'options') return openOptions(!game.options);
-  if (what === 'unlocked') { if (!input.free && input.active && !game.options && !asked && !document.hidden && !headset.session) openOptions(true); return; }
+  if (what === 'freed') { escaped(); return; }
+  if (what === 'full') return full();
   if (asked?.stay && ((what === 'sync' && headset.session) || (what === 'assist' && hands() === 'pad'))) what = 'stay';
   if (what === 'stay') { if (asked?.stay) { const { no } = asked; quiet(); sound.click(); if (no) no(); else say('The options take you further, any time.'); } return; }
   if (what === 'go' && asked) { const a = asked; quiet(); sound.click(); a.run(); return; }
@@ -416,7 +419,7 @@ game.input = input; game.headset = headset; game.act = act; game.set = show; gam
 rig.add(headset.tools);
 headset.tools.visible = false;
 
-const begin = (go) => { sound.start(); sound.click(); if (!headset.session) input.lock(); cut(go); };
+const begin = (go) => { sound.start(); sound.click(); cut(go); };
 $('walk').onclick = () => begin(goWalk);
 $('fly').onclick = () => begin(goSky);
 ['Barn', 'Ladder', 'You'].forEach((name, i) => {
@@ -426,8 +429,8 @@ $('fly').onclick = () => begin(goSky);
   b.onclick = () => { act(`to${i}`); b.blur(); };
   $('frames').append(b);
 });
-$('go').onclick = () => { act('go'); if (input.active) input.lock(); };
-$('stay').onclick = () => { act('stay'); if (input.active) input.lock(); };
+$('go').onclick = () => { act('go'); input.lock(); };
+$('stay').onclick = () => { act('stay'); input.lock(); };
 $('close').onclick = () => openOptions(false);
 $('t-options').onclick = $('setup').onclick = () => openOptions(!game.options);
 $('t-watch').onclick = () => act('watch');
@@ -437,7 +440,41 @@ $('t-mesh').onclick = () => act('mesh');
 $('t-see').onclick = () => act('see');
 $('t-assist').onclick = () => act('assist');
 $('gl').tabIndex = -1;
-addEventListener('keydown', (e) => { if (e.code === 'Escape' && !document.pointerLockElement && (game.mode !== 'title' || game.options)) openOptions(!game.options); });
+/* ---------- Esc, and the full screen ---------- */
+/** Esc always frees the mouse and brings up the options, with the way home; once more, and they close. Some browsers
+ *  keep that key for themselves and only free the mouse, or leave the full screen: that has to do the same. */
+let since = 0;
+function escaped() {
+  if (headset.session || game.options || !input.active) return;
+  since = performance.now(); openOptions(true);
+}
+addEventListener('keydown', (e) => {
+  if (e.code !== 'Escape' || e.repeat || performance.now() - since < 300) return;
+  if (game.options) openOptions(false); else if (game.mode === 'end') goHome(); else escaped();
+});
+let leaving = false; // by the button, not by Esc
+function full() {
+  if (!document.fullscreenEnabled) return;
+  if (document.fullscreenElement) { leaving = true; document.exitFullscreen(); return; }
+  document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => navigator.keyboard?.lock?.(['Escape'])).catch(() => {}); // so that Esc comes to us, where a browser can; held down, it still leaves
+}
+document.addEventListener('fullscreenchange', () => {
+  const on = !!document.fullscreenElement;
+  document.body.classList.toggle('full', on); $('o-full').textContent = on ? 'Leave full screen' : 'Full screen';
+  if (!on && !leaving) escaped();
+  leaving = false;
+});
+if (!document.fullscreenEnabled) $('t-full').hidden = $('o-full').hidden = true;
+$('t-full').onclick = $('o-full').onclick = full;
+// A button one has clicked must not hear the space bar afterwards.
+addEventListener('click', (e) => { if (e.detail && !game.options) e.target.closest?.('button')?.blur(); });
+/** Who has the mouse: always to be seen. */
+function hold() {
+  const free = input.active && !input.free && !game.options && !headset.session && !touch, { held } = input;
+  document.body.classList.toggle('held', held); document.body.classList.toggle('drag', input.active && !held && !touch);
+  hold.for = free && !held && !asked && input.used !== 'pad' && game.dark > 0.9 ? (hold.for ?? 0) + 1 : 0; // not for a blink between two states
+  $('grab').hidden = hold.for < 24; $('grab').textContent = input.refused ? 'Drag to look around' : 'Click to look around';
+}
 for (const k of Object.keys(set)) { const box = $(`o-${k}`); if (box?.type === 'checkbox') box.onchange = () => show(k, box.checked); show(k, set[k]); }
 $('o-sign').onchange = (e) => show('sign', e.target.value);
 for (const k of ['turn', 'mouse']) { $(`o-${k}`).value = set[k]; $(`o-${k}`).oninput = (e) => show(k, +e.target.value); }
@@ -875,6 +912,7 @@ const [_v, _d, _h, UP, _q, _e, _view] = [new Vector3(), new Vector3(), new Vecto
 
 /* ---------- two sticks on glass ---------- */
 function thumbs() {
+  hold();
   const on = touch && input.active && !game.options && !headset.session && !(diagram() && game.frame < 2);
   ['left', 'right'].forEach((id, k) => {
     const el = $(id), s = input.sticks[k], [x, y] = s ? [s.x, s.y] : input.home(k);
@@ -888,7 +926,7 @@ function thumbs() {
 
 /* ---------- loading ---------- */
 async function load() {
-  $('keys').textContent = touch ? 'The left stick moves you, the right one looks around.' : 'W A S D and the mouse. Shift to run. Backspace takes you home.';
+  $('keys').textContent = touch ? 'The left stick moves you, the right one looks around.' : 'W A S D and the mouse. Shift to run. Esc for options, and the way home.';
   const part = { town: 0, sky: 0 }, bar = () => { $('bar').firstElementChild.style.transform = `scaleX(${0.75 * part.town + 0.25 * part.sky})`; };
   const vr = headset.supported();
   await Promise.all([town.load((x) => { part.town = x; bar(); }), space.load().then(() => { part.sky = 1; bar(); }), document.fonts?.ready]);

@@ -28,7 +28,8 @@ After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-
 | Engines on, off (space) | F | rocket | X | B |
 | Up, down, roll (space) | Space, C, Q, E | | left grip: down; right grip and stick: roll | triggers, bumpers |
 | Stay when asked to go on | K | button | Y | B |
-| Options | O or Esc | sliders | | Start |
+| Full screen | G | in the options | | |
+| Options, and the mouse back | Esc (or O) | sliders | | Start |
 
 **Orbs unlock the slider of light.** Each orb takes it to its new end; anything before that is yours to
 choose at any time. The town lies in open country, 100 m and more to walk each way. In space five things

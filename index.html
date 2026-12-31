@@ -59,11 +59,15 @@
   <button class="icon" id="t-mesh" aria-pressed="false" title="Spacetime: mesh and metric (M)" aria-label="Spacetime: mesh and metric"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 6c6 3 12 3 18 0M3 12c6 4 12 4 18 0M3 18c6 3 12 3 18 0M6 4c1.5 5 1.5 11 0 16M12 6v14M18 4c-1.5 5-1.5 11 0 16"/></svg></button>
   <button class="icon" id="t-see" aria-pressed="true" title="Seen, or measured with rulers (V)" aria-label="Show what is seen, not what is measured"><svg viewBox="0 0 24 24" width="24" height="24"><g class="on"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></g><path class="off" d="M3 15.5 15.5 3 21 8.5 8.5 21zM7 11.5l2 2M10 8.5l3 3M13 5.5l2 2"/></svg></button>
   <button class="icon" id="t-assist" aria-pressed="true" title="Engines hold the ship, or it falls (F)" aria-label="Engines hold the ship" hidden><svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 3c3 3 4 6 4 10H8c0-4 1-7 4-10zM8 11l-3 4v2l3-1M16 11l3 4v2l-3-1"/><path class="on" d="M10 16.5V20M14 16.5V20M12 16.5V22"/></svg></button>
+  <button class="icon" id="t-full" title="Full screen (G)" aria-label="Full screen"><svg viewBox="0 0 24 24" width="24" height="24"><path class="on" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="off" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
   <button class="icon" id="t-options" title="Options (O)" aria-label="Options"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+  <p id="esc">Esc frees the mouse</p>
 </nav>
+<p id="grab" hidden></p>
 <aside id="options" inert>
-  <div class="top"><h2>Options</h2><span class="row"><button id="o-home">Home</button><button id="close">Close</button></span></div>
+  <div class="top"><h2>Options</h2><button id="close">Close</button></div>
   <div class="scroll">
+    <p class="row" id="doors"><button id="o-home" class="key"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M3.5 11.5 12 4l8.5 7.5M6 9.5V20h12V9.5M10 20v-5.5h4V20"/></svg>Home</button><button id="o-full" class="key">Full screen</button></p>
     <section><h3>What you see</h3>
       <label><input type="checkbox" id="o-see" checked> The delay of light <small>off: what rulers find</small></label>
       <label><input type="checkbox" id="o-colour" checked> Doppler shift of colours</label>

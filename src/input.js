@@ -3,7 +3,7 @@ const HELD = {
   KeyW: ['z', -1], ArrowUp: ['z', -1], KeyS: ['z', 1], ArrowDown: ['z', 1], KeyA: ['x', -1], ArrowLeft: ['x', -1], KeyD: ['x', 1], ArrowRight: ['x', 1],
   Space: ['y', 1], KeyC: ['y', -1], KeyQ: ['roll', 1], KeyE: ['roll', -1],
 };
-const PRESS = { Home: 'home', Backspace: 'home', KeyM: 'mesh', KeyV: 'see', KeyF: 'assist', KeyT: 'watch', KeyR: 'sync', KeyL: 'launch', KeyK: 'stay', KeyH: 'hud', Enter: 'go', KeyN: 'next', Digit1: 'to0', Digit2: 'to1', Digit3: 'to2', Digit4: 'to3', Digit5: 'to4', KeyO: 'options', Backspace: 'options' };
+const PRESS = { Home: 'home', Backspace: 'home', KeyM: 'mesh', KeyV: 'see', KeyF: 'assist', KeyT: 'watch', KeyR: 'sync', KeyL: 'launch', KeyK: 'stay', KeyH: 'hud', Enter: 'go', KeyN: 'next', Digit1: 'to0', Digit2: 'to1', Digit3: 'to2', Digit4: 'to3', Digit5: 'to4', KeyO: 'options', KeyG: 'full' };
 const LIGHT = { BracketLeft: -1, Minus: -1, BracketRight: 1, Equal: 1 };
 export const STICK = 58; // px, how far a stick goes
 
@@ -19,6 +19,8 @@ export class Input {
   drag = null;
   stick = 1; // the same for a thumb
   mouse = 1.6; // how far the head turns with it: 1 is 0.12° for each pixel
+  wanted = false; // whether we want the mouse held
+  refused = false; tries = 0; raw = true; // without the acceleration of the system, where a browser can
   free = false; // the pointer stays a pointer: in the levels it is for buttons and the slider, and one drags to look
 
   constructor(canvas, act) {
@@ -39,7 +41,12 @@ export class Input {
       const lim = (v) => Math.max(-140, Math.min(140, v));
       this.look.x += lim(e.movementX) * 0.0021 * this.mouse; this.look.y += lim(e.movementY) * 0.0021 * this.mouse;
     });
-    document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) act('unlocked'); });
+    document.addEventListener('pointerlockchange', () => {
+      if (this.held) { this.tries = 0; this.refused = false; if (!this.wanted) document.exitPointerLock(); return; }
+      if (this.wanted) { this.wanted = false; act('freed'); } // by Esc, or by another window: not by us
+    });
+    // For a second after Esc a browser does not give the mouse again. Until it does, ask.
+    document.addEventListener('pointerlockerror', () => { if (this.wanted && !this.held) { if (++this.tries < 8) setTimeout(() => this.ask(), 250); else { this.wanted = false; this.refused = true; this.tries = 0; } } });
     canvas.addEventListener('pointerdown', (e) => this.down(e));
     addEventListener('pointermove', (e) => this.moved(e));
     for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => this.up(e));
@@ -47,18 +54,24 @@ export class Input {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
+  /** Whether the mouse is held: then there is no cursor, and it turns the head. */
+  get held() { return document.pointerLockElement === this.canvas; }
   lock() {
-    if (this.free || matchMedia('(pointer: coarse)').matches || document.pointerLockElement) return;
-    try { this.canvas.requestPointerLock({ unadjustedMovement: true })?.catch?.(() => { try { this.canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* it stays a drag */ } }); } catch { /* it stays a drag */ }
+    if (this.free || !this.active || this.held || matchMedia('(pointer: coarse)').matches) return;
+    this.wanted = true; this.tries = 0; this.ask();
   }
-  unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
+  ask() {
+    if (!this.wanted || this.held) return;
+    try { this.canvas.requestPointerLock(this.raw ? { unadjustedMovement: true } : undefined)?.catch?.((e) => { if (e.name === 'NotSupportedError' && this.raw) { this.raw = false; this.ask(); } }); } catch { /* it stays a drag */ }
+  }
+  unlock() { this.wanted = false; if (document.pointerLockElement) document.exitPointerLock(); }
 
   /** Where the sticks rest, in px: 0 on the left, 1 on the right. */
   home(k) { const r = STICK + 26; return [k ? innerWidth - r : r, innerHeight - r - 14]; }
 
   down(e) {
     if (!this.active) return;
-    if (e.pointerType === 'mouse') { this.used = 'mouse'; if (document.pointerLockElement) this.act('launch');
+    if (e.pointerType === 'mouse') { this.used = 'mouse'; if (this.held) this.act('launch');
       else { this.lock(); this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; } return; }
     this.used = 'touch';
     const k = e.clientX < innerWidth / 2 ? 0 : 1;

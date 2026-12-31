@@ -349,6 +349,26 @@ const tests = {
     return page;
   },
 
+  async 'who has the mouse'() {
+    const page = await open(small), held = () => !!document.pointerLockElement, shown = () => !document.getElementById('grab').hidden;
+    assert(await page.isHidden('#t-home')); // there is no way home from home
+    await page.click('#walk'); await until(page, held); assert(await page.isVisible('#esc')); assert(await page.isHidden('#grab'));
+    await page.evaluate(() => document.exitPointerLock()); // as a browser does at Esc
+    await until(page, () => game.options); assert(await page.isVisible('#o-home')); assert(await page.isHidden('#grab'));
+    await page.waitForTimeout(400); await page.keyboard.press('Escape'); await until(page, () => !game.options);
+    await until(page, (s) => new Function(`return (${s[0]})() || (${s[1]})()`)(), [`${held}`, `${shown}`]); // held again, or it says how
+    if (!(await page.evaluate(held))) { await page.mouse.click(90, 60); await until(page, held); }
+    await until(page, () => document.getElementById('grab').hidden);
+    await page.keyboard.press('Escape'); await until(page, () => game.options && !document.pointerLockElement); await page.waitForTimeout(400);
+    await page.click('#o-full'); await until(page, () => !!document.fullscreenElement && document.body.classList.contains('full'));
+    await page.click('#close'); await until(page, held); // in the full screen too
+    await page.keyboard.press('KeyG'); await until(page, () => !document.fullscreenElement); assert(await page.evaluate(() => !game.options), 'one left it with the button');
+    await page.keyboard.press('Backspace'); await until(page, () => game.mode === 'title' && game.dark > 0.9); assert(!(await page.evaluate(held)));
+    await page.click('#levels li:first-child button'); await until(page, () => game.mode === 'lab' && game.dark > 0.9); await page.frames(30);
+    assert(!(await page.evaluate(held)) && !(await page.evaluate(shown)), 'in a level the mouse is free');
+    return page;
+  },
+
   async 'levels 2 to 4'() {
     const page = await open(small);
     for (let n = 2; n <= 4; n++) { await page.evaluate((k) => { game.path.done = game.levels.slice(0, k).map((l) => l.id); game.cut(() => game.enter(k)); }, n); await go(page, n); }
