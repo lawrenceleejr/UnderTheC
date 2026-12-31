@@ -83,7 +83,7 @@ function changeOver(dt) {
 function toMode(mode) {
   // What rulers find is what the puzzle of the barn is about; the eye can still be switched on there.
   if (mode === 'barn') { game.saw ??= set.see; show('see', false); } else if (game.saw !== undefined) { show('see', game.saw); delete game.saw; }
-  game.mode = mode; game.dip = 1; town.show.whole = false;
+  game.mode = mode; game.dip = 1; town.ladder.whole = false;
   document.body.classList.toggle('title', mode === 'title');
   for (const id of ['tools', 'count']) $(id).hidden = mode === 'title' || mode === 'end';
   $('launch').hidden = !(touch && mode === 'fly');
@@ -160,7 +160,7 @@ function goBarn() {
 }
 /** Whose frame one is in: 0 the barn's, 1 the ladder's, 2 one's own. */
 function settle(i) {
-  const { show: s } = town;
+  const { ladder: s } = town;
   if (i === 2) {
     const x = Math.max(-14, Math.min(14, game.frame === 1 ? camera.position.x : BARN.x));
     walk.x.set(x, town.ground(x, BARN.z + 10), BARN.z + 10); walk.yaw = walk.pitch = 0; headset.placed = null;
@@ -175,12 +175,12 @@ function settle(i) {
 }
 /** How far to step back, to have all of it in view. */
 function stand() {
-  const l = ladder(game.c), half = game.frame === 1 ? Math.min(20, l.g * (BARN.long / 2) + 1.5) : 9.4;
+  const l = ladder(game.c), half = game.frame === 1 ? Math.min(20, l.g * (BARN.long / 2) + 1.5) : 10.2;
   return headset.session ? 11 : Math.max(11, Math.min(33, half / (Math.tan((camera.fov * Math.PI) / 360) * camera.aspect)));
 }
 /** From where to where the ladder runs. In its own frame the slams are apart in time, and one waits for both. */
 function reach() {
-  const { show: s } = town, l = ladder(game.c), d = stand();
+  const { ladder: s } = town, l = ladder(game.c), d = stand();
   if (game.mode !== 'barn' || game.frame !== 1) { s.from = -18; s.to = 18 + (see * l.v * Math.min(20, Math.abs(camera.position.z - BARN.z))) / game.c; return; }
   const x = (l.g * BARN.long) / 2, t = (l.b * x) / game.c, late = (see * Math.hypot(x, d)) / game.c, mid = (see * d) / game.c; // s of the ladder's own
   s.from = Math.max(-84, LADDER.w * Math.min(-1.6 + mid, late - t - 1.3)); s.to = Math.min(84, LADDER.w * Math.max(1.6 + mid, late + t + 1.4));
@@ -363,7 +363,9 @@ function frame(now, xrFrame) {
   game.c = Math.abs(left) < 1e-4 ? game.aim : game.c * Math.exp(left * (1 - Math.exp(-run * 5)));
   mesh += ((set.mesh ? 1 : 0) - mesh) * (1 - Math.exp(-dt * 6)); rel.uMesh.value = mesh < 0.004 ? 0 : mesh;
   see += ((set.see ? 1 : 0) - see) * (1 - Math.exp(-dt * 5)); rel.uSee.value = Math.abs(see - (set.see ? 1 : 0)) < 0.002 ? (set.see ? 1 : 0) : see;
-  rel.uColour.value = set.colour ? 1 : 0; rel.uBeam.value = set.beam ? 1 : 0;
+  // Rulers know nothing of the shift: with them things keep their own colours.
+  const lit = game.mode === 'fly' || game.mode === 'end' ? 1 : rel.uSee.value;
+  rel.uColour.value = set.colour ? lit : 0; rel.uBeam.value = set.beam ? lit : 0;
 
   rel.uDay.value = (today() + ahead() - town.time + 86400) % 43200;
   const look = input.read(dt);
@@ -393,7 +395,7 @@ function opening(run, dt) {
 
 /** At the barn: with it, with the ladder, or on one's own feet. */
 function beside(run, dt, look, vr) {
-  const { show: s } = town;
+  const { ladder: s } = town;
   reach();
   if (game.long !== (game.long = !s.now.fits) && game.long) say(LONG, { hint: true });
   if (game.frame === 2) return onFoot(run, dt, look, vr);
@@ -416,7 +418,7 @@ function beside(run, dt, look, vr) {
   } else {
     const k = calm.matches || !set.sway ? 0 : 1, t = walk.own;
     camera.position.set(x, Math.max(BARN.y + 2.0, town.ground(x, z) + 1.3) + 0.004 * k * Math.sin(1.5 * t), z);
-    camera.rotation.set(0.028 + gaze.y, gaze.x + 0.004 * k * Math.sin(0.4 * t), 0, 'YXZ');
+    camera.rotation.set((touch ? -0.02 : -0.085) + gaze.y, gaze.x + 0.004 * k * Math.sin(0.4 * t), 0, 'YXZ');
     head = camera.position;
   }
   walk.x.set(head.x, head.y - EYE, head.z);
@@ -428,7 +430,7 @@ function beside(run, dt, look, vr) {
 }
 /** A slam reaches me: one hears it, feels it, and the camera takes the blow. */
 function hearDoors(head, dt) {
-  const { show: s } = town;
+  const { ladder: s } = town;
   for (const e of s.news(head, walk.beta, game.c, town.time, set.see)) {
     const loud = Math.min(1.2, 13 / Math.max(6, e.far)) ** 1.4;
     if (loud < 0.04) continue;
@@ -627,7 +629,7 @@ function mark(q, ring, id = 'mark') {
 /** What the instruments show. */
 function state() {
   const plus = set.sign === '+', { zero } = game;
-  const at = rel.uHead.value, { show: s } = town;
+  const at = rel.uHead.value, { ladder: s } = town;
   if (onGround()) return { chart: game.mode === 'barn' && { c: game.c, b: walk.beta.x, x: at.x - BARN.x, late: town.time - s.at, hold: s.now.hold, fits: s.now.fits, lad: s.now, see, away: Math.hypot(at.z - BARN.z, at.y - BARN.y - 1.2) }, kind: 'walk', plus, c: game.c, gamma: walk.gamma, alpha: 1, psi: 1, own: today(), far: today() + ahead() };
   const h = space.here(), p = space.probe, k = p.scale;
   return {

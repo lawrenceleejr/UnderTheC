@@ -513,8 +513,8 @@ export class Piazza {
     for (let k = 1; k < PATHS; k++) for (let i = 0; i < [0, 22, 34, 16][k]; i++) { fa.push(span(-6, 6), span(-1.5, 1.5), span(-5, 5), rnd()); fp.push(k); }
     add(instanced(bird(), { iBird: [fa, 4], iPath: [fp, 1] }, fp.length), BIRD);
     add(tram(), TRAM);
-    this.show = new Show(make, `vec3(${S.SUN.map((x) => x.toFixed(5))})`);
-    this.group.add(this.show.group);
+    this.ladder = new Show(make, `vec3(${S.SUN.map((x) => x.toFixed(5))})`);
+    this.group.add(this.ladder.group);
 
     const cs = info.clocks;
     const dial = new BufferGeometry();
@@ -584,7 +584,7 @@ export class Piazza {
   /** Move on by dt seconds of the world. */
   update(dt, c) {
     this.time += dt;
-    this.show?.update(dt, c, this.time);
+    this.ladder?.update(dt, c, this.time);
     this.lines?.forEach((l, i) => {
       const b = l.w / Math.sqrt(c * c + l.w * l.w); // the same push, whatever light does
       this.way[i] = ((this.way[i] + b * c * dt + l.L / 2) % l.L) - l.L / 2;
