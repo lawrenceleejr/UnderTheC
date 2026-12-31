@@ -861,7 +861,7 @@ function aboard(run, dt, look, vr, was) {
     const falling = space.you.u > BUCHDAHL && space.fallen.me > 0;
     if (falling && !game.falls && !turning && !space.lost) {
       const s = list().findLastIndex((c, i) => i < game.s && escape(YOU) ** 2 / c ** 2 < BUCHDAHL);
-      game.falls = { label: 'Speed up light', stay: 'Let it happen', run: () => { quiet(); tune(s); say(SAVED, { hold: 5000 }); }, no: quiet }; say(FALLING, { action: game.falls });
+      game.falls = { label: 'Speed up light', run: () => { quiet(); tune(s); say(SAVED, { hold: 5000 }); } }; say(FALLING, { action: game.falls });
     } else if (!falling && game.falls) { if (asked === game.falls) quiet(); game.falls = null; }
 
     const orb = space.orbs()[0];

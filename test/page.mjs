@@ -278,8 +278,8 @@ const tests = {
     assert(await page.evaluate(() => game.space.here().alpha) < rate * 0.8, 'your own clock runs slow in your own field');
     // Once with the button that undoes it, and once to the end.
     assert.match(await page.textContent('#say p'), /collapsing into a black hole/); await page.keyboard.press('Enter'); await until(page, () => game.space.fallen.me === 0 && !game.falls);
-    assert.equal(await page.evaluate(() => game.s), 24); await page.evaluate(() => game.tune(25)); await until(page, () => game.falls && document.getElementById('say').classList.contains('up') && game.space.fallen.me > 0.05); await page.keyboard.press('KeyK');
-    await until(page, () => game.mode === 'end');
+    assert.equal(await page.evaluate(() => game.s), 24); await page.evaluate(() => game.tune(25)); await until(page, () => game.falls && document.getElementById('say').classList.contains('up') && game.space.fallen.me > 0.05); assert(!(await page.isVisible('#stay')), 'left alone, it goes on');
+    await until(page, () => game.mode === 'end'); assert(!(await page.isVisible('#say.up')));
     assert.match(await page.textContent('#end p'), /You are a black hole/); assert(!(await page.isVisible('#tools')));
     await page.waitForSelector('#end.late'); assert(await page.isVisible('#cast #nsf')); await page.click('#e-home');
     await until(page, () => game.mode === 'title');
