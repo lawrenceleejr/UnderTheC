@@ -16,7 +16,7 @@ import { Shuttle } from './shuttle.js';
 import { POD } from './pod.js';
 import { STOPS, EACH, YOU, BUCHDAHL, SUNWARD, orbAt } from './stops.js';
 
-const MAN = { tall: 0.42, from: 7 }; // half as long as the ship looks at this distance from a hole, in its rs: far too large, like the clock
+const MAN = { tall: 0.42, from: 7, at: 4.6 }; // half as long as the ship looks at this distance from a hole, in its rs: far too large, like the clock
 const HOLD = 1.6; // L/s²: what the engines can do against gravity. Within a tenth of rs of a horizon it is not enough.
 const N = 3, FAR = 3; // bodies: the two nearest and you, whose field each ray is traced through; and those further off
 
@@ -823,18 +823,19 @@ void main() {
   leave() {
     const { b, n, since } = this.inside, a = new Vector3(...n), side = new Vector3(0, 1, 0).cross(a); if (side.lengthSq() < 0.05) side.set(1, 0, 0).cross(a);
     [this.own, this.far] = since; // outside it is not that late yet
-    this.inside = null; this.u = [0, 0, 0]; this.watch = { b, n, t: 0, q: 4.6 ** 1.5, side: side.normalize() }; this.outside(0);
+    this.inside = null; this.u = [0, 0, 0]; this.watch = { b, n, t: 0, q: 8.4, side: side.normalize() }; this.outside(0);
   }
   /** What clocks in the flat lab frame show, far away. By them it takes forever to come to the edge. */
   get lab() { const i = this.inside; return i ? (i.t < 1.6 ? i.since[1] + (this.scale * (Math.exp(14 * i.t) - 1)) / 14 : Infinity) : this.far; }
   get lost() { return this.inside || this.watch; }
-  /** One's middle falls as R^3/2 shrinks evenly, and ever slower as the feet come to the edge. `still`: the eye stays in one place. */
+  /** The nose falls as R^3/2 shrinks evenly, and ever slower as it comes to the edge; the tail hangs back. Loose dust would
+   *  only become twice as long out here; this is drawn out far more, to be seen. `still`: the eye stays in one place. */
   outside(dt, still) {
-    const w = this.watch, { b, n, side } = w, k = 1.5 * Math.sqrt(MAN.from) * MAN.tall, at = (q) => R.isotropic(Math.max(q, 1.001) ** (2 / 3) * b.rs, b.m);
-    w.t += dt; w.q = Math.max(1.03 + k, w.q - 1.5 * dt * (1 - 1 / Math.max(w.q - k, 1.03) ** (2 / 3)));
-    this.far += dt * this.scale; this.own += dt * this.scale * Math.max(0, 1 - 1 / Math.max(w.q - k, 1.03) ** (2 / 3)); // yours all but stops
-    const mid = at(w.q), z = still ? 1 : Math.min(1, w.t / 7), far = (1.40 + 0.75 * z * z * (3 - 2 * z)) * b.rs, up = new Vector3(...n);
-    const to = up.clone().multiplyScalar(mid * (1 - 0.06 * z)), eye = side.clone().addScaledVector(up, 0.22).normalize().multiplyScalar(far).add(to), over = up.clone().applyAxisAngle(side, -0.5);
+    const w = this.watch, { b, n, side } = w, slow = (q) => Math.max(0, 1 - 1 / Math.max(q, 1.001) ** (2 / 3));
+    w.t += dt; w.q = Math.max(1.004, w.q - 1.5 * dt * slow(w.q)); w.tail = Math.max(w.q + 2.9, 5.4 + 5.9 * Math.exp(-0.16 * w.t)); w.thin = 0.75 + 0.25 * Math.exp(-w.t / 5); w.more = 0.7 * (1 - Math.exp(-w.t / 3)); // the front gives way first
+    this.far += dt * this.scale; this.own += dt * this.scale * slow(w.q); // yours all but stops
+    const z = still ? 1 : Math.min(1, w.t / 9), s = z * z * (3 - 2 * z), far = (1.4 + 1.5 * s) * b.rs, up = new Vector3(...n), mid = R.isotropic((w.q ** (2 / 3) + (0.5 + 0.2 * s) * (w.tail ** (2 / 3) - w.q ** (2 / 3))) * b.rs, b.m);
+    const to = up.clone().multiplyScalar(mid), eye = side.clone().addScaledVector(up, 0.22).normalize().multiplyScalar(far).add(to), over = up.clone().applyAxisAngle(side, -0.5);
     if (!still) to.addScaledVector(over.clone().cross(side), 0.16 * far); // to the left of the clocks
     this.x = R.add(b.x, eye.toArray()); this.turn.setFromRotationMatrix(_m.lookAt(eye, to, over));
     w.front = side.clone().addScaledVector(up, -side.dot(up)).normalize();
@@ -929,7 +930,7 @@ void main() {
     for (const [m, t] of [[this.few, this.map], [this.sort, this.cells], [this.easy, this.target], [this.whole, this.target]]) { this.quad.material = m; this.draw(renderer, t === this.target, t); }
   }
   /** Your ship as it falls in, over the picture that was just traced. */
-  ship(renderer) { const w = this.watch; if (w) { this.shuttle.build(renderer); this.shuttle.show(renderer, { hole: w.b, eye: _v.set(...R.add(this.x, w.b.x, -1)), n: w.n, front: w.front, q: w.q, turn: this.turn, tau: this.own / this.scale }); } else this.shuttle.visible = false; }
+  ship(renderer) { const w = this.watch; if (w) { this.shuttle.build(renderer); this.shuttle.show(renderer, { hole: w.b, eye: _v.set(...R.add(this.x, w.b.x, -1)), n: w.n, front: w.front, nose: w.q, tail: w.tail, thin: w.thin, more: w.more, turn: this.turn, tau: this.own / this.scale }); } else this.shuttle.visible = false; }
   render(renderer, look, view, w, h, dt) {
     const U = this.uniforms, B = this.back;
     this.size(w, h); this.tell(dt); U.uPod.value.w = 0;

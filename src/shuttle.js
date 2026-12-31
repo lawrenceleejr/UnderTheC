@@ -205,23 +205,23 @@ export function bearing(R0, Rp, psi) {
   return b;
 }
 
-const ROWS = 9, REACH = 1.2, WIDE = 0.05, NEAR = 12; // of the table of bearings: along the ship, how far; rad to its sides; m from the eye for one unit of the map
+const ROWS = 17, REACH = 1.0, TIP = 0.88, WIDE = 0.05, NEAR = 12; // of the table of bearings: along the ship, how far; rad to its sides; m from the eye for one unit of the map
 /** How it lies: nose to the hole, and turned towards the eye, so that one sees its side, its roof and its front. */
 const f_ = new Vector3(0, -0.90, 0.436).normalize(), u_ = new Vector3(0.80, 0, 0.60); u_.addScaledVector(f_, -u_.dot(f_)).normalize();
 const POSE = new Matrix4().makeBasis(f_.clone().cross(u_), u_, f_.clone().negate());
 
 const DEPTH = 'vec4 pack(float d) { vec4 e = fract(vec4(1.0, 255.0, 65025.0, 16581375.0) * d); return e - e.yzww * vec4(1.0 / 255.0, 1.0 / 255.0, 1.0 / 255.0, 0.0); } float unpack(vec4 c) { return dot(c, vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0)); }';
 export class Shuttle extends Mesh {
-  constructor(sky, { tall, from }) {
+  constructor(sky, shape) {
     super(new BufferGeometry(), new ShaderMaterial({
       side: 2,
       uniforms: {
         ...rel, uSky: sky.uSky, uWay: sky.uWay, uGlow: sky.uGlow, uSun: sky.uSun, uPose: { value: new Matrix3().setFromMatrix4(POSE) }, uBasis: { value: new Matrix3() }, uHome: { value: new Matrix3() }, uEye: { value: new Vector3() }, uRows: { value: new Float32Array(4 * ROWS) }, uPsi: { value: 1 },
-        uQ: { value: new Vector3() }, uM: { value: 0.1 }, uBright: { value: 1 }, uTau: { value: 0 }, uPaint: { value: null }, uBump: { value: null }, uShade: { value: null }, uSunCam: { value: new Matrix4() }, uSunAt: { value: new Vector3() },
+        uQ: { value: new Vector3() }, uM: { value: 0.1 }, uMore: { value: 0 }, uBright: { value: 1 }, uTau: { value: 0 }, uPaint: { value: null }, uBump: { value: null }, uShade: { value: null }, uSunCam: { value: new Matrix4() }, uSunAt: { value: new Vector3() },
       },
       vertexShader: `
 attribute vec4 aCol; attribute vec2 aMat; attribute float aOpen;
-uniform mat3 uPose, uBasis, uHome; uniform vec3 uEye, uQ; uniform vec4 uRows[${ROWS}]; uniform float uPsi, uM; uniform mat4 uSunCam;
+uniform mat3 uPose, uBasis, uHome; uniform vec3 uEye, uQ; uniform vec4 uRows[${ROWS}]; uniform float uPsi, uM, uMore; uniform mat4 uSunCam;
 varying vec3 vN, vV, vP; varying vec4 vC, vS; varying vec3 vMat; varying vec2 vUv; varying float vR;
 vec4 row(float t) { // a smooth curve through the rows
   t = clamp(t, 0.0, ${(ROWS - 1).toFixed(1)}); int i = min(int(t), ${ROWS - 2}); float f = t - float(i);
@@ -230,13 +230,14 @@ vec4 row(float t) { // a smooth curve through the rows
 }
 void main() {
   vec3 p = uPose * position;
-  float R_ = pow(max(uQ.x + p.y * uQ.y, 1.002), 2.0 / 3.0); vec4 at = row((p.y / ${(2 * REACH).toFixed(2)} + 0.5) * ${(ROWS - 1).toFixed(1)});
-  vec3 side = vec3(p.x, 0.0, p.z) * uQ.z, o = uBasis * vec3(side.x, sqrt(1.0 - dot(side, side)), side.z), e = normalize(uEye);
+  float R_ = pow(max(uQ.x + (p.y + uMore * (1.0 - p.y * p.y / ${(TIP * TIP).toFixed(4)}) * ${TIP.toFixed(2)}) * uQ.y, 1.002), 2.0 / 3.0), wide = uQ.z * pow(R_ / uM, 1.6); // the nearer, the thinner
+  vec4 at = row((p.y / ${(2 * REACH).toFixed(2)} + 0.5) * ${(ROWS - 1).toFixed(1)});
+  vec3 side = vec3(p.x, 0.0, p.z) * wide, o = uBasis * vec3(side.x, sqrt(1.0 - dot(side, side)), side.z), e = normalize(uEye);
   // In the plane of the hole, the eye and this point: the way its light comes from.
   float c = clamp(dot(o, e), -1.0, 1.0), x = (acos(c) - uPsi) / ${WIDE.toFixed(3)}; vec3 t = normalize(o - e * c);
   float b = at.y + 0.5 * x * (at.z - at.x) + 0.5 * x * x * (at.x + at.z - 2.0 * at.y);
   vec3 X = o * at.w - uEye;
-  vec3 n = uPose * normal; n.y *= pow(R_ / uM, 1.5); // stretched lengthwise
+  vec3 n = uPose * normal; n.y *= 1.5 * pow(R_, 1.5) * wide / (uQ.y * max(1.0 - 2.0 * uMore * p.y / ${TIP.toFixed(2)}, 0.2)); // much longer than wide
   vN = uBasis * n; vV = -normalize(X); vP = position; vC = aCol; vMat = vec3(aMat, aOpen); vUv = uv; vR = R_; vS = uSunCam * vec4(position, 1.0);
   gl_Position = projectionMatrix * viewMatrix * vec4(uHome * (e * cos(b) + t * sin(b)) * length(X) * ${NEAR.toFixed(1)}, 1.0);
 }`,
@@ -283,7 +284,7 @@ void main() {
   gl_FragColor = develop(shift(L, vec2(0.8, 0.2) * dot(L, vec3(0.21, 0.72, 0.07)), dim * uBright) / (dim * dim) * 0.75);
 }`,
     }));
-    this.frustumCulled = false; this.visible = false; this.shape = { tall, from };
+    this.frustumCulled = false; this.visible = false; this.shape = shape;
     this.shot = new WebGLRenderTarget(1024, 1024, { minFilter: NearestFilter, magFilter: NearestFilter }); this.material.uniforms.uShade.value = this.shot.texture;
     this.deep = new ShaderMaterial({ side: 2, vertexShader: 'varying float vZ; void main() { gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); vZ = gl_Position.z * 0.5 + 0.5; }', fragmentShader: `varying float vZ; ${DEPTH} void main() { gl_FragColor = pack(clamp(vZ, 0.0, 0.9999)); }` });
   }
@@ -321,13 +322,13 @@ void main() {
     const o = g.attributes.aOpen; for (let v = 0; v < n; v++) o.array[v] = Math.min(1, 0.04 + (1.9 * sum[v]) / Math.max(all[v], 1e-6)); o.needsUpdate = true; t.dispose();
   }
 
-  /** eye: from the middle of the hole; n: outwards along the fall; front: from the ship towards the eye; q: R^1.5 of its middle; turn: how the one who looks is turned. */
-  show(renderer, { hole, eye, n, front, q, turn, tau }) {
-    const U = this.material.uniforms, { tall, from } = this.shape, X = new Vector3(...n), side = X.clone().cross(front), K = 1.5 * Math.sqrt(from) * tall, r0 = eye.length(), R0 = R.areal(r0, hole.m) / hole.rs, psi = Math.acos(X.dot(eye) / r0);
+  /** eye: from the middle of the hole; n: outwards along the fall; front: from the ship towards the eye; nose, tail: their R^1.5; thin, more: how much, and how unevenly; turn: how the one who looks is turned. */
+  show(renderer, { hole, eye, n, front, nose, tail, thin, more, turn, tau }) {
+    const U = this.material.uniforms, { tall, from, at } = this.shape, X = new Vector3(...n), side = X.clone().cross(front), K = (tail - nose) / (2 * TIP), q = (tail + nose) / 2, r0 = eye.length(), R0 = R.areal(r0, hole.m) / hole.rs, psi = Math.acos(X.dot(eye) / r0);
     U.uBasis.value.set(side.x, X.x, front.x, side.y, X.y, front.y, side.z, X.z, front.z); U.uHome.value.setFromMatrix4(new Matrix4().makeRotationFromQuaternion(turn.clone().invert())); U.uEye.value.copy(eye); U.uPsi.value = psi;
-    U.uQ.value.set(q, K, tall / from); U.uM.value = from; U.uTau.value = tau; U.uBright.value = Math.min(1.2, 1 / Math.sqrt(1 - 1 / R0));
+    U.uQ.value.set(q, K, (thin * tall) / from); U.uM.value = at; U.uMore.value = more / 2; U.uTau.value = tau; U.uBright.value = Math.min(1.2, 1 / Math.sqrt(1 - 1 / R0));
     for (let i = 0; i < ROWS; i++) {
-      const R_ = Math.max(q + K * REACH * ((2 * i) / (ROWS - 1) - 1), 1.002) ** (2 / 3), at = [-WIDE, 0, WIDE].map((d) => bearing(R0, R_, psi + d));
+      const y = REACH * ((2 * i) / (ROWS - 1) - 1), R_ = Math.max(q + K * (y + (more / 2) * (1 - (y / TIP) ** 2) * TIP), 1.002) ** (2 / 3), at = [-WIDE, 0, WIDE].map((d) => bearing(R0, R_, psi + d));
       U.uRows.value.set([...at, R.isotropic(R_ * hole.rs, hole.m)], 4 * i);
     }
     if (!this.done) return;
