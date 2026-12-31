@@ -2,3 +2,4 @@ node_modules
 dist
 public/world.bin.gz
 shots
+public/world.json

@@ -1,0 +1,380 @@
+// The sunken agora, built from formulas. Every part is subdivided to edges of about half a
+// metre or less: a Lorentz transform bends straight lines, and light is kept at the corners.
+import { SURFACE } from '../src/sealight.js';
+
+let seed = 20;
+export const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const span = (a, b) => a + (b - a) * rnd();
+const pick = (l) => l[Math.floor(rnd() * l.length)];
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const step = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const lerp = (a, b, t) => a + (b - a) * t;
+const { sin, cos, PI, hypot, abs, max, min, sqrt, atan2 } = Math;
+const unit = (v) => { const l = hypot(...v) || 1; return v.map((x) => x / l); };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+const hash = (x, y, z) => { const s = sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
+export function noise(x, y = 0, z = 0) { // value noise, −1..1
+  const [i, j, k] = [x, y, z].map(Math.floor);
+  const [u, v, w] = [x - i, y - j, z - k].map((t) => t * t * (3 - 2 * t));
+  const c = (a, b, d) => hash(i + a, j + b, k + d);
+  return 2 * lerp(lerp(lerp(c(0, 0, 0), c(1, 0, 0), u), lerp(c(0, 1, 0), c(1, 1, 0), u), v), lerp(lerp(c(0, 0, 1), c(1, 0, 1), u), lerp(c(0, 1, 1), c(1, 1, 1), u), v), w) - 1;
+}
+const fbm = (x, y, z, n = 4) => { let s = 0, a = 0.5; for (let i = 0; i < n; i++) { s += a * noise(x, y, z); x *= 2.03; y *= 2.03; z *= 2.03; a *= 0.5; } return s; };
+
+export const MAT = { sand: 0, stone: 1, rock: 2, coral: 3, bronze: 4, brain: 5 };
+const TRAV = [0.60, 0.52, 0.41];
+const BRONZE = [0.58, 0.35, 0.14];
+const CORAL = [[0.80, 0.09, 0.30], [0.92, 0.27, 0.05], [0.86, 0.58, 0.07], [0.36, 0.13, 0.66], [0.66, 0.04, 0.05], [0.50, 0.62, 0.10], [0.06, 0.44, 0.44], [0.85, 0.36, 0.42]];
+
+/* ---------- the mesh ---------- */
+const tally = {};
+const P = [], N = [], C = [], M = [], I = [];
+/** Add a part. `place` moves points; `normals` are worked out from the faces if not given. */
+function part(pos, idx, { mat, color, ir = 0.8, place, open = false, erode = 0, normals }) {
+  const from = P.length / 3;
+  if (process.env.COUNT) { const w = new Error().stack.split('\n').slice(2, 5).map((l) => l.match(/world\.mjs:(\d+)/)?.[1]).join('<'); tally[w] = (tally[w] ?? 0) + idx.length / 3; }
+  pos = pos.map((p) => (place ? place(p) : p));
+  if (erode) pos = pos.map((p, i) => {
+    const e = erode * (fbm(p[0] * 1.7, p[1] * 1.7, p[2] * 1.7) + 0.35 * noise(p[0] * 7, p[1] * 7, p[2] * 7));
+    return p.map((v, k) => v + e * noise(p[0] * 0.9 + 31 * k, p[1] * 0.9, p[2] * 0.9 + 17 * k) * 1.4);
+  });
+  // Outwards is where the volume says so, or up for open sheets.
+  let vol = 0, tall = 0;
+  const mid = pos.reduce((s, p) => s.map((v, k) => v + p[k] / pos.length), [0, 0, 0]);
+  for (let i = 0; i < idx.length; i += 3) {
+    const [a, b, c] = [pos[idx[i]], pos[idx[i + 1]], pos[idx[i + 2]]].map((p) => p.map((v, k) => v - mid[k]));
+    const n = cross(b.map((v, k) => v - a[k]), c.map((v, k) => v - a[k]));
+    vol += n[0] * a[0] + n[1] * a[1] + n[2] * a[2];
+    tall += n[1];
+  }
+  if ((open ? tall : vol) < 0) { idx = [...idx]; for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]]; }
+  const nor = pos.map(() => [0, 0, 0]);
+  for (let i = 0; i < idx.length; i += 3) {
+    const [a, b, c] = [pos[idx[i]], pos[idx[i + 1]], pos[idx[i + 2]]];
+    const n = cross(b.map((v, k) => v - a[k]), c.map((v, k) => v - a[k]));
+    for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) nor[idx[i + j]][k] += n[k];
+  }
+  pos.forEach((p, i) => {
+    P.push(...p); N.push(...unit(nor[i])); M.push(mat);
+    const c = typeof color === 'function' ? color(p, unit(nor[i])) : color;
+    C.push(...c.map((v) => clamp(v)), ir);
+  });
+  for (const i of idx) I.push(i + from);
+}
+/** A sheet of nu × nv faces over f(u, v), closed in u if asked. */
+function sheet(nu, nv, f, closed = false) {
+  const pos = [], idx = [], w = closed ? nu : nu + 1;
+  for (let j = 0; j <= nv; j++) for (let i = 0; i < w; i++) pos.push(f(i / nu, j / nv));
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+    const [a, b, c, d] = [j * w + i, j * w + ((i + 1) % w), (j + 1) * w + i, (j + 1) * w + ((i + 1) % w)];
+    if (closed || i + 1 <= nu) idx.push(a, b, c, b, d, c);
+  }
+  return [pos, idx];
+}
+const turn = (a, s = 1, at = [0, 0, 0]) => (p) => [at[0] + s * (p[0] * cos(a) + p[2] * sin(a)), at[1] + s * p[1], at[2] + s * (-p[0] * sin(a) + p[2] * cos(a))];
+const tilt = (ax, az) => (p) => { const y = p[1] * cos(ax) - p[2] * sin(ax), z = p[1] * sin(ax) + p[2] * cos(ax); return [p[0] * cos(az) - y * sin(az), p[0] * sin(az) + y * cos(az), z]; };
+const then = (...fs) => (p) => fs.reduce((q, f) => (f ? f(q) : q), p);
+
+/** A block with rounded edges, `cell` m between points. Edges have to round, or they never shine. */
+function block(w, h, d, o, { bevel = 0.04, cell = 0.6, bottom = true } = {}) {
+  const half = [w / 2, h / 2, d / 2];
+  const lines = half.map((s) => {
+    const n = max(1, Math.ceil((2 * (s - bevel)) / cell));
+    return [-s, ...Array.from({ length: n + 1 }, (_, i) => -s + bevel + (2 * (s - bevel) * i) / n), s];
+  });
+  const pos = [], idx = [], seen = new Map();
+  const point = (q) => {
+    const key = q.map((v) => v.toFixed(4)).join();
+    if (!seen.has(key)) {
+      const inner = q.map((v, k) => clamp(v, -half[k] + bevel, half[k] - bevel));
+      const n = unit(q.map((v, k) => v - inner[k]));
+      seen.set(key, pos.length);
+      pos.push(inner.map((v, k) => v + n[k] * bevel).map((v, k) => (k === 1 ? v + half[1] : v)));
+    }
+    return seen.get(key);
+  };
+  for (let ax = 0; ax < 3; ax++) for (const s of [-1, 1]) {
+    if (ax === 1 && s < 0 && !bottom) continue;
+    const [u, v] = [(ax + 1) % 3, (ax + 2) % 3];
+    for (let i = 0; i + 1 < lines[u].length; i++) for (let j = 0; j + 1 < lines[v].length; j++) {
+      const q = (a, b) => { const r = [0, 0, 0]; r[ax] = s * half[ax]; r[u] = lines[u][a]; r[v] = lines[v][b]; return point(r); };
+      const [a, b, c, e] = [q(i, j), q(i + 1, j), q(i, j + 1), q(i + 1, j + 1)];
+      if (s > 0) idx.push(a, b, c, b, e, c); else idx.push(a, c, b, b, c, e);
+    }
+  }
+  part(pos, idx, o);
+}
+/** Turned on a lathe: profile [[r, y], …] from the bottom up, `flutes` cut into it. */
+function lathe(profile, n, o, flutes = null) {
+  const m = profile.length - 1;
+  part(...sheet(n, m, (u, v) => {
+    const [r, y] = profile[Math.round(v * m)];
+    const a = u * 2 * PI;
+    const k = flutes && y > flutes.from && y < flutes.to ? 1 - 0.055 * abs(sin(a * flutes.n / 2)) ** 0.7 : 1;
+    return [r * k * cos(a), y, r * k * sin(a)];
+  }, true), o);
+}
+/** A tube along points with radii. */
+function tube(pts, rad, n, o) {
+  const m = pts.length - 1;
+  const frames = pts.map((p, i) => {
+    const t = unit(pts[min(m, i + 1)].map((v, k) => v - pts[max(0, i - 1)][k]));
+    const a = unit(cross(t, abs(t[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]));
+    return [a, cross(t, a)];
+  });
+  part(...sheet(n, m, (u, v) => {
+    const i = Math.round(v * m), [a, b] = frames[i], c = cos(u * 2 * PI) * rad[i], s = sin(u * 2 * PI) * rad[i];
+    return pts[i].map((x, k) => x + a[k] * c + b[k] * s);
+  }, true), o);
+}
+const shaded = (c, amount = 0.12, f = 0.8) => { const t = 1 + amount * (2 * rnd() - 1); return (p) => c.map((v) => v * t * (1 + 0.10 * noise(p[0] * f, p[1] * f, p[2] * f))); };
+
+/* ---------- the ground ---------- */
+export const PLAZA = [0, -42], PLAZA_R = 15, AVENUE = { x: 5, from: 34, to: -28 };
+const paved = (x, z) => min(max(abs(x) - AVENUE.x, z - AVENUE.from, AVENUE.to - z), hypot(x - PLAZA[0], z - PLAZA[1]) - PLAZA_R); // distance to the paving
+const arcadeAt = (x, z) => abs(hypot(x - PLAZA[0], z - PLAZA[1]) - 20.4) - 2.6;
+export function ground(x, z) {
+  const d = paved(x, z);
+  const far = step(2, 26, min(d, arcadeAt(x, z) + 6));
+  const r = hypot(x, z + 10);
+  const dunes = 1.5 * fbm(x * 0.035, 3, z * 0.035) + 0.45 * fbm(x * 0.11, 9, z * 0.13);
+  return 0.10 + 0.16 * fbm(x * 0.28, 5, z * 0.28) + 0.07 * step(1.5, 0, d) * noise(x * 0.4, 1, z * 0.4) + far * (dunes + 0.5) + 7 * step(52, 96, r);
+}
+{
+  const [nx, nz] = [150, 160];
+  const s = (t) => { const u = 2 * t - 1; return u * (30 + 66 * u * u) ; };
+  part(...sheet(nx, nz, (u, v) => { const x = s(u), z = s(v) - 12; return [x, ground(x, z), z]; }), { mat: MAT.sand, color: [0.74, 0.62, 0.45], ir: 0.8, open: true });
+}
+// The avenue: slabs, each a little out of level.
+for (let i = 0; i < 5; i++) for (let j = 0; j < 31; j++) {
+  if (hash(i, j, 3) < 0.045) continue; // some are gone
+  const [x, z] = [(i - 2) * 2, AVENUE.from - 1 - j * 2];
+  const [a, b] = [span(-0.012, 0.012), span(-0.012, 0.012)];
+  block(1.96, 0.3, 1.96, { mat: MAT.stone, color: shaded(TRAV, 0.16), ir: 0.75, erode: 0.018, place: then(tilt(a, b), turn(span(-0.006, 0.006), 1, [x, -0.05 + span(-0.02, 0.02), z])) }, { bevel: 0.035, cell: 0.95, bottom: false });
+}
+// The plaza: rings of slabs around a disc.
+const around = (R, a0) => (p) => { const a = a0 + p[0] / R; const r = R + p[2]; return [PLAZA[0] + r * sin(a), p[1], PLAZA[1] + r * cos(a)]; };
+for (let k = 0; k < 7; k++) {
+  const R = 2 + k * 2, n = Math.round((2 * PI * R) / 2.1);
+  for (let j = 0; j < n; j++) {
+    if (hash(k, j, 8) < 0.03) continue;
+    const w = (2 * PI * R) / n;
+    block(w - 0.05, 0.34, 1.95, { mat: MAT.stone, color: shaded(k % 3 === 1 ? [0.44, 0.33, 0.27] : TRAV, 0.14), ir: 0.75, erode: 0.016, place: then(tilt(span(-0.01, 0.01), span(-0.01, 0.01)), (p) => [p[0], p[1] + span(-0.001, 0.001), p[2]], around(R, ((j + (k % 2) / 2) * 2 * PI) / n)) }, { bevel: 0.035, cell: 0.9, bottom: false });
+  }
+}
+
+/* ---------- columns ---------- */
+const COL_H = 5.6;
+function column(x, z, h, o = {}) {
+  const stone = shaded(TRAV, 0.10);
+  const base = o.base ?? 0.18;
+  const place = then(o.lean, turn(rnd() * 6, 1, [x, base, z]));
+  block(1.35, 0.26, 1.35, { mat: MAT.stone, color: stone, ir: 0.75, erode: 0.02, place: turn(0, 1, [x, base - 0.04, z]) }, { bevel: 0.05, cell: 0.7, bottom: false });
+  const whole = h >= COL_H;
+  const top = whole ? COL_H - 0.6 : h;
+  const p = [[0.60, 0.18], [0.63, 0.26], [0.60, 0.34], [0.51, 0.38], [0.49, 0.46]];
+  const n = max(2, Math.ceil(top / 0.62));
+  for (let i = 1; i <= n; i++) { const y = lerp(0.46, top, i / n); p.push([0.48 - 0.085 * (y / COL_H) ** 1.6, y]); }
+  if (whole) p.push([0.45, top + 0.03], [0.45, top + 0.08], [0.56, top + 0.22], [0.64, top + 0.28], [0.0, top + 0.28]);
+  else p.push([0.30, top + 0.02 + rnd() * 0.2], [0, top - 0.06]);
+  lathe(p, 48, { mat: MAT.stone, color: stone, ir: 0.75, erode: whole ? 0.022 : 0.05, place }, { n: 16, from: 0.5, to: top - 0.05 });
+  if (whole) block(1.36, 0.24, 1.36, { mat: MAT.stone, color: stone, ir: 0.75, erode: 0.02, place: turn(0, 1, [x, base + top + 0.26, z]) }, { bevel: 0.04, cell: 0.7 });
+}
+export const STUMPS = [];
+const ROW = Array.from({ length: 16 }, (_, i) => 32 - i * 4);
+const broken = { '-1,3': 2.1, '-1,7': 3.4, '1,1': 1.2, '1,5': 2.8, '1,6': 0.9, '1,10': 3.9, '-1,12': 1.6 };
+for (const s of [-1, 1]) ROW.forEach((z, i) => {
+  const h = broken[`${s},${i}`];
+  column(s * 6.3, z, h ?? COL_H);
+  if (h) STUMPS.push([s * 6.3, h + 0.2, z]);
+});
+for (const s of [-1, 1]) for (let i = 0; i + 1 < ROW.length; i++) {
+  if (broken[`${s},${i}`] || broken[`${s},${i + 1}`] || (s > 0 && i === 13)) continue;
+  const z = ROW[i] - 2, y = 0.18 + COL_H - 0.12;
+  block(1.0, 0.62, 3.97, { mat: MAT.stone, color: shaded(TRAV, 0.12), ir: 0.75, erode: 0.03, place: turn(0, 1, [s * 6.3, y, z]) }, { cell: 0.65 });
+  block(1.3, 0.24, 3.99, { mat: MAT.stone, color: shaded(TRAV, 0.12), ir: 0.75, erode: 0.03, place: turn(0, 1, [s * 6.3, y + 0.62, z]) }, { cell: 0.65 });
+}
+// Drums and beams where they fell.
+const drum = (x, z, a, l) => {
+  const p = [[0, 0], [0.44, 0]];
+  for (let i = 1; i <= 3; i++) p.push([0.45, (l * i) / 3]);
+  p.push([0, l]);
+  lathe(p, 32, { mat: MAT.stone, color: shaded(TRAV, 0.14), ir: 0.75, erode: 0.03, place: then(tilt(PI / 2 + span(-0.1, 0.1), 0), turn(a, 1, [x, ground(x, z) + 0.32, z])) }, { n: 16, from: -1, to: 9 });
+};
+for (const [x, z, a, l] of [[-8.6, 21, 0.6, 1.4], [-9.8, 18.4, 1.9, 1.1], [8.8, 27, 2.6, 1.5], [9.9, 11.4, 0.3, 1.3], [8.4, 7.6, 1.2, 1.6], [11.2, 8.2, 2.2, 0.9], [-8.9, -15, 1.4, 1.4], [3.4, 15.5, 1.1, 1.2]]) drum(x, z, a, l);
+block(1.0, 0.62, 3.6, { mat: MAT.stone, color: shaded(TRAV), ir: 0.75, erode: 0.04, place: then(tilt(0.13, 0.22), turn(0.5, 1, [9.2, 0.2, 17.5])) }, { cell: 0.6 });
+block(1.0, 0.62, 2.6, { mat: MAT.stone, color: shaded(TRAV), ir: 0.75, erode: 0.04, place: then(tilt(-0.2, -0.1), turn(-0.7, 1, [-9.4, 0.15, 5.2])) }, { cell: 0.6 });
+
+/* ---------- arcades ---------- */
+/** One bay of an arcade: a wall of width b and height h with an arched opening a wide. */
+function bay(b, h, a, spring, d, place, stone) {
+  const r = a / 2;
+  const path = [];
+  const nj = Math.ceil(spring / 0.75);
+  for (let i = 0; i < nj; i++) { const y = (spring * i) / nj; path.push([[-r, y], [-b / 2, y]]); }
+  const corner = atan2(h - spring, b / 2);
+  const angles = [...new Set([...Array.from({ length: 13 }, (_, i) => PI - (PI * i) / 12), PI - corner, corner])].sort((x, y) => y - x);
+  for (const t of angles) {
+    const [c, s] = [cos(t), sin(t)];
+    const k = min(b / 2 / max(abs(c), 1e-6), (h - spring) / max(s, 1e-6));
+    path.push([[r * c, spring + r * s], [k * c, spring + k * s]]);
+  }
+  for (let i = nj - 1; i >= 0; i--) { const y = (spring * i) / nj; path.push([[r, y], [b / 2, y]]); }
+  const n = path.length - 1;
+  const o = { mat: MAT.stone, color: stone, ir: 0.75, place, erode: 0.03 };
+  const face = (z, [r0, r1], nv) => {
+    const [p, i] = sheet(n, nv, (u, v) => { const [q, w] = path[Math.round(u * n)]; const t = lerp(r0, r1, v); return [lerp(q[0], w[0], t), lerp(q[1], w[1], t), z]; });
+    return [p, i];
+  };
+  // A sheet has no volume, so say which way it faces by comparing with where it should.
+  const facing = ([p, i], dir) => { const [a1, b1, c1] = [p[i[0]], p[i[1]], p[i[2]]].map((q) => q); const nn = cross(b1.map((v, k) => v - a1[k]), c1.map((v, k) => v - a1[k])); if (nn.reduce((s, v, k) => s + v * dir(a1)[k], 0) < 0) for (let j = 0; j < i.length; j += 3) [i[j + 1], i[j + 2]] = [i[j + 2], i[j + 1]]; return [p, i]; };
+  raw(facing(face(d / 2, [0, 1], 2), () => [0, 0, 1]), o);
+  raw(facing(face(-d / 2, [0, 1], 2), () => [0, 0, -1]), o);
+  raw(facing(sheet(n, 2, (u, v) => { const [q] = path[Math.round(u * n)]; return [q[0], q[1], lerp(-d / 2, d / 2, v)]; }), (q) => [-q[0], q[1] > spring ? spring - q[1] : 0, 0]), o);
+  // A moulding around the arch, to catch the light.
+  const lip = (f, g, dir) => raw(facing(sheet(n, 1, (u, v) => {
+    const [q, w] = path[Math.round(u * n)];
+    const l = hypot(w[0] - q[0], w[1] - q[1]) || 1; const e = 0.24 / l;
+    const t = v < 0.5 ? f : g;
+    return [lerp(q[0], w[0], e * t[0]), lerp(q[1], w[1], e * t[0]), d / 2 + t[1]];
+  }), dir), { ...o, erode: 0.03 });
+  lip([0, 0.09], [1, 0.09], () => [0, 0, 1]);
+  lip([1, 0.09], [1, 0], (q) => [Math.sign(q[0]) || 1, 0, 0]);
+  lip([0, 0], [0, 0.09], (q) => [-Math.sign(q[0]) || 1, 0, 0]);
+}
+/** A part whose faces are the right way round already. */
+function raw([pos, idx], o) {
+  const at = I.length;
+  part(pos, idx, o);
+  // `part` may have turned it: undo that by comparing the first face.
+  if (I[at + 1] - (P.length / 3 - pos.length) !== idx[1]) {
+    for (let i = at; i < I.length; i += 3) [I[i + 1], I[i + 2]] = [I[i + 2], I[i + 1]];
+    for (let i = (P.length / 3 - pos.length) * 3; i < N.length; i++) N[i] = -N[i];
+  }
+}
+const RA = 19, BAYS = 19, BW = (RA * 1.36 * PI) / BAYS; // an arc of 245° behind the plaza
+for (let i = 0; i < BAYS; i++) {
+  if (i === 9) continue; // the tower stands here
+  const mid = PI + ((i - (BAYS - 1) / 2) * BW) / RA;
+  const bend = (y0) => (p) => { const a = mid - p[0] / RA, r = RA - p[2]; return [PLAZA[0] + r * sin(a), p[1] + y0, PLAZA[1] + r * cos(a)]; };
+  const stone = shaded(TRAV, 0.09);
+  bay(BW, 5.4, 2.3, 2.9, 1.1, bend(0.05), stone);
+  block(BW + 0.01, 0.34, 1.5, { mat: MAT.stone, color: stone, ir: 0.75, erode: 0.03, place: bend(5.42) }, { cell: 0.7 });
+  // The wall behind makes a dark walk of it.
+  block(BW + 0.02, 5.4, 0.5, { mat: MAT.stone, color: shaded([0.50, 0.41, 0.32], 0.08), ir: 0.75, erode: 0.03, place: then((p) => [p[0] * 1.17, p[1], p[2] - 3.4], bend(0.0)) }, { cell: 0.9 });
+  if (i > 3 && i < 17) block(BW + 0.02, 0.3, 4.1, { mat: MAT.stone, color: stone, ir: 0.75, erode: 0.02, place: then((p) => [p[0] * (1 - p[2] * 0.045), p[1], p[2] - 1.65], bend(5.36)) }, { cell: 0.85 });
+  if ([5, 6, 7, 8, 10, 11, 14].includes(i)) {
+    bay(BW, 4.0, 1.9, 2.0, 0.95, bend(5.75), stone);
+    block(BW + 0.01, 0.3, 1.35, { mat: MAT.stone, color: stone, ir: 0.75, erode: 0.03, place: bend(9.74) }, { cell: 0.7 });
+  }
+}
+
+/* ---------- the clock tower ---------- */
+export const TOWER = [0, PLAZA[1] - 20.5];
+{
+  const at = (y, a = 0) => turn(a, 1, [TOWER[0], y, TOWER[1]]);
+  const stone = shaded([0.63, 0.54, 0.42], 0.03);
+  const o = { mat: MAT.stone, color: stone, ir: 0.75, erode: 0.02 };
+  for (let k = 0; k < 4; k++) bay(5.2, 6.2, 2.7, 3.2, 1.0, then((p) => [p[0], p[1], p[2] + 2.1], at(0.05, (k * PI) / 2)), stone);
+  for (const [w, h, y, c] of [[5.9, 0.4, 6.2, 0.7], [4.7, 5.0, 6.6, 0.6], [5.3, 0.3, 11.5, 0.7], [4.9, 4.2, 11.8, 0.45], [5.7, 0.4, 16.0, 0.6]]) block(w, h, w, { ...o, place: at(y) }, { bevel: 0.06, cell: c });
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) block(0.6, 4.9, 0.6, { ...o, place: then((p) => [p[0] + x * 2.35, p[1], p[2] + z * 2.35], at(6.65)) }, { bevel: 0.05, cell: 0.6 });
+  // The roof: four sides, then a ball that catches the sun.
+  part(...sheet(32, 8, (u, v) => {
+    const a = u * 2 * PI + PI / 4, k = 1 / max(abs(cos(a)), abs(sin(a))), r = 2.6 * (1 - v) * k;
+    return [r * cos(a), 16.4 + 3.2 * v ** 0.9, r * sin(a)];
+  }, true), { mat: MAT.bronze, color: BRONZE, ir: 0.7, place: at(0) });
+  part(...sheet(20, 12, (u, v) => { const [a, b] = [u * 2 * PI, (v - 0.5) * PI]; return [0.42 * cos(b) * cos(a), 19.75 + 0.42 * sin(b), 0.42 * cos(b) * sin(a)]; }, true), { mat: MAT.bronze, color: BRONZE, ir: 0.7, place: at(0) });
+}
+/** A ring of bronze. */
+const ring = (R, r, place, n = 56, m = 8) => {
+  const [pos, idx] = sheet(n, m, (u, v) => { const [a, b] = [u * 2 * PI, v * 2 * PI]; return [(R + r * cos(b)) * cos(a), (R + r * cos(b)) * sin(a), r * sin(b)]; }, true);
+  part(pos, idx, { mat: MAT.bronze, color: BRONZE, ir: 0.7, place });
+};
+/** Clocks: centre, turn about y, radius. Their dials are drawn as the page runs. */
+export const CLOCKS = [];
+for (let k = 0; k < 4; k++) {
+  const a = (k * PI) / 2;
+  ring(1.62, 0.11, then((p) => [p[0], p[1] + 13.9, p[2] + 2.48], turn(a, 1, [TOWER[0], 0, TOWER[1]])));
+  CLOCKS.push({ x: [TOWER[0] + 2.47 * sin(a), 13.9, TOWER[1] + 2.47 * cos(a)], a, r: 1.56 });
+}
+for (const [x, z] of [[-3.9, 26], [3.9, 18], [-3.9, 10], [3.9, 2], [-3.9, -6], [3.9, -14], [-3.9, -22]]) {
+  lathe([[0.24, 0], [0.24, 0.12], [0.13, 0.2], [0.06, 0.5], [0.05, 1.1], [0.05, 1.7], [0.075, 1.78], [0.05, 1.86], [0.05, 2.02]], 12, { mat: MAT.bronze, color: BRONZE, ir: 0.7, place: turn(0, 1, [x, 0.22, z]) });
+  for (const f of [0, PI]) {
+    ring(0.46, 0.05, then((p) => [p[0], p[1] + 2.7, p[2] + 0.07], turn(f, 1, [x, 0, z])), 32, 6);
+    CLOCKS.push({ x: [x + 0.06 * sin(f), 2.7, z + 0.06 * cos(f)], a: f, r: 0.44 });
+  }
+  part(...sheet(24, 2, (u, v) => { const t = u * 2 * PI; return [0.47 * cos(t), 2.7 + 0.47 * sin(t), (v - 0.5) * 0.12]; }, true), { mat: MAT.bronze, color: BRONZE, ir: 0.7, place: turn(0, 1, [x, 0, z]) });
+}
+// An armillary sphere, the old model of the heavens, in the middle of the plaza.
+lathe([[2.3, 0.2], [2.3, 0.62], [2.2, 0.68], [1.75, 0.68], [1.7, 1.05], [1.6, 1.1], [0.6, 1.1], [0.5, 1.25], [0.34, 1.6], [0.3, 1.95], [0.45, 2.05], [0, 2.1]], 48, { mat: MAT.stone, color: shaded(TRAV, 0.05), ir: 0.75, erode: 0.015, place: turn(0, 1, [PLAZA[0], 0, PLAZA[1]]) });
+for (const [R, ax, az, r] of [[2.3, 0, 0, 0.085], [2.2, PI / 2 - 0.41, 0, 0.075], [2.22, 0.2, 1.1, 0.06], [2.1, PI / 2, 0.41, 0.06], [1.2, 1.1, 0.7, 0.045]]) ring(R, r, then(tilt(ax, az), turn(0.5, 1, [PLAZA[0], 4.4, PLAZA[1]])), 72, 8);
+part(...sheet(24, 14, (u, v) => { const [a, b] = [u * 2 * PI, (v - 0.5) * PI]; return [0.38 * cos(b) * cos(a), 0.38 * sin(b), 0.38 * cos(b) * sin(a)]; }, true), { mat: MAT.bronze, color: BRONZE, ir: 0.7, place: turn(0, 1, [PLAZA[0], 4.4, PLAZA[1]]) });
+// Jars.
+for (const [x, z, s, lie] of [[-4.6, 14.2, 1, 0], [-4.2, 13.5, 0.8, 1], [4.7, -9.4, 1.1, 0], [4.9, 28.6, 0.9, 1], [-6, -34, 1.2, 0], [7.4, -35.5, 1.1, 0], [8.3, -36, 0.9, 1]])
+  lathe([[0.10, 0], [0.13, 0.04], [0.24, 0.26], [0.33, 0.52], [0.32, 0.74], [0.18, 0.92], [0.10, 1.0], [0.10, 1.14], [0.16, 1.2], [0.12, 1.2], [0.07, 1.1], [0, 1.0]], 24, { mat: MAT.stone, color: shaded([0.55, 0.24, 0.12], 0.1), ir: 0.8, erode: 0.006, place: then(lie ? tilt(1.45, 0.1) : tilt(0.05, 0.04), turn(rnd() * 6, s, [x, 0.24 + lie * 0.28, z])) });
+
+/* ---------- rocks and corals ---------- */
+function rock(x, z, r, tall = 1, sink = 0.35) {
+  const s = rnd() * 99, n = r > 3 ? 44 : 22, g = ground(x, z);
+  part(...sheet(n, n / 2, (u, v) => {
+    const [a, b] = [u * 2 * PI, (v - 0.5) * PI];
+    const d = [cos(b) * cos(a), sin(b), cos(b) * sin(a)];
+    const k = 1 + 0.55 * fbm(d[0] * 1.3 + s, d[1] * 1.3, d[2] * 1.3) + 0.22 * abs(noise(d[0] * 3.7 + s, d[1] * 6, d[2] * 3.7));
+    return [x + r * k * d[0], g + r * tall * (k * d[1] + 1 - 2 * sink), z + r * k * d[2]];
+  }, true), { mat: MAT.rock, color: shaded([0.20, 0.17, 0.145], 0.2), ir: 0.4 });
+}
+const free = (x, z, m) => paved(x, z) > m && (abs(x) > 8.6 || z < -28 || z > 35) && arcadeAt(x, z) > m && hypot(x - TOWER[0], z - TOWER[1]) > 6 + m;
+for (let i = 0, n = 0; n < 30 && i < 900; i++) { const [x, z] = [span(-44, 44), span(-76, 46)]; if (free(x, z, 2.5) && hypot(x, z + 10) > 14) { rock(x, z, span(0.5, 1.7), span(0.6, 1)); n++; } }
+for (let i = 0; i < 13; i++) { const a = (i / 13) * 2 * PI + 0.2, R = span(50, 60); rock(R * cos(a), R * sin(a) - 12, span(5, 9), span(1.1, 2.0), 0.3); }
+
+function staghorn(at, s, c) {
+  const grow = (p, d, r, l, k) => {
+    const q = p.map((v, i) => v + d[i] * l), m = p.map((v, i) => (v + q[i]) / 2 + span(-0.06, 0.06) * l);
+    tube([p, m, q], [r, r * 0.88, r * (k ? 0.76 : 0.45)], k > 1 ? 7 : 5, { mat: MAT.coral, color: (x) => c.map((v, i) => lerp(v, 0.95, 0.5 * clamp((x[1] - at[1]) / (1.6 * s)) ** 2 * (i ? 0.9 : 1))), ir: 0.95 });
+    if (!k) return;
+    for (let j = 0; j < (k > 2 ? 3 : 2 + (rnd() < 0.4)); j++) grow(q, unit([d[0] + span(-0.8, 0.8), d[1] + span(-0.1, 0.75), d[2] + span(-0.8, 0.8)]), r * 0.74, l * span(0.68, 0.92), k - 1);
+  };
+  for (let j = 0; j < 4; j++) grow([at[0] + span(-0.15, 0.15) * s, at[1] - 0.1, at[2] + span(-0.15, 0.15) * s], unit([span(-0.7, 0.7), 1, span(-0.7, 0.7)]), 0.085 * s, 0.46 * s, 3);
+}
+function brain(at, s, c) {
+  const k = rnd() * 50;
+  part(...sheet(30, 14, (u, v) => { const [a, b] = [u * 2 * PI, (v * 0.62 - 0.12) * PI]; const r = s * (1 + 0.16 * fbm(cos(a) * cos(b) * 1.8 + k, sin(b) * 2, sin(a) * cos(b) * 1.8)); return [at[0] + r * cos(b) * cos(a), at[1] - 0.12 * s + 0.8 * r * sin(b), at[2] + r * cos(b) * sin(a)]; }, true), { mat: MAT.brain, color: shaded(c, 0.1), ir: 0.95 });
+}
+function table(at, s, c) {
+  const k = rnd() * 50, lean = tilt(span(-0.14, 0.14), span(-0.14, 0.14)), h = 0.5 * s * span(0.8, 1.4);
+  const rim = (a) => 1 + 0.16 * noise(3 * cos(a) + k, 3 * sin(a)) + 0.05 * noise(9 * cos(a) + k, 9 * sin(a));
+  const pr = [[0.10, -0.1], [0.12, 0.5 * h], [0.30, 0.86 * h], [0.70, 0.98 * h], [1.0, 1.05 * h], [1.03, 1.09 * h], [0.95, 1.12 * h], [0.6, 1.07 * h], [0.3, 1.04 * h], [0, 1.03 * h]];
+  part(...sheet(40, pr.length - 1, (u, v) => { const [r, y] = pr[Math.round(v * (pr.length - 1))], a = u * 2 * PI, q = r * s * (r > 0.2 ? rim(a) : 1); return [q * cos(a), y + 0.05 * s * r * noise(2 * r * cos(a) + k, 2 * r * sin(a)), q * sin(a)]; }, true), { mat: MAT.coral, color: shaded(c, 0.1), ir: 0.95, place: then(lean, turn(0, 1, at)) });
+}
+function sponge(at, s, c) {
+  for (let j = 0; j < 7; j++) {
+    const [h, r] = [s * span(0.5, 1.5), s * span(0.10, 0.17)], a = rnd() * 6.3, o = s * span(0.05, 0.4);
+    const pr = [[0.75, -0.1], [0.9, 0.25], [1.0, 0.55], [1.05, 0.85], [1.15, 0.97], [1.08, 1.0], [0.85, 0.96], [0.72, 0.7], [0.6, 0.4], [0, 0.38]];
+    lathe(pr.map(([x, y]) => [x * r, y * h]), 14, { mat: MAT.coral, color: shaded(c, 0.2), ir: 0.95, place: then(tilt(span(-0.25, 0.25), span(-0.25, 0.25)), turn(0, 1, [at[0] + o * cos(a), at[1], at[2] + o * sin(a)])) });
+  }
+}
+function fan(at, s, c) {
+  const spin = turn(rnd() * 6.3, s, at);
+  const grow = (p, a, r, l, k) => {
+    const q = [p[0] + sin(a) * l, p[1] + cos(a) * l, p[2] + span(-0.03, 0.03)];
+    tube([p, q], [r, r * 0.8], 4, { mat: MAT.coral, color: shaded(c, 0.15), ir: 0.95, place: spin });
+    if (k) for (const e of rnd() < 0.8 ? [-1, 1] : [0]) grow(q, clamp(a + e * span(0.2, 0.5), -1.35, 1.35), r * 0.76, l * span(0.78, 0.98), k - 1);
+  };
+  for (const a of [-0.6, 0, 0.6]) grow([0, -0.05, 0], a, 0.05, 0.3, 5);
+}
+const KINDS = [[staghorn, 0.8, 1.5], [brain, 0.4, 1.1], [table, 0.7, 1.7], [sponge, 0.7, 1.3], [fan, 0.8, 1.4], [brain, 0.25, 0.5]];
+const grown = [];
+const plant = (x, z, y, kind, s) => { kind[0]([x, y, z], s, pick(CORAL)); grown.push([x, z, s]); };
+for (const [cx, cz, R, n] of [[17, 14, 7, 13], [21, -4, 7, 11], [-15, 24, 5, 6], [13, 30, 5, 6], [-13, 2, 4, 4], [12, -18, 4, 5], [-14, -20, 5, 4]]) for (let i = 0, k = 0; k < n && i < 200; i++) {
+  const [a, r] = [rnd() * 6.3, R * sqrt(rnd())], x = cx + r * cos(a), z = cz + r * sin(a), kind = pick(KINDS), s = span(kind[1], kind[2]);
+  if (!free(x, z, 0.9) || grown.some(([u, v, w]) => hypot(u - x, v - z) < 0.75 * (w + s))) continue;
+  plant(x, z, ground(x, z), kind, s); k++;
+}
+STUMPS.forEach(([x, y, z], i) => plant(x, z, y - 0.05, KINDS[[4, 0, 5, 3, 1, 4, 0][i % 7]], 0.55));
+for (const [x, z] of [[-5.4, 20.2], [5.5, 6], [5.3, -20], [-5.3, -11], [-9, -31], [10.5, -30.2]]) plant(x, z, 0.2, pick(KINDS), 0.5);
+
+export function mesh() {
+  if (process.env.COUNT) console.table(Object.entries(tally).sort((a, b) => b[1] - a[1]).slice(0, 24));
+  return { position: new Float32Array(P), normal: new Float32Array(N), color: new Float32Array(C), material: new Uint8Array(M), index: new Uint32Array(I), top: SURFACE };
+}
