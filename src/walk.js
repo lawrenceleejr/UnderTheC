@@ -4,6 +4,7 @@ import { rel } from './glsl.js';
 
 export const [STROLL, RUN] = [4.2, 8.0]; // m/s of proper velocity: ground covered per second of one's own
 const BODY = 0.34; // m
+const MIDDLE = -12, HILLS = [52, 68]; // m: z of the middle, and how far from it the hills begin to hold one back
 const UP = new Vector3(0, 1, 0);
 
 export class Walk {
@@ -31,13 +32,22 @@ export class Walk {
     const k = 1 - Math.exp(-dt / (want.lengthSq() > w.lengthSq() ? (fast ? 0.42 : 0.28) : 0.20));
     w.lerp(want, k);
     if (w.lengthSq() < 1e-5 && !dir.lengthSq()) w.set(0, 0, 0);
-    // Along each axis alone, so that one slides along walls.
-    const n = Math.max(1, Math.ceil((w.length() * dt) / 0.2));
+    // Out in the hills it gets steeper and steeper, until one goes no further out.
+    const out = _b.set(x.x, 0, x.z - MIDDLE), r = out.length(), k2 = Math.min(1, Math.max(0, (r - HILLS[0]) / (HILLS[1] - HILLS[0])));
+    if (k2 > 0) { out.divideScalar(r); const o = w.dot(out), most = RUN * (1 - k2) ** 2; if (o > most) w.addScaledVector(out, most - o); }
+    const n = Math.max(1, Math.ceil((w.length() * dt) / 0.12));
     for (let i = 0; i < n; i++) {
-      for (const a of ['x', 'z']) {
-        const d = (w[a] * dt) / n, to = x[a] + d;
-        const [px, pz] = a === 'x' ? [to + Math.sign(d) * BODY, x.z] : [x.x, to + Math.sign(d) * BODY];
-        if (d && town.blocked(px, pz) && !town.blocked(x.x, x.z)) w[a] *= 0.2; else x[a] = to;
+      x.x += (w.x * dt) / n; x.z += (w.z * dt) / n;
+      // What is in the way pushes back, and only straight away from it: along it one glides.
+      for (let j = 0; j < 3; j++) {
+        const gap = BODY - town.room(x.x, x.z);
+        if (gap <= 0) break;
+        const e = 0.13, away = _b.set(town.room(x.x + e, x.z) - town.room(x.x - e, x.z), 0, town.room(x.x, x.z + e) - town.room(x.x, x.z - e));
+        if (away.lengthSq() < 1e-8) break;
+        away.normalize();
+        x.addScaledVector(away, gap);
+        const into = w.dot(away);
+        if (into < 0) w.addScaledVector(away, -into);
       }
     }
     const floor = town.ground(x.x, x.z);
@@ -77,3 +87,4 @@ export class Walk {
   }
 }
 const _a = new Vector3();
+const _b = new Vector3();

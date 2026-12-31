@@ -66,32 +66,7 @@ if (isMainThread) {
   const bytes = Buffer.concat([head, pos, nor, col, gi, m.index].map((a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength)));
   const zipped = gzipSync(bytes, { level: 9 });
   writeFileSync(OUT, zipped);
-  // How high one can stand, for walking and for things that need the ground: a grid of heights.
-  const G = 0.5, W = 220, H = 260, X0 = -55, Z0 = -90;
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(m.position, 3));
-  geometry.setIndex(new BufferAttribute(m.index, 1));
-  const bvh = new MeshBVH(geometry);
-  const heights = [];
-  const solid = [];
-  const ray = new Ray(new Vector3(), new Vector3(0, -1, 0));
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    const [x, z] = [X0 + i * G, Z0 + j * G];
-    ray.origin.set(x, 2.1, z); // from the height of a head, so that beams overhead do not count
-    ray.direction.set(0, -1, 0);
-    const hit = bvh.raycastFirst(ray, DoubleSide);
-    heights.push(hit ? +hit.point.y.toFixed(2) : +world.ground(x, z).toFixed(2));
-    // Something in the way between knee and head: sideways rays that hit close by.
-    let near = 0;
-    for (const y of [0.9, 1.5]) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      ray.origin.set(x, Math.max(world.ground(x, z), 0.2) + y, z);
-      ray.direction.set(a, 0, b);
-      const h = bvh.raycastFirst(ray, DoubleSide, 0, 0.32);
-      if (h) near = 1;
-    }
-    solid.push(near);
-  }
-  writeFileSync(mark, JSON.stringify({ stamp, corners: nv, track: world.TRACK, triangles: m.index.length / 3, clocks: world.CLOCKS, plaza: world.PLAZA, tower: world.TOWER, grid: { G, W, H, X0, Z0, heights, solid: solid.join('') } }));
+  writeFileSync(mark, JSON.stringify({ stamp, corners: nv, track: world.TRACK, triangles: m.index.length / 3, clocks: world.CLOCKS, plaza: world.PLAZA, tower: world.TOWER }));
   console.log(`wrote ${(zipped.length / 1e6).toFixed(2)} MB in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   process.exit(0);
 } else {

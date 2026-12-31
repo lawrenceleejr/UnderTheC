@@ -60,7 +60,11 @@ const tests = {
     assert(run.beta > 0.85 && run.beta < 1, `β = ${run.beta}`);
     assert(Math.abs(run.rate / run.gamma - 1) < 0.03, 'my clock runs slow by γ');
     await page.keyboard.press('KeyV'); await page.keyboard.press('KeyM'); await page.frames(4);
-    await page.mouse.click(300, 90);
+    // One may stay, and go later.
+    assert(await page.isVisible('#stay')); await page.keyboard.press('KeyK'); await page.frames(3);
+    assert(!(await page.isVisible('#go')) && await page.evaluate(() => game.mode === 'walk'));
+    await page.evaluate(() => { game.town.reset(); game.orbs = 23; const o = game.town.orbs[3]; game.walk.x.x = o.x.x; game.walk.x.z = o.x.z; });
+    await page.waitForSelector('#go'); await page.keyboard.press('Enter');
     await until(page, () => game.mode === 'fly' && game.space.place.id === 'saturn');
     return page;
   },
@@ -94,6 +98,36 @@ const tests = {
       return out;
     });
     for (const [b, n, dx, dy] of off) assert(n > 0 && Math.hypot(dx, dy) < 1.6, `at β = ${b}: ${n} px, off by ${dx}, ${dy}`);
+    return page;
+  },
+
+  async 'walls are smooth, and the world ends gently'() {
+    const page = await open(small);
+    const got = await page.evaluate(() => {
+      const { walk, town } = game, dir = walk.w.clone();
+      /** Walk for s seconds towards `a`; how far, the slowest it got after the start, and the least room. */
+      const go = (x, z, a, s, fast = false) => {
+        walk.x.set(x, town.ground(x, z), z); walk.w.set(0, 0, 0);
+        let [slow, room, jump] = [9, 9, 0];
+        for (let i = 0; i < s * 60; i++) {
+          const [px, pz] = [walk.x.x, walk.x.z];
+          walk.step(1 / 60, dir.set(Math.sin(a), 0, -Math.cos(a)), fast, 6);
+          const v = Math.hypot(walk.x.x - px, walk.x.z - pz) * 60;
+          if (i > 60) { slow = Math.min(slow, v); } jump = Math.max(jump, v); room = Math.min(room, town.room(walk.x.x, walk.x.z));
+        }
+        return { x: walk.x.x, z: walk.x.z, r: Math.hypot(walk.x.x, walk.x.z + 12), slow, room, jump };
+      };
+      const out = { back: go(0, 34, Math.PI, 5), far: [], hits: [] };
+      for (let k = 0; k < 16; k++) out.far.push(go(0, 34, Math.PI * 0.6 + k * 0.05 * Math.PI, 40, true).r);
+      for (let k = 0; k < 24; k++) out.hits.push(go(0, -42, (k / 24) * 2 * Math.PI, 8, true));
+      // Into a wall at a slant one glides on.
+      const o = go(0, -42, 0.9, 8, true); out.along = o;
+      return out;
+    });
+    assert(got.back.z > 48, `the way back from the start is open: ${got.back.z}`);
+    for (const r of got.far) assert(r < 70, `the world holds one: ${r}`);
+    assert(Math.max(...got.far) > 60, 'and one gets far');
+    for (const h of got.hits) { assert(h.room > 0.25, `never inside a wall: ${h.room}`); assert(h.jump < 9.5, `no jumps: ${h.jump} m/s`); }
     return page;
   },
 

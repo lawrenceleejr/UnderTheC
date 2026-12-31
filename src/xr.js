@@ -81,7 +81,7 @@ export class Headset {
   }
   knock(k = 0.5, ms = 60) { for (const s of this.session?.inputSources ?? []) s.gamepad?.hapticActuators?.[0]?.pulse?.(k, ms)?.catch?.(() => {}); }
 
-  say(text, action) {
+  say(text, ...actions) {
     const { g, canvas, map } = this.words;
     g.clearRect(0, 0, canvas.width, canvas.height);
     this.words.want = text ? 1 : 0;
@@ -90,7 +90,7 @@ export class Headset {
     const rows = [''];
     for (const word of text.split(' ')) { const t = `${rows[rows.length - 1]} ${word}`.trim(); if (g.measureText(t).width > 1400) rows.push(word); else rows[rows.length - 1] = t; }
     rows.forEach((r, i) => g.fillText(r, 750, 60 + i * 62));
-    if (action) { g.fillStyle = '#ffc46b'; g.fillText(action, 750, 80 + rows.length * 62); }
+    g.fillStyle = '#ffc46b'; actions.filter(Boolean).forEach((a, i) => g.fillText(a, 750, 80 + (rows.length + i) * 62));
     map.needsUpdate = true;
   }
 

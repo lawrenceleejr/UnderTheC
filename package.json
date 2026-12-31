@@ -5,10 +5,10 @@
   "type": "module",
   "description": "A walk and a flight through spacetime while the speed of light falls",
   "scripts": {
-    "bake": "node scripts/bake.mjs",
-    "predev": "node scripts/bake.mjs --if-missing",
+    "bake": "node scripts/bake.mjs && node scripts/ground.mjs",
+    "predev": "node scripts/bake.mjs --if-missing && node scripts/ground.mjs --if-missing",
     "dev": "vite --host",
-    "prebuild": "node scripts/bake.mjs --if-missing",
+    "prebuild": "node scripts/bake.mjs --if-missing && node scripts/ground.mjs --if-missing",
     "build": "vite build",
     "preview": "vite preview --host --port 4173",
     "test": "node --test test/physics.test.mjs",

@@ -53,10 +53,12 @@ function say(text, { action = null, hold = 0, hint = false } = {}) {
   text = text.replace(/\{(\w+)\}/g, (_, k) => SAY[hands()][k]);
   $('say').firstElementChild.textContent = text;
   $('go').hidden = !action;
+  $('stay').hidden = !action?.stay;
   if (action) $('go').textContent = hands() === 'keys' ? `${action.label}  ↵` : action.label;
+  if (action?.stay) $('stay').textContent = hands() === 'keys' ? `${action.stay}  K` : action.stay;
   asked = action;
   $('say').classList.add('up');
-  headset.say(text, action && `${SAY.xr.go}: ${action.label.toLowerCase()}`);
+  headset.say(text, action && `${SAY.xr.go}: ${action.label.toLowerCase()}`, action?.stay && `Press Y: ${action.stay.toLowerCase()}`);
   hush = action ? Infinity : performance.now() + (hold || 1900 + text.length * 55);
 }
 function quiet() { $('say').classList.remove('up'); headset.say(''); asked = null; hush = Infinity; }
@@ -145,6 +147,8 @@ function openOptions(on) {
 function act(what) {
   if (what === 'options') return openOptions(!game.options);
   if (what === 'unlocked') { if (input.active && !game.options && !asked && !document.hidden && !headset.session) openOptions(true); return; }
+  if (asked?.stay && ((what === 'sync' && headset.session) || (what === 'assist' && hands() === 'pad'))) what = 'stay';
+  if (what === 'stay') { if (asked?.stay) { quiet(); sound.click(); game.finish = null; say('The options take you further, any time.'); } return; }
   if (what === 'go' && asked) { const a = asked; quiet(); sound.click(); a.run(); return; }
   if (game.mode === 'title') return;
   if ((what === 'go' || what === 'launch') && game.mode === 'fly' && !turning && !game.options) {
@@ -179,6 +183,7 @@ const begin = (go) => { sound.start(); sound.click(); if (!headset.session) inpu
 $('walk').onclick = () => begin(goWalk);
 $('fly').onclick = () => begin(() => goFly(0));
 $('go').onclick = () => { act('go'); if (input.active) input.lock(); };
+$('stay').onclick = () => { act('stay'); if (input.active) input.lock(); };
 $('close').onclick = () => openOptions(false);
 $('t-options').onclick = () => openOptions(!game.options);
 $('t-watch').onclick = () => act('watch');
@@ -340,7 +345,7 @@ function onFoot(run, dt, look, vr) {
       setLight(footSpeed(game.orbs)); sound.orb(game.orbs, WALK.orbs); headset.knock(); navigator.vibrate?.(18);
       count();
       const done = game.orbs === town.orbs.length;
-      if (WALK_NOTES[game.orbs]) say(WALK_NOTES[game.orbs], done ? { action: { label: 'Fly', run: () => cut(() => goFly(0)) } } : { hint: true });
+      if (WALK_NOTES[game.orbs]) say(WALK_NOTES[game.orbs], done ? { action: { label: 'Fly', stay: 'Keep walking', run: () => cut(() => goFly(0)) } } : { hint: true });
     } else if (d < best) { best = d; near = o; }
   });
   const to = near && _v.set(...R.seen([near.x.x - head.x, near.x.y - head.y, near.x.z - head.z], walk.beta.toArray())).normalize();
@@ -385,7 +390,7 @@ function aboard(run, dt, look, vr, was) {
     if (game.finish !== null) {
       game.finish += run;
       const next = STOPS[space.stop + 1];
-      if (next && game.finish > 5.5 && !asked && !turning) say(FLY_NOTES[stop.id][stop.u.length], { action: { label: `On to ${next.title.replace('The ', 'the ').replace('You', 'the last stop')}`, run: () => cut(() => goFly(space.stop + 1, false)) } });
+      if (next && game.finish > 5.5 && !asked && !turning) say(FLY_NOTES[stop.id][stop.u.length], { action: { label: `On to ${next.title.replace('The ', 'the ').replace('You', 'the last stop')}`, stay: 'Stay here', run: () => cut(() => goFly(space.stop + 1, false)) } });
       if (!next && space.fallen[2] >= 1 && !turning) { game.finish = null; cut(end, 3); }
     }
   }
@@ -474,7 +479,7 @@ const [_v, _d, _h, UP, _q, _e, _view] = [new Vector3(), new Vector3(), new Vecto
 
 /* ---------- two sticks on glass ---------- */
 function thumbs() {
-  const on = touch && input.active && !game.options && !headset.session && !asked;
+  const on = touch && input.active && !game.options && !headset.session;
   ['left', 'right'].forEach((id, k) => {
     const el = $(id), s = input.sticks[k], [x, y] = s ? [s.x, s.y] : input.home(k);
     el.hidden = !on;

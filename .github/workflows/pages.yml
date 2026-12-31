@@ -27,6 +27,7 @@ jobs:
           path: |
             public/world.bin.gz
             public/world.json
+            public/ground.json
           key: world-${{ hashFiles('scripts/*.mjs', 'src/daylight.js') }}
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3

@@ -30,8 +30,8 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
 
 #count { position: fixed; z-index: 1; left: var(--edge); top: max(20px, env(safe-area-inset-top)); color: #ffc46b; text-shadow: 0 0 8px rgba(8, 6, 4, 0.8); pointer-events: none; }
 #count p { font: 400 18px/1.2 'IBM Plex Mono', monospace; }
-#count i { display: block; width: calc(var(--n) * 8px); height: 5px; margin-top: 9px; background:
-  linear-gradient(#ffc46b, #ffc46b) 0 0 / calc(var(--k) * 8px) 100% no-repeat, rgba(245, 238, 230, 0.42); -webkit-mask: radial-gradient(circle at 2.5px 2.5px, #000 2.2px, transparent 2.7px) 0 0 / 8px 5px; mask: radial-gradient(circle at 2.5px 2.5px, #000 2.2px, transparent 2.7px) 0 0 / 8px 5px; }
+#count i { display: block; --d: 8px; width: calc(var(--n) * var(--d)); height: 5px; margin-top: 9px; background:
+  linear-gradient(#ffc46b, #ffc46b) 0 0 / calc(var(--k) * var(--d)) 100% no-repeat, rgba(245, 238, 230, 0.42); -webkit-mask: radial-gradient(circle at 2.5px 2.5px, #000 2.2px, transparent 2.7px) 0 0 / var(--d) 5px; mask: radial-gradient(circle at 2.5px 2.5px, #000 2.2px, transparent 2.7px) 0 0 / var(--d) 5px; }
 .glass { padding: 14px 18px; border-radius: 16px; background: rgba(16, 13, 12, 0.58); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); pointer-events: none; animation: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .glass canvas { display: block; width: 100%; }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
@@ -54,7 +54,9 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
 
 #say { position: fixed; left: 50%; bottom: max(12vh, 60px); transform: translateX(-50%); width: min(46ch, calc(100% - 48px)); text-align: center; pointer-events: none; font-size: 19px; line-height: 1.45; text-wrap: balance; text-shadow: 0 0 4px rgba(8, 6, 4, 0.8), 0 0 18px rgba(8, 6, 4, 0.9); opacity: 0; transition: opacity 0.45s; }
 #say.up { opacity: 1; }
-#say button { margin-top: 14px; pointer-events: auto; text-shadow: none; }
+#say .row { justify-content: center; margin-top: 14px; }
+#say button { pointer-events: none; text-shadow: none; padding: 0 18px; }
+#say.up button { pointer-events: auto; }
 #mark, #mark2 { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
 #mark i { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; }
 #mark.off i { border-right: 2px solid #ffc46b; border-top: 2px solid #ffc46b; transform: rotate(45deg); filter: drop-shadow(0 0 3px rgba(8, 6, 4, 0.9)); }
@@ -68,6 +70,7 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
 
 @media (max-width: 720px), (max-height: 480px) {
   #say, .watching #say { font-size: 17px; bottom: 262px; }
+  #count i { --d: 6px; }
   #panels { position: fixed; z-index: 1; left: 16px; right: 16px; top: calc(max(12px, env(safe-area-inset-top)) + 62px); display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
   #panels > * { position: relative; inset: auto; width: 100%; max-width: 400px; padding: 10px 14px; }
   #panels #metric { width: 290px; } #panels #race { max-width: 300px; }

@@ -450,7 +450,7 @@ export class Piazza {
   way = [-64, 20, 45, -30]; // m, how far along its line each thing is
 
   async load(progress) {
-    const [data, info] = await Promise.all([unpack('./world.bin.gz', progress), fetch('./world.json').then((r) => r.json())]);
+    const [data, info, map] = await Promise.all([unpack('./world.bin.gz', progress), ...['./world.json', './ground.json'].map((f) => fetch(f).then((r) => r.json()))]);
     const [nv, ni] = new Uint32Array(data, 0, 2);
     let at = 8;
     const take = (T, n) => { const a = new T(data, at, n); at += a.byteLength; return a; };
@@ -469,18 +469,21 @@ export class Piazza {
     quad.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
     this.dome = add(quad, DOME, 5);
 
-    const { G, W, H, X0, Z0, heights, solid } = info.grid;
-    const cell = (x, z) => Math.min(H - 1, Math.max(0, Math.round((z - Z0) / G))) * W + Math.min(W - 1, Math.max(0, Math.round((x - X0) / G)));
-    this.ground = (x, z) => {
+    // Between the points of the map everything is smooth, so that one glides along a round wall.
+    const { G, W, H, X0, Z0, ROOM } = map, bytes = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+    const heights = new Int16Array(bytes(map.heights).buffer), room = bytes(map.room);
+    const at2 = (a, k) => (x, z) => {
       const u = Math.min(W - 1.001, Math.max(0, (x - X0) / G)), v = Math.min(H - 1.001, Math.max(0, (z - Z0) / G));
-      const [i, j] = [Math.floor(u), Math.floor(v)], [a, b] = [u - i, v - j], h = (k, l) => heights[(j + l) * W + i + k];
-      return (h(0, 0) * (1 - a) + h(1, 0) * a) * (1 - b) + (h(0, 1) * (1 - a) + h(1, 1) * a) * b;
+      const i = Math.floor(u), j = Math.floor(v), p = u - i, q = v - j, n = j * W + i;
+      return ((a[n] * (1 - p) + a[n + 1] * p) * (1 - q) + (a[n + W] * (1 - p) + a[n + W + 1] * p) * q) * k;
     };
-    this.blocked = (x, z) => solid[cell(x, z)] === '1' || Math.hypot(x, z + 12) > 47;
+    this.ground = at2(heights, 0.01);
+    this.room = at2(room, ROOM / 255); // m to the nearest thing in the way, up to half a metre
+    this.blocked = (x, z) => this.room(x, z) < 0.32;
     const paved = (x, z) => (Math.abs(x) < 7.6 && z < 36 && z > -30) || Math.hypot(x - info.plaza[0], z - info.plaza[1]) < 24 || Math.abs(z - info.track) < 1.7;
     const [ka, ks] = [[], []];
-    for (let i = 0; i < 20000 && ks.length < 4 * 2600; i++) {
-      const [x, z] = [span(-36, 36), span(-46, 46)], k = Math.sin(x * 0.31 + 1) * Math.cos(z * 0.27) + 0.6 * Math.sin(x * 0.13 - z * 0.17);
+    for (let i = 0; i < 30000 && ks.length < 4 * 3400; i++) {
+      const [x, z] = [span(-52, 52), span(-62, 48)], k = Math.sin(x * 0.31 + 1) * Math.cos(z * 0.27) + 0.6 * Math.sin(x * 0.13 - z * 0.17);
       if (paved(x, z) || this.blocked(x, z) || k < span(-1.2, 0.6)) continue;
       ka.push(x, this.ground(x, z) - 0.03, z, rnd() * 6.3); ks.push(span(0.30, 0.75) * (0.8 + 0.3 * k), rnd() * 6.3, 0.012, Math.min(1, Math.max(0, 0.45 + 0.5 * k * rnd())));
     }

@@ -3,7 +3,7 @@ const HELD = {
   KeyW: ['z', -1], ArrowUp: ['z', -1], KeyS: ['z', 1], ArrowDown: ['z', 1], KeyA: ['x', -1], ArrowLeft: ['x', -1], KeyD: ['x', 1], ArrowRight: ['x', 1],
   Space: ['y', 1], KeyC: ['y', -1], KeyQ: ['roll', 1], KeyE: ['roll', -1],
 };
-const PRESS = { KeyM: 'mesh', KeyV: 'see', KeyF: 'assist', KeyT: 'watch', KeyR: 'sync', KeyL: 'launch', KeyH: 'hud', Enter: 'go', KeyO: 'options', Backspace: 'options' };
+const PRESS = { KeyM: 'mesh', KeyV: 'see', KeyF: 'assist', KeyT: 'watch', KeyR: 'sync', KeyL: 'launch', KeyK: 'stay', KeyH: 'hud', Enter: 'go', KeyO: 'options', Backspace: 'options' };
 export const STICK = 58; // px, how far a stick goes
 
 export class Input {
@@ -51,7 +51,7 @@ export class Input {
 
   down(e) {
     if (!this.active) return;
-    if (e.pointerType === 'mouse') { this.used = 'mouse'; if (document.pointerLockElement) this.act('go'); // it holds the pointer, so nothing else can be clicked
+    if (e.pointerType === 'mouse') { this.used = 'mouse'; if (document.pointerLockElement) this.act('launch');
       else { this.lock(); this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; } return; }
     this.used = 'touch';
     const k = e.clientX < innerWidth / 2 ? 0 : 1;
