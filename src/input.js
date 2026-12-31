@@ -20,6 +20,7 @@ export class Input {
   stick = 1; // the same for a thumb
   mouse = 1.6; // how far the head turns with it: 1 is 0.12° for each pixel
   wanted = false; // whether we want the mouse held
+  since = Infinity; // ms, when it was last given to us
   refused = false; tries = 0; raw = true; // without the acceleration of the system, where a browser can
 
   constructor(canvas, act) {
@@ -41,11 +42,13 @@ export class Input {
       this.look.x += lim(e.movementX) * 0.0021 * this.mouse; this.look.y += lim(e.movementY) * 0.0021 * this.mouse;
     });
     document.addEventListener('pointerlockchange', () => {
-      if (this.held) { this.tries = 0; this.refused = false; if (!this.wanted) document.exitPointerLock(); return; }
-      if (this.wanted) { this.wanted = false; act('freed'); } // by Esc, or by another window: not by us
+      if (this.held) { this.since = performance.now(); this.refused = false; if (!this.wanted) document.exitPointerLock(); return; }
+      const had = performance.now() - this.since > 400; this.since = Infinity;
+      if (!this.wanted) return;
+      if (had) { this.tries = 0; this.wanted = false; act('freed'); } else this.again(); // by Esc, or by another window; a slow browser can also take it back at once, and then we ask again
     });
     // For a second after Esc a browser does not give the mouse again. Until it does, ask.
-    document.addEventListener('pointerlockerror', () => { if (this.wanted && !this.held) { if (++this.tries < 8) setTimeout(() => this.ask(), 250); else { this.wanted = false; this.refused = true; this.tries = 0; } } });
+    document.addEventListener('pointerlockerror', () => { if (this.wanted && !this.held) this.again(); });
     canvas.addEventListener('pointerdown', (e) => this.down(e));
     addEventListener('pointermove', (e) => this.moved(e));
     for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => this.up(e));
@@ -63,7 +66,8 @@ export class Input {
     if (!this.wanted || this.held) return;
     try { this.canvas.requestPointerLock(this.raw ? { unadjustedMovement: true } : undefined)?.catch?.((e) => { if (e.name === 'NotSupportedError' && this.raw) { this.raw = false; this.ask(); } }); } catch { /* it stays a drag */ }
   }
-  unlock() { this.wanted = false; if (document.pointerLockElement) document.exitPointerLock(); }
+  again() { if (++this.tries < 8) setTimeout(() => this.ask(), 250); else { this.wanted = false; this.refused = true; this.tries = 0; } }
+  unlock() { this.wanted = false; this.tries = 0; if (document.pointerLockElement) document.exitPointerLock(); }
 
   /** Where the sticks rest, in px: 0 on the left, 1 on the right. */
   home(k) { const r = STICK + 26; return [k ? innerWidth - r : r, innerHeight - r - 14]; }

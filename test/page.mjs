@@ -444,7 +444,7 @@ const tests = {
   },
 };
 
-const want = process.argv.slice(2), list = Object.entries(tests).filter(([n]) => !want.length || want.some((w) => n.includes(w)));
+const want = process.argv.slice(2), list = Object.entries(tests).filter(([n]) => !want.length || want.some((w) => n.includes(w))).filter((_, i) => !process.env.PART || i % +process.env.PART.split('/')[1] === process.env.PART.split('/')[0] - 1);
 let failed = 0;
 const run = async ([name, f]) => {
   const t = Date.now();
