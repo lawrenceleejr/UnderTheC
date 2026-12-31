@@ -16,7 +16,7 @@ After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-
 | Move | W A S D | left stick | left stick | left stick |
 | Look, steer | mouse | right stick | head; right stick left, right turns | right stick |
 | Run, boost | Shift | left stick to its edge | left trigger | press left stick |
-| Change the speed of light | scroll, or [ and ] | slider | right stick up, down; slider at the left hand | cross left, right |
+| Change the speed of light | scroll, or [ and ] | slider | right stick up, down; in space the dashboard or the menu | cross left, right |
 | Fly to a thing (space) | 1 to 5, or N | its name | menu | Back |
 | Home | H, or the house | house | menu: Y | |
 | Frame (chapters) | 1, 2, 3, or N | its name | menu | Back |
@@ -26,7 +26,7 @@ After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-
 | Mesh and metric | M | net | A | Y |
 | Seen, or measured by rulers (on the ground) | V | eye | press right stick | X |
 | Engines on, off (space) | F | rocket | X | B |
-| Up, down, roll (space) | Space, C, Q, E | | left grip: down; right grip and stick: roll, pitch | triggers, bumpers |
+| Up, down, roll (space) | Space, C, Q, E | | left grip: down; right grip and stick: roll | triggers, bumpers |
 | Stay when asked to go on | K; 1 or 2 answers a question | button | button | B |
 | Full screen | G | in the options | | |
 | Clear view | U | | press left stick | |

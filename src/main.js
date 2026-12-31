@@ -59,7 +59,7 @@ let hush = 0, asked = null;
 function say(text, { action = null, hold = 0, hint = false } = {}) {
   if (hint && !set.hints) return;
   if (asked && !action) return; // a question stays until it is answered
-  text = text.replace(/\{(\w+)\}/g, (_, k) => SAY[hands()][k]);
+  text = text.replace(/\{(\w+)\}/g, (_, k) => (k === 'light' && headset.session && game.mode === 'fly' ? 'Hit Y and move the slider' : SAY[hands()][k]));
   $('say').firstElementChild.textContent = text;
   $('go').hidden = !action;
   $('stay').hidden = !action?.stay;
@@ -553,6 +553,7 @@ function sit() {
 $('vr').onclick = async () => {
   sound.start();
   try {
+    space.warm(renderer);
     await headset.start(() => { headset.tools.visible = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); lens.cut(); resize(true); if (input.active) openOptions(true); });
     headset.tools.visible = true;
     if (game.options) openOptions(false);

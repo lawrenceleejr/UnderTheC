@@ -12,11 +12,11 @@ r.setSize(w, h);
 const s = new Space(); await s.load();
 window.draw = (o) => {
   const stop = STOPS[o.stop];
-  const c = o.c ?? escape(stop.main) / Math.sqrt(o.u);
+  const c = o.c ?? escape(stop.heavy ?? stop.body) / Math.sqrt(o.u);
   s.arrive(o.stop, c); s.next = o.next ?? 0;
   if (o.x) s.x = o.x;
   if (o.v) s.u = o.v;
-  if (o.fallen) s.fallen[2] = o.fallen;
+  if (o.fallen) s.fallen.you = o.fallen;
   s.measure(c); s.grid = o.grid ?? 0; s.uniforms.uGrid.value = s.grid;
   const look = new Quaternion().setFromEuler(new Euler(o.pitch ?? 0, o.yaw ?? 0, 0, 'YXZ'));
   const t = Math.tan((o.fov ?? 62) * Math.PI / 360);
@@ -56,5 +56,26 @@ window.walk = async (o) => {
   if (o.lens) shoot(town.scene, cam, o); else { r.setRenderTarget(null); r.render(town.scene, cam); }
   return r.info.render;
 };
-window.ready = true;
+/** Every ray, the quick way, and four times their difference, side by side. */
+window.both = (o, n) => {
+  draw({ ...o, u: o.u, exposure: 1 }); s.uniforms.uSteps.value = 64; s.uniforms.uStride.value = 0.19;
+  const look = new Quaternion().setFromEuler(new Euler(o.pitch ?? 0, o.yaw ?? 0, 0, 'YXZ')), view = new Vector4(-1.1, 1.1, -1.1, 1.1), out = [], ms = [];
+  for (const quick of [false, true]) {
+    s.quick = quick; const px = new Uint16Array(n * n * 4), one = new Uint16Array(4); let t;
+    for (let k = 0; k < 3; k++) { s.part = 0; s.last = null; t = performance.now(); s.renderWide(r, look, view, n, 1, 0); r.readRenderTargetPixels(s.target, 0, 0, 1, 1, one); t = performance.now() - t; }
+    r.readRenderTargetPixels(s.target, 0, 0, n, n, px); out.push(px); ms.push(t);
+  }
+  const half = (x) => { const e = (x >> 10) & 31, m = x & 1023; return e ? 2 ** (e - 15) * (1 + m / 1024) : m * 2 ** -24; }, eye = (v) => Math.min(255, 255 * (1 - Math.exp(-v * (o.bright ?? 1))) ** (1 / 2.2));
+  const c = document.getElementById('gl2') ?? Object.assign(document.createElement('canvas'), { id: 'gl2' }); c.width = 3 * n; c.height = n; c.style = 'position:fixed;left:0;top:0;width:100vw;height:auto'; document.body.append(c);
+  const g = c.getContext('2d'), im = g.createImageData(3 * n, n); let off = 0, big = 0;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const i = 4 * (y * n + x); let d = 0;
+    for (let k = 0; k < 3; k++) { const [p, q] = [eye(half(out[0][i + k])), eye(half(out[1][i + k]))]; d = Math.max(d, Math.abs(p - q)); for (const [w, v] of [[0, p], [1, q], [2, 4 * Math.abs(p - q)]]) im.data[4 * ((n - 1 - y) * 3 * n + w * n + x) + k] = v; }
+    for (const w of [0, 1, 2]) im.data[4 * ((n - 1 - y) * 3 * n + w * n + x) + 3] = 255;
+    off += d; if (d > 25) big++;
+  }
+  g.putImageData(im, 0, 0);
+  return `${ms.map((t) => t.toFixed(0)).join(' → ')} ms, ${(ms[0] / ms[1]).toFixed(1)}× faster; mean difference ${(off / n / n).toFixed(2)} of 255, ${((100 * big) / n / n).toFixed(2)}% differ by more than 25`;
+};
+window.bench = { s, r }; window.ready = true;
 </script>

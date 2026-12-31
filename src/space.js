@@ -6,7 +6,7 @@
 // It is drawn once per frame into a texture, for both eyes of a headset together: the nearest
 // thing is so far off, beside the distance of the eyes, that they see the same.
 import {
-  BufferAttribute, BufferGeometry, Camera, DataTexture, HalfFloatType, LinearMipmapLinearFilter, Matrix3, Matrix4, Mesh, Quaternion, RGBAFormat, RepeatWrapping, Scene, ShaderMaterial,
+  BufferAttribute, BufferGeometry, Camera, DataTexture, FloatType, GLSL3, HalfFloatType, LinearMipmapLinearFilter, NearestFilter, Matrix3, Matrix4, Mesh, Quaternion, RGBAFormat, RepeatWrapping, Scene, ShaderMaterial,
   TextureLoader, Vector2, Vector3, Vector4, WebGLRenderTarget,
 } from 'three';
 import { rel, day, COLOUR } from './glsl.js';
@@ -243,6 +243,50 @@ float well(float r, int i) {
 }
 float sheetAt(vec2 p) { float h = -1.55; for (int i = 0; i < ${N}; i++) h += well(length(p - uBody[i].xz), i); return h; }
 
+/** The lines of the sheet at p, seen from far away and this steeply. */
+void inked(vec2 p, float far, float steep, inout vec3 c, inout float T) {
+  float h0 = sheetAt(p);
+  vec2 sl = vec2(sheetAt(p + vec2(0.02, 0.0)) - h0, sheetAt(p + vec2(0.0, 0.02)) - h0) / 0.02;
+  float w = far * pix / max(steep, 0.06) * 0.5;
+  vec2 e2 = abs(fract(p * 2.0 - 0.5) - 0.5) / 2.0, w2 = vec2(w) * sqrt(1.0 / (1.0 + sl * sl)) + 1e-5;
+  vec2 on = (1.0 - smoothstep(vec2(0.6), vec2(1.9), e2 / w2)) * min(vec2(1.0), 0.10 / w2);
+  float S = 0.0; for (int j = 0; j < ${N}; j++) S += uMass[j] / max(length(p - uBody[j].xz), uMass[j]);
+  float rate = clamp((1.0 - S) / (1.0 + S), 0.0, 1.0); // how fast clocks run there
+  vec3 ink = mix(vec3(2.6, 0.30, 0.04), mix(vec3(2.0, 1.15, 0.35), vec3(0.16, 0.62, 0.66), smoothstep(0.55, 0.95, rate)), smoothstep(0.0, 0.55, rate));
+  float o = uGrid * smoothstep(13.5, 8.0, length(p)) * max(max(on.x, on.y) * 0.75, 0.05);
+  c += T * ink * o * 0.8; T *= 1.0 - 0.6 * o;
+}
+
+/* For a headset most rays are not followed one by one. MAP follows one in 16 and writes down where each ends:
+   its way out and its place there, the glow of orbs, and where it crossed rings or the sheet. CELLS looks at the 16
+   around each gap. Where all of them met the same and change evenly, a curve between them is as good as a ray, and
+   in EASY only the sky, the surface, the rings or the sheet are worked out for the pixel itself. */
+#ifdef MAP
+layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec4 o3;
+#endif
+#ifdef EASY
+uniform highp sampler2D uMap0, uMap1, uMap2, uMap3, uCell0, uCell1, uCell2, uCell3;
+#define FOUR(m) mix(mix(texelFetch(m, i, 0), texelFetch(m, i + ivec2(1, 0), 0), f.x), mix(texelFetch(m, i + ivec2(0, 1), 0), texelFetch(m, i + 1, 0), f.x), f.y)
+bool quick(out int code, out vec4 m0, out vec4 m1, out vec4 m2, out vec4 m3) {
+  ivec2 n = textureSize(uMap0, 0); vec2 p = vUv * vec2(n) - 0.5;
+  ivec2 i = clamp(ivec2(floor(p)), ivec2(1), n - 3); vec2 f = p - vec2(i), bend = 0.5 * f * (f - 1.0);
+  vec4 cell = texelFetch(uCell0, i, 0); code = int(cell.w + 0.5);
+  m0 = m1 = m2 = m3 = vec4(0.0);
+  if (code == 0) return false;
+  if (uOrb[0].w > 0.0) m2 = FOUR(uMap2);
+  if (code % 100 != 2) {
+    m0 = FOUR(uMap0); m1 = FOUR(uMap1);
+    vec3 more = cell.xyz * bend.x + texelFetch(uCell1, i, 0).xyz * bend.y;
+    if (code % 100 >= 10) m1.xyz += more; else m0.xyz += more;
+  }
+  if (code >= 100) m3 = FOUR(uMap3) + texelFetch(uCell2, i, 0) * bend.x + texelFetch(uCell3, i, 0) * bend.y;
+  return true;
+}
+#endif
+
+/** How much a ray that is on its way out will still be bent, all in one go. */
+vec3 rest(vec3 x, vec3 d) { vec3 turn = vec3(0.0); for (int j = 0; j < ${N}; j++) { vec3 o = x - uBody[j].xyz; float r = length(o), cs = dot(o, d) / r; turn -= 4.0 * uMass[j] * (o - d * dot(o, d)) / (r * r * max(1.0 + cs, 0.05)); } return turn; }
+
 /** The view of someone who falls in: plunge() of relativity.js, with the rings on the way. */
 void plunge(inout vec3 d, float D, inout float T, inout vec3 c) {
   float v = inversesqrt(uIn.w), away = dot(d, uIn.xyz), E = 1.0 + v * away;
@@ -290,7 +334,22 @@ void main() {
   bool done = false;
   bool deep = uIn.w > 0.0;
   if (deep) { D = g * (1.0 + dot(uVel, d)); float E = 1.0 + inversesqrt(uIn.w) * dot(d, uIn.xyz); plunge(d, D, T, c); D /= max(E, 1e-6); }
-  for (int i = 0; i < (deep ? 0 : uSteps); i++) {
+  bool easy = false;
+#ifdef EASY
+  int code = 0; vec4 m0, m1, m2, m3;
+  if (!deep && quick(code, m0, m1, m2, m3)) {
+    easy = true; k = m0.xyz; x = m1.xyz; path = m1.w; c = m2.rgb; f.w = 0.0;
+    int over = code / 100, end = code % 100;
+    if (over == 1 || over == 2) { vec4 ring = rings(vec3(m3.x, 0.0, m3.y), vec3(m3.z, (over == 1 ? -1.0 : 1.0) * sqrt(max(1.0 - dot(m3.zw, m3.zw), 0.0)), m3.w), uRing, D); c += T * ring.rgb; T *= 1.0 - ring.a; }
+    if (over == 3) inked(m3.xy, m3.z, m3.w, c, T);
+    if (end >= 10) c += T * surface(end - 10, normalize(m1.xyz), normalize(k), D);
+    if (end != 1) { T = 0.0; seen = path; done = true; }
+  }
+#endif
+#ifdef MAP
+  int code = 1, over = 0; bool bad = false; vec4 mark = vec4(0.0); float wide = 4.0 * pix;
+#endif
+  for (int i = 0; i < (deep || easy ? 0 : uSteps); i++) {
     float n = index(f.w), h = uStride * near * (1.0 - 0.7 * f.w);
     if (uGrid > 0.0) h = min(h, max(0.22, 0.55 * abs(above)));
     vec3 k1 = k + a * (0.5 * h / n), y = x + k1 * (h / n);
@@ -321,6 +380,9 @@ void main() {
     }
     if (uDial.w > 0.0) {
       vec3 o = x - uDial.xyz;
+#ifdef MAP
+      { vec3 at = o + v * clamp(-dot(o, v), 0.0, l); if (length(at) < uDial.w + 2.0 * wide * (path + l)) bad = true; }
+#endif
       float b = dot(o, v), disc = b * b - dot(o, o) + uDial.w * uDial.w, t = -b - sqrt(max(disc, 0.0));
       if (disc > 0.0 && t > 0.0 && t <= l && t / l < hit) { hit = t / l; who = ${N}; hn = (o + v * t) / uDial.w; }
     }
@@ -329,8 +391,16 @@ void main() {
       float ya = x.y - uBody[uRing].y, yb = y.y - uBody[uRing].y;
       if ((ya > 0.0) != (yb > 0.0)) {
         float t = ya / (ya - yb);
+#ifdef MAP
+        vec3 z = x + s * t - uBody[uRing].xyz; float m = uMass[uRing], r = length(z.xz), R_ = r * (1.0 + m / r) * (1.0 + m / r);
+        if (t < hit && R_ < 6.0 && R_ > 1.0) { if (over != 0 || abs(v.y) < 0.06) bad = true; over = v.y < 0.0 ? 1 : 2; mark = vec4(z.xz, v.xz); }
+#else
         if (t < hit) { vec4 ring = rings(x + s * t - uBody[uRing].xyz, v, uRing, D); c += T * ring.rgb; T *= 1.0 - ring.a; if (ring.a > 0.002) seen = min(seen, path + t * l); }
+#endif
       }
+#ifdef MAP
+      else if (abs(v.y) < 0.06 && abs(yb) < 3.0 * wide * (path + l) && length(y.xz - uBody[uRing].xz) < 6.5) bad = true; // thin, seen from the edge
+#endif
     }
     // The sheet.
     if (uGrid > 0.0) {
@@ -341,15 +411,12 @@ void main() {
         if (t < hit) {
           vec3 z = x + s * t;
           vec2 sl = vec2(sheetAt(z.xz + vec2(0.02, 0.0)) - z.y, sheetAt(z.xz + vec2(0.0, 0.02)) - z.y) / 0.02;
-          vec3 nn = normalize(vec3(-sl.x, 1.0, -sl.y));
-          float w = (path + t * l) * pix / max(abs(dot(v, nn)), 0.06) * 0.5;
-          vec2 e2 = abs(fract(z.xz * 2.0 - 0.5) - 0.5) / 2.0, w2 = vec2(w) * sqrt(1.0 / (1.0 + sl * sl)) + 1e-5;
-          vec2 on = (1.0 - smoothstep(vec2(0.6), vec2(1.9), e2 / w2)) * min(vec2(1.0), 0.10 / w2);
-          float S = 0.0; for (int j = 0; j < ${N}; j++) S += uMass[j] / max(length(z.xz - uBody[j].xz), uMass[j]);
-          float rate = clamp((1.0 - S) / (1.0 + S), 0.0, 1.0); // how fast clocks run there
-          vec3 ink = mix(vec3(2.6, 0.30, 0.04), mix(vec3(2.0, 1.15, 0.35), vec3(0.16, 0.62, 0.66), smoothstep(0.55, 0.95, rate)), smoothstep(0.0, 0.55, rate));
-          float o = uGrid * smoothstep(13.5, 8.0, length(z.xz)) * max(max(on.x, on.y) * 0.75, 0.05);
-          c += T * ink * o * 0.8; T *= 1.0 - 0.6 * o;
+          float steep = abs(dot(v, normalize(vec3(-sl.x, 1.0, -sl.y))));
+#ifdef MAP
+          if (over != 0) bad = true; over = 3; mark = vec4(z.xz, path + t * l, steep);
+#else
+          inked(z.xz, path + t * l, steep, c, T);
+#endif
         }
       }
       above = now;
@@ -360,17 +427,34 @@ void main() {
       vec3 o = uOrb[j].xyz - x;
       float b = dot(o, v), h2 = max(dot(o, o) - b * b, 0.0) + 0.0016;
       if (h2 > 2.6) continue;
+#ifdef MAP
+      if (h2 < 0.0016 + 0.02 && b < 0.0 && -b < l) bad = true;
+#endif
       float s0 = -b, s1 = min(hit, 1.0) * l - b, hh = sqrt(h2);
       float I = (s1 / (s1 * s1 + h2) - s0 / (s0 * s0 + h2) + (atan(s1 / hh) - atan(s0 / hh)) / hh) / (2.0 * h2);
       c += T * thermal(3000.0, D) * I * 0.0022 * uOrb[j].w;
     }
+#ifdef MAP
+    if (who >= 0) {
+      code = 10 + who; if (who == ${N} || uKind[who] == 3) bad = true;
+      if (who < ${N} && uDense[who] >= 0.99) { code = 2; bad = false; }
+      k = v; x = hn; path += hit * l; done = true;
+      break;
+    }
+#endif
     if (who >= 0) {
       if (who == ${N}) c += T * dial(hn, v, D);
       else if (uDense[who] < 0.99) c += T * surface(who, hn, v, D);
       T = 0.0; seen = min(seen, path + hit * l); done = true;
       break;
     }
-    if (f.w > 0.985) { T = 0.0; done = true; break; }
+    if (f.w > 0.985) {
+      T = 0.0; done = true;
+#ifdef MAP
+      code = 2;
+#endif
+      break;
+    }
     path += l;
     x = y;
     a = pull(f);
@@ -385,11 +469,17 @@ void main() {
     if (out_ && (uGrid <= 0.0 || length(x.xz) > 13.5)) break;
     if (T < 0.01) break;
   }
-  if (!deep && !done && f.w > 0.55) T = 0.0; // still circling: it will not come out
+#ifdef MAP
+  if (!done && f.w > 0.55) code = 2;
+  if (!done && uAura > 0.0 && low < 0.12 * uBody[0].w) bad = true;
+  k = normalize(k); if (code == 1) k = normalize(k + rest(x, k));
+  o0 = vec4(k, bad ? 0.0 : float(code + 100 * over)); o1 = vec4(x, path); o2 = vec4(c, 1.0); o3 = mark;
+#else
+  if (!deep && !easy && !done && f.w > 0.55) T = 0.0; // still circling: it will not come out
   if (T > 0.0) {
     if (!deep) d = normalize(k);
     vec3 turn = vec3(0.0);
-    if (!deep) for (int j = 0; j < ${N}; j++) { vec3 o = x - uBody[j].xyz; float r = length(o); float cs = dot(o, d) / r; turn -= 4.0 * uMass[j] * (o - d * dot(o, d)) / (r * r * max(1.0 + cs, 0.05)); }
+    if (!deep && !easy) turn = rest(x, d);
     d = normalize(d + turn);
     // Those further off: as large as they look from afar, and with their bending all at once.
     int who = -1; float ft = 1e9; turn = vec3(0.0);
@@ -413,6 +503,7 @@ void main() {
     }
   }
   gl_FragColor = vec4(min(c, vec3(6000.0)), seen);
+#endif
 }`;
 
 /** One ray a pixel leaves stairs at the edges of things. This finds the edges and smooths along them.
@@ -434,6 +525,36 @@ void main() {
   float l = dot(q, vec3(0.2126, 0.7152, 0.0722)) * uExposure;
   if (l < lo || l > hi) { q = p; l = dot(p, vec3(0.2126, 0.7152, 0.0722)) * uExposure; }
   gl_FragColor.rgb = q / max(1.0 - l, 1e-3);
+}`;
+/** See MAP: what is between four rays, from the 16 around it. How they bend along x and y, and what they met, or 0. */
+const CELLS = /* glsl */ `
+uniform highp sampler2D uMap0, uMap1, uMap3; varying vec2 vUv;
+layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec4 o3;
+int met[16];
+bool even(vec4 p[16], out vec4 x, out vec4 y) {
+  float bent = 0.0, on = 0.0; vec2 n = vec2(0.0); x = y = vec4(0.0);
+  for (int j = 1; j < 3; j++) for (int i = 1; i < 3; i++) {
+    int k = 4 * j + i, l = i == 1 ? k - 1 : k + 1, m = j == 1 ? k - 4 : k + 4; // the one further out may have met something else
+    vec4 u = p[k] - p[2 * k - l], v = p[k] - p[2 * k - m];
+    on = max(on, max(dot(u.xyz, u.xyz), dot(v.xyz, v.xyz)));
+    if (met[l] == met[5]) { vec4 a = p[l] - p[k] + p[2 * k - l] - p[k]; x += a; n.x += 1.0; bent = max(bent, dot(a.xyz, a.xyz)); }
+    if (met[m] == met[5]) { vec4 a = p[m] - p[k] + p[2 * k - m] - p[k]; y += a; n.y += 1.0; bent = max(bent, dot(a.xyz, a.xyz)); }
+  }
+  x /= max(n.x, 1.0); y /= max(n.y, 1.0);
+  return min(n.x, n.y) > 0.0 && bent < 0.20 * on;
+}
+void main() {
+  ivec2 n = textureSize(uMap0, 0), i = clamp(ivec2(gl_FragCoord.xy), ivec2(1), n - 3); vec4 a[16];
+#define SIXTEEN(m) for (int k = 0; k < 16; k++) a[k] = texelFetch(m, i + ivec2((k & 3) - 1, (k >> 2) - 1), 0)
+  SIXTEEN(uMap0);
+  for (int k = 0; k < 16; k++) met[k] = int(a[k].w + 0.5);
+  int code = met[5], end = code % 100;
+  if (met[6] != code || met[9] != code || met[10] != code) code = 0;
+  o0 = o1 = o2 = o3 = vec4(0.0);
+  if (code != 0 && end >= 10) SIXTEEN(uMap1); // on a surface: the way it faces there
+  if (code != 0 && end != 2 && !even(a, o0, o1)) code = 0;
+  if (code >= 100) { SIXTEEN(uMap3); if (!even(a, o2, o3)) code = 0; }
+  o0.w = float(code);
 }`;
 const FULL = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
@@ -464,13 +585,22 @@ export class Space {
       uSky: { value: new Matrix3() }, uGlow: { value: 0.34 }, uWay: { value: null }, uStars: { value: null }, uEarth: { value: null }, uNight: { value: null }, uMoon: { value: null }, uCloud: { value: null },
       uBody: vec4s(N + FAR), uMass: { value: new Float32Array(N + FAR) }, uDense: { value: new Float32Array(N + FAR) }, uKind: { value: new Int32Array(N + FAR) }, uRing: { value: -1 }, uOrb: vec4s(2), uDial: { value: new Vector4() }, uDialV: { value: new Vector3() }, uDialRate: { value: 1 }, uDialHand: { value: new Vector2() },
       uEye: { value: new Vector3() }, uVel: { value: new Vector3() }, uSun: { value: new Vector3(0, 1, 0) }, uTurn: { value: new Matrix3() }, uView: { value: new Vector4(-1, 1, -1, 1) },
-      uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uSpin: { value: 0 }, uSteps: { value: 90 }, uWarp: { value: 0 }, uPart: { value: new Vector2(0, 1) }, uIn: { value: new Vector4() },
+      uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uSpin: { value: 0 }, uSteps: { value: 90 }, uWarp: { value: 0 }, uPart: { value: new Vector2(0, 1) }, uIn: { value: new Vector4() }, uMap0: { value: null }, uMap1: { value: null }, uMap2: { value: null }, uMap3: { value: null }, uCell0: { value: null }, uCell1: { value: null }, uCell2: { value: null }, uCell3: { value: null },
     };
     this.material = new ShaderMaterial({ uniforms: this.uniforms, vertexShader: FULL, fragmentShader: TRACE, depthTest: false, depthWrite: false });
     const quad = new Mesh(triangle(), this.material);
     quad.frustumCulled = false;
     this.scene = new Scene();
     this.scene.add(quad);
+    this.quad = quad;
+    // For a headset: one ray in 16 first, and then the pixels between them.
+    const make = (defines, more) => new ShaderMaterial({ uniforms: this.uniforms, defines, vertexShader: FULL, fragmentShader: TRACE, depthTest: false, depthWrite: false, ...more });
+    this.whole = this.material; this.few = make({ MAP: 1 }, { glslVersion: GLSL3 }); this.easy = make({ EASY: 1 });
+    this.sort = new ShaderMaterial({ uniforms: this.uniforms, glslVersion: GLSL3, vertexShader: FULL, fragmentShader: CELLS, depthTest: false, depthWrite: false });
+    [this.map, this.cells] = ['uMap', 'uCell'].map((name) => {
+      const t = new WebGLRenderTarget(8, 8, { count: 4, type: FloatType, format: RGBAFormat, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false });
+      t.textures.forEach((x, i) => { this.uniforms[name + i].value = x; }); return t;
+    });
     this.camera = new Camera();
     this.edges = new Mesh(triangle(), new ShaderMaterial({ uniforms: { uMap: { value: this.target.texture }, uPx: { value: new Vector2() }, uExposure: rel.uExposure }, vertexShader: FULL, fragmentShader: SMOOTH, depthTest: false, depthWrite: false }));
     this.edges.frustumCulled = false;
@@ -709,12 +839,17 @@ void main() {
   }
   size(w, h) { this.target.setSize(w, h); this.smooth.setSize(w, h); this.edges.material.uniforms.uPx.value.set(1 / w, 1 / h); }
   /** Rays, and at the end smooth edges. */
-  draw(renderer, last = true) {
+  draw(renderer, last = true, target = this.target) {
     const [xr, to, clear] = [renderer.xr.enabled, renderer.getRenderTarget(), renderer.autoClear];
     renderer.xr.enabled = renderer.autoClear = false;
-    renderer.setRenderTarget(this.target); renderer.render(this.scene, this.camera);
+    renderer.setRenderTarget(target); renderer.render(this.scene, this.camera);
     if (last) { renderer.setRenderTarget(this.smooth); renderer.render(this.edges, this.camera); }
     renderer.setRenderTarget(to); renderer.xr.enabled = xr; renderer.autoClear = clear;
+  }
+  /** Builds all that a headset needs before it is needed: later it would be felt. */
+  warm(renderer) {
+    this.size(8, 8); this.map.setSize(8, 8); this.cells.setSize(8, 8); this.uniforms.uIn.value.w = 0; if (!this.bodies) return;
+    for (const [m, t] of [[this.few, this.map], [this.sort, this.cells], [this.easy, this.target], [this.whole, this.target]]) { this.quad.material = m; this.draw(renderer, t === this.target, t); }
   }
   render(renderer, look, view, w, h, dt) {
     const U = this.uniforms, B = this.back;
@@ -739,9 +874,16 @@ void main() {
       if (way > 1e-4 && way < 0.5) this.next.premultiply(new Quaternion().slerp(by, Math.min(1.2, 0.12 / way)));
       U.uTurn.value.setFromMatrix4(_m.makeRotationFromQuaternion(this.next)); U.uView.value.set(...a); U.uWarp.value = 1; U.uPix.value = 1 / k;
     }
+    const quick = this.quick !== false && !this.inside && renderer.extensions.has('EXT_color_buffer_float');
+    if (!this.part && quick) {
+      this.map.setSize(Math.ceil(this.target.width / 4), Math.ceil(this.target.height / 4)); U.uPart.value.set(0, 1);
+      this.quad.material = this.few; this.draw(renderer, false, this.map);
+      this.cells.setSize(this.map.width, this.map.height); this.quad.material = this.sort; this.draw(renderer, false, this.cells);
+    }
     U.uPart.value.set(this.part, this.parts);
+    this.quad.material = quick && (this.mapped || !this.part) ? this.easy : this.whole; if (!this.part) this.mapped = quick;
     this.part = (this.part + 1) % this.parts;
-    this.draw(renderer, !this.part);
+    this.draw(renderer, !this.part); this.quad.material = this.whole;
     if (!this.part) { [this.smooth, this.spare] = [this.spare, this.smooth]; this.shown = this.next; B.uMap.value = this.spare.texture; B.uView.value.copy(U.uView.value); B.uWarp.value = 1; }
     if (this.shown) B.uFrom.value.setFromMatrix4(_m.makeRotationFromQuaternion(_q.copy(this.shown).invert().multiply(this.turn)));
   }

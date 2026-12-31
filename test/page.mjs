@@ -447,7 +447,9 @@ const tests = {
     await page.evaluate(() => { game.goBarn(); game.act('to1'); }); await until(page, () => game.frame === 1 && game.dark > 0.9); await page.frames(4);
     assert(await page.evaluate(() => game.headset.tools.visible && Math.abs(game.rel.uHead.value.z - 111) < 1.5), 'beside the barn');
     await page.evaluate(() => { game.goFly(1); }); await page.frames(9);
-    assert(await page.evaluate(() => game.headset.view.y > 0.5 && game.space.target.width > 200 && !!game.space.shown), 'a wide picture of space'); assert(await page.evaluate(() => game.headset.dash.right.visible && !game.headset.wrist.visible), 'readings on the dashboard');
+    assert(await page.evaluate(() => game.headset.view.y > 0.5 && game.space.target.width > 200 && !!game.space.shown), 'a wide picture of space'); assert(await page.evaluate(() => game.headset.dash.right.visible && !game.headset.wrist.visible && !game.headset.tab.visible), 'readings on the dashboard');
+    assert(await page.evaluate(() => game.space.mapped), 'most rays are not followed');
+    await page.evaluate(() => { game.set('open', true); device.controllers.right.updateAxes('thumbstick', 0, 1); }); await page.frames(6); assert(await page.evaluate(() => game.s === 0 && game.headset.turn.y > 0.5), 'in space the stick steers'); await page.evaluate(() => device.controllers.right.updateAxes('thumbstick', 0, 0));
     await page.evaluate(() => game.headset.session.end()); await until(page, () => !game.headset.session); await page.frames(3);
     return page;
   },
