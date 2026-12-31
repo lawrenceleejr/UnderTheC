@@ -16,7 +16,7 @@ const MOON = { name: 'the Moon', kind: KIND.moon, M: 7.342e22, R: 1.7374e6, J: 2
 const BENNU = { name: 'Bennu', kind: KIND.bennu, M: 7.329e10, R: 245, J: -7.15e11, day: -15469, size: 0.58 };
 const BALL = { name: 'the bowling ball', kind: KIND.ball, M: 7.26, R: 0.1085, size: 0.1085 / YOU.R };
 
-export const kg = (M) => { const e = Math.floor(Math.log10(M)); return e < 4 ? `${+M.toPrecision(2)} kg` : `${(M / 10 ** e).toFixed(2)}·10${String(e).replace(/\d/g, (k) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[k])} kg`; };
+export const kg = (M) => { const e = Math.round(Math.log10(M)); return `~${e < 3 ? 10 ** e : `10${String(e).replace(/\d/g, (k) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[k])}`} kg`; }; // the nearest power of ten
 export const escape = ({ M, R }) => Math.sqrt((2 * G * M) / R);
 
 /* One map holds them all, each magnified by its own factor. Its radius on the map is `size`, or 1 for Saturn
@@ -30,7 +30,7 @@ export const STOPS = [
   { id: 'earth', title: 'Earth', body: EARTH, at: [24, 3, -13], from: [2.6, 0.9, 5.4], u: [0.14, 0.25, 0.45, 0.70, 0.93], orbit: [3.7, 0.9], note: `The Earth, ${kg(EARTH.M)}. That is a hundredth of Saturn, so light must be slower still.` },
   { id: 'moon', title: 'The Moon', body: MOON, at: [36, -2, 5], from: [-1.8, 0.7, 5.4], u: [0.10, 0.22, 0.45, 0.70, 0.93], orbit: [3.6, 0.8], note: `The Moon, ${kg(MOON.M)}.` },
   { id: 'bennu', title: 'Asteroid Bennu', body: BENNU, at: [58, 4, -12], from: [-1.5, 0.8, 5.2], u: [0.01, 0.08, 0.30, 0.60, 0.93], orbit: [3.5, 0.9], note: `Bennu, ${kg(BENNU.M)}. It turns once in 4.3 hours, and drags space around with it.` },
-  { id: 'you', title: 'A bowling ball', body: BALL, heavy: YOU, at: [78, 1, 22], from: [-1.1, 0.45, 4.4], u: [0.03, 0.15, 0.40, 0.70, 0.93], orbit: [2.7, 0.6], note: `A bowling ball, ${kg(BALL.M)}. You are the heavier one, at 68 kg.` },
+  { id: 'you', title: 'A bowling ball', body: BALL, heavy: YOU, at: [78, 1, 22], from: [-1.1, 0.45, 4.4], u: [0.03, 0.15, 0.40, 0.70, 0.93], orbit: [2.7, 0.6], note: `A bowling ball, ${kg(BALL.M)}. You are about ten times heavier.` },
 ];
 export const EACH = 5; // orbs to a thing
 export const SUNWARD = [0.70, 0.34, 0.50];
