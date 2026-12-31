@@ -69,7 +69,8 @@ export const FLASHES = 4;
 export const rel = {
   uHead: { value: new Vector3() }, // where I am, in the world's frame …
   uNow: { value: 0 }, // … and when, by the world's clocks
-  uZero: { value: new Vector2() }, // when all clocks were last set to zero, and the time before that
+  uDay: { value: 0 }, // s, from uNow to the time of day
+  uZero: { value: new Vector2() }, // when all clocks were last set, and by how much they were ahead before that
   uBeta: { value: new Vector3() }, // my velocity over c
   uGamma: { value: 1 },
   uC: { value: S.HALF * 1e6 }, // m/s
@@ -96,7 +97,7 @@ export const REL = /* glsl */ `
 precision highp sampler3D;
 precision highp sampler2DShadow;
 uniform vec3 uHead, uBeta;
-uniform vec2 uZero; uniform float uNow, uGamma, uC, uSee, uMesh;
+uniform vec2 uZero; uniform float uDay, uNow, uGamma, uC, uSee, uMesh;
 
 /** The eye is a little beside the head, at rest with it; so in the world it is
  *  elsewhere, and at another time. Each eye of a headset has its own light cone. */

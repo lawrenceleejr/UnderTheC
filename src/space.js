@@ -191,7 +191,7 @@ vec3 dial(vec3 n, vec3 v, float D) {
   ink = max(ink, max(stroke(q, uDialHand.y, 0.42, 0.065), stroke(q, uDialHand.x, 0.70, 0.04)));
   // Its lamp is as hot as a blue star, so that some of the light is still seen when it flees.
   float d = D * uDialRate / (1.0 + dot(uDialV, v));
-  return mix(thermal(20000.0, d) * mix(1.0, 0.03, ink), thermal(9000.0, d), smoothstep(0.86, 0.89, l)) * 0.30 * (1.0 - 0.35 * l * l);
+  return mix(thermal(20000.0, d) * mix(1.0, 0.03, ink), thermal(9000.0, d), smoothstep(0.86, 0.89, l)) * 0.55 * (1.0 - 0.35 * l * l);
 }
 /** Bennu is a spinning top made of boulders. */
 float bumpy(vec3 n) {

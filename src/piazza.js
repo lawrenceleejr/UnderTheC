@@ -265,7 +265,7 @@ void main() {
   if (r > 1.0) discard;
   vec3 eye = eyeAt(), p = eye + vR;
   float t = eyeTime() - length(vR) / uC; // when this light left the clock
-  float now = t - (t < uZero.x ? uZero.y : uZero.x); // all were set at one instant of the town; the news of it comes with the light
+  float now = t + uDay + (t < uZero.x ? uZero.y : 0.0); // the time of day; all were set at one instant of the town; the news of it comes with the light
   float a = atan(vQ.x, vQ.y) / TAU;
   float k = abs(fract(a * 12.0 + 0.5) - 0.5) / 12.0 * TAU * r;
   float m = abs(fract(a * 60.0 + 0.5) - 0.5) / 60.0 * TAU * r;
@@ -273,8 +273,9 @@ void main() {
   float ink = smoothstep(e, -e, max(k - 0.014, abs(r - 0.86) - 0.055));
   ink = max(ink, smoothstep(e, -e, max(q3 - 0.026, abs(r - 0.84) - 0.075)));
   ink = max(ink, 0.6 * smoothstep(e, -e, max(m - 0.004, abs(r - 0.90) - 0.015)));
-  ink = max(ink, hand(vQ, now / 144.0 * TAU, -0.14, 0.56, 0.034));
-  float red = max(hand(vQ, now / 12.0 * TAU, -0.2, 0.88, 0.016), smoothstep(e, -e, r - 0.055)); // once round in 12 s
+  ink = max(ink, hand(vQ, fract(now / 43200.0) * TAU, -0.14, 0.52, 0.040));
+  ink = max(ink, hand(vQ, fract(now / 3600.0) * TAU, -0.14, 0.78, 0.026));
+  float red = max(hand(vQ, fract(now / 60.0) * TAU, -0.2, 0.88, 0.014), smoothstep(e, -e, r - 0.055));
   vec3 g = ambient(vN) + echo(p, vN, t);
   float glow = 1.15 - 0.45 * r * r;
   vec3 c = vec3(0.90, 0.84, 0.70) * (g * 0.7 + 1.3 * glow * vec3(1.0, 0.80, 0.52) + KEY * max(dot(vN, SUN), 0.0) * 0.8 * shadow(p + vN * 0.12));

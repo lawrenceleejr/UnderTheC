@@ -37,11 +37,11 @@ export function metric(s, plus = true) {
   const time = `${plus ? '' : '−'}${figure(s.alpha ** 2 * s.c ** 2)}`, space = `${plus ? '−' : ''}${s.psi ** 4 < 1.0005 ? '1' : digits(s.psi ** 4, 4)}`;
   return [0, 1, 2, 3].map((i) => [0, 1, 2, 3].map((j) => (i !== j ? '0' : i ? space : time)));
 }
-/** By a watch: with tenths in the town, with hours in a ship whose time runs faster than yours. */
+/** By a watch: with tenths in the town; without them in a ship, where time is sped up. */
 export function reading(t, kind) {
-  if (kind === 'walk') return `${Math.floor(t / 60)}:${(Math.floor((t % 60) * 10) / 10).toFixed(1).padStart(4, '0')}`;
+  if (kind === 'walk') t = Math.floor(t * 10 + 1e-6) / 10;
   const two = (x) => String(Math.floor(x)).padStart(2, '0');
-  return `${Math.floor(t / 3600)}:${two((t / 60) % 60)}:${two(t % 60)}`;
+  return `${Math.floor(t / 3600)}:${two((t / 60) % 60)}:${two(t % 60)}${kind === 'walk' ? `.${Math.floor((t * 10 + 1e-6) % 10)}` : ''}`;
 }
 
 const pens = (g) => ({
@@ -60,7 +60,7 @@ matrix.size = [302, 86];
 
 /** My watch and my ruler, white; beside them, gold, those of the town, or of someone far away. */
 export function watch(g, s) {
-  const { text, line } = pens(g), at = [62, 62], r = 58, whole = s.kind === 'walk' ? 12 : 3600; // s, once round, as on the clocks of the town
+  const { text, line } = pens(g), at = [62, 62], r = 58, whole = s.kind === 'walk' ? 60 : 3600; // s, once round, for the hand that tells us apart
   const spot = (turn, l) => [at[0] + l * Math.sin(turn * TAU), at[1] - l * Math.cos(turn * TAU)];
   g.lineCap = 'round';
   const apart = (s.far - s.own) / whole;
@@ -71,13 +71,15 @@ export function watch(g, s) {
   }
   g.strokeStyle = DIM; g.lineWidth = 1.2; g.beginPath(); g.arc(...at, r, 0, TAU); g.stroke();
   for (let i = 0; i < 12; i++) line(i % 3 ? DIM : INK, i % 3 ? 1.2 : 2.4, spot(i / 12, r - 9), spot(i / 12, r - 4));
-  const hands = (t, colour, wide) => { line(colour, wide + 1.4, spot(t / whole / 12, -5), spot(t / whole / 12, 30)); line(colour, wide, spot(t / whole, -8), spot(t / whole, r - 13)); };
-  hands(s.far, GOLD, 1.4); hands(s.own, INK, 2);
+  const hand = (t, round, l, colour, wide) => line(colour, wide, spot(t / round, -7), spot(t / round, l));
+  hand(s.own, 43200, 28, INK, 3.4);
+  if (s.kind === 'walk') hand(s.own, 3600, r - 18, INK, 2.4);
+  hand(s.far, whole, r - 13, GOLD, 1.5); hand(s.own, whole, r - 13, INK, s.kind === 'walk' ? 1.5 : 2.4);
   g.fillStyle = INK; g.beginPath(); g.arc(...at, 3.2, 0, TAU); g.fill();
 
   const x = 146;
-  text('you', x, 20, `400 13px ${SANS}`); text(reading(s.own, s.kind), x + 142, 21, `400 18px ${MONO}`, INK, 'right');
-  text(s.kind === 'walk' ? 'town' : 'far off', x, 44, `400 13px ${SANS}`, GOLD); text(reading(s.far, s.kind), x + 142, 45, `400 18px ${MONO}`, GOLD, 'right');
+  text('you', x, 20, `400 13px ${SANS}`); text(reading(s.own, s.kind), x + 156, 21, `400 17px ${MONO}`, INK, 'right');
+  text(s.kind === 'walk' ? 'town' : 'far off', x, 44, `400 13px ${SANS}`, GOLD); text(reading(s.far, s.kind), x + 156, 45, `400 17px ${MONO}`, GOLD, 'right');
 
   // Mine on top. Theirs as I find it along my way: shorter by γ, and longer by ψ² where space is stretched.
   const y = 91, W = 420 - x - 8, metre = W / 5, theirs = (metre * s.psi ** 2) / s.gamma;

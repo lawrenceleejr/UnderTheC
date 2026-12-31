@@ -40,7 +40,7 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
 #race { top: max(20px, env(safe-area-inset-top)); left: calc(50% - 210px); width: 420px; }
 #metric { left: var(--edge); bottom: 24px; width: 338px; }
 #watch { left: calc(50% - 228px); bottom: 24px; width: 456px; }
-#sync { position: absolute; right: 18px; top: 12px; min-width: 0; min-height: 40px; padding: 0 12px; font-size: 14px; pointer-events: auto; width: 116px; white-space: normal; line-height: 1.15; transition: opacity 0.2s; }
+#sync { position: absolute; right: 18px; top: 12px; min-width: 0; min-height: 40px; padding: 0 12px; font-size: 14px; pointer-events: auto; width: 106px; white-space: normal; line-height: 1.15; transition: opacity 0.2s; }
 #sync:disabled { opacity: 0; pointer-events: none; }
 .watching #say { bottom: 206px; }
 @media (max-width: 1120px) and (min-width: 721px) and (min-height: 481px) { .watching #metric { bottom: 200px; } }

@@ -155,7 +155,7 @@ function act(what) {
   if (what === 'sync') {
     if (!still()) return say(SYNC.not);
     const t = game.mode === 'walk' ? { own: walk.own, far: town.time } : { own: space.own, far: space.far };
-    if (game.mode === 'walk') rel.uZero.value.set(t.far, game.zero.far);
+    if (game.mode === 'walk') rel.uZero.value.set(t.far, ahead());
     game.zero = t; sound.click(); say(SYNC.done, { hold: 2600 });
   }
   if (what === 'mesh') { show('mesh', !set.mesh); sound.click(); }
@@ -163,6 +163,10 @@ function act(what) {
   if (what === 'assist' && game.mode === 'fly') { show('assist', !set.assist); sound.click(); say(set.assist ? 'The engines hold you.' : 'Engines off. You fall.', { hold: 2600 }); }
   if (what === 'hud') document.body.classList.toggle('bare');
 }
+/** s: how much further the town is than I am, since the clocks were set. */
+const ahead = () => town.time - game.zero.far - (walk.own - game.zero.own);
+/** s since midnight, by the clock of this computer. As I am at rest with it, this is my own time. */
+const today = () => { const d = new Date(); return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds() + d.getMilliseconds() / 1000; };
 /** At rest in the frame of the town, or of the things in space. */
 const still = () => (game.mode === 'walk' ? walk.w.length() < 0.06 : R.len(space.u) * space.speed < 0.08);
 const input = new Input($('gl'), act);
@@ -257,6 +261,7 @@ function frame(now, xrFrame) {
   see += ((set.see ? 1 : 0) - see) * (1 - Math.exp(-dt * 5)); rel.uSee.value = Math.abs(see - (set.see ? 1 : 0)) < 0.002 ? (set.see ? 1 : 0) : see;
   rel.uColour.value = set.colour ? 1 : 0; rel.uBeam.value = set.beam ? 1 : 0;
 
+  rel.uDay.value = (today() + ahead() - town.time + 86400) % 43200;
   const look = input.read(dt);
   look.x *= set.turn; look.y *= set.turn;
   if (vr) { Object.assign(input.move, headset.move); input.boost = headset.boost; }
@@ -448,7 +453,7 @@ function mark(q, ring, id = 'mark') {
 /** What the instruments show. */
 function state() {
   const plus = set.sign === '+', { zero } = game;
-  if (game.mode === 'walk') return { kind: 'walk', plus, c: game.c, gamma: walk.gamma, alpha: 1, psi: 1, own: walk.own - zero.own, far: town.time - zero.far };
+  if (game.mode === 'walk') return { kind: 'walk', plus, c: game.c, gamma: walk.gamma, alpha: 1, psi: 1, own: today(), far: today() + ahead() };
   const h = space.here(), p = space.probe, k = space.scale;
   return {
     kind: 'fly', plus, c: game.c, gamma: h.g, alpha: Math.max(h.alpha, 1e-3), psi: h.psi, own: space.own - zero.own, far: space.far - zero.far,
