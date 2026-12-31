@@ -243,3 +243,11 @@ test('light from the ship that falls in takes the path of least time', async () 
     assert.ok(best < 0.002, `${R0} ${Rp} ${psi}: misses by ${best}`);
   }
 });
+
+test('the clocks of a fall: mine ends at the edge, that of the lab never does', () => {
+  const R0 = 4.13; let [R1, own, lab] = [R0, 0, 0]; const h = 1e-5;
+  while (R1 > 1.01) { const v = R1 ** -0.5, m = R1 - (v * h) / 2, u = m ** -0.5; own += h; lab += h / (1 - 1 / m); R1 -= u * h; } // dR/dτ = −√(1/R), dt/dτ = 1/(1 − 1/R)
+  assert.ok(Math.abs(R.ownFall(R0) - R.ownFall(R1) - own) < 1e-4); assert.ok(Math.abs(R.labFall(R0) - R.labFall(R1) - lab) < 1e-3);
+  assert.ok(Math.abs((1 + R.fallen(R0, lab)) ** 2 - R1) < 1e-4);
+  for (const t of [50, 1000, 1e6]) { const g = R.fallen(R0, t); assert.ok(g >= 0 && g < 1e-9 && R.ownFall(R0) - R.ownFall((1 + g) ** 2) <= R.ownFall(R0) - R.ownFall(1)); }
+});

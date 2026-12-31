@@ -1,7 +1,7 @@
 // In a headset: both hands, the instruments on the left wrist, and words that keep in front of you.
 // No blur, no flares, no swaying of the head in here: one's own eyes and neck do that.
 import { CapsuleGeometry, ConeGeometry, CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, TorusGeometry, Vector3, Vector4 } from 'three';
-import { chart, matrix, paint, race, watch } from './hud.js';
+import { chart, fall, matrix, paint, race, watch } from './hud.js';
 import { SCREENS } from './fly.js';
 import { face, meets, menu, pane, sheet as plane, words as write } from './sheet.js';
 
@@ -22,7 +22,7 @@ export class Headset {
     this.renderer = renderer; this.act = act;
     this.wrist = plane(0.30, 0.2, 1380, 920); // readings, at the right hand
     this.dash = Object.fromEntries(Object.entries(SCREENS).map(([k, { w, h }]) => { const m = plane(w, h, k === 'mid' ? 1000 : 1380, Math.round(((k === 'mid' ? 1000 : 1380) * h) / w)); m.material.depthTest = true; m.renderOrder = 30; m.glass = true; return [k, m]; })); // and in the ship, behind the bezels of its dashboard
-    this.race = plane(1.15, 0.38, 1380, 456);
+    this.race = plane(1.15, 0.38, 1380, 456); this.fall = plane(1.15, 0.61, 1380, 732);
     this.chart = plane(0.62, 0.56, 1000, 903);
     this.words = plane(1.5, 0.64, 1500, 640);
     this.menu = plane(1.28, 1.246, 1500, 1460); this.menu.visible = false; this.menu.renderOrder = 42;
@@ -34,7 +34,7 @@ export class Headset {
     this.pointer = new Mesh(new ConeGeometry(0.018, 0.07, 4), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.85, depthTest: false }));
     this.pointer.geometry.rotateX(-Math.PI / 2);
     this.pointer.renderOrder = 41;
-    this.tools.add(this.wrist, this.words, this.race, this.chart, this.pointer, this.menu, this.tab, this.ray, this.dot, this.hands.left, this.hands.right, this.hands.left.label, this.hands.right.label, ...Object.values(this.dash));
+    this.tools.add(this.wrist, this.words, this.race, this.fall, this.chart, this.pointer, this.menu, this.tab, this.ray, this.dot, this.hands.left, this.hands.right, this.hands.left.label, this.hands.right.label, ...Object.values(this.dash));
   }
 
   async supported() { try { return !!(await navigator.xr?.isSessionSupported('immersive-vr')); } catch { return false; } }
@@ -172,6 +172,7 @@ export class Headset {
         paint(g, watch, state, 3, 60, 150, false); paint(g, matrix, state, 3.4, 60, 585, false); wrist.map.needsUpdate = true;
       }
       if (state.race) { back(this.race, 456); paint(this.race.g, race, state, 3, 60, 48, false); }
+      if (state.fall) { back(this.fall, 732); paint(this.fall.g, fall, state, 3, 60, 48, false); this.fall.map.needsUpdate = true; }
       if (state.chart) { back(this.chart, 903); paint(this.chart.g, chart, state, 2.9, 65, 56, false); this.chart.map.needsUpdate = true; }
       this.race.map.needsUpdate = !!state.race;
     }
@@ -186,8 +187,8 @@ export class Headset {
     this.chart.visible = !!state.chart && !bare; // to the right, clear of the words and of what a hand holds
     this.chart.position.copy(this.head).add(_v.set(1.02, -0.14, -1.25)); this.chart.rotation.set(-0.10, -0.68, 0, 'YXZ');
     this.race.visible = !!state.race && !bare;
-    const beside = this.yaw - (state.race?.lab === undefined ? 0 : 0.45); // not in front of what one watches
-    this.race.position.copy(this.head).add(_v.set(-Math.sin(beside) * 1.9, 0.66, -Math.cos(beside) * 1.9)); this.race.rotation.set(0.32, beside, 0, 'YXZ');
+    this.fall.visible = !!state.fall && !bare;
+    for (const [m, y, off] of [[this.race, 0.66, 0], [this.fall, 0.60, 0.52]]) { const a = this.yaw - off; m.position.copy(this.head).add(_v.set(-Math.sin(a) * 1.9, y, -Math.cos(a) * 1.9)); m.rotation.set(0.32, a, 0, 'YXZ'); } // the second not in front of what one watches
     words.material.opacity += ((words.want ?? 0) - words.material.opacity) * (1 - Math.exp(-dt * 6));
     words.visible = words.material.opacity > 0.01 && !open && (!this.clear || this.actions?.length > 0); // a question still has to be answered
     // Where the next orb is, if it is out of sight.

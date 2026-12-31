@@ -9,7 +9,7 @@ import { Input, STICK } from './input.js';
 import { Eyes, Pace } from './pace.js';
 import { Sound } from './audio.js';
 import { Headset } from './xr.js';
-import { metric, Panel, chart, length, matrix, race, reading, speed, time, watch } from './hud.js';
+import { metric, Panel, chart, fall, length, matrix, race, reading, speed, time, watch } from './hud.js';
 import { rel, day } from './glsl.js';
 import * as R from './relativity.js';
 import { STOPS, SPACE_LIGHT, kg, WALK, WALK_LIGHT, YOU, BUCHDAHL, escape, lightAt } from './stops.js';
@@ -27,7 +27,7 @@ const renderer = new WebGLRenderer({ canvas: $('gl'), antialias: true, powerPref
 renderer.xr.enabled = true;
 renderer.info.autoReset = true;
 const lens = new Lens(renderer), pace = new Pace(3), eyes = new Eyes(), sound = new Sound();
-const panels = { race: new Panel($('race').firstChild, race), metric: new Panel($('metric').firstChild, matrix), chart: new Panel($('chart').firstChild, chart), watch: new Panel($('watch').firstChild, watch) };
+const panels = { fall: new Panel($('fall').firstChild, fall), race: new Panel($('race').firstChild, race), metric: new Panel($('metric').firstChild, matrix), chart: new Panel($('chart').firstChild, chart), watch: new Panel($('watch').firstChild, watch) };
 const camera = new PerspectiveCamera(66, 1, 0.05, 2500), rig = new Group();
 rig.add(camera);
 const [town, space] = [new Piazza(), new Space()];
@@ -337,6 +337,7 @@ function goFly(i, s = game.flown ? game.sky ?? 0 : 0) {
 }
 /** Out of a hole, as nobody ever was: back to where one sees it whole. */
 function wayOut() {
+  [space.own, space.far] = space.watch.since; // as if it had not been
   const i = space.order[0], s = STOPS[i];
   space.arrive(i, game.c); space.x = R.add(s.at, s.from, 1.35);
   fly.spin.set(0, 0, 0); fly.push.set(0, 0, 0); show('assist', true); game.since = 0;
@@ -843,7 +844,8 @@ function aboard(run, dt, look, vr, was) {
   space.pace(game.c, engines);
   if (run && !ending) {
     if (space.watch) space.outside(run, vr || calm.matches);
-    const event = space.watch ? null : fly.step(run, look, input.move, input.boost, !vr);
+    const w = space.watch, { x, y, z } = input.move; if (w && (w.t > 9 || (w.t > 1 && Math.hypot(x, y, z) > 0.2))) w.free = true;
+    const event = w && !w.free ? null : fly.step(run, look, input.move, input.boost, !vr);
     if (event === 'horizon') { quiet(); sound.collapse(1.6); headset.knock(1, 300); navigator.vibrate?.(200); fly.course = null; game.sunk = false; space.shuttle.build(renderer); }
     if (space.inside && space.inside.t > 4.5 && !game.sunk && !game.lit && !turning) {
       game.sunk = true; say(HOLE, { hold: 5000 });
@@ -965,13 +967,13 @@ function state() {
   const h = space.here(), p = space.probe, k = p.scale;
   return {
     inside: space.inside, drag: h.drag, beside: space.near < 10 && !space.dark && `${h.main.name.replace(/^the b/, 'B').replace(/^the /, 'The ')}, ${kg(h.main.M)}`, lit: game.lit, kind: 'fly', plus, c: game.c, ...(space.inside ? { gamma: 1, psi: 1 } : { gamma: h.g, psi: h.psi }), alpha: Math.max(h.alpha, 1e-3), own: space.own - zero.own, far: space.lab - zero.far,
-    race: space.lost ? { mine: space.own - space.edge[0], lab: space.lab - space.edge[1], full: Math.min(space.lab - space.edge[1], 1e300) } : p.seen && { mine: p.mine * k, tau: p.seen.tau * k, full: Math.max(6, p.mine) * k },
+    fall: space.fall, race: !space.lost && p.seen && { mine: p.mine * k, tau: p.seen.tau * k, full: Math.max(6, p.mine) * k },
   };
 }
 /** Twenty times a second is enough for reading. */
 function read() {
   const s = input.active ? state() : null;
-  const on = { chart: !!s?.chart, race: !!s?.race, metric: !!s && set.mesh, watch: !!s && set.watch };
+  const on = { chart: !!s?.chart, race: !!s?.race, fall: !!s?.fall, metric: !!s && set.mesh, watch: !!s && set.watch };
   for (const k in on) { if ($(k).hidden === on[k]) $(k).hidden = !on[k]; if (on[k]) panels[k].draw(s); }
   if (s) { const t = speed(game.c), el = $('count').firstElementChild; if (el.textContent !== t) el.textContent = t; }
   if (game.mode === 'fly') [...ways.children].forEach((b, i) => { b.classList.toggle('here', space.near < 10 && i === space.order[0]); b.classList.toggle('goal', i === fly.course); });

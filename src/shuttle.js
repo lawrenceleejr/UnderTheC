@@ -205,7 +205,7 @@ export function bearing(R0, Rp, psi) {
   return b;
 }
 
-const ROWS = 17, REACH = 1.0, TIP = 0.88, WIDE = 0.05, NEAR = 12; // of the table of bearings: along the ship, how far; rad to its sides; m from the eye for one unit of the map
+const ROWS = 25, REACH = 1.0, TIP = 0.88, WIDE = 0.05, NEAR = 12; // of the table of bearings: along the ship, how far; rad to its sides; m from the eye for one unit of the map
 /** How it lies: nose to the hole, and turned towards the eye, so that one sees its side, its roof and its front. */
 const f_ = new Vector3(0, -0.90, 0.436).normalize(), u_ = new Vector3(0.80, 0, 0.60); u_.addScaledVector(f_, -u_.dot(f_)).normalize();
 const POSE = new Matrix4().makeBasis(f_.clone().cross(u_), u_, f_.clone().negate());

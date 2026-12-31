@@ -200,6 +200,17 @@ export function sight(x, y, bodies) {
   return unit(add(d, drag(x, bodies), (1 + S) ** 3 / (1 - S)));
 }
 
+/** Someone falls freely, from rest far away, into a hole. In units of rs and rs/c: how long that takes from the radius R to
+ *  the middle by their own clock, and (up to a constant) by clocks far away, for which it never comes to R = 1. */
+export const ownFall = (R) => (2 / 3) * R ** 1.5;
+export const labFall = (R) => (2 / 3) * R ** 1.5 + 2 * Math.sqrt(R) + Math.log((Math.sqrt(R) - 1) / (Math.sqrt(R) + 1));
+/** Where they are, t by the clocks far away after they were at R0. Gives √R − 1, which gets too small for R. */
+export function fallen(R0, t) {
+  const goal = labFall(R0) - t, at = (y) => { const e = Math.exp(y), s = 1 + e; return (2 / 3) * s ** 3 + 2 * s + y - Math.log(e + 2); };
+  let lo = Math.min(-1, goal - 5), hi = Math.log(Math.sqrt(R0) - 1); if (t <= 0) return Math.exp(hi);
+  for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (at(m) > goal) hi = m; else lo = m; }
+  return Math.exp((lo + hi) / 2);
+}
 /** Speed, over c, of a circular orbit at areal radius R, as measured by someone at rest there. */
 export const orbital = (R, rs) => Math.sqrt(Math.min(0.5 * rs / Math.max(R - rs, 1e-6), 0.9999));
 

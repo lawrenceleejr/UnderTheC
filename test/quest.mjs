@@ -27,13 +27,13 @@ for (const what of process.argv.slice(2)) {
     device.quaternion.set(0, 0, 0, 1); if (['back', 'side', 'top', 'down'].includes(w)) { game.set('mesh', false); game.level = null; game.goFly(1, 8); game.dark = 1; h.clear = true; const [x, y] = { back: [0, Math.PI], side: [0, 1.25], top: [0.9, 0], down: [-0.7, 0.7] }[w]; device.quaternion.set(Math.sin(x / 2) * Math.cos(y / 2), Math.sin(y / 2) * Math.cos(x / 2), -Math.sin(x / 2) * Math.sin(y / 2), Math.cos(x / 2) * Math.cos(y / 2)); }
     if (w === 'falls') { game.level = null; game.set('open', true); game.goFly(4, 24); game.dark = 1; setTimeout(() => { game.tune(25); const i = setInterval(() => { if (game.falls) { game.space.collapse = () => []; clearInterval(i); } }, 20); }, 500); }
     if (w === 'rings') { game.enter(5); game.tour(1); game.tour(2); game.dark = 1; }
-    if (w === 'lost') { game.level = null; game.goFly(2, 15); game.dark = 1; setTimeout(() => { const s = game.space; s.cross(s.bodies[0]); s.leave(); s.watch.t = 4; s.watch.q = 4; }, 1500); }
+    if (w === 'lost') { game.level = null; game.goFly(2, 15); game.dark = 1; setTimeout(() => { const s = game.space; s.cross(s.bodies[0]); s.leave(); }, 1500); }
     if (w === 'question') { game.enter(1); for (let i = 1; i <= 4; i++) game.tour(i); game.dark = 1; }
   }, what);
   await frames(what === 'words' ? 6 : 12); await page.waitForTimeout(what === 'words' ? 300 : 3500);
   if (process.env.TILES && what !== 'words') console.log(await page.evaluate(async () => { const out = []; for (let i = 0; i < 4; i++) { const { target: t, part, parts, uniforms: U } = game.space, n = 48, px = new Uint16Array(4 * n * n * 256); game.renderer.readRenderTargetPixels(t, 0, 0, 768, 768, px.length < 768 * 768 * 4 ? (window.pp = new Uint16Array(768 * 768 * 4)) : px); const p = window.pp ?? px; let s = ''; for (let y = 0; y < 5; y++) { for (let x = 0; x < 9; x++) { let q = 0; for (let k = 0; k < 256; k++) q += p[4 * ((y * 16 + (k >> 4)) * 768 + x * 16 + (k & 15)) + 3]; s += q ? '#' : '.'; } s += ' '; } out.push([part, parts, JSON.stringify(U.uPart.value), s].join(' ')); await new Promise((r) => setTimeout(r, 200)); } return out.join('\n'); }));
   if (what === 'falls') { await page.waitForFunction(() => game.falls, null, { timeout: 60000 }); await frames(20); }
-  if (what === 'lost') { await page.waitForFunction(() => game.space.shuttle.visible, null, { timeout: 60000 }); await page.evaluate(() => { const w = game.space.watch; w.t = 4; w.q = 7; }); await frames(6); }
+  if (what === 'lost') { await page.waitForFunction(() => game.space.shuttle.visible, null, { timeout: 60000 }); await page.evaluate(() => { const w = game.space.watch; w.t = 4; w.lab = 5; }); await frames(6); }
   await page.screenshot({ path: `shots/look-quest-${what}.png`, timeout: 60000 }); console.log(what, await page.evaluate(() => `${game.mode} ${game.space.target.width}x${game.space.target.height}`));
 }
 await browser.close(); await server.close(); process.exit();

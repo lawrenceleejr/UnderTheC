@@ -14,7 +14,7 @@ import * as R from './relativity.js';
 import { Probe, SIZE } from './probe.js';
 import { Shuttle } from './shuttle.js';
 import { POD } from './pod.js';
-import { STOPS, EACH, YOU, BUCHDAHL, SUNWARD, orbAt } from './stops.js';
+import { STOPS, EACH, YOU, BUCHDAHL, FROM, SUNWARD, orbAt } from './stops.js';
 
 const MAN = { tall: 0.42, from: 7, at: 4.6 }; // half as long as the ship looks at this distance from a hole, in its rs: far too large, like the clock
 const HOLD = 1.6; // L/s²: what the engines can do against gravity. Within a tenth of rs of a horizon it is not enough.
@@ -818,27 +818,45 @@ void main() {
   }
   /** Over the horizon. From here on x stays where it was: that map ends there, and inside goes on. */
   cross(b) { this.inside = { ...this.beside(b), t: 0, all: ((2 / 3) * b.rs * b.unit) / this.c, since: [this.own, this.far] };
-    this.edge = [this.own, this.far]; this.u = [0, 0, 0]; this.probe.clear(); }
+    this.u = [0, 0, 0]; this.probe.clear(); }
   /** Out of oneself, to see from a distance how one falls in. */
   leave() {
     const { b, n, since } = this.inside, a = new Vector3(...n), side = new Vector3(0, 1, 0).cross(a); if (side.lengthSq() < 0.05) side.set(1, 0, 0).cross(a);
     [this.own, this.far] = since; // outside it is not that late yet
-    this.inside = null; this.u = [0, 0, 0]; this.watch = { b, n, t: 0, q: 8.4, side: side.normalize() }; this.outside(0);
+    this.inside = null; this.u = [0, 0, 0]; this.watch = { b, n, since, t: 0, lab: 0, gap: 0, side: side.normalize() }; this.outside(0);
   }
   /** What clocks in the flat lab frame show, far away. By them it takes forever to come to the edge. */
   get lab() { const i = this.inside; return i ? (i.t < 1.6 ? i.since[1] + (this.scale * (Math.exp(14 * i.t) - 1)) / 14 : Infinity) : this.far; }
   get lost() { return this.inside || this.watch; }
-  /** The nose falls as R^3/2 shrinks evenly, and ever slower as it comes to the edge; the tail hangs back. Loose dust would
-   *  only become twice as long out here; this is drawn out far more, to be seen. `still`: the eye stays in one place. */
+  /** The two clocks of a fall, from FROM on, in units of rs/c, which is `tick` seconds; and how much slower yours is. */
+  get fall() {
+    const f = this.lost; if (!f) return null; const { b, t } = f, tick = (b.rs * b.unit) / this.c, edge = R.ownFall(FROM) - R.ownFall(1);
+    if (f === this.watch) return { tick, edge, own: R.ownFall(FROM) - R.ownFall((1 + f.gap) ** 2), lab: f.lab, slower: 1 / (1 - (1 + f.gap) ** -2 || 1e-300) };
+    return { tick, edge, inside: true, own: edge + R.ownFall(1) - R.ownFall(Math.min(1, f.R)), lab: t < 1.6 ? R.labFall(FROM) - R.labFall(1.05) + (Math.exp(14 * t) - 1) / 14 : Infinity };
+  }
+  /** The nose falls freely, and by the clocks far away never comes to the edge; those are shown ever faster. The tail hangs
+   *  back: loose dust would only become twice as long out here; this is drawn out far more, to be seen. `still`: the eye stays in one place. */
   outside(dt, still) {
-    const w = this.watch, { b, n, side } = w, slow = (q) => Math.max(0, 1 - 1 / Math.max(q, 1.001) ** (2 / 3));
-    w.t += dt; w.q = Math.max(1.004, w.q - 1.5 * dt * slow(w.q)); w.tail = Math.max(w.q + 2.9, 5.4 + 5.9 * Math.exp(-0.16 * w.t)); w.thin = 0.75 + 0.25 * Math.exp(-w.t / 5); w.more = 0.7 * (1 - Math.exp(-w.t / 3)); // the front gives way first
-    this.far += dt * this.scale; this.own += dt * this.scale * slow(w.q); // yours all but stops
+    const w = this.watch, { b, n, side } = w, tick = (b.rs * b.unit) / this.c;
+    w.t += dt; w.lab += 1.25 * dt * Math.exp(Math.min(500, Math.max(0, w.t - 9) / 3)); w.gap = R.fallen(FROM, w.lab); w.q = Math.max(1.002, (1 + w.gap) ** 3);
+    w.tail = Math.max(w.q + 2.9, 5.4 + 5.9 * Math.exp(-0.16 * w.t)); w.thin = 0.75 + 0.25 * Math.exp(-w.t / 5); w.more = 0.7 * (1 - Math.exp(-w.t / 3)); // the front gives way first
+    this.far = w.since[1] + w.lab * tick; this.own = w.since[0] + this.fall.own * tick;
+    w.front = side.clone().addScaledVector(_v.set(...n), -side.dot(_v)).normalize();
+    if (w.free) return;
     const z = still ? 1 : Math.min(1, w.t / 9), s = z * z * (3 - 2 * z), far = (1.4 + 1.5 * s) * b.rs, up = new Vector3(...n), mid = R.isotropic((w.q ** (2 / 3) + (0.5 + 0.2 * s) * (w.tail ** (2 / 3) - w.q ** (2 / 3))) * b.rs, b.m);
     const to = up.clone().multiplyScalar(mid), eye = side.clone().addScaledVector(up, 0.22).normalize().multiplyScalar(far).add(to), over = up.clone().applyAxisAngle(side, -0.5);
     if (!still) to.addScaledVector(over.clone().cross(side), 0.16 * far); // to the left of the clocks
     this.x = R.add(b.x, eye.toArray()); this.turn.setFromRotationMatrix(_m.lookAt(eye, to, over));
-    w.front = side.clone().addScaledVector(up, -side.dot(up)).normalize();
+  }
+  /** From there on one may fly around it. The eye goes where it is steered, stands still wherever it is, and keeps what
+   *  falls where it was in view. Not into the hole, nor to where the ship is right in front of or behind it. */
+  roam(dt, move, fast) {
+    const w = this.watch, { b, n } = w, out = new Vector3(...n), at = new Vector3(...R.add(this.x, b.x, -1)), mid = out.clone().multiplyScalar(1.6 * b.rs), was = at.clone().sub(mid).normalize();
+    (w.v ??= new Vector3()).lerp(_v.set(move.x, move.y, move.z).applyQuaternion(this.turn).multiplyScalar((fast ? 1.1 : 0.5) * at.length()), 1 - Math.exp(-dt * 5)); at.addScaledVector(w.v, dt);
+    const r = Math.min(R.isotropic(9 * b.rs, b.m), Math.max(R.isotropic(1.35 * b.rs, b.m), at.length())), side = at.clone().addScaledVector(out, -at.dot(out)).normalize(), a = Math.min(2.85, Math.max(0.25, at.angleTo(out)));
+    if (side.lengthSq() < 0.5) side.copy(w.front);
+    at.copy(out).multiplyScalar(Math.cos(a) * r).addScaledVector(side, Math.sin(a) * r);
+    this.x = R.add(b.x, at.toArray()); this.turn.premultiply(_q.setFromUnitVectors(was, at.sub(mid).normalize())).normalize();
   }
   /** On the way in. By one's own clock it goes ever faster; so it is shown ever slower, and never gets to the end. */
   sink(dt) {

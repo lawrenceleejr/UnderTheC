@@ -170,6 +170,7 @@ export class Fly {
     }
     spin.multiplyScalar(Math.exp(-dt * (this.assist ? 5.5 : 3.5)));
     this.looked = look.x || look.y ? 0 : this.looked + dt;
+    if (space.watch) { space.roam(dt, move, boost); return null; } // only an eye now
     if (Math.hypot(move.x, move.y, move.z) > 0.2) this.course = null; // your hands count more
     const auto = this.course === null ? null : this.pilot(dt, face);
     const force = THRUST * (boost ? 2.2 : 1) * (1 + 0.35 * Math.max(0, space.near - 6)); // more, out where nothing is

@@ -7,6 +7,8 @@ import { G, C0 } from './relativity.js';
 export const YOU = { M: 68.04, R: (3 * 68.04 / (4 * Math.PI * 1000)) ** (1 / 3) }; // 150 lb, as a ball of water
 export const BUCHDAHL = 8 / 9; // nothing at rest can be more compact than this: it falls in
 
+export const FROM = 4.13; // rs: how far your ship is from a hole when one begins to watch it fall in
+
 export const KIND = { saturn: 0, earth: 1, moon: 2, bennu: 3, ball: 4, you: 5 };
 const SATURN = { name: 'Saturn', kind: KIND.saturn, M: 5.683e26, R: 5.8232e7, J: 7.44e37, day: 38362 };
 const EARTH = { name: 'Earth', kind: KIND.earth, M: 5.972e24, R: 6.371e6, J: 5.86e33, day: 86164, size: 0.9 };
