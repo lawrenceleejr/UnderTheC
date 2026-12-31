@@ -242,7 +242,12 @@ vec3 dial(vec3 n, vec3 v, float D, float e) {
   c = mix(mix(c, vec3(0.012), ink.x), vec3(1.1, 0.03, 0.025), ink.y);
   c += 0.16 * smoothstep(0.02, -0.02, dot(q - vec2(-0.25, 0.42), vec2(-0.35, -0.94)) ) * smoothstep(0.83, 0.70, l) * smoothstep(-0.4, 0.8, q.y); // the glass
   c = mix(c, steel, smoothstep(0.83 - e, 0.83 + e, l));
-  return c * thermal(6500.0, d) * 1.3; // lit by a white lamp: orange and then red when it flees
+  // Lit by a white lamp: orange and then red when it flees. Most of its light is infrared by then, so the lamp turns
+  // itself up until the face can be read. Only at the edge of a hole does it fade.
+  vec3 lamp = thermal(6500.0, max(d, 0.16));
+  float y = dot(lamp, LUM) / dot(thermal(6500.0, 1.0), LUM), least = (0.45 + 0.4 * min(d, 1.0)) * smoothstep(0.0, 0.02, d);
+  if (y < least || d < 0.16) lamp *= least / max(y, 1e-6);
+  return c * lamp * 1.3;
 }
 /** Bennu is a spinning top made of boulders. */
 float bumpy(vec3 n, int i) {
