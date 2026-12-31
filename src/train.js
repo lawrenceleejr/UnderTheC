@@ -117,17 +117,19 @@ void main() { vec3 X = O + vec3(uTrain.x, ${f(LAB.top)}, 0.0) + position * vec3(
 const LAMP_F = 'void main() { gl_FragColor = develop(line(589.0, dopplerOf(normalize(vR)) * vOwn) * 26.0); }';
 const CREST_V = `${LINE()}
 attribute float iK;
-varying float vA; varying float vS;
+varying float vA; varying float vS; varying float vD;
 void main() {
   // Sent at whole numbers of crests by the train's own clock; the last one before this moment of mine is the first.
   float T = ${f(LAB.crest)} / uC, own = (eyeTime() - uLab.x) / uTrain.z, last = floor(own / T) + 3.0, t = (last - iK) * T * uTrain.z + uLab.x;
   vec3 E = O + vec3(uTrain.y * uC * (t - uLab.x), -0.02, 0.0), eye = eyeAt(), n = vec3(cos(uv.x * 6.28318531), 0.0, sin(uv.x * 6.28318531));
   float R = (uC * (eyeTime() - t) + dot(E - eye, uBeta)) / (1.0 - dot(n, uBeta)); // so that all of it is at one instant of mine
   vA = uLab.w * (1.0 - uSee) * smoothstep(0.1, 0.8, R) * exp(-R / 7.0); vS = uv.y * 2.0 - 1.0;
-  place(E + n * max(R + vS * 0.10, 0.0));
+  float b = (uTrain.y - uBeta.x) / (1.0 - uTrain.y * uBeta.x), way = (n.x - uBeta.x) / (1.0 - n.x * uBeta.x);
+  vD = sqrt(1.0 - b * b) / (1.0 - b * way); // the shift for someone who stands there
+  place(E + n * max(R + vS * 0.13, 0.0));
   if (vA < 0.004) gl_Position = GONE;
 }`;
-const CREST_F = 'varying float vA; varying float vS; void main() { gl_FragColor = vec4(develop(vec3(1.7, 1.0, 0.22) * vA * (1.0 - vS * vS) * 1.6).rgb, 1.0); }';
+const CREST_F = 'varying float vA; varying float vS; varying float vD; void main() { float t = clamp(log(vD) * 1.5, -1.0, 1.0); gl_FragColor = vec4(develop(mix(vec3(1.7, 1.0, 0.22), t > 0.0 ? vec3(0.30, 0.75, 2.6) : vec3(2.0, 0.16, 0.06), abs(t)) * vA * (1.0 - vS * vS) * 1.6).rgb, 1.0); }';
 
 function solids() {
   const parts = [], add = (g, c, move = 0, e = 0) => {

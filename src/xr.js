@@ -102,7 +102,7 @@ export class Headset {
   knock(k = 0.5, ms = 60) { for (const s of this.session?.inputSources ?? []) s.gamepad?.hapticActuators?.[0]?.pulse?.(k, ms)?.catch?.(() => {}); }
 
   /** Words, and what one can answer: { label, run }. */
-  say(text, actions = [], must = false) { this.text = text; this.actions = actions; this.must = must; this.words.want = text ? 1 : 0; if (text) write(this.words, text, actions, this.over); else this.words.zones = []; }
+  say(text, actions = [], must = false, formula = false) { this.formula = formula; this.text = text; this.actions = actions; this.must = must; this.words.want = text ? 1 : 0; if (text) write(this.words, text, actions, this.over, formula); else this.words.zones = []; }
 
   /** How coarse the edge of the view may be, 0 to 1. In space the picture is cheap to show, so all of it can be fine. */
   edge(f) { if (f !== this.sharp) { this.sharp = f; this.renderer.xr.setFoveation?.(f); } }
@@ -128,13 +128,13 @@ export class Headset {
   /** What the left hand's panel, or the middle screen of the ship, offers. With controllers Y is the one way to the menu; bare hands need a button. */
   lever(slider) {
     const keys = !!this.grips.left, menu = keys ? { title: 'Hit Y for a menu' } : { cols: 1, high: 92, buttons: [{ label: 'Menu', run: () => this.act('menu') }] };
-    return [{ slider }, ...(keys && !this.ship && !this.clear ? [{ title: 'Right stick, up or down' }] : []), ...(this.clear ? [{ title: 'Click the left stick to show everything again' }] : []), ...(this.ship || !this.clear || !keys ? [menu] : [])];
+    return [...(this.ship && this.beside ? [{ title: this.beside }] : []), { slider }, ...(keys && !this.ship && !this.clear ? [{ title: 'Right stick, up or down' }] : []), ...(this.clear ? [{ title: 'Click the left stick to show everything again' }] : []), ...(this.ship || !this.clear || !keys ? [menu] : [])];
   }
   /** Lasers, buttons, controllers. */
   show(dt) {
     const aim = this.point(), over = this.on?.zone?.id ?? null, open = this.menu.visible;
     if (this.held && this.on?.zone?.drag) { this.on.zone.drag(this.on.u); this.drawn = null; this.tick = 1; }
-    if (over !== this.over) { this.over = over; this.drawn = null; if (over) this.knock(0.12, 10); if (this.text) write(this.words, this.text, this.actions, over); this.tick = 1; }
+    if (over !== this.over) { this.over = over; this.drawn = null; if (over) this.knock(0.12, 10); if (this.text) write(this.words, this.text, this.actions, over, this.formula); this.tick = 1; }
     this.since = (this.since ?? 0) + dt;
     if (open && (this.drawn === null || this.since > 0.5)) { this.drawn = 1; this.since = 0; menu(this.menu, this.rows(), over); }
     this.tab.visible = !open && !this.ship && !!this.left; // the ship has a dashboard
@@ -152,7 +152,7 @@ export class Headset {
     const { wrist, words, pointer, dash, menu: { visible: open } } = this;
     this.tick = (this.tick ?? 0) + dt;
     // On foot the readings are at your right hand, in the ship on its dashboard.
-    const ship = this.ship = state.kind === 'fly';
+    const ship = this.ship = state.kind === 'fly'; this.beside = state.beside;
     const bare = open || this.clear; wrist.visible = !ship && !bare;
     if (this.right) { const { position: p } = this.right; wrist.position.set(p.x, p.y + 0.155, p.z - 0.02); face(wrist, this.head); } // it turns to you, however you hold it
     else { wrist.position.copy(this.head).add(_v.set(0, -0.52, -0.62)); wrist.quaternion.setFromAxisAngle(_v.set(1, 0, 0), -0.75); } // no hand: at the waist
@@ -163,8 +163,8 @@ export class Headset {
       if (this.tab.visible) menu(this.tab, this.lever(light), this.over);
       if (ship) {
         const { left, mid, right } = dash;
-        pane(left); paint(left.g, watch, state, 2.94, 74, 74, false); left.map.needsUpdate = true;
-        pane(right); paint(right.g, matrix, state, 3.7, 92, 92, false); right.map.needsUpdate = true;
+        pane(left); paint(left.g, watch, state, 2.94, 74, 78, false); left.map.needsUpdate = true;
+        pane(right); paint(right.g, matrix, state, 3.7, 92, 102, false); right.map.needsUpdate = true;
         menu(mid, this.lever(light), this.over);
       } else {
         const { g } = wrist;

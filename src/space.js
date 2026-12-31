@@ -35,7 +35,11 @@ uniform mat3 uTurn; // from the picture to the frame at rest
 uniform vec4 uView; // tangents: left, right, bottom, top
 uniform float uWarp; uniform ivec2 uPart; // for a headset: finest in the middle; and which tiles are drawn now, of how many
 float pix; // rad to a pixel, here
-uniform float uPix, uClock, uGrid, uStride, uAura, uSpin;
+uniform float uPix, uClock, uGrid, uStride, uAura;
+uniform float uTurned[${N + FAR}]; // how far each has turned
+uniform vec3 uTwist, uDrag; // 2GJ/c³ of the nearest; and how fast it drags space along here, times n
+uniform float uSoft; // of an invisible mass, that is spread out
+uniform vec4 uLamp; // a star behind it
 uniform int uSteps;
 uniform vec4 uIn; // beside a hole, or in it: which way is out, and how far from the middle, in rs; 0 elsewhere
 varying vec2 vUv;
@@ -51,7 +55,7 @@ vec4 field(vec3 x, out float near) {
   for (int i = 0; i < ${N}; i++) {
     if (uMass[i] <= 0.0 && uBody[i].w <= 0.0) continue;
     vec3 d = x - uBody[i].xyz;
-    float r2 = dot(d, d), q = inversesqrt(r2), s = uMass[i] * q;
+    float r2 = dot(d, d) + (i == 0 ? uSoft : 0.0), q = inversesqrt(r2), s = uMass[i] * q;
     S += s; g -= d * (s * q * q);
     near = min(near, 1.0 / q - 0.93 * uMass[i]);
   }
@@ -59,6 +63,13 @@ vec4 field(vec3 x, out float near) {
 }
 float index(float S) { return (1.0 + S) * (1.0 + S) * (1.0 + S) / (1.0 - S); }
 vec3 pull(vec4 f) { float n = index(f.w); return f.xyz * (n * n * (3.0 / (1.0 + f.w) + 1.0 / (1.0 - f.w))); }
+
+/** A spin drags light along: twist() of relativity.js. */
+vec3 twist(vec3 k, vec3 x) {
+  vec3 o = x - uBody[0].xyz; float r = length(o), s = min(uMass[0] / r, 0.97), n = index(s), at = r * (1.0 + s) * (1.0 + s);
+  float slope = -2.0 * s * (3.0 / (1.0 + s) + 1.0 / (1.0 - s)) - 3.0 * (1.0 - s) / (1.0 + s);
+  o /= r; return cross(k, uTwist * (2.0 + slope) - o * (slope * dot(o, uTwist))) * (n * n / (at * at * at));
+}
 
 vec4 grain3(vec3 p, vec3 n) {
   vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z;
@@ -104,6 +115,7 @@ vec3 sky(vec3 d, float D) {
   float s = dot(d, uSun);
   vec3 g = galaxy(d, D, 0.0), c = stars(uSky * d, D, min(1.2 * crowdAt(d), 0.7)) + g;
   float a = acos(clamp(s, -1.0, 1.0));
+  if (uLamp.w > 0.0) { float q = acos(clamp(dot(d, uLamp.xyz), -1.0, 1.0)); c += thermal(4300.0, D) * uLamp.w * (smoothstep(0.011, 0.006, q) * 9.0 + 0.10 * exp(-q * 55.0)); }
   c += thermal(5800.0, D) * (900.0 * smoothstep(0.0125, 0.0105, a) + 0.0016 / (a * a + 0.0009) + 0.012 * exp(-a * 5.0));
   return c;
 }
@@ -147,7 +159,7 @@ vec3 surface(int i, vec3 n, vec3 k, float D) {
   float u = uDense[i];
   int kind = uKind[i];
   float mu = dot(n, uSun), a_e = sqrt(max(1.0 - u, 0.0));
-  float s = sin(uSpin), c0 = cos(uSpin);
+  float s = sin(uTurned[i]), c0 = cos(uTurned[i]);
   vec3 q = vec3(n.x * c0 + n.z * s, n.y, n.z * c0 - n.x * s);
   vec2 uv = vec2(atan(q.z, -q.x) / (2.0 * PI) + 0.5, asin(clamp(q.y, -1.0, 1.0)) / PI + 0.5);
   vec3 c = vec3(0.5), glow = vec3(0.0), m = n;
@@ -228,8 +240,8 @@ vec3 dial(vec3 n, vec3 v, float D, float e) {
   return c * thermal(6500.0, d) * 1.3; // lit by a white lamp: orange and then red when it flees
 }
 /** Bennu is a spinning top made of boulders. */
-float bumpy(vec3 n) {
-  float s = sin(uSpin), c = cos(uSpin);
+float bumpy(vec3 n, int i) {
+  float s = sin(uTurned[i]), c = cos(uTurned[i]);
   vec3 q = vec3(n.x * c + n.z * s, n.y, n.z * c - n.x * s);
   float top = 0.86 + 0.14 * pow(1.0 - abs(q.y), 1.4);
   vec4 g = grain3(q * 0.35, q), v = grain3(q * 1.5, q);
@@ -333,11 +345,12 @@ void main() {
   vec3 x = uEye;
   vec4 f = field(x, near);
   float alpha = (1.0 - f.w) / (1.0 + f.w);
-  float D = g * (1.0 + dot(uVel, d)) / alpha; // all I see from far away is shifted by this, as my clock is slow
-  vec3 k = d * index(f.w), c = vec3(0.0);
+  float D = g * (1.0 + dot(uVel, d)) / (alpha * (1.0 - dot(uDrag, d))); // all I see from far away is shifted by this, as my clock is slow
+  bool spun = uTwist.y != 0.0 && uIn.w <= 0.0;
+  vec3 k = (spun ? normalize(d - uDrag) : d) * index(f.w), c = vec3(0.0);
   float T = 1.0, path = 0.0, seen = 1e4, low = 1e9;
   vec3 lowN = vec3(0.0, 1.0, 0.0);
-  vec3 a = pull(f);
+  vec3 a = pull(f); if (spun) a += twist(k, x);
   float above = uGrid > 0.0 ? x.y - sheetAt(x.xz) : 1.0;
   bool done = false;
   bool deep = uIn.w > 0.0;
@@ -381,7 +394,7 @@ void main() {
         if (t > l || -b + sqrt(disc) < 0.0) continue;
         t = max(t, 0.0);
         bool found = false;
-        for (int w = 0; w < 9; w++) { vec3 z = o + v * t; float zl = length(z), gap = zl - r * bumpy(z / zl); if (gap < 0.004 * r) { found = true; break; } t += gap * 0.75; if (t > l) break; }
+        for (int w = 0; w < 9; w++) { vec3 z = o + v * t; float zl = length(z), gap = zl - r * bumpy(z / zl, j); if (gap < 0.004 * r) { found = true; break; } t += gap * 0.75; if (t > l) break; }
         if (!found) continue;
       }
       if (t > -0.002 * r && t <= l && t / l < hit) { hit = max(t, 0.0) / l; who = j; hn = normalize(o + v * max(t, 0.0)); }
@@ -456,7 +469,7 @@ void main() {
       T = 0.0; seen = min(seen, path + hit * l); done = true;
       break;
     }
-    if (f.w > 0.985) {
+    if (f.w > 0.985 || (spun && dot(y - uBody[0].xyz, k) < 0.0 && distance(y, uBody[0].xyz) < 2.0 * uMass[0] && uDense[0] >= 0.99)) {
       T = 0.0; done = true;
 #ifdef MAP
       code = 2;
@@ -465,12 +478,12 @@ void main() {
     }
     path += l;
     x = y;
-    a = pull(f);
+    a = pull(f); if (spun) a += twist(k1, x);
     k = k1 + a * (0.5 * h / n);
     k *= index(f.w) / length(k); // light stays light
     // Out in the open: the rest of the bending in one go.
     bool out_ = length(x) > 8.0;
-    for (int j = 0; j < ${N}; j++) if (uBody[j].w > 0.0) {
+    for (int j = 0; j < ${N}; j++) if (uBody[j].w > 0.0 || uMass[j] > 0.0) {
       vec3 o = x - uBody[j].xyz; float to = dot(o, k) / length(k), l2 = dot(o, o);
       if ((to < 0.0 && l2 - to * to < 60.0) || l2 < 196.0 * uMass[j] * uMass[j]) out_ = false;
     }
@@ -577,7 +590,8 @@ export class Space {
   fallen = Object.fromEntries([...STOPS.map((b) => [b.id, 0]), ['me', 0]]); // 0..1: how far each has fallen in
   left = STOPS.map(() => Array(EACH).fill(true)); // orbs
   order = [0, 1, 2, 3, 4]; // the nearest first
-  spin = 0;
+  turned = 0; // s, by clocks far away: how long everything has been turning
+  dark = false; // whether the nearest thing is invisible, with a star behind it
   probe = new Probe();
   inside = null; // the hole one has fallen into
   part = 0; parts = 1; // of a picture for a headset
@@ -593,7 +607,7 @@ export class Space {
       uSky: { value: new Matrix3() }, uGlow: { value: 0.34 }, uWay: { value: null }, uStars: { value: null }, uEarth: { value: null }, uNight: { value: null }, uMoon: { value: null }, uCloud: { value: null },
       uBody: vec4s(N + FAR), uMass: { value: new Float32Array(N + FAR) }, uDense: { value: new Float32Array(N + FAR) }, uKind: { value: new Int32Array(N + FAR) }, uRing: { value: -1 }, uOrb: vec4s(2), uDial: { value: new Vector4() }, uDialV: { value: new Vector3() }, uDialRate: { value: 1 }, uDialHand: { value: new Vector3() },
       uEye: { value: new Vector3() }, uVel: { value: new Vector3() }, uSun: { value: new Vector3(0, 1, 0) }, uTurn: { value: new Matrix3() }, uView: { value: new Vector4(-1, 1, -1, 1) },
-      uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uSpin: { value: 0 }, uSteps: { value: 90 }, uWarp: { value: 0 }, uPart: { value: new Vector2(0, 1) }, uIn: { value: new Vector4() }, uMap0: { value: null }, uMap1: { value: null }, uMap2: { value: null }, uMap3: { value: null }, uCell0: { value: null }, uCell1: { value: null }, uCell2: { value: null }, uCell3: { value: null },
+      uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uTurned: { value: new Float32Array(N + FAR) }, uTwist: { value: new Vector3() }, uDrag: { value: new Vector3() }, uSoft: { value: 0 }, uLamp: { value: new Vector4() }, uSteps: { value: 90 }, uWarp: { value: 0 }, uPart: { value: new Vector2(0, 1) }, uIn: { value: new Vector4() }, uMap0: { value: null }, uMap1: { value: null }, uMap2: { value: null }, uMap3: { value: null }, uCell0: { value: null }, uCell1: { value: null }, uCell2: { value: null }, uCell3: { value: null },
     };
     this.material = new ShaderMaterial({ uniforms: this.uniforms, vertexShader: FULL, fragmentShader: TRACE, depthTest: false, depthWrite: false });
     const quad = new Mesh(triangle(), this.material);
@@ -680,7 +694,7 @@ void main() {
       const u = (2 * R.G * b.M) / (b.R * c * c), f = this.fallen[id], size = b.size ?? 1;
       const rs = size * Math.min(u, 1), unit = (b.R * Math.max(u, 1)) / size; // on the map; and m, what one of its units is there
       const surface = size * (1 - f) + rs * 1.0001 * f, m = rs / 4; // areal
-      return { ...b, id, x, m, rs, u, unit, dense: Math.min(rs / surface, 0.9999), r: R.isotropic(surface, m), gone: f >= 1 || u >= 1 };
+      return { ...b, id, x, m, rs, u, unit, spin: b.J && [0, (2 * R.G * b.J) / c ** 3 / unit ** 2, 0], dense: Math.min(rs / surface, 0.9999), r: R.isotropic(surface, m), gone: f >= 1 || u >= 1 };
     };
     const away = STOPS.map((s) => R.len(R.add(this.x, s.at, -1)));
     this.order = STOPS.map((_, i) => i).sort((a, b) => away[a] - away[b]);
@@ -694,7 +708,7 @@ void main() {
     this.heavy = you.u > 1e-4; // whether your own field counts
     this.all = [...this.bodies, you];
     // What pulls: only what one is near. Between things the map is not to scale, and each has its own time.
-    this.felt = this.bodies.map((b, k) => { const t = Math.min(1, Math.max(0, (13 - away[this.order[k]]) / 4)); return { ...b, m: b.m * t * t * (3 - 2 * t) }; });
+    this.felt = this.bodies.map((b, k) => { const t = Math.min(1, Math.max(0, (13 - away[this.order[k]]) / 4)); const part = t * t * (3 - 2 * t); return { ...b, m: b.m * part, spin: b.spin && R.mul(b.spin, part) }; });
     this.feltAll = [...this.felt, you];
     // Time runs so that light crosses a thing that is about to fall in within a second of yours.
     // From one thing to the next this goes over smoothly, and so does the unit of length.
@@ -716,12 +730,18 @@ void main() {
     if (changed && this.probe.now) this.probe.now.u = R.mul(this.probe.now.u, k);
   }
 
+  /** Make the nearest thing invisible: only its gravity is left, and a star almost behind it. */
+  hide(on) {
+    this.dark = on; if (!on) return;
+    const to = R.unit(R.add(this.bodies[0].x, this.x, -1)), side = new Vector3(1, 0.25, 0).applyQuaternion(this.turn).normalize().toArray();
+    this.lamp = R.unit(R.add(to, side, 0.10));
+  }
   /** Clock rate, stretch and so on where I am. My own field is counted for what I see and read,
    *  and left out of what moves me: nobody lifts themselves by their own bootstraps. */
   here() {
     const f = R.field(this.x, this.feltAll);
     const g = Math.sqrt(1 + R.dot(this.u, this.u));
-    return { ...f, g, beta: R.len(this.u) / g, main: this.bodies[0] };
+    return { ...f, g, beta: R.len(this.u) / g, main: this.bodies[0], drag: R.drag(this.x, this.feltAll) };
   }
 
   /** dt seconds of the player: the same for the ship, which is their frame. `push`, in L/s², in the frame at rest. */
@@ -746,7 +766,7 @@ void main() {
     this.probe.step(far, dt, this.heavy ? this.feltAll : this.felt, c, this.x);
     this.far += far * this.scale;
     this.own += dt * this.scale;
-    this.spin += (Math.min(s.t, dt * 20)) * 0.02;
+    this.turned += Math.min(far, dt * 20) * this.scale;
     // Ground.
     let event = null;
     for (const b of this.bodies) {
@@ -779,7 +799,7 @@ void main() {
     i.t += dt; i.R = Math.max(0.002, i.R / (1 + (i.R * dt) / 5)); i.w = R.mul(i.w, Math.exp(-dt * 1.5)); // what falls, falls together
     const own = i.all * (was ** 1.5 - i.R ** 1.5);
     this.own += own; this.far += own; // T
-    this.spin += dt * 0.02;
+    this.turned += own;
   }
 
   /** What is too compact to stand falls in; and out again, if light is made faster. Returns those that begin to fall. */
@@ -825,10 +845,11 @@ void main() {
       const size = k >= N ? (b.rs < 2 / 3 ? (b.gone ? 0 : 1) / Math.sqrt(1 - b.rs) : 2.598 * b.rs) : b === this.you ? b.r * 0.985 : b.r * (b.gone ? 1.02 : 1);
       U.uBody.value[k].set(...from(b.x), size);
       U.uMass.value[k] = b.m; U.uDense.value[k] = b.gone ? 0.9999 : b.dense; U.uKind.value[k] = b.kind;
-      if (b.kind === 0 && k < 2) U.uRing.value = k;
+      U.uTurned.value[k] = b.day ? (-this.turned / b.day) % 1 * 2 * Math.PI : 0; // to the east
+      if (this.dark && !k) U.uBody.value[k].w = 0; else if (b.kind === 0 && k < 2) U.uRing.value = k;
     });
     if (!this.heavy) { U.uBody.value[2].w = 0; U.uMass.value[2] = 0; }
-    const orbs = this.orbs();
+    const orbs = this.dark ? [] : this.orbs();
     [0, 1].forEach((k) => { const o = orbs[k]; if (o) U.uOrb.value[k].set(...from(o.x), 1 + 0.25 * Math.sin(U.uClock.value * 3 + k)); else U.uOrb.value[k].w = 0; });
     const p = this.probe.seen;
     U.uDial.value.w = 0;
@@ -839,7 +860,9 @@ void main() {
     }
     U.uSun.value.set(...SUNWARD).normalize();
     U.uAura.value = this.bodies[0].kind === 1 && !this.bodies[0].gone ? 1 - this.fallen.earth : 0;
-    U.uClock.value += dt; U.uSpin.value = this.spin;
+    U.uClock.value += dt; const { x, bodies: [b] } = this, S = Math.min(R.field(x, this.feltAll).S, 0.95);
+    U.uTwist.value.set(...(b.spin ?? [0, 0, 0])); U.uDrag.value.set(...R.mul(R.drag(x, [b]), (1 + S) ** 3 / (1 - S))).clampLength(0, 0.9);
+    U.uSoft.value = this.dark ? 0.5 : 0; U.uLamp.value.set(...(this.lamp ?? [0, 0, 0]), this.dark ? 1 : 0);
     // The sheet belongs to the nearest thing, and fades on the way to the next.
     const grid = deep && deep.R < 1.5 ? 0 : this.grid * Math.min(1, Math.max(0, (12 - this.near) / 3));
     U.uGrid.value += (grid - U.uGrid.value) * Math.min(1, dt * 5);

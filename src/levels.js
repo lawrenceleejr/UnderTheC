@@ -56,7 +56,8 @@ export const LEVELS = [
   {
     id: 'doppler', title: 'The Doppler shift', mode: 'lab', need: 17, slider: 'With slower light, the colours shift more.', steps: [
       { s: 3, frame: 0, see: true, has: { lamp: true }, show: ['platform', 'train', 'now'], text: 'The lamp on the roof is yellow. Watch its colour as it passes.', go: 'Why does it change?' },
-      { frame: 0, see: false, rise: true, has: { lamp: true }, show: ['platform', 'train', 'crests', 'now'], text: 'Each ring is a crest of the light wave. The train follows the crests ahead of it, so they bunch up and look blue. Behind it they spread out and look red.', go: 'Show the diagram' },
+      { frame: 0, see: false, rise: true, slow: 0.4, has: { lamp: true }, show: ['platform', 'train', 'crests', 'now'], text: 'Now you are above the track. The lamp sends out a light wave, and each ring is one crest of it, growing at the speed of light.', go: 'Go on' },
+      { frame: 0, see: false, rise: true, slow: 0.4, has: { lamp: true }, show: ['platform', 'train', 'crests', 'now'], text: 'The train follows the rings ahead of it, so they are close together there. That is blue light. Behind the train they are far apart, and that is red light.', go: 'Show the diagram' },
       { frame: 0, see: false, rise: true, has: { lamp: true }, show: ['platform', 'train', 'crests', 'now'], text: 'Every crest moves at the speed of light. Many reach the platform each second as the train approaches, and fewer after it passes.', go: 'What about right beside it?' },
       { frame: 0, see: true, s: 6, has: { lamp: true }, show: ['platform', 'train', 'crests', 'now'], text: "Sound would have no shift there. Light is still slightly redder, because the lamp's time runs slow.", go: 'Explore', stay: 'Again' },
     ],
@@ -64,7 +65,8 @@ export const LEVELS = [
   { id: 'bell', title: 'Rockets', mode: 'bell', need: 20, slider: 'With faster light, the thread holds.', steps: [{ s: 8, ...TOUR[0], stay: undefined }, { ...TOUR[1], ask: true }, ...TOUR.slice(2)] },
   {
     id: 'warp', title: 'Curved spacetime', mode: 'fly', need: 4, sky: true, stop: 1, slider: 'Change the speed of light, fly around, or launch a clock.', steps: [
-      { s: 0, mesh: true, text: 'Mass curves space. The mesh is flat far from the Earth. Close to it, there is more space than you would expect.', go: 'Go on' },
+      { s: 0, mesh: true, text: 'Energy and mass warp spacetime. The mesh is flat far from the Earth. Close to it, there is more space than you would expect.', go: 'Go on' },
+      { mesh: true, formula: true, text: "This is Einstein's equation. The left side is the curvature of spacetime, and the right side is energy and mass.", go: 'Slow down light' },
       { s: 3, mesh: true, text: 'Light is slower now, so the same Earth curves space more. The effect depends on mass divided by size and by the speed of light squared.', go: 'What about time?' },
       { s: 4, mesh: true, launch: true, text: 'Time runs slower near the Earth. Your clock loses time as it falls.', go: 'Go on' },
       { mesh: true, text: 'This table is the metric. The first number on the diagonal is for time and the other three are for space.', go: 'Go on', stay: 'Read the table', table: true },
@@ -72,11 +74,14 @@ export const LEVELS = [
     ],
   },
   {
-    id: 'lens', title: 'Lensing', mode: 'fly', need: 7, sky: true, stop: 0, slider: 'Change the speed of light and watch the stars beside the planet.', steps: [
+    id: 'lens', title: 'Lensing', mode: 'fly', need: 7, sky: true, stop: 0, slider: 'Fly sideways until the two gold stars join into a ring.', steps: [
       { s: 0, text: 'This is Saturn at the real speed of light. Its rings pass behind it.', go: 'Slow down light' },
       { s: 2, text: 'Light from behind bends around the planet. You can see the far side of the rings above and below it.', go: 'What about the stars?' },
       { s: 3, text: 'The stars appear pushed away from its edge. Eddington measured this around the Sun in 1919.', go: 'More' },
-      { s: 4, text: 'Light from a star directly behind the mass reaches you around every side, so you see a ring. Telescopes see galaxies do this to other galaxies.', go: 'Explore', stay: 'Again' },
+      { s: 4, text: 'Light from a star directly behind the mass reaches you around every side, so you see a ring. Telescopes see galaxies do this to other galaxies.', go: 'What if the mass is dark?' },
+      { s: 4, dark: true, text: 'Something heavy is in front of you, and it gives off no light. The two gold stars are one star behind it, seen on both sides.', go: 'So where is it?' },
+      { dark: true, text: 'It is between the two images. The further apart they are, the heavier it is. Astronomers find dark objects this way.', go: 'What do they find?' },
+      { dark: true, text: 'Galaxies bend light much more than all their stars and gas could. The rest is called dark matter, and nobody knows what it is.', go: 'Explore', stay: 'Again' },
     ],
   },
   {
@@ -96,7 +101,8 @@ export const TABLE = [
   { on: ['00'], text: 'This number is for time. Far from any mass it is c². Near a mass it is smaller, because clocks run slow there.', go: 'What are these?' },
   { on: ['11', '22', '33'], text: 'These are for the three directions of space. Near a mass they are bigger than 1, because there is more space than you would measure from outside.', go: 'Why the signs?' },
   { on: ['00', '11', '22', '33'], text: 'Time and space have opposite signs. For light, the two parts add up to exactly 0.', go: 'Why the zeros?' },
-  { on: ['01', '02', '03', '10', '12', '13', '20', '21', '23', '30', '31', '32'], text: 'The directions do not mix here. Near something spinning fast, they would.', go: 'Got it' },
+  { on: ['12', '13', '21', '23', '31', '32'], text: 'The directions of space do not mix here.', go: 'And the rest?' },
+  { on: ['01', '02', '03', '10', '20', '30'], text: 'These mix time and space. They are 0 unless something spins, because a spinning mass drags space around with it. Try it near Bennu, with slow light.', go: 'Got it' },
 ];
 
 /* ---------- what is yours to keep: levels done, orbs found ---------- */

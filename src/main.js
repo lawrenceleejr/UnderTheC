@@ -12,7 +12,7 @@ import { Headset } from './xr.js';
 import { Panel, chart, length, matrix, race, reading, speed, time, watch } from './hud.js';
 import { rel, day } from './glsl.js';
 import * as R from './relativity.js';
-import { STOPS, SPACE_LIGHT, WALK, WALK_LIGHT, YOU, lightAt } from './stops.js';
+import { STOPS, SPACE_LIGHT, kg, WALK, WALK_LIGHT, YOU, lightAt } from './stops.js';
 import { BARN, BARN_LIGHT, LADDER, ladder, slam } from './barn.js';
 import { LAB, train } from './lab.js';
 import { LEVELS, TABLE, ahead as nextLevel, forget, keep, waits, way as path } from './levels.js';
@@ -56,11 +56,12 @@ let how = touch ? 'touch' : 'keys';
 const hands = () => (headset.session ? 'xr' : input.used === 'touch' ? 'touch' : input.used === 'pad' ? 'pad' : how);
 document.body.classList.toggle('keys', !touch); // under each button its key
 let hush = 0, asked = null;
-function say(text, { action = null, hold = 0, hint = false } = {}) {
+function say(text, { action = null, hold = 0, hint = false, formula = false } = {}) {
   if (hint && !set.hints) return;
   if (asked && !action) return; // a question stays until it is answered
   text = text.replace(/\{(\w+)\}/g, (_, k) => (k === 'light' && headset.session && game.mode === 'fly' ? 'Hit Y and move the slider' : SAY[hands()][k]));
   $('say').firstElementChild.textContent = text;
+  $('formula').hidden = !formula;
   $('go').hidden = !action;
   $('stay').hidden = !action?.stay;
   // A question is answered with 1 or 2, and which of them is right is up to chance.
@@ -72,7 +73,7 @@ function say(text, { action = null, hold = 0, hint = false } = {}) {
   asked = action;
   $('say').classList.add('up');
   const answers = action ? [{ label: action.label, run: () => act('go', true) }, action.stay && { label: action.stay, run: () => act('stay', true) }].filter(Boolean) : [];
-  headset.say(text, action?.swap ? answers.reverse() : answers, !!action?.ask);
+  headset.say(text, action?.swap ? answers.reverse() : answers, !!action?.ask, formula);
   hush = action ? Infinity : performance.now() + (hold || 1900 + text.length * 55);
 }
 function quiet() { $('say').classList.remove('up'); headset.say(''); asked = null; hush = Infinity; }
@@ -146,7 +147,7 @@ STOPS.forEach((s, i) => {
   const b = document.createElement('button'), p = document.createElement('button'), name = s.title.replace('The Moon', 'Moon').replace('Asteroid ', '').replace('A bowling ball', 'Ball');
   b.innerHTML = `${touch ? '' : `<small>${i + 1}</small>`}${name}<span></span>`; b.title = `Fly to ${s.body.name}`;
   b.onclick = () => { act(`to${i}`); b.blur(); };
-  p.innerHTML = `${touch ? '' : `<small>${i + 1}</small>`}${name}`; p.title = b.title; p.tabIndex = -1; p.hidden = true; // the thing itself, and its name under it
+  p.innerHTML = `${touch ? '' : `<small>${i + 1}</small>`}${name}<i>${kg(s.body.M)}</i>`; p.title = b.title; p.tabIndex = -1; p.hidden = true; // the thing itself, and its name under it
   p.onclick = () => { act(`to${i}`); p.blur(); };
   ways.append(b); names.append(p);
 });
@@ -250,6 +251,7 @@ const PREPARE = {
   barn(s) { town.ladder.force = !!s.force; if (s.force) { town.ladder.way = town.ladder.from; town.ladder.told = [false, false]; } },
   bell(s) { const { rockets: k } = town; k.loose = !!s.loose; if (!!s.run !== k.run) k.reset(town.time, game.c, 1.6); k.run = !!s.run; },
   fly(s) {
+    if (space.dark !== !!s.dark) { if (s.dark) space.arrive(game.level.stop, game.aim); space.hide(!!s.dark); }
     if (s.launch) act('launch', true);
     if (fly.assist === !!s.fall) show('assist', !s.fall);
   },
@@ -266,10 +268,10 @@ function tour(n) {
   PREPARE[l.mode](s);
   const go = (right) => () => { if (s.ask) game.guess = right; if (l.steps[n + 1]) pass(n + 1); else done(); };
   const no = () => { if (s.ask) go(false)(); else if (s.table) readTable(() => tour(n)); else pass(0); };
-  say(s.text ?? (game.guess ? s.yes : s.no), { action: { ask: s.ask, label: s.go, stay: s.stay, run: go(true), no: s.stay && no } });
+  say(s.text ?? (game.guess ? s.yes : s.no), { formula: s.formula, action: { ask: s.ask, label: s.go, stay: s.stay, run: go(true), no: s.stay && no } });
 }
 /** From one step to another; through the dark, if the frame changes. */
-function pass(n) { if ((game.level.steps[n].frame ?? 0) === game.frame || game.level.mode === 'fly') tour(n); else cut(() => tour(n), 0.6); }
+function pass(n) { if (((game.level.steps[n].frame ?? 0) === game.frame && !(headset.session && !!game.level.steps[n].rise !== !!game.rise)) || game.level.mode === 'fly') tour(n); else cut(() => tour(n), 0.6); }
 /** Through with it. It is yours to play with, and the next one may be open now. */
 function done() {
   const { level: l } = game, i = LEVELS.indexOf(l);
@@ -325,7 +327,7 @@ function goFly(i, s = game.flown ? game.sky ?? 0 : 0) {
   if (!game.flown) { game.flown = true; space.left.forEach((l, i) => l.forEach((_, k) => { l[k] = !path.sky.includes(i * 5 + k); })); space.own = space.far = 0; game.zero = { own: 0, far: 0 }; }
   game.zero = { own: space.own, far: space.far };
   game.s = s; game.got = space.got;
-  toMode('fly'); tune(s, true);
+  toMode('fly'); tune(s, true); space.hide(false);
   space.arrive(i, game.c); space.arrive(i, game.c);
   fly.spin.set(0, 0, 0); fly.push.set(0, 0, 0); fly.course = null;
   game.since = 0; game.goal = next(); if (game.level) return;
@@ -528,7 +530,7 @@ headset.rows = () => {
   if (page === 'play') {
     if (game.mode !== 'end') rows.push({ slider: headset.lamp() });
     if (diagram() && game.step === null) rows.push({ title: 'Point of view' }, { cols: 3, buttons: [...$('frames').children].map((b, i) => ({ label: b.lastChild.textContent, on: i === game.frame, run: does(`to${i}`) })) });
-    if (game.mode === 'fly' && !game.level) rows.push({ title: 'Fly to' }, { cols: 5, size: 34, buttons: [...ways.children].map((b, i) => ({ label: names.children[i].lastChild.textContent, on: i === space.order[0], run: does(`to${i}`) })) });
+    if (game.mode === 'fly' && !game.level) rows.push({ title: 'Fly to' }, { cols: 5, size: 34, buttons: [...ways.children].map((b, i) => ({ label: b.childNodes[touch ? 0 : 1].textContent, on: i === space.order[0], run: does(`to${i}`) })) });
     rows.push({ cols: 2, buttons: [{ label: 'Walk around town', run: go(goWalk) }, { label: 'Fly in space', run: go(goSky) }] }, { title: 'Chapters' });
     rows.push({ cols: 2, size: 36, buttons: LEVELS.map((l, i) => { const w = set.open || path.done.includes(l.id) ? null : waits(i); return { left: 1, label: i ? `${i}  ${l.title}` : l.title, on: game.level === l, off: !!w, note: w ? (w.after ? 'After the one before' : `Find ${orbsMore(w)}`) : '', run: go(() => enter(i)) }; }) });
     rows.push({ cols: 2, size: 36, buttons: [{ label: 'Synchronize clocks', run: does('sync') }, { label: 'Leave VR', run: () => headset.session.end() }] });
@@ -702,7 +704,7 @@ function stage(dt, vr, { x, y, z, d, b, g, turn = 0 }) {
   let head;
   if (vr) {
     _h.copy(headset.seat).applyAxisAngle(UP, rig.rotation.y);
-    rig.position.set(x - _h.x, y + 1.75 - headset.seat.y, z - _h.z); rig.updateMatrixWorld();
+    rig.position.set(x - _h.x, y + 1.75 + 6.5 * game.rise - headset.seat.y, z - _h.z); // to see the rings from above rig.updateMatrixWorld();
     head = _h.copy(headset.head).applyMatrix4(rig.matrixWorld);
   } else {
     const k = calm.matches || !set.sway ? 0 : 1, t = walk.own;
@@ -950,7 +952,7 @@ function state() {
   if (onGround()) return { lit: game.lit, chart: lab && { ...lab, ...guide } || bell && { ...bell, ...guide } || game.mode === 'barn' && { ...guide, c: game.c, b: walk.beta.x, x: at.x - BARN.x, late: town.time - s.at, fits: s.now.fits, lad: s.now, see, away: Math.hypot(at.z - BARN.z, at.y - BARN.y - 1.2) }, kind: 'walk', plus, c: game.c, gamma: walk.gamma, alpha: 1, psi: 1, own: today(), far: today() + ahead() };
   const h = space.here(), p = space.probe, k = p.scale;
   return {
-    inside: space.inside, lit: game.lit, kind: 'fly', plus, c: game.c, gamma: h.g, alpha: Math.max(h.alpha, 1e-3), psi: h.psi, own: space.own - zero.own, far: space.far - zero.far,
+    inside: space.inside, drag: h.drag, beside: space.near < 10 && !space.dark && `${h.main.name.replace(/^the b/, 'B').replace(/^the /, 'The ')}, ${kg(h.main.M)}`, lit: game.lit, kind: 'fly', plus, c: game.c, gamma: h.g, alpha: Math.max(h.alpha, 1e-3), psi: h.psi, own: space.own - zero.own, far: space.far - zero.far,
     race: p.seen && { mine: p.mine * k, tau: p.seen.tau * k, full: Math.max(6, p.mine) * k },
   };
 }

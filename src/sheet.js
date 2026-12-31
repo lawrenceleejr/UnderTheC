@@ -60,16 +60,23 @@ export function menu(m, rows, hover) {
   m.map.needsUpdate = true;
 }
 /** What is said, with its answers under it. */
-export function words(m, text, actions, hover) {
+/** Einstein's equation, its middle at x, y. */
+function einstein(g, x, y, size) {
+  const f = (t, dx, dy, k, face = 'italic 400') => { g.font = `${face} ${size * k}px "Times New Roman", Tinos, serif`; g.fillText(t, x + dx * size, y + dy * size); };
+  g.textAlign = 'left'; g.fillStyle = GOLD;
+  f('G', -2.45, 0.3, 1); f('μν', -1.75, 0.5, 0.6); f('=', -0.95, 0.3, 1, '400'); f('8π', -0.10, -0.12, 0.8, '400'); f('G', 0.72, -0.12, 0.8); f('c', 0.25, 0.82, 0.8); f('4', 0.62, 0.50, 0.5, '400'); f('T', 1.55, 0.3, 1); f('μν', 2.12, 0.5, 0.6);
+  g.fillRect(x - 0.15 * size, y + 0.07 * size, 1.45 * size, 0.045 * size);
+}
+export function words(m, text, actions, hover, formula) {
   const { g, canvas, map } = m, W = canvas.width; m.zones = [];
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, canvas.height); if (!text) { map.needsUpdate = true; return; }
   g.font = '400 48px Inter, sans-serif'; const rows = [''];
   for (const word of text.split(' ')) { const t = `${rows[rows.length - 1]} ${word}`.trim(); if (g.measureText(t).width > 1260) rows.push(word); else rows[rows.length - 1] = t; }
-  const tall = 62 + rows.length * 64 + (actions.length ? 126 : 0), wide = Math.max(...rows.map((r) => g.measureText(r).width), actions.length * 420) + 120;
+  const extra = formula ? 190 : 0, tall = 62 + extra + rows.length * 64 + (actions.length ? 126 : 0), wide = Math.max(...rows.map((r) => g.measureText(r).width), actions.length * 420) + 120;
   g.fillStyle = 'rgba(16,13,12,0.62)'; box(g, (W - wide) / 2, 0, wide, tall, 38); g.fill();
-  g.fillStyle = INK; g.textAlign = 'center'; rows.forEach((r, i) => g.fillText(r, W / 2, 80 + i * 64));
+  g.fillStyle = INK; g.textAlign = 'center'; rows.forEach((r, i) => g.fillText(r, W / 2, 80 + i * 64)); if (formula) einstein(g, W / 2, 120 + rows.length * 64, 84);
   const w = 400, all = actions.length * (w + 20) - 20;
-  actions.forEach((z, i) => { const [x, y] = [(W - all) / 2 + i * (w + 20), 58 + rows.length * 64], id = `a${z.label}`; g.font = '400 40px Inter, sans-serif'; button(g, z, x, y, w, 92, hover === id); m.zones.push({ id, x, y, w, h: 92, run: z.run }); });
+  actions.forEach((z, i) => { const [x, y] = [(W - all) / 2 + i * (w + 20), 58 + extra + rows.length * 64], id = `a${z.label}`; g.font = '400 40px Inter, sans-serif'; button(g, z, x, y, w, 92, hover === id); m.zones.push({ id, x, y, w, h: 92, run: z.run }); });
   map.needsUpdate = true;
 }
 /** Where a ray (from, along) meets a sheet: { d: how far, u, v: in pixels, zone }, or null. */

@@ -26,6 +26,7 @@ export const FLY_NOTES = {
   10: ['earth', 'The Earth has collapsed.'],
   12: ['moon', '{assist} to turn off the engines and fall.'],
   15: ['moon', 'The Moon has collapsed too.'],
+  17: ['bennu', '{mesh}. The small numbers beside the diagonal are not zero, because Bennu spins and drags space with it.'],
   18: ['bennu', 'Even an asteroid bends light now.'],
   21: ['', 'Your own mass is bending light now.'],
   23: ['', 'Your own gravity is slowing your clock.'],

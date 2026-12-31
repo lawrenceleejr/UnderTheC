@@ -107,6 +107,20 @@ test('light is caught below b = √27 M', () => {
   assert.notEqual(bend(5.25), null);
 });
 
+test('a spin drags light and things with it, as in Kerr to first order', () => {
+  // GM/c² = 1; J = a. Light in the plane of the equator; y is up in ray(), so the axis is z here.
+  const spun = (a) => [{ ...hole[0], spin: [0, 0, 2 * a] }];
+  const turn = (b, a) => { const far = 4000, d = R.ray([-far, b, 0], [1, 0, 0], spun(a), { far, steps: 1e5, stride: 0.02 }); return d && Math.atan2(-d[1], d[0]); };
+  // Traced backwards: light that arrives like this went −x above the centre, round it with the spin if a > 0.
+  const b = 60, a = 0.2; near((turn(b, a) - turn(b, -a)) / 2, (-4 * a) / b ** 2, 4e-5, 'less with the spin'); // 4M/b (1 − a/b)
+  for (const [spin, edge] of [[0.1, Math.sqrt(27) - 0.2], [-0.1, Math.sqrt(27) + 0.2], [0.02, Math.sqrt(27) - 0.04]]) { assert.equal(turn(edge - 0.05, spin), null, `caught, ${spin}`); assert.notEqual(turn(edge + 0.05, spin), null, `passes, ${spin}`); }
+  // Who falls without ever having pushed sideways still goes round, with dφ/dt = 2J/R³.
+  let s = { x: [R.isotropic(12, 0.5), 0, 0], u: [0, 0, 0], t: 0 }, phi = 0;
+  while (R.areal(R.len(s.x), 0.5) > 4) { const t = s.t; s = R.fly(s, spun(a), 1, 0.02); phi += ((2 * a) / R.areal(R.len(s.x), 0.5) ** 3) * (s.t - t); }
+  near(Math.atan2(s.x[1], s.x[0]) / phi, 1, 0.01);
+  near(R.dot(s.u, R.unit([-s.x[1], s.x[0], 0])), 0, 1e-6);
+});
+
 test('a circular orbit closes, and keeps its energy', () => {
   const RR = 12;
   const r = R.isotropic(RR, 0.5);

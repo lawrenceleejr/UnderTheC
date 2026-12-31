@@ -43,8 +43,10 @@ export function metric(s, plus = true) {
     const put = (x) => { const a = Math.abs(x), e = Math.floor(Math.log10(a)); return a < 5e-3 ? '0' : `${x < 0 ? '−' : ''}${a === 1 ? 1 : e >= 4 ? `${(a / 10 ** e).toFixed(1)}·10${sup(e)}` : digits(a)}`; };
     return [0, 1, 2, 3].map((i) => [0, 1, 2, 3].map((j) => put(k * (i && j ? -(i === j) : i || j ? -v * s.c * n[i + j - 1] : s.c ** 2 * (1 - v * v)))));
   }
+  const k = plus ? 1 : -1, w = s.drag ?? [0, 0, 0]; // m/s: how space is dragged along by what spins
+  const mix = (v) => { const x = k * v * s.psi ** 4 * s.c, a = Math.abs(x); return a < 5e-5 ? '0' : `${x < 0 ? '−' : ''}${a < 0.1 ? a.toFixed(4) : digits(a)}`; };
   const time = `${plus ? '' : '−'}${figure(s.alpha ** 2 * s.c ** 2)}`, space = `${plus ? '−' : ''}${s.psi ** 4 < 1.0005 ? '1' : digits(s.psi ** 4, 4)}`;
-  return [0, 1, 2, 3].map((i) => [0, 1, 2, 3].map((j) => (i !== j ? '0' : i ? space : time)));
+  return [0, 1, 2, 3].map((i) => [0, 1, 2, 3].map((j) => (i !== j ? (i && j ? '0' : mix(w[i + j - 1])) : i ? space : time)));
 }
 /** By a watch: with tenths in the town; without them in a ship, where time is sped up. */
 export function reading(t, kind) {
@@ -87,8 +89,8 @@ export function watch(g, s) {
   g.fillStyle = INK; g.beginPath(); g.arc(...at, 3.2, 0, TAU); g.fill();
 
   const x = 146;
-  text('you', x, 20, `400 13px ${SANS}`); text(reading(s.own, s.kind), x + 156, 21, `400 17px ${MONO}`, INK, 'right');
-  text(s.kind === 'walk' ? 'town' : 'far off', x, 44, `400 13px ${SANS}`, GOLD); text(reading(s.far, s.kind), x + 156, 45, `400 17px ${MONO}`, GOLD, 'right');
+  text('you', x, 20, `400 13px ${SANS}`); text(reading(s.own, s.kind), x + 200, 21, `400 17px ${MONO}`, INK, 'right');
+  text(s.kind === 'walk' ? 'town' : 'in flat lab frame', x, 44, `400 13px ${SANS}`, GOLD); text(reading(s.far, s.kind), x + 200, 45, `400 17px ${MONO}`, GOLD, 'right');
 
   // Mine on top. Theirs as I find it along my way: shorter by γ, and longer by ψ² where space is stretched.
   const y = 91, W = 420 - x - 8, metre = W / 5, theirs = (metre * s.psi ** 2) / s.gamma;

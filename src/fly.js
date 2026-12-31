@@ -66,9 +66,9 @@ function cockpit() {
 
 /** The screens of a dashboard, for a headset (xr.js draws them): m from the eyes; rad. */
 export const SCREENS = {
-  left: { x: -0.53, y: -0.383, z: -0.815, yaw: 0.50, tilt: -0.36, w: 0.52, h: 0.186 },
+  left: { x: -0.542, y: -0.383, z: -0.803, yaw: 0.50, tilt: -0.36, w: 0.46, h: 0.174 },
   mid: { x: 0, y: -0.383, z: -0.945, yaw: 0, tilt: -0.36, w: 0.45, h: 0.174 },
-  right: { x: 0.53, y: -0.383, z: -0.815, yaw: -0.50, tilt: -0.36, w: 0.52, h: 0.186 },
+  right: { x: 0.542, y: -0.383, z: -0.803, yaw: -0.50, tilt: -0.36, w: 0.46, h: 0.174 },
 };
 /** What holds them: bezels with screws, a hood against glare with a strip of light under it, switches between. */
 function dashboard() {
@@ -90,9 +90,9 @@ function dashboard() {
   strip(-0.0155, 0.040, 0.0016, [1.0, 0.50, 0.14], 0.7);
   // Between the screens: switches, their lamps, a knob.
   for (const s of [-1, 1]) {
-    const at = new Matrix4().makeRotationFromQuaternion(new Quaternion().setFromEuler(new Euler(-0.36, -s * 0.25, 0, 'YXZ'))).setPosition(s * 0.262, -0.383, -0.905);
+    const at = new Matrix4().makeRotationFromQuaternion(new Quaternion().setFromEuler(new Euler(-0.36, -s * 0.25, 0, 'YXZ'))).setPosition(s * 0.284, -0.383, -0.925);
     const put = (g, c, e, x, y, z) => { parts.push(paint(g.translate(x, y, z).applyMatrix4(at), c, e)); };
-    put(new BoxGeometry(0.052, 0.205, 0.03), BLACK, 0.3, 0, 0, -0.018);
+    put(new BoxGeometry(0.056, 0.205, 0.03), BLACK, 0.3, 0, 0, -0.018);
     for (let i = 0; i < 4; i++) {
       const y = 0.066 - i * 0.034, up = (i + (s > 0 ? 1 : 0)) % 3 !== 0;
       put(new CylinderGeometry(0.0075, 0.0082, 0.004, 6).rotateX(Math.PI / 2), STEEL, 0.3, 0.006, y, -0.001);
@@ -183,7 +183,7 @@ export class Fly {
     const away = Math.acos(Math.max(-1, Math.min(1, R.dot(R.unit(to), sun)))), size = Math.asin(Math.min(1, Math.max(main.r, 2.6 * main.rs) / r));
     u.uSunOn.value = Math.min(1, Math.max(0, (away - size) / 0.06 + 0.5));
     u.uPlanet.value.set(...R.unit(R.seen(to, b))).applyQuaternion(_q);
-    const lit = main.gone ? 0 : 0.35 * (size / 1.57) ** 2 * (0.5 - 0.5 * Math.cos(away)) * (1 - main.dense * 0.6) * 3;
+    const lit = main.gone || space.dark ? 0 : 0.35 * (size / 1.57) ** 2 * (0.5 - 0.5 * Math.cos(away)) * (1 - main.dense * 0.6) * 3;
     u.uGlow.value.set(...[[1, 0.82, 0.58], [0.45, 0.65, 1], [0.8, 0.8, 0.8], [0.3, 0.28, 0.27], [0.2, 0.4, 0.9], [1, 1, 1]][main.kind]).multiplyScalar(lit);
     u.uThrust.value = this.thrust ?? 0;
   }

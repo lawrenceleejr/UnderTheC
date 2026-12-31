@@ -80,6 +80,29 @@ export function field(x, bodies) {
   return { S, grad: g, psi: 1 + S, alpha: (1 - S) / (1 + S) };
 }
 
+/* What spins drags space around with it. To first order in the spin J (Lense and Thirring, 1918; the slow limit of Kerr)
+
+     ds² = −α² c² dt² + ψ⁴ |dx − w c dt|²,   w = 2GJ/c³ × d / R³,   R the areal radius of that body alone.
+
+   `spin` of a body: 2GJ/c³ along its axis, in the unit of length of x, squared. */
+const times = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+/** w: how fast space goes round there, over c. */
+export function drag(x, bodies) {
+  let w = [0, 0, 0];
+  for (const b of bodies) if (b.spin) { const d = add(x, b.x, -1); w = add(w, times(b.spin, d), areal(Math.max(len(d), b.m), b.m) ** -3); }
+  return w;
+}
+/** What it does to light, whose path is as short as it can be in n dl + n² w·dl: it turns like a charge in a magnetic field. */
+function twist(k, x, bodies) {
+  let t = [0, 0, 0];
+  for (const b of bodies) if (b.spin) {
+    const d = add(x, b.x, -1), r = len(d), s = Math.min(b.m / r, 0.97), h = mul(d, 1 / r), n = (1 + s) ** 3 / (1 - s);
+    const g = (n * n) / areal(r, b.m) ** 3, slope = -2 * s * (3 / (1 + s) + 1 / (1 - s)) - (3 * (1 - s)) / (1 + s); // d ln g / d ln r
+    t = add(t, times(k, add(mul(b.spin, 2 + slope), h, -slope * dot(h, b.spin))), g);
+  }
+  return t;
+}
+
 /** Schwarzschild's (areal) radius R ↔ isotropic r, for m = GM/(2c²). */
 export const areal = (r, m) => r * (1 + m / r) ** 2;
 export const isotropic = (R, m) => (R <= 8 * m * 0.5 ? m : 0.5 * (R - 2 * m + Math.sqrt(R * (R - 4 * m))));
@@ -88,7 +111,7 @@ export const isotropic = (R, m) => (R <= 8 * m * 0.5 ? m : 0.5 * (R - 2 * m + Ma
  *  rest there measures it. `push`: thrust, in c per unit of time. `c` in units of x per unit
  *  of time. Without thrust it is a geodesic, from H = α √(1 + p²/ψ⁴). */
 export function fly(s, bodies, c, dtau, push = [0, 0, 0]) {
-  const psi2 = (S) => (1 + S) * (1 + S);
+  const psi2 = (S) => (1 + S) * (1 + S), spun = bodies.some((b) => b.spin);
   const f0 = field(s.x, bodies);
   let state = [...s.x, ...mul(s.u, psi2(f0.S)), s.t];
   const rate = (q) => {
@@ -102,6 +125,11 @@ export function fly(s, bodies, c, dtau, push = [0, 0, 0]) {
     const dx = mul(p, c / psi ** 4); // dx/dτ = (E/α) · c α p / (ψ⁴ E)
     const k = (c * E / a) * ((2 * E) / (psi * psi) + (2 * a * p2) / (psi ** 5 * E));
     const dp = add(mul(grad, k), push, psi * psi);
+    if (spun) for (const b of bodies) if (b.spin) { // and H + c w·p, where space is dragged along
+      const d = add(x, b.x, -1), r = len(d), s = Math.min(b.m / r, 1), k3 = (c * E) / a / areal(r, b.m) ** 3, side = times(p, b.spin);
+      const slope = (-3 * (1 - s)) / (1 + s), w = times(b.spin, d);
+      for (let i = 0; i < 3; i++) { dx[i] += k3 * w[i]; dp[i] -= k3 * (side[i] + ((slope * dot(d, side)) / (r * r)) * d[i]); }
+    }
     return [...dx, ...dp, E / a];
   };
   const mix = (q, d, h) => q.map((v, i) => v + d[i] * h);
@@ -128,17 +156,17 @@ export function ray(x, d, bodies, { stride = 0.12, steps = 4000, far = 400 } = {
   let f = field(x, bodies);
   const index = (S) => (1 + S) ** 3 / (1 - S);
   const pull = (g) => { const n = index(g.S); return mul(g.grad, n * n * (3 / (1 + g.S) + 1 / (1 - g.S))); };
-  let k = mul(unit(d), index(f.S));
+  let k = mul(unit(add(unit(d), drag(x, bodies), -index(f.S))), index(f.S)); // d is what someone sees whom space drags along
   for (let i = 0; i < steps; i++) {
     if (f.S > 0.97) return null;
     let near = Infinity;
     for (const b of bodies) near = Math.min(near, len(add(x, b.x, -1)) - 0.93 * b.m);
     const h = (stride * near * (1 - 0.7 * f.S)) / index(f.S);
-    k = add(k, pull(f), h / 2);
+    k = add(k, add(pull(f), twist(k, x, bodies)), h / 2);
     x = add(x, k, h);
     f = field(x, bodies);
-    if (f.S >= 1) return null;
-    k = add(k, pull(f), h / 2);
+    if (f.S >= 1 || bodies.some((b) => { const d = add(x, b.x, -1); return b.spin && len(d) < 2 * b.m && dot(d, k) < 0; })) return null; // that close to a spinning hole all that goes in stays in
+    k = add(k, add(pull(f), twist(k, x, bodies)), h / 2);
     k = mul(k, index(f.S) / len(k)); // light stays light
     if (len(x) > far && dot(x, k) > 0) break;
   }
@@ -156,7 +184,7 @@ export function sight(x, y, bodies) {
       const n = (1 + f.S) ** 3 / (1 - f.S), pull = mul(f.grad, n * n * (3 / (1 + f.S) + 1 / (1 - f.S)));
       let near = Infinity;
       for (const b of bodies) near = Math.min(near, len(add(p, b.x, -1)) - 0.93 * b.m);
-      const h = Math.min(0.15 * near, 0.08 * far) / n, w = add(v, pull, h), s = mul(add(v, w), h / 2), l = len(s), u = mul(s, 1 / l), to = dot(add(y, p, -1), u);
+      const h = Math.min(0.15 * near, 0.08 * far) / n, w = add(v, add(pull, twist(v, p, bodies)), h), s = mul(add(v, w), h / 2), l = len(s), u = mul(s, 1 / l), to = dot(add(y, p, -1), u);
       if (to < l) miss = add(add(y, p, -1), u, -to);
       p = add(p, s); v = w; f = field(p, bodies);
       if (f.S > 0.9) return straight;
@@ -165,7 +193,8 @@ export function sight(x, y, bodies) {
     d = unit(add(d, miss, 0.9 / far));
     if (len(miss) < 0.002 * far) break;
   }
-  return d;
+  const S = Math.min(field(x, bodies).S, 0.9);
+  return unit(add(d, drag(x, bodies), (1 + S) ** 3 / (1 - S)));
 }
 
 /** Speed, over c, of a circular orbit at areal radius R, as measured by someone at rest there. */

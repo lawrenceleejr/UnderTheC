@@ -49,13 +49,26 @@ unlocks everything.
 | 4 | The ladder and the barn | 14 | a 14 m ladder in a 12 m barn |
 | 5 | The Doppler shift | 17 | a yellow lamp passing by |
 | 6 | Rockets | 20 | two rockets and a thread, after J. S. Bell, Dewan and Beran |
-| 7 | Curved spacetime | 4 in space | the mesh, a falling clock and the metric |
-| 8 | Lensing | 7 in space | Saturn's rings from behind, and rings of stars |
+| 7 | Curved spacetime | 4 in space | Einstein's equation, the mesh, a falling clock and the metric |
+| 8 | Lensing | 7 in space | Saturn's rings from behind, rings of stars, and how to find dark matter |
 | 9 | Black holes | 9 in space | the Moon falls in |
 
 After each chapter you can keep playing with the slider and the frames. The ? on the diagram and on the metric explains how to read them.
 
 U hides everything but the picture. The signs of the metric are (+ − − −); (− + + +) is in the options.
+
+## What is in space
+
+| | Mass | Radius | One turn |
+|---|---|---|---|
+| Saturn | 5.68·10²⁶ kg | 58 232 km | 10.7 h |
+| The Earth | 5.97·10²⁴ kg | 6371 km | 23.9 h |
+| The Moon | 7.34·10²² kg | 1737 km | 27.3 days |
+| Bennu | 7.33·10¹⁰ kg | 245 m | 4.3 h, backwards |
+| You | 68 kg | 25 cm, as a ball of water | |
+| The bowling ball | 7.3 kg | 10.9 cm | |
+
+Whatever spins drags space around with it, and the metric shows this as numbers beside the diagonal. The effect is largest at Bennu when light is slow.
 
 ## Accuracy
 
@@ -70,9 +83,9 @@ U hides everything but the picture. The signs of the metric are (+ − − −);
 Approximations:
 
 - The curvature from the town's own gravity is ignored.
-- One body has the exact Schwarzschild metric. Two bodies together are correct to first post-Newtonian order.
+- One body has the exact Schwarzschild metric. Two bodies together are correct to first post-Newtonian order. Spin is correct to first order, as in the slow limit of Kerr.
 - Your own mass is a ball of water, and it does not move you.
-- Only GM/Rc² matters to the metric, so all bodies are scaled to one size and placed side by side. Each one pulls on you only when you are near it.
+- Only GM/Rc² matters to the metric, so each body is magnified by its own factor, and they stand side by side. The bowling ball and you are to scale with each other. Each one pulls on you only when you are near it.
 - Time in space is sped up, and the clock and orbs are drawn larger than they could be.
 - Infrared and ultraviolet colours are guesses.
 

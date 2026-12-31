@@ -1,4 +1,5 @@
-// What one flies among: five things, each lighter than the last, with their real masses and sizes.
+// What one flies among: five things, each lighter than the last, with their real masses, sizes and spins
+// (J in kg m²/s, day in s of a turn, both counted from the way the Earth turns: Bennu turns the other way).
 // A thing of mass M and radius R bends light by 2u where u = 2GM/Rc² = (escape speed / c)².
 // So as c falls the heavy things go first, and in the end so do you.
 import { G, C0 } from './relativity.js';
@@ -7,12 +8,13 @@ export const YOU = { M: 68.04, R: (3 * 68.04 / (4 * Math.PI * 1000)) ** (1 / 3) 
 export const BUCHDAHL = 8 / 9; // nothing at rest can be more compact than this: it falls in
 
 export const KIND = { saturn: 0, earth: 1, moon: 2, bennu: 3, ball: 4, you: 5 };
-const SATURN = { name: 'Saturn', kind: KIND.saturn, M: 5.683e26, R: 5.8232e7 };
-const EARTH = { name: 'Earth', kind: KIND.earth, M: 5.972e24, R: 6.371e6, size: 0.9 };
-const MOON = { name: 'the Moon', kind: KIND.moon, M: 7.342e22, R: 1.7374e6, size: 0.75 };
-const BENNU = { name: 'Bennu', kind: KIND.bennu, M: 7.329e10, R: 245, size: 0.58 };
+const SATURN = { name: 'Saturn', kind: KIND.saturn, M: 5.683e26, R: 5.8232e7, J: 7.44e37, day: 38362 };
+const EARTH = { name: 'Earth', kind: KIND.earth, M: 5.972e24, R: 6.371e6, J: 5.86e33, day: 86164, size: 0.9 };
+const MOON = { name: 'the Moon', kind: KIND.moon, M: 7.342e22, R: 1.7374e6, J: 2.32e29, day: 2360592, size: 0.75 };
+const BENNU = { name: 'Bennu', kind: KIND.bennu, M: 7.329e10, R: 245, J: -7.15e11, day: -15469, size: 0.58 };
 const BALL = { name: 'the bowling ball', kind: KIND.ball, M: 7.26, R: 0.1085, size: 0.1085 / YOU.R };
 
+export const kg = (M) => { const e = Math.floor(Math.log10(M)); return e < 4 ? `${+M.toPrecision(2)} kg` : `${(M / 10 ** e).toFixed(2)}·10${String(e).replace(/\d/g, (k) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[k])} kg`; };
 export const escape = ({ M, R }) => Math.sqrt((2 * G * M) / R);
 
 /* One map holds them all, each magnified by its own factor. Its radius on the map is `size`, or 1 for Saturn
@@ -22,11 +24,11 @@ export const escape = ({ M, R }) => Math.sqrt((2 * G * M) / R);
    `at`: place on the map. `u`: how compact the thing is with each of its orbs, which gives the speed
    of light that the orb unlocks. `orbit`: of its orbs, distance and rise. */
 export const STOPS = [
-  { id: 'saturn', title: 'Saturn', body: SATURN, at: [0, 0, 0], from: [-3.2, 1.55, 7.6], u: [0.03, 0.12, 0.30, 0.60, 0.93], orbit: [4.4, 0.55], note: 'Saturn, at its real mass.' },
-  { id: 'earth', title: 'Earth', body: EARTH, at: [24, 3, -13], from: [2.6, 0.9, 5.4], u: [0.14, 0.25, 0.45, 0.70, 0.93], orbit: [3.7, 0.9], note: 'A hundredth of the mass. Light must be slower still.' },
-  { id: 'moon', title: 'The Moon', body: MOON, at: [36, -2, 5], from: [-1.8, 0.7, 5.4], u: [0.10, 0.22, 0.45, 0.70, 0.93], orbit: [3.6, 0.8], note: 'You could jump six times as high here.' },
-  { id: 'bennu', title: 'Asteroid Bennu', body: BENNU, at: [58, 4, -12], from: [-1.5, 0.8, 5.2], u: [0.01, 0.08, 0.30, 0.60, 0.93], orbit: [3.5, 0.9], note: 'A pile of rubble, half a kilometre wide.' },
-  { id: 'you', title: 'A bowling ball', body: BALL, heavy: YOU, at: [78, 1, 22], from: [-1.1, 0.45, 4.4], u: [0.03, 0.15, 0.40, 0.70, 0.93], orbit: [2.7, 0.6], note: 'A bowling ball, and you: 150 lb. You are the heavier one.' },
+  { id: 'saturn', title: 'Saturn', body: SATURN, at: [0, 0, 0], from: [-3.2, 1.55, 7.6], u: [0.03, 0.12, 0.30, 0.60, 0.93], orbit: [4.4, 0.55], note: `Saturn, ${kg(SATURN.M)}.` },
+  { id: 'earth', title: 'Earth', body: EARTH, at: [24, 3, -13], from: [2.6, 0.9, 5.4], u: [0.14, 0.25, 0.45, 0.70, 0.93], orbit: [3.7, 0.9], note: `The Earth, ${kg(EARTH.M)}. That is a hundredth of Saturn, so light must be slower still.` },
+  { id: 'moon', title: 'The Moon', body: MOON, at: [36, -2, 5], from: [-1.8, 0.7, 5.4], u: [0.10, 0.22, 0.45, 0.70, 0.93], orbit: [3.6, 0.8], note: `The Moon, ${kg(MOON.M)}.` },
+  { id: 'bennu', title: 'Asteroid Bennu', body: BENNU, at: [58, 4, -12], from: [-1.5, 0.8, 5.2], u: [0.01, 0.08, 0.30, 0.60, 0.93], orbit: [3.5, 0.9], note: `Bennu, ${kg(BENNU.M)}. It turns once in 4.3 hours, and drags space around with it.` },
+  { id: 'you', title: 'A bowling ball', body: BALL, heavy: YOU, at: [78, 1, 22], from: [-1.1, 0.45, 4.4], u: [0.03, 0.15, 0.40, 0.70, 0.93], orbit: [2.7, 0.6], note: `A bowling ball, ${kg(BALL.M)}. You are the heavier one, at 68 kg.` },
 ];
 export const EACH = 5; // orbs to a thing
 export const SUNWARD = [0.70, 0.34, 0.50];
