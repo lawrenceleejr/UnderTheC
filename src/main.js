@@ -572,9 +572,9 @@ function frame(now, xrFrame) {
   const vr = !!headset.session && renderer.xr.isPresenting;
   if (vr && !headset.read(xrFrame)) return;
   if (vr && !headset.tools.visible) headset.tools.visible = true;
-  if (vr && headset.moved(dt)) cut(() => { headset.fresh = true; }); // sat down, or stood up
   game.frames++;
   const dt = Math.min(0.05, Math.max(0.001, ms / 1000)), run = game.options && !vr ? 0 : dt;
+  if (vr && headset.moved(dt)) cut(() => { headset.fresh = true; }); // sat down, or stood up
   if (!vr) { resize(); if (pace.tick(ms)) resize(); }
   quality(vr);
   changeOver(dt);
