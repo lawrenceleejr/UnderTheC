@@ -229,3 +229,17 @@ test('falling into a hole: the view of plunge() is that of the rays, and goes on
   const edge = (at) => { let lo = 0, hi = Math.PI; for (let i = 0; i < 40; i++) { const t = (lo + hi) / 2; if (R.plunge(at, n, R.add(R.mul(n, Math.cos(t)), side, Math.sin(t)))) lo = t; else hi = t; } return (lo * 180) / Math.PI; };
   assert(edge(1) > 130 && edge(0.01) < 100 && edge(0.01) > 90, `${edge(1)} ${edge(0.01)}`);
 });
+
+test('light from the ship that falls in takes the path of least time', async () => {
+  const { bearing } = await import('../src/shuttle.js'), m = 0.25, n = (x, y) => { const s = m / Math.hypot(x, y); return (1 + s) ** 3 / (1 - s); };
+  for (const [R0, Rp, psi] of [[3, 4, 1.2], [2.5, 2, 1], [3, 1.5, 0.9], [2.2, 1.2, 1.3], [3, 6, 0.4]]) {
+    const a = bearing(R0, Rp, psi), p = R.isotropic(Rp, m), [X, Y] = [p * Math.cos(psi), p * Math.sin(psi)], h = 5e-4, e = 1e-6;
+    let [x, y, u, v, best] = [R.isotropic(R0, m), 0, Math.cos(a), Math.sin(a), 9];
+    for (let i = 0; i < 20000; i++) {
+      const k = n(x, y), gx = (n(x + e, y) - n(x - e, y)) / (2 * e), gy = (n(x, y + e) - n(x, y - e)) / (2 * e), c = gx * u + gy * v;
+      u += (h * (gx - c * u)) / k; v += (h * (gy - c * v)) / k; const l = Math.hypot(u, v); u /= l; v /= l; x += h * u; y += h * v;
+      const d = Math.hypot(x - X, y - Y); if (d < best) best = d; else if (d > best + 0.1) break;
+    }
+    assert.ok(best < 0.002, `${R0} ${Rp} ${psi}: misses by ${best}`);
+  }
+});

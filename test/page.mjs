@@ -262,7 +262,7 @@ const tests = {
     await page.keyboard.press('Slash'); assert.match(await page.textContent('#say p'), /someone who falls in/); await page.evaluate(() => { game.space.inside.t = 20; }); await page.frames(6); assert(await page.evaluate(() => !!game.space.inside && !!game.lit)); 
     await page.evaluate(() => { game.space.inside.t = 6; }); for (let i = 0; i < 4; i++) { await page.keyboard.press('Enter'); await page.frames(2); } assert(await page.evaluate(() => !game.lit));
     const deep = await page.evaluate(() => { game.space.inside.R = 0.02; return game.space.inside.R; }); await page.frames(10); assert(await page.evaluate(() => game.space.inside.R) < deep, 'and it goes on');
-    await until(page, () => game.space.watch && /stretches you/.test(document.querySelector('#say p').textContent)); const q = await page.evaluate(() => game.space.watch.q); await page.frames(6); assert(await page.evaluate(() => game.space.watch.q) < q, 'seen from outside, one falls');
+    await until(page, () => game.space.watch && /stretches you/.test(document.querySelector('#say p').textContent)); const q = await page.evaluate(() => game.space.watch.q); await page.frames(6); assert(await page.evaluate(() => game.space.watch.q) < q, 'seen from outside, one falls'); await until(page, () => game.space.shuttle.visible);
     await page.waitForSelector('#say.up #go'); assert.equal((await page.textContent('#go')).slice(0, 13), 'Magic Way Out');
     await page.keyboard.press('Enter'); await until(page, () => !game.space.lost && game.dark > 0.9);
     assert(await page.evaluate(() => game.space.place.id === 'moon' && game.space.near > 6 && game.space.bodies[0].gone), 'back outside, with the hole in view');

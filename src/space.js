@@ -16,7 +16,7 @@ import { Shuttle } from './shuttle.js';
 import { POD } from './pod.js';
 import { STOPS, EACH, YOU, BUCHDAHL, SUNWARD, orbAt } from './stops.js';
 
-const MAN = { tall: 0.33, from: 7 }; // half as long as the ship looks at this distance from a hole, in its rs: far too large, like the clock
+const MAN = { tall: 0.42, from: 7 }; // half as long as the ship looks at this distance from a hole, in its rs: far too large, like the clock
 const HOLD = 1.6; // L/s²: what the engines can do against gravity. Within a tenth of rs of a horizon it is not enough.
 const N = 3, FAR = 3; // bodies: the two nearest and you, whose field each ray is traced through; and those further off
 
@@ -833,7 +833,7 @@ void main() {
     const w = this.watch, { b, n, side } = w, k = 1.5 * Math.sqrt(MAN.from) * MAN.tall, at = (q) => R.isotropic(Math.max(q, 1.001) ** (2 / 3) * b.rs, b.m);
     w.t += dt; w.q = Math.max(1.03 + k, w.q - 1.5 * dt * (1 - 1 / Math.max(w.q - k, 1.03) ** (2 / 3)));
     this.far += dt * this.scale; this.own += dt * this.scale * Math.max(0, 1 - 1 / Math.max(w.q - k, 1.03) ** (2 / 3)); // yours all but stops
-    const mid = at(w.q), z = still ? 1 : Math.min(1, w.t / 4.5), far = (1.4 + 1.9 * z * z * (3 - 2 * z)) * b.rs, up = new Vector3(...n);
+    const mid = at(w.q), z = still ? 1 : Math.min(1, w.t / 7), far = (1.40 + 0.75 * z * z * (3 - 2 * z)) * b.rs, up = new Vector3(...n);
     const to = up.clone().multiplyScalar(mid * (1 - 0.18 * z)), eye = side.clone().addScaledVector(up, 0.22).normalize().multiplyScalar(far).add(to), over = up.clone().applyAxisAngle(side, -0.5);
     if (!still) to.addScaledVector(over.clone().cross(side), 0.16 * far); // to the left of the clocks
     this.x = R.add(b.x, eye.toArray()); this.turn.setFromRotationMatrix(_m.lookAt(eye, to, over));

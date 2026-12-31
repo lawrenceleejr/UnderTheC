@@ -49,7 +49,8 @@ function onSkin(u, f, off = 0) {
 class Kit {
   parts = [];
   add(g, c, { kind = PLAIN, rough = 0.45, metal = 0 } = {}) {
-    if (g.index) g = g.toNonIndexed(); const n = g.attributes.position.count, fill = (v) => { const a = new Float32Array(n * v.length); for (let i = 0; i < n; i++) a.set(v, i * v.length); return new BufferAttribute(a, v.length); };
+    const n = g.attributes.position.count, fill = (v) => { const a = new Float32Array(n * v.length); for (let i = 0; i < n; i++) a.set(v, i * v.length); return new BufferAttribute(a, v.length); };
+    if (!g.index) g.setIndex([...Array(n).keys()]);
     if (!g.attributes.uv) g.setAttribute('uv', fill([0, 0]));
     g.setAttribute('aCol', fill([...c, kind])); g.setAttribute('aMat', fill([rough, metal])); this.parts.push(g); return this;
   }
@@ -83,7 +84,7 @@ const place = (g, x, y, z) => g.translate(x, y, z);
 
 const steps = [
   (k) => { // the hull, from nose to stern, and its ends
-    const [NU, NV] = [264, 190], p = [], n = [], uv = [], idx = [];
+    const [NU, NV] = [208, 120], p = [], n = [], uv = [], idx = [];
     for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) { const f = -0.80 + 1.675 * (j / NV), o = onSkin(i / NU, f); p.push(...o.p); n.push(...o.n); uv.push(i / NU, j / NV); }
     for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const a = j * (NU + 1) + i; idx.push(a, a + 1, a + NU + 1, a + 1, a + NU + 2, a + NU + 1); }
     const g = new BufferGeometry(); for (const [name, v, s] of [['position', p, 3], ['normal', n, 3], ['uv', uv, 2]]) g.setAttribute(name, new BufferAttribute(new Float32Array(v), s)); g.setIndex(idx); k.add(g, WHITE, { kind: HULL, rough: 0.42 });
@@ -111,8 +112,8 @@ const steps = [
     const [X, Y] = [0.485, -0.215], put = (g, s) => place(g, s * X, Y, 0);
     for (const s of [1, -1]) {
       const body = [[-0.80, 0.050], [-0.795, 0.056], [-0.74, 0.062], [-0.60, 0.070], [-0.44, 0.077], [-0.435, 0.081], [-0.395, 0.081], [-0.39, 0.078], [-0.1, 0.082], [0.18, 0.083], [0.185, 0.087], [0.215, 0.087], [0.22, 0.084], [0.32, 0.084], [0.36, 0.082], [0.395, 0.076], [0.402, 0.071], [0.400, 0.066], [0.385, 0.063], [0.30, 0.061]];
-      const sharp = []; body.forEach((q, i) => { const a = body[i - 1]; if (a) { const l = Math.hypot(q[0] - a[0], q[1] - a[1]), m = Math.max(1, Math.round(l / 0.03)); for (let j = 1; j <= m; j++) sharp.push([a[0] + (q[0] - a[0]) * j / m, a[1] + (q[1] - a[1]) * j / m]); } else sharp.push(q); });
-      k.add(put(lathe(sharp, 96), s), STEEL, { rough: 0.33, metal: 0.55 });
+      const sharp = []; body.forEach((q, i) => { const a = body[i - 1]; if (a) { const l = Math.hypot(q[0] - a[0], q[1] - a[1]), m = Math.max(1, Math.round(l / 0.05)); for (let j = 1; j <= m; j++) sharp.push([a[0] + (q[0] - a[0]) * j / m, a[1] + (q[1] - a[1]) * j / m]); } else sharp.push(q); });
+      k.add(put(lathe(sharp, 72), s), STEEL, { rough: 0.33, metal: 0.55 });
       for (const [f, r] of [[0.200, 0.0875], [-0.415, 0.0815]]) k.add(put(lathe([[f - 0.010, r - 0.001], [f - 0.009, r + 0.0008], [f + 0.009, r + 0.0008], [f + 0.010, r - 0.001]], 96), s), RED, { rough: 0.4 });
       // In front a fan behind a lit ring.
       k.add(put(lathe([[0.305, 0.061], [0.300, 0]], 64), s), BLACK, { rough: 0.7 });
@@ -172,7 +173,7 @@ function paint() {
   const us = [0, 0.05, 0.09, 0.14, 0.19, 0.25, 0.33, 0.37, 0.43, 0.5], fs = [-0.80, -0.68, -0.48, -0.345, -0.27, -0.06, 0.03, 0.17, 0.33, 0.47, 0.60, 0.72, 0.80, 0.875];
   for (const flip of [false, true]) for (let i = 0; i + 1 < us.length; i++) for (let j = 0; j + 1 < fs.length; j++) {
     const [p, q] = flip ? [1 - us[i + 1], 1 - us[i]] : [us[i], us[i + 1]], [x, y, w, h] = [X(p), Y(fs[j + 1]), X(q - p), Y(fs[j]) - Y(fs[j + 1])], t = rnd();
-    a.fillStyle = t > 0.5 ? `rgba(255,255,255,${(t - 0.5) * 0.30})` : `rgba(40,48,60,${(0.5 - t) * 0.26})`; a.fillRect(x, y, w, h);
+    a.fillStyle = t > 0.5 ? `rgba(255,255,255,${(t - 0.5) * 0.42})` : `rgba(40,48,60,${(0.5 - t) * 0.44})`; a.fillRect(x, y, w, h);
     a.strokeStyle = 'rgba(20,24,30,0.62)'; a.lineWidth = 2.2; a.strokeRect(x, y, w, h); b.strokeStyle = 'rgb(20,190,0)'; b.lineWidth = 3; b.strokeRect(x, y, w, h); b.fillStyle = `rgba(160,${80 + 70 * rnd()},0,0.7)`; b.fillRect(x + 3, y + 3, w - 6, h - 6);
     for (let e = 12; e < h - 8; e += 15) for (const d of [8, w - 8]) { b.fillStyle = 'rgb(225,90,0)'; b.beginPath(); b.arc(x + d, y + e, 2.0, 0, 7); b.fill(); a.fillStyle = 'rgba(30,34,40,0.25)'; a.fillRect(x + d - 1.6, y + e + 1.4, 3.2, 1.2); }
   }
@@ -180,10 +181,10 @@ function paint() {
   for (const s of [0, 1]) { const x = (u) => X(s ? 1 - u : u), bar = (u, v, f, g, c) => { a.fillStyle = c; a.fillRect(Math.min(x(u), x(v)), Y(g), Math.abs(x(v) - x(u)), Y(f) - Y(g)); }; bar(0.196, 0.214, -0.80, 0.78, '#a3160d'); bar(0.2195, 0.2225, -0.80, 0.78, '#a3160d'); bar(0.196, 0.2225, -0.345, -0.325, '#d3d6d9'); }
   a.fillStyle = '#1c1f24'; a.beginPath(); a.roundRect(X(0.432), Y(0.715), X(0.136), Y(0.44) - Y(0.715), 26); a.fill();
   // Names on both sides, to be read from outside; signs at the hatches.
-  const write = (text, u, f, size, c, side, font = '600') => { for (const g of [a]) { g.save(); g.translate(X(side > 0 ? u : 1 - u), Y(f)); g.rotate(side > 0 ? -Math.PI / 2 : Math.PI / 2); g.scale(1, 0.62); if (side > 0) g.scale(1, 1); g.font = `${font} ${size}px Inter, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(text, 0, 0); g.restore(); } };
-  for (const s of [1, -1]) { write('UNDER THE c', 0.343, 0.10, 62, '#20242b', s, '700'); write('299 792 458', 0.244, 0.24, 46, '#8d1a10', s, '700'); write('m/s', 0.244, 0.405, 34, '#5a616b', s); write('RESCUE', 0.150, -0.165, 26, '#c9a227', s); }
+  const write = (text, u, f, size, c, side) => { a.save(); a.translate(X(side > 0 ? u : 1 - u), Y(f)); a.rotate((-side * Math.PI) / 2); a.scale(1, -1); a.font = `700 ${size}px Inter, system-ui, sans-serif`; a.textAlign = 'center'; a.textBaseline = 'middle'; a.fillStyle = c; a.fillText(text, 0, 0); a.restore(); };
+  for (const s of [1, -1]) { write('UNDER THE c', 0.4005, 0.02, 84, '#20242b', s); write('299 792 458 m/s', 0.4005, -0.56, 44, '#8d1a10', s); write('RESCUE', 0.150, -0.165, 26, '#c9a227', s); }
   // Wear: soot behind the thrusters, streaks backwards, scratches.
-  for (let i = 0; i < 700; i++) { const x = rnd() * W, y = rnd() * W, l = 20 + 170 * rnd() ** 3; const g = a.createLinearGradient(0, y, 0, y + l), d = 0.02 + 0.07 * rnd(); g.addColorStop(0, `rgba(38,34,30,${d})`); g.addColorStop(1, 'rgba(38,34,30,0)'); a.fillStyle = g; a.fillRect(x, y, 1 + 5 * rnd(), l); }
+  for (let i = 0; i < 700; i++) { const x = rnd() * W, y = rnd() * W, l = 20 + 170 * rnd() ** 3; const g = a.createLinearGradient(0, y, 0, y + l), d = 0.03 + 0.10 * rnd(); g.addColorStop(0, `rgba(38,34,30,${d})`); g.addColorStop(1, 'rgba(38,34,30,0)'); a.fillStyle = g; a.fillRect(x, y, 1 + 5 * rnd(), l); }
   const map = (g, colour) => { const t = new CanvasTexture(g.canvas); t.wrapS = RepeatWrapping; t.anisotropy = 8; if (colour) t.colorSpace = SRGBColorSpace; return t; };
   return [map(a, true), map(b)];
 }
@@ -259,10 +260,10 @@ void main() {
   int kind = int(vC.a + 0.5); vec3 n = normalize(vN), v = normalize(vV), base = vC.rgb, glow = vec3(0.0); float rough = vMat.x, metal = vMat.y, open = clamp(vMat.z, 0.0, 1.0);
   if (dot(n, v) < 0.0) n = -n;
   if (kind == ${HULL}) {
-    base = texture2D(uPaint, vUv).rgb; vec2 b = texture2D(uBump, vUv).rg; rough = 0.22 + 0.62 * b.g;
+    base = texture2D(uPaint, vUv).rgb; vec2 b = texture2D(uBump, vUv).rg; rough = 0.20 + 0.58 * b.g;
     // The grooves and the rivets, from how the height changes across the picture.
     vec3 px = dFdx(vP), py = dFdy(vP); float hx = dFdx(b.r), hy = dFdy(b.r); mat3 to = uBasis * uPose; vec3 a = to * px, c = to * py, r1 = cross(c, n), r2 = cross(n, a); float det = dot(a, r1);
-    n = normalize(abs(det) * n - sign(det) * (hx * r1 + hy * r2) * 0.0030);
+    n = normalize(abs(det) * n - sign(det) * (hx * r1 + hy * r2) * 0.0030 / (1.0 + 60000.0 * dot(fwidth(vUv), fwidth(vUv))));
   }
   if (kind == ${GLOW}) glow = base; if (kind == ${STROBE}) { glow = base * (exp(-fract(uTau) * 9.0) * 1.4 + 0.02); }
   if (kind >= ${GLOW}) base = vec3(0.02);
@@ -274,8 +275,8 @@ void main() {
   L += base * (1.0 - metal) * (around(n, 1.0) * 1.6 + vec3(0.050, 0.056, 0.066) * (0.35 + 0.65 * nv)) * open + Fe * (around(to, rough) + vec3(0.045, 0.050, 0.060) * pow(max(dot(to, v), 0.0), 2.0) * 4.0) * mix(1.0, open, 0.8) * 1.6;
   if (kind == ${GLASS}) { // a lit cabin behind the glass, darker towards its floor, with seats and someone in them
     vec3 in_ = vP - vec3(0.0, 0.03, 0.0) + normalize(transpose(uPose) * transpose(uBasis) * -v) * 0.10; float deep = smoothstep(-0.16, 0.14, in_.y), seat = smoothstep(0.012, 0.0, max(abs(fract(in_.z / 0.14) - 0.5) * 0.14 - 0.030, in_.y - 0.015));
-    vec3 room = mix(vec3(0.16, 0.075, 0.03), vec3(1.15, 0.80, 0.48), deep) * (1.0 - 0.75 * seat); if (vP.y > 0.20) room *= 0.12;
-    L = room * 0.55 * (1.0 - Fe) + Fe * around(to, 0.0) * 2.4 + F * min(D * G, 60.0) * lamp * nl * sun;
+    vec3 room = mix(vec3(0.10, 0.040, 0.015), vec3(1.5, 0.92, 0.46), deep * deep) * (1.0 - 0.8 * seat) + vec3(1.7, 1.35, 0.95) * smoothstep(0.022, 0.0, abs(in_.y - 0.10)); if (vP.y > 0.20) room *= 0.12;
+    L = room * 0.9 * (1.0 - Fe) + Fe * around(to, 0.0) * 2.4 + F * min(D * G, 60.0) * lamp * nl * sun;
   }
   L += glow;
   float dim = clamp(sqrt(max(1.0 - 1.0 / vR, 0.0)), 0.52, 1.0); // redder and fainter the deeper; it would be too dark to see, so only half of that is shown
@@ -302,7 +303,7 @@ void main() {
   depth(renderer, d, target) {
     const c = this.eye ??= new OrthographicCamera(-1.1, 1.1, 1.1, -1.1, 0, 4), scene = this.alone ??= new Scene(), m = this.twin ??= new Mesh(); m.geometry = this.geometry; m.material = this.deep; m.frustumCulled = false; if (!m.parent) scene.add(m);
     c.position.copy(d).multiplyScalar(2); c.up.set(Math.abs(d.y) > 0.9 ? 1 : 0, Math.abs(d.y) > 0.9 ? 0 : 1, 0); c.lookAt(0, 0, 0); c.updateMatrixWorld();
-    const was = [renderer.xr.enabled, renderer.getRenderTarget()], colour = renderer.getClearColor(this.clear ??= new Color()), alpha = renderer.getClearAlpha();
+    const was = [renderer.xr.enabled, renderer.getRenderTarget()], colour = renderer.getClearColor(this.tint ??= new Color()), alpha = renderer.getClearAlpha();
     renderer.xr.enabled = false; renderer.setRenderTarget(target); renderer.setClearColor(0xffffff, 1); renderer.clear(); renderer.render(scene, c); renderer.setClearColor(colour, alpha); renderer.setRenderTarget(was[1]); renderer.xr.enabled = was[0];
     return new Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
   }
