@@ -35,12 +35,12 @@ export function measure(b, x, ct, c) {
 
 /** The walk through it. `run`: whether the ships fly; `loose`: the second thread; `frame`: 0 the start's, 1 the rear ship's. */
 export const TOUR = [
-  { text: 'Two rockets at rest, a thread stretched between them. On one signal both start, and speed up exactly alike.', go: 'Go on', stay: 'Skip' },
-  { text: 'What moves gets shorter. So do the rockets just draw closer along with the thread, or does the thread break?', go: 'It breaks', stay: 'It holds' },
-  { run: true, yes: 'Yes, it breaks.', no: 'It breaks. When Bell asked around at CERN, most said it would not.', go: 'But length contraction?' },
-  { run: true, text: 'It shortens things: a rocket, a thread. Not the gap between two rockets that fly on their own. Both do the same at the same time, so they stay 6 m apart.', go: 'And the thread?' },
-  { run: true, loose: true, text: 'It does contract. The lower one is tied at one end only: that is how long a moving thread wants to be.', go: 'So?' },
-  { run: true, loose: true, text: 'The upper one is held at both ends. It cannot get shorter, so it is stretched, until it tears.', go: 'And aboard?' },
-  { run: true, loose: true, frame: 1, text: 'Aboard the rear rocket the loose thread keeps its length. But the front one started first, and gets away.', go: 'Who is right?' },
-  { run: true, loose: true, text: 'Both. They tell it differently, and agree that it breaks.', go: 'Explore', stay: 'Again' },
+  { text: 'Two rockets are at rest with a thread stretched between them. They start at the same time and speed up in exactly the same way.', go: 'Go on', stay: 'Skip' },
+  { text: 'Moving things get shorter. Do the rockets get closer together along with the thread, or does the thread break?', go: 'It breaks', stay: 'It holds' },
+  { run: true, yes: 'Yes, it breaks.', no: 'It breaks. When Bell asked his colleagues at CERN, most of them got it wrong too.', go: 'Why?' },
+  { run: true, text: 'Length contraction shortens each rocket and the thread. The gap depends only on how the rockets fly, and they do the same thing at the same time, so it stays 6 m.', go: 'What about the thread?' },
+  { run: true, loose: true, text: 'The lower thread is tied at one end only, so it is free to contract. It shows how long a moving thread is.', go: 'And the upper one?' },
+  { run: true, loose: true, text: 'The upper thread is tied at both ends and cannot get shorter. It stretches until it breaks.', go: 'What about on board?' },
+  { run: true, loose: true, frame: 1, text: 'On the rear rocket, the loose thread keeps its length. In this frame the front rocket started first, so it moves away.', go: 'Who is right?' },
+  { run: true, loose: true, text: 'They both are. They explain it differently, and they agree that the thread breaks.', go: 'Explore', stay: 'Again' },
 ];

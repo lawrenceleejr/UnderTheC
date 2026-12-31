@@ -4,8 +4,8 @@
 
 A first-person game in the browser in which every orb you pick up makes light slower. It runs on a
 computer, on a phone and in a Meta Quest. Walk through special relativity, fly through general
-relativity, and end as a black hole: at 150 lb, you are the last thing whose gravity matters.
-Nine levels lead through it, from Einstein's train to black holes, and orbs open them.
+relativity, and keep going until your own 150 lb collapse into a black hole.
+Nine lessons go from Einstein's train to black holes. Orbs unlock them.
 
 After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-light/) by the MIT Game Lab.
 
@@ -19,7 +19,7 @@ After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-
 | Change the speed of light | scroll, or [ and ] | slider | right grip and stick | cross left, right |
 | Fly to a thing (space) | 1 to 5, or N | its name | press left stick | Back |
 | Home | H, or the house | house | press right stick | |
-| Whose frame (levels) | 1, 2, 3, or N | its name | press left stick | Back |
+| Frame (lessons) | 1, 2, 3, or N | its name | press left stick | Back |
 | Launch a clock (space) | click or L | clock button | right trigger | A |
 | Watch and ruler | T | watch | left wrist | cross up |
 | Synchronize clocks (at rest) | R | button on the watch | Y | cross down |
@@ -27,62 +27,52 @@ After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-
 | Seen, or measured by rulers (on the ground) | V | eye | B | X |
 | Engines on, off (space) | F | rocket | X | B |
 | Up, down, roll (space) | Space, C, Q, E | | left grip: down; right grip and stick: roll | triggers, bumpers |
-| Stay when asked to go on | K | button | Y | B |
+| Stay when asked to go on | K; 1 or 2 answers a question | button | Y | B |
 | Full screen | G | in the options | | |
 | Options, and the mouse back | Esc (or O) | sliders | | Start |
 
-**Orbs unlock the slider of light.** Each orb takes it to its new end; anything before that is yours to
-choose at any time. The town lies in open country, 100 m and more to walk each way. In space five things
+Each orb extends the light slider and moves it to the new slowest speed. You can go back to a faster speed at any time. The town lies in open country, 100 m and more to walk each way. In space five things
 stand in one sky, from Saturn to a bowling ball, and the engines fly you to each. What you unlock in space
 stays until the end of the game.
 
-**Levels.** The house takes you home, where you choose: walk or fly freely, or play the levels. They open one after
-the other, and each one also needs light slow enough, by orbs you have found while walking or flying. Levels done and
-orbs found are kept in your browser. *All levels, all of light* in the options opens everything at once.
+From the home screen you can walk or fly freely, or play the lessons. They unlock in order, and each one needs a number
+of orbs found while walking or flying. Your progress is saved in the browser. *All lessons, all of light* in the options
+unlocks everything.
 
-| | Level | Orbs | What it is about |
+| | Lesson | Orbs | Topic |
 |---|---|---|---|
 | | Reading a diagram | | axes, standing still, moving, light and its cone |
 | 1 | Einstein's train | 4 | lightning at both ends, and what "at the same time" means |
 | 2 | Length contraction | 7 | the train against the platform, and the platform against the train |
 | 3 | Time dilation | 10 | two clocks made of light |
-| 4 | The ladder and the barn | 14 | 14 m of ladder in 12 m of barn: broken doors, a paradox, and its end |
-| 5 | The Doppler shift | 17 | a yellow lamp that comes and goes |
+| 4 | The ladder and the barn | 14 | a 14 m ladder in a 12 m barn |
+| 5 | The Doppler shift | 17 | a yellow lamp passing by |
 | 6 | Rockets | 20 | two rockets and a thread, after J. S. Bell, Dewan and Beran |
-| 7 | Curved spacetime | 4 in space | the net, a falling clock, and the metric |
+| 7 | Curved spacetime | 4 in space | the mesh, a falling clock and the metric |
 | 8 | Lensing | 7 in space | Saturn's rings from behind, and rings of stars |
 | 9 | Black holes | 9 in space | the Moon falls in |
 
-Every level ends with the slider and all frames in your hands. A ? on the diagram and on the metric tells how to read them.
+After each lesson you can keep playing with the slider and the frames. The ? on the diagram and on the metric explains how to read them.
 
-H hides everything but the picture. The signs of the metric are (+ − − −); (− + + +) is in the options.
+U hides everything but the picture. The signs of the metric are (+ − − −); (− + + +) is in the options.
 
-## What is right
+## Accuracy
 
-- **Places.** Every vertex is put where its light seems to come from: the Lorentz transform of the event at
-  which that light set out. Contraction, aberration and the bending of straight lines all follow from it.
-- **Colours** are spectra from infrared to ultraviolet, shifted by the Doppler factor, with D³ in brightness.
-- **Effort is momentum.** Your legs and engines change γv, so you never reach c.
-- **Clocks.** Your watch tells the real time. The town's clocks agree with it until you run; then they get
-  ahead by γ − 1 seconds in each of yours. You see the far ones late.
-- **Doors and ladder.** The ladder's γv is 10 m/s, whatever light does. Each point of a door is drawn at its own
-  moment, and its tip stays just slower than light. You hear a slam when you see it. What rulers find has no Doppler
-  shift: things keep their own colours.
-- **Gravity.** Each pixel is a ray traced through the metric around bodies of their real mass and size, down
-  to a bowling ball and you. What is more compact than 8/9 of its Schwarzschild radius falls in.
-- **The launched clock** falls along a geodesic by its own time, and you see it as late as its light is. That
-  is why your time at the end includes the way back of the light.
+- On the ground, every vertex is drawn where its light comes from, using the Lorentz transform of the event where that light was emitted.
+- Colours are spectra from infrared to ultraviolet. The Doppler factor shifts them, and brightness scales as D³.
+- Your legs and engines change γv, so you never reach c.
+- Your watch shows the real time. The town's clocks run ahead of it by γ − 1 seconds per second while you move.
+- In space, each pixel is a ray traced through the metric around bodies with their real masses and sizes. Anything more compact than 8/9 of its Schwarzschild radius collapses.
+- A launched clock follows a geodesic, and you see it with the delay of its light.
 
-## What is left out
+Approximations:
 
-- The curvature that the town's own gravity would have if light were that slow.
-- With two bodies at once the metric is right to first post-Newtonian order only. For one body it is Schwarzschild's.
-- Your own field is that of a ball of water, and it does not move you.
-- Space is a map: only GM/Rc² matters to the metric, so everything is magnified to one size and put side by
-  side. The distances between things are not real, and each pulls you only when you are near it. The three
-  furthest bend light to first order.
-- The launched clock and the orbs are drawn much larger than they could be. In space, time is sped up.
-- The infrared and ultraviolet colours of things are guesses.
+- The curvature from the town's own gravity is ignored.
+- One body has the exact Schwarzschild metric. Two bodies together are correct to first post-Newtonian order.
+- Your own mass is a ball of water, and it does not move you.
+- Only GM/Rc² matters to the metric, so all bodies are scaled to one size and placed side by side. Each one pulls on you only when you are near it.
+- Time in space is sped up, and the clock and orbs are drawn larger than they could be.
+- Infrared and ultraviolet colours are guesses.
 
 The picture is as fine as your screen allows, and gets coarser only below 24 frames a second. A headset keeps its
 own rate.

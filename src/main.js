@@ -278,7 +278,7 @@ function done() {
   const n = i + 1, w = n < LEVELS.length && waits(n);
   if (n >= LEVELS.length) return say(l.slider, { hold: 6000 });
   if (w && path.done.includes(LEVELS[n].id)) return;
-  say(w ? `Next is “${LEVELS[n].title}”. For that you need light slower: ${orbsMore(w)}.` : 'Go on to the next lesson, or stay here.', { action: { label: w ? 'Find them' : 'Go on', stay: 'Stay here', run: () => cut(w ? (w.sky ? () => goSky() : goWalk) : () => enter(n)), no: () => say(l.slider, { hint: true }) } });
+  say(w ? `The next lesson needs slower light. Find ${orbsMore(w)}.` : 'Go on to the next lesson, or stay here.', { action: { label: w ? 'Find them' : 'Go on', stay: 'Stay here', run: () => cut(w ? (w.sky ? () => goSky() : goWalk) : () => enter(n)), no: () => say(l.slider, { hint: true }) } });
 }
 const orbsMore = (w) => `${w.orbs} more ${w.orbs === 1 ? 'orb' : 'orbs'} from ${w.sky ? 'space' : 'the town'}`;
 /** Free to look around: all frames, the slider, one's own feet. */
@@ -304,7 +304,7 @@ const nearest = () => Math.max(0, space.left.findIndex((l) => l.some(Boolean)));
 function opens(sky) {
   const i = nextLevel(), l = LEVELS[i];
   if (i < 0 || !!l.sky !== sky || l.need !== (sky ? path.sky : path.town).length) return null;
-  return { action: { label: 'Go', stay: 'Later', run: () => cut(() => enter(i)) }, text: `Light is slow enough now for lesson ${i}: ${l.title}.` };
+  return { action: { label: 'Go', stay: 'Later', run: () => cut(() => enter(i)) }, text: `Light is slow enough now for lesson ${i}, ${l.title}.` };
 }
 /** From where to where the ladder runs. In its own frame the slams are apart in time, and one waits for both. */
 function reach() {
@@ -395,7 +395,7 @@ function act(what, own = false) {
   if (asked?.stay && ((what === 'sync' && headset.session) || (what === 'assist' && hands() === 'pad'))) what = 'stay';
   if (asked?.ask && (what === 'to0' || what === 'to1')) { what = (what === 'to0') !== asked.swap ? 'go' : 'stay'; own = true; }
   if (asked?.ask && !own && hands() === 'keys' && (what === 'go' || what === 'stay')) return; // that would give it away
-  if (what === 'stay') { if (asked?.stay) { const { no } = asked; quiet(); sound.click(); if (no) no(); else say('The options take you further, any time.'); } return; }
+  if (what === 'stay') { if (asked?.stay) { const { no } = asked; quiet(); sound.click(); if (no) no(); else say('You can go to space from the home screen at any time.'); } return; }
   if (what === 'go' && asked) { const a = asked; quiet(); sound.click(); a.run(); return; }
   if (game.mode === 'title') return;
   if (game.mode === 'end') { if (what === 'go' || what === 'stay') goHome(); return; }
@@ -419,8 +419,8 @@ function act(what, own = false) {
     game.zero = t; sound.click(); say(SYNC.done, { hold: 2600 });
   }
   if (what === 'mesh') { show('mesh', !set.mesh); sound.click(); }
-  if (what === 'see' && onGround()) { show('see', !set.see); sound.click(); say(set.see ? 'What light shows.' : 'What rulers find.', { hold: 2600 }); }
-  if (what === 'assist' && game.mode === 'fly') { show('assist', !set.assist); sound.click(); say(set.assist ? 'The engines hold you.' : 'Engines off. You fall.', { hold: 2600 }); }
+  if (what === 'see' && onGround()) { show('see', !set.see); sound.click(); say(set.see ? 'This is what you see.' : 'This is what rulers measure.', { hold: 2600 }); }
+  if (what === 'assist' && game.mode === 'fly') { show('assist', !set.assist); sound.click(); say(set.assist ? 'The engines are on.' : 'The engines are off, so you fall.', { hold: 2600 }); }
   if (what === 'hud') document.body.classList.toggle('bare');
 }
 /** s: how much further the town is than I am, since the clocks were set. */
@@ -504,7 +504,7 @@ function home() {
     b.innerHTML = '<b></b><span></span><small></small>'; const [no, name, what] = b.children;
     no.textContent = i || ''; name.textContent = l.title; what.textContent = is ? '✓' : !w ? '' : w.after ? '' : `${w.orbs} more ${w.orbs === 1 ? 'orb' : 'orbs'}`;
     b.className = is ? 'done' : w ? (w.after ? 'shut' : 'near') : i === here ? 'here' : '';
-    b.disabled = !!w?.after && !is; if (b.disabled) b.title = `After “${LEVELS[i - 1].title}”`; else if (w && !is) b.title = `First find ${orbsMore(w)}`;
+    b.disabled = !!w?.after && !is; if (b.disabled) b.title = `Do "${LEVELS[i - 1].title}" first`; else if (w && !is) b.title = `First find ${orbsMore(w)}`;
     b.onclick = () => begin(is || !w ? () => enter(i) : w.sky ? goSky : goWalk);
     li.append(b); return li;
   }));
@@ -523,7 +523,7 @@ game.home = goHome;
 $('t-home').onclick = $('o-home').onclick = $('e-home').onclick = goHome;
 $('read').onclick = () => { readTable(game.step === null ? null : ((n) => () => tour(n))(game.step)); };
 $('learn').onclick = readChart;
-$('again').onclick = () => { if ($('again').dataset.sure) { forget(); game.flown = false; game.sky = 0; delete $('again').dataset.sure; $('again').textContent = 'Start over'; if (game.mode === 'title') home(); else goHome(); } else { $('again').dataset.sure = 1; $('again').textContent = 'Forget all orbs and levels?'; } };
+$('again').onclick = () => { if ($('again').dataset.sure) { forget(); game.flown = false; game.sky = 0; delete $('again').dataset.sure; $('again').textContent = 'Start over'; if (game.mode === 'title') home(); else goHome(); } else { $('again').dataset.sure = 1; $('again').textContent = 'Forget all orbs and lessons?'; } };
 $('vr').onclick = async () => {
   sound.start();
   try {
@@ -836,8 +836,8 @@ function aboard(run, dt, look, vr, was) {
   if (probe.done && !game.told) {
     game.told = true; if (probe.done.why === 'ground') sound.thud();
     const [hit, light] = [probe.done.mine * probe.scale, (probe.mine - probe.done.mine) * probe.scale];
-    if (probe.done.why === 'hole') say('The clock stands still at the horizon, for you.');
-    else if (probe.done.why === 'ground' && light > 0.06 * hit) say(`It hit ${probe.done.name} at ${reading(hit)}. Its light needed ${reading(light)} more to show you.`);
+    if (probe.done.why === 'hole') say('You see the clock stop at the horizon.');
+    else if (probe.done.why === 'ground' && light > 0.06 * hit) say(`It hit ${probe.done.name} at ${reading(hit)}. The light took another ${reading(light)} to reach you.`);
   }
   if (probe.done && probe.after > 1.5) probe.clear();
   fly.shine();
@@ -966,5 +966,5 @@ async function load() {
   renderer.setAnimationLoop(frame);
   game.ready = true;
 }
-$('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); $('error').textContent = 'The graphics chip gave up. Reload the page to go on.'; document.body.classList.add('title'); });
+$('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); $('error').textContent = 'The graphics stopped working. Reload the page to continue.'; document.body.classList.add('title'); });
 load().catch((e) => { $('load').hidden = true; $('error').textContent = `It did not load: ${e.message}`; console.error(e); });

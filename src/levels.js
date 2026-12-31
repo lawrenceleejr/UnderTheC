@@ -8,95 +8,95 @@ import { TOUR } from './bell.js';
 export const LEVELS = [
   {
     id: 'diagram', title: 'Reading a diagram', mode: 'lab', need: 0, steps: [
-      { s: 8, frame: 0, has: { car: false }, show: ['axes'], text: 'A diagram of space and time. Across is where. Up is when.', go: 'Go on' },
-      { frame: 0, has: { car: false, people: true }, show: ['axes', 'still'], text: 'Someone who stands still. Time goes by, the place stays: a line straight up.', go: 'And who moves?' },
-      { frame: 0, has: { people: true }, show: ['axes', 'still', 'moving'], text: 'The train moves. Its line leans over: the faster, the more.', go: 'And light?' },
-      { frame: 0, has: { people: true }, show: ['axes', 'still', 'moving', 'beam'], text: 'Light leans the most: nothing is faster. And it leans the same for everyone, however they move.', go: 'Go on' },
-      { frame: 0, has: { people: true }, show: ['axes', 'still', 'moving', 'cone'], text: 'All that can be reached from here lies between the lines of light. That is the light cone.', go: 'Go on' },
-      { frame: 0, has: { people: true }, show: ['axes', 'still', 'moving', 'cone'], text: 'In this game magic orbs change the speed of light. {light} and see its lines lean more, or less.', go: 'Got it', stay: 'Again' },
+      { s: 8, frame: 0, has: { car: false }, show: ['axes'], text: 'This is a diagram of space and time. Space goes across and time goes up.', go: 'Go on' },
+      { frame: 0, has: { car: false, people: true }, show: ['axes', 'still'], text: 'Someone standing still stays in one place while time passes. That makes a vertical line.', go: 'What about moving?' },
+      { frame: 0, has: { people: true }, show: ['axes', 'still', 'moving'], text: 'The train is moving, so its line is tilted. A faster train tilts more.', go: 'What about light?' },
+      { frame: 0, has: { people: true }, show: ['axes', 'still', 'moving', 'beam'], text: 'Light tilts the most, because nothing is faster. Everyone measures the same speed of light, however they move.', go: 'Go on' },
+      { frame: 0, has: { people: true }, show: ['axes', 'still', 'moving', 'cone'], text: 'You can only reach places between the two lines of light. This region is called the light cone.', go: 'Go on' },
+      { frame: 0, has: { people: true }, show: ['axes', 'still', 'moving', 'cone'], text: 'In this game, magic orbs change the speed of light. {light} to see the light cone change.', go: 'Got it', stay: 'Again' },
     ],
   },
   {
-    id: 'train', title: 'Einstein’s train', mode: 'lab', need: 4, slider: 'Make light faster, and the two moments come together.', steps: [
-      { s: 8, frame: 0, has: {}, show: ['platform', 'train', 'now'], text: 'Everyone sees light go at the same speed, however they move. That is Einstein’s one surprising idea, and all the rest follows from it.', go: 'What follows?' },
-      { frame: 0, has: { strikes: true }, slow: true, show: ['platform', 'train', 'now'], text: 'Lightning strikes both ends of a train. Someone stands on the platform, right in the middle, someone else rides in the middle of the train.', go: 'Go on' },
-      { frame: 0, has: { strikes: true }, slow: true, show: ['platform', 'train', 'light', 'dots', 'now'], text: 'Both flashes reach the one on the platform together. They came equally far, so the strikes were at the same time.', go: 'And for the rider?' },
-      { frame: 0, has: { strikes: true }, slow: true, show: ['platform', 'train', 'light', 'dots', 'now'], text: 'The rider runs towards the flash from ahead, and meets it first. Was the strike ahead earlier, for the rider?', go: 'Yes, earlier', stay: 'No, only its light', ask: true },
-      { frame: 1, has: { strikes: true }, slow: true, show: ['platform', 'train', 'light', 'dots', 'now'], yes: 'Yes. Light has the same speed for the rider too, and equally far to go. What comes first happened first.', no: 'It was. Light has the same speed for the rider too, and equally far to go. What comes first happened first.', go: 'Who is right?' },
-      { frame: 0, has: { strikes: true }, slow: true, show: ['platform', 'train', 'light', 'dots', 'now'], text: 'Both. “At the same time” means something else on the train.', go: 'Explore', stay: 'Again' },
+    id: 'train', title: "Einstein's train", mode: 'lab', need: 4, slider: 'With faster light, the two times get closer together.', steps: [
+      { s: 8, frame: 0, has: {}, show: ['platform', 'train', 'now'], text: 'Everyone measures the same speed of light, however they move. All of special relativity follows from this.', go: 'Show me' },
+      { frame: 0, has: { strikes: true }, slow: true, show: ['platform', 'train', 'now'], text: 'Lightning strikes both ends of a train. One person stands at the middle of the platform. Another rides in the middle of the train.', go: 'Go on' },
+      { frame: 0, has: { strikes: true }, slow: true, show: ['platform', 'train', 'light', 'dots', 'now'], text: 'Both flashes reach the person on the platform together. They travelled the same distance, so the strikes happened at the same time.', go: 'What about the rider?' },
+      { frame: 0, has: { strikes: true }, slow: true, show: ['platform', 'train', 'light', 'dots', 'now'], text: 'The rider is moving towards the front flash and sees it first. For the rider, did the front strike happen earlier?', go: 'Yes, it did', stay: 'No, same time', ask: true },
+      { frame: 1, has: { strikes: true }, slow: true, show: ['platform', 'train', 'light', 'dots', 'now'], yes: 'Yes. The rider also measures the same speed of light, and both flashes travelled half a train. The one that arrives first happened first.', no: 'It did. The rider also measures the same speed of light, and both flashes travelled half a train. The one that arrives first happened first.', go: 'Who is right?' },
+      { frame: 0, has: { strikes: true }, slow: true, show: ['platform', 'train', 'light', 'dots', 'now'], text: 'They both are. Two events at the same time on the platform are at different times on the train.', go: 'Explore', stay: 'Again' },
     ],
   },
   {
-    id: 'length', title: 'Length contraction', mode: 'lab', need: 7, slider: 'The slower light is, the shorter the train.', steps: [
-      { s: 0, frame: 0, has: {}, show: ['platform', 'train', 'now'], text: 'Train and platform are both 10 m long, and at the usual speed of light they stay so.', go: 'Slow down light' },
-      { s: 9, frame: 0, has: {}, show: ['platform', 'train', 'now'], text: 'Now the train is shorter than the platform. Its marks are a metre apart by its own rulers.', go: 'And for the train?' },
-      { frame: 0, has: {}, show: ['platform', 'train', 'now'], text: 'How long is the platform, measured from the train?', go: 'Shorter', stay: 'Longer', ask: true },
-      { frame: 1, has: {}, show: ['platform', 'train', 'now'], yes: 'Shorter. For the train it is the platform that runs.', no: 'Shorter, too. For the train it is the platform that runs.', go: 'How can both be?' },
-      { frame: 1, has: {}, show: ['platform', 'train', 'now', 'ends'], text: 'To measure what moves, you mark both ends at the same time. And they do not agree on what that is.', go: 'Explore', stay: 'Again' },
+    id: 'length', title: 'Length contraction', mode: 'lab', need: 7, slider: 'With slower light, the train gets shorter.', steps: [
+      { s: 0, frame: 0, has: {}, show: ['platform', 'train', 'now'], text: 'The train and the platform are both 10 m long. At the real speed of light you see no difference.', go: 'Slow down light' },
+      { s: 9, frame: 0, has: {}, show: ['platform', 'train', 'now'], text: 'Now the train is shorter than the platform. The marks on it are one metre apart for the people on board.', go: 'What about on the train?' },
+      { frame: 0, has: {}, show: ['platform', 'train', 'now'], text: 'How long is the platform when measured from the train?', go: 'Under 10 m', stay: 'Over 10 m', ask: true },
+      { frame: 1, has: {}, show: ['platform', 'train', 'now'], yes: 'Right, it is shorter. From the train, the platform is the thing that moves.', no: 'It is also shorter. From the train, the platform is the thing that moves.', go: 'How can both be true?' },
+      { frame: 1, has: {}, show: ['platform', 'train', 'now', 'ends'], text: 'To measure a moving object you mark both ends at the same time. The two sides disagree about which times are the same.', go: 'Explore', stay: 'Again' },
     ],
   },
   {
-    id: 'time', title: 'Time dilation', mode: 'lab', need: 10, slider: 'The slower light is, the longer the zigzag.', steps: [
-      { s: 7, frame: 0, has: { clocks: true, car: false }, slow: 0.45, show: ['platform', 'train', 'now', 'ticks'], text: 'A clock of light: a flash between two mirrors, and each hit is a tick. One stands on the platform, one like it rides past.', go: 'Go on' },
-      { frame: 0, has: { clocks: true, car: false }, slow: 0.45, show: ['platform', 'train', 'now', 'ticks'], text: 'On the train the flash has to go along, in a zigzag. That is further, and light is no faster. So?', go: 'It ticks slower', stay: 'It ticks the same', ask: true },
-      { frame: 0, has: { clocks: true, car: false }, slow: 0.45, show: ['platform', 'train', 'now', 'ticks'], yes: 'Yes, slower. And with it every other clock aboard, and every heart.', no: 'It ticks slower. And with it every other clock aboard, and every heart.', go: 'And for the rider?' },
-      { frame: 1, has: { clocks: true, car: false }, slow: 0.45, show: ['platform', 'train', 'now', 'ticks'], text: 'The rider’s flash goes straight up and down. Now the platform’s clock has the zigzag, and is the slow one.', go: 'Explore', stay: 'Again' },
+    id: 'time', title: 'Time dilation', mode: 'lab', need: 10, slider: 'With slower light, the zigzag gets longer.', steps: [
+      { s: 7, frame: 0, has: { clocks: true, car: false }, slow: 0.45, show: ['platform', 'train', 'now', 'ticks'], text: 'This clock is a flash of light bouncing between two mirrors. It ticks at each bounce. An identical one is on the train.', go: 'Go on' },
+      { frame: 0, has: { clocks: true, car: false }, slow: 0.45, show: ['platform', 'train', 'now', 'ticks'], text: 'On the train the flash follows a zigzag, which is a longer path at the same speed of light. What happens to its ticks?', go: 'They slow down', stay: 'No change', ask: true },
+      { frame: 0, has: { clocks: true, car: false }, slow: 0.45, show: ['platform', 'train', 'now', 'ticks'], yes: 'Right, they slow down. So does everything else on the train, including heartbeats.', no: 'They slow down. So does everything else on the train, including heartbeats.', go: 'What about the rider?' },
+      { frame: 1, has: { clocks: true, car: false }, slow: 0.45, show: ['platform', 'train', 'now', 'ticks'], text: "For the rider, the train's flash goes straight up and down. The platform's clock has the zigzag and runs slow.", go: 'Explore', stay: 'Again' },
     ],
   },
   {
-    id: 'barn', title: 'The ladder and the barn', mode: 'barn', need: 14, slider: 'From 14 m/s down the ladder fits.', steps: [
-      { s: 0, frame: 0, text: 'A ladder of 14 m runs through a barn of 12. Light is as fast as ever.', go: 'Slam both doors' },
-      { frame: 0, force: true, text: 'Too long. It sticks out at both ends, and the doors break.', go: 'Slow down light' },
-      { s: 9, frame: 0, text: 'What runs is shorter. Now the ladder fits, and both doors slam with all of it inside.', go: 'But wait' },
-      { frame: 1, text: 'For the ladder it is the barn that runs, and the barn that is shorter. 14 m of ladder, 6 m of barn. Do the doors break?', go: 'They hold', stay: 'They break', ask: true },
-      { frame: 1, yes: 'They hold. Listen: here they do not slam together. The door ahead opens again before the ladder gets there, and the one behind waits.', no: 'They hold. Listen: here they do not slam together. The door ahead opens again before the ladder gets there, and the one behind waits.', go: 'Who is right?' },
-      { frame: 0, text: 'Both. The dots are the same two slams. Only “at the same time” is different, and without it “inside” means nothing.', go: 'Explore', stay: 'Again' },
+    id: 'barn', title: 'The ladder and the barn', mode: 'barn', need: 14, slider: 'The ladder fits when light is at 14 m/s or slower.', steps: [
+      { s: 0, frame: 0, text: 'A 14 m ladder flies through a 12 m barn. Light has its real speed.', go: 'Slam both doors' },
+      { frame: 0, force: true, text: 'The ladder is too long. It sticks out at both ends and breaks the doors.', go: 'Slow down light' },
+      { s: 9, frame: 0, text: 'A moving ladder is shorter. Now it fits, and both doors slam with the whole ladder inside.', go: 'But wait...' },
+      { frame: 1, text: 'Now ride with the ladder. The barn is moving, so the barn is shorter. The ladder is 14 m and the barn is 6 m. Do the doors break?', go: 'No, they hold', stay: 'Yes, they break', ask: true },
+      { frame: 1, yes: 'They hold. In this frame they slam at different times. The front door opens again before the ladder reaches it, and the back door slams after the ladder is in.', no: 'They hold. In this frame they slam at different times. The front door opens again before the ladder reaches it, and the back door slams after the ladder is in.', go: 'Who is right?' },
+      { frame: 0, text: 'They both are. The dots are the same two slams. The barn says they happen together and the ladder says they do not, so they disagree about whether the ladder was ever fully inside.', go: 'Explore', stay: 'Again' },
     ],
   },
   {
-    id: 'doppler', title: 'The Doppler shift', mode: 'lab', need: 17, slider: 'The slower light is, the further the colours run.', steps: [
-      { s: 3, frame: 0, see: true, has: { lamp: true }, show: ['platform', 'train', 'now'], text: 'The lamp on the roof is yellow. Watch it come, and go.', go: 'Why does it change?' },
-      { frame: 0, see: false, rise: true, has: { lamp: true }, show: ['platform', 'train', 'crests', 'now'], text: 'Each ring is a crest of its light. The train runs after those ahead, so there they are close together: blue. Behind they are far apart: red.', go: 'And in the diagram?' },
-      { frame: 0, see: false, rise: true, has: { lamp: true }, show: ['platform', 'train', 'crests', 'now'], text: 'All crests lean alike. Count those that come to the platform: first many, then few.', go: 'And right beside it?' },
-      { frame: 0, see: true, s: 6, has: { lamp: true }, show: ['platform', 'train', 'crests', 'now'], text: 'There sound would not change. Light is still a little redder, as the lamp’s time runs slow.', go: 'Explore', stay: 'Again' },
+    id: 'doppler', title: 'The Doppler shift', mode: 'lab', need: 17, slider: 'With slower light, the colours shift more.', steps: [
+      { s: 3, frame: 0, see: true, has: { lamp: true }, show: ['platform', 'train', 'now'], text: 'The lamp on the roof is yellow. Watch its colour as it passes.', go: 'Why does it change?' },
+      { frame: 0, see: false, rise: true, has: { lamp: true }, show: ['platform', 'train', 'crests', 'now'], text: 'Each ring is a crest of the light wave. The train follows the crests ahead of it, so they bunch up and look blue. Behind it they spread out and look red.', go: 'Show the diagram' },
+      { frame: 0, see: false, rise: true, has: { lamp: true }, show: ['platform', 'train', 'crests', 'now'], text: 'Every crest moves at the speed of light. Many reach the platform each second as the train approaches, and fewer after it passes.', go: 'What about right beside it?' },
+      { frame: 0, see: true, s: 6, has: { lamp: true }, show: ['platform', 'train', 'crests', 'now'], text: "Sound would have no shift there. Light is still slightly redder, because the lamp's time runs slow.", go: 'Explore', stay: 'Again' },
     ],
   },
-  { id: 'bell', title: 'Rockets', mode: 'bell', need: 20, slider: 'Make light faster, and the thread holds.', steps: [{ s: 8, ...TOUR[0], stay: undefined }, { ...TOUR[1], ask: true }, ...TOUR.slice(2)] },
+  { id: 'bell', title: 'Rockets', mode: 'bell', need: 20, slider: 'With faster light, the thread holds.', steps: [{ s: 8, ...TOUR[0], stay: undefined }, { ...TOUR[1], ask: true }, ...TOUR.slice(2)] },
   {
-    id: 'warp', title: 'Curved spacetime', mode: 'fly', need: 4, sky: true, stop: 1, slider: 'Explore: slide, fly around, throw clocks.', steps: [
-      { s: 0, mesh: true, text: 'Mass bends space. The net shows how: far out it is flat, near the Earth there is more room than you would think.', go: 'Go on' },
-      { s: 3, mesh: true, text: 'Light is slower now, and so the same Earth bends it more. What counts is mass over size, over the speed of light squared.', go: 'And time?' },
-      { s: 4, mesh: true, launch: true, text: 'Time runs slower down there. Your clock falls, and falls behind.', go: 'Go on' },
-      { mesh: true, text: 'The table says it all: the first number is time, the other three are space.', go: 'Go on', stay: 'Read the table', table: true },
-      { mesh: true, fall: true, text: 'Engines off. Nothing pulls at you: you go straight ahead, through a time that is bent. That is gravity.', go: 'Explore', stay: 'Again' },
-    ],
-  },
-  {
-    id: 'lens', title: 'Lensing', mode: 'fly', need: 7, sky: true, stop: 0, slider: 'Slide, and watch the stars beside the planet.', steps: [
-      { s: 0, text: 'Saturn, at the usual speed of light. Its rings go behind it.', go: 'Slow down light' },
-      { s: 2, text: 'Light from behind is bent around the planet. You see the far side of the rings, above and below.', go: 'And the stars?' },
-      { s: 3, text: 'They move outwards, away from its edge. In 1919 Eddington saw that at the Sun, and Einstein was famous overnight.', go: 'More' },
-      { s: 4, text: 'What is right behind the mass comes to you around all sides at once: as a ring. Galaxies do this to galaxies.', go: 'Explore', stay: 'Again' },
+    id: 'warp', title: 'Curved spacetime', mode: 'fly', need: 4, sky: true, stop: 1, slider: 'Change the speed of light, fly around, or launch a clock.', steps: [
+      { s: 0, mesh: true, text: 'Mass curves space. The mesh is flat far from the Earth. Close to it, there is more space than you would expect.', go: 'Go on' },
+      { s: 3, mesh: true, text: 'Light is slower now, so the same Earth curves space more. The effect depends on mass divided by size and by the speed of light squared.', go: 'What about time?' },
+      { s: 4, mesh: true, launch: true, text: 'Time runs slower near the Earth. Your clock loses time as it falls.', go: 'Go on' },
+      { mesh: true, text: 'This table is the metric. The first number on the diagonal is for time and the other three are for space.', go: 'Go on', stay: 'Read the table', table: true },
+      { mesh: true, fall: true, text: 'The engines are off and you feel no force. You are following the straightest path through curved spacetime. We call that gravity.', go: 'Explore', stay: 'Again' },
     ],
   },
   {
-    id: 'hole', title: 'Black holes', mode: 'fly', need: 9, sky: true, stop: 2, slider: 'You have seen it all. Now go and pick up the rest.', steps: [
-      { s: 3, text: 'To leave the Moon you need 2.4 km/s. Light is slower and slower. What if it is slower than that?', go: 'Nothing gets out', stay: 'It gets out late', ask: true },
-      { s: 5, yes: 'Nothing. And nothing can hold the Moon up either.', no: 'It never does. And nothing can hold the Moon up either.', go: 'What do I see?' },
-      { text: 'Not the hole itself, but its shadow, 2.6 times as wide: light that comes closer than that falls in.', go: 'Throw a clock in' },
-      { launch: true, text: 'For you it never arrives. It gets slower and redder, and stops at the edge.', go: 'And for the clock?' },
-      { text: 'It falls right through, and notices nothing. Then all ways lead to the middle.', go: 'Explore', stay: 'Again' },
+    id: 'lens', title: 'Lensing', mode: 'fly', need: 7, sky: true, stop: 0, slider: 'Change the speed of light and watch the stars beside the planet.', steps: [
+      { s: 0, text: 'This is Saturn at the real speed of light. Its rings pass behind it.', go: 'Slow down light' },
+      { s: 2, text: 'Light from behind bends around the planet. You can see the far side of the rings above and below it.', go: 'What about the stars?' },
+      { s: 3, text: 'The stars appear pushed away from its edge. Eddington measured this around the Sun in 1919.', go: 'More' },
+      { s: 4, text: 'Light from a star directly behind the mass reaches you around every side, so you see a ring. Telescopes see galaxies do this to other galaxies.', go: 'Explore', stay: 'Again' },
+    ],
+  },
+  {
+    id: 'hole', title: 'Black holes', mode: 'fly', need: 9, sky: true, stop: 2, slider: 'That was the last lesson. There may still be orbs to find.', steps: [
+      { s: 3, text: 'To escape the Moon you need 2.4 km/s. What happens when light is slower than that?', go: 'It cannot escape', stay: 'It escapes late', ask: true },
+      { s: 5, yes: 'Right. The Moon also cannot hold itself up any more, so it collapses.', no: 'It never escapes. The Moon also cannot hold itself up any more, so it collapses.', go: 'What do I see?' },
+      { text: 'You see its shadow, which is 2.6 times as wide as the hole. Any light that comes closer than that falls in.', go: 'Throw a clock in' },
+      { launch: true, text: 'You never see it arrive. It slows down and turns redder as it gets close to the edge.', go: 'What does the clock see?' },
+      { text: 'It crosses the edge and notices nothing special. After that, every path leads to the middle.', go: 'Explore', stay: 'Again' },
     ],
   },
 ];
 
 /** How to read the metric: what is said, and which numbers light up. */
 export const TABLE = [
-  { on: [], text: 'The metric. It turns small steps in time and space into the one distance that all agree on.', go: 'Go on' },
-  { on: ['00'], text: 'Time: what a second counts for. Far from everything it is c². Deep in a well it is less: clocks run slow there.', go: 'And these?' },
-  { on: ['11', '22', '33'], text: 'Space: what a metre counts for, each way. Near a mass it is more than 1. There is more room than it seems from outside.', go: 'The signs?' },
-  { on: ['00', '11', '22', '33'], text: 'Time has one sign, space the other. That is all that makes them different. For light both add up to exactly 0.', go: 'And the zeros?' },
-  { on: ['01', '02', '03', '10', '12', '13', '20', '21', '23', '30', '31', '32'], text: 'Here the directions do not mix. Near something that spins fast, they would.', go: 'Got it' },
+  { on: [], text: 'This is the metric. It combines small steps in time and space into one interval that everyone agrees on.', go: 'Go on' },
+  { on: ['00'], text: 'This number is for time. Far from any mass it is c². Near a mass it is smaller, because clocks run slow there.', go: 'What are these?' },
+  { on: ['11', '22', '33'], text: 'These are for the three directions of space. Near a mass they are bigger than 1, because there is more space than you would measure from outside.', go: 'Why the signs?' },
+  { on: ['00', '11', '22', '33'], text: 'Time and space have opposite signs. For light, the two parts add up to exactly 0.', go: 'Why the zeros?' },
+  { on: ['01', '02', '03', '10', '12', '13', '20', '21', '23', '30', '31', '32'], text: 'The directions do not mix here. Near something spinning fast, they would.', go: 'Got it' },
 ];
 
 /* ---------- what is yours to keep: levels done, orbs found ---------- */

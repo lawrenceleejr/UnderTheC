@@ -333,8 +333,8 @@ const tests = {
     await page.evaluate(() => game.set('open', true)); await page.evaluate(() => game.cut(() => game.enter(6)));
     await until(page, () => game.mode === 'bell' && game.dark > 0.9 && game.step === 0);
     const says = () => page.textContent('#say p');
-    await page.keyboard.press('Enter'); assert.match(await says(), /break\?/); assert(!(await page.isVisible('#chart')), 'nothing is given away');
-    await page.keyboard.press('KeyK'); assert.match(await says(), /CERN/); // no, it holds
+    await page.keyboard.press('Enter'); assert.match(await says(), /break\?/); await page.keyboard.press('Enter'); assert.match(await says(), /break\?/, 'Enter would give it away'); assert(!(await page.isVisible('#chart')), 'nothing is given away');
+    await page.keyboard.press((await page.textContent('#stay'))[0]); assert.match(await says(), /CERN/); // no, it holds
     assert(await page.evaluate(() => game.town.rockets.run && !game.town.rockets.told));
     await until(page, () => game.tears > 0); // it tears, when γ is 1.4
     assert(await page.evaluate(() => { const r = game.town.rockets; return Math.hypot(1, game.town.time - r.at, 0) > 1 && Math.abs((game.town.time - r.at) * 1 / game.c - Math.sqrt(1.4 ** 2 - 1)) < 0.05; }), 'at the right moment');

@@ -167,6 +167,7 @@ h3 { font: 400 15px/1.5 Inter, sans-serif; color: #c9c0b7; }
 #options label { display: flex; align-items: center; gap: 10px; min-height: 38px; cursor: pointer; }
 #options label small { margin-left: auto; font-size: 13px; }
 #options .slide { justify-content: space-between; }
+#options summary { cursor: pointer; min-height: 32px; line-height: 32px; }
 #options .small p { font-size: 13.5px; margin: 6px 0 8px; color: #ddd5cc; }
 #nsf, #nsf img { display: block; width: 64px; height: 64px; }
 #nsf { margin: 18px 0 4px; }

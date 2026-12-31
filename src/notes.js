@@ -2,52 +2,52 @@
 // the key, button or gesture that does it.
 export const WALK_NOTES = {
   0: 'Pick up an orb.',
-  1: 'Light now goes as fast as a racing car.',
-  2: '{light} to change the speed of light. Orbs unlock more.',
-  3: 'The far clocks seem late. Their light is.',
-  5: '{run}. Blue ahead, red behind.',
-  8: '{watch} for your watch and your ruler.',
-  11: 'Leaves glow in the infrared you run into.',
-  13: '{see} to see what rulers find instead of what light shows.',
+  1: 'Light is now as fast as a racing car.',
+  2: '{light} to change the speed of light. More orbs let you go slower.',
+  3: 'The far clocks look late because their light takes time to reach you.',
+  5: '{run}. Things look bluer ahead and redder behind.',
+  8: '{watch} for your watch and ruler.',
+  11: 'Leaves reflect a lot of infrared, and the Doppler shift makes it visible.',
+  13: '{see} to see what rulers measure, without the delay of light.',
   16: '{mesh} for the mesh and the metric.',
-  19: 'Watch the tram. It stretches as it comes, and shrinks as it goes.',
-  22: 'Push as hard as you like. You will not catch it.',
-  24: 'Light walks. Next: gravity.',
+  19: 'Watch the tram. It looks longer as it approaches and shorter as it leaves.',
+  22: 'However hard you run, you cannot catch up with light.',
+  24: 'Light is at walking speed. Gravity is next.',
 };
 /** After so many orbs; with a name, only there. */
 export const FLY_NOTES = {
-  0: ['', 'Five things to explore. {next} to fly there.'],
+  0: ['', 'There are five things to explore. {next} to fly there.'],
   1: ['', '{launch} to launch a clock.'],
   2: ['', '{light} to change the speed of light.'],
-  3: ['saturn', 'The far side of the rings rises. Its light is bent over the planet.'],
+  3: ['saturn', 'You can see the far side of the rings because their light bends over the planet.'],
   4: ['', '{mesh} for the shape of space.'],
-  5: ['saturn', 'Nothing this compact can hold itself up.'],
-  8: ['earth', 'You see round the edge of the Earth.'],
-  10: ['earth', 'One orb too many.'],
-  12: ['moon', '{assist} to cut the engines, and fall.'],
-  15: ['moon', 'And the Moon goes, too.'],
-  18: ['bennu', 'Even gravel bends light now.'],
-  21: ['', 'Now light bends around you.'],
-  23: ['', 'You are at the bottom of a well, and the well is yours.'],
-  24: ['', 'All this is done by 150 pounds. One more.'],
-  25: ['', 'You are falling into yourself. Make light faster, or stay.'],
+  5: ['saturn', 'Something this compact cannot hold itself up.'],
+  8: ['earth', 'You can see around the edge of the Earth.'],
+  10: ['earth', 'The Earth has collapsed.'],
+  12: ['moon', '{assist} to turn off the engines and fall.'],
+  15: ['moon', 'The Moon has collapsed too.'],
+  18: ['bennu', 'Even an asteroid bends light now.'],
+  21: ['', 'Your own mass is bending light now.'],
+  23: ['', 'Your own gravity is slowing your clock.'],
+  24: ['', 'You weigh 150 pounds. One more orb.'],
+  25: ['', 'You are collapsing. Make light faster to stop it.'],
 };
 /** At the barn: for each frame one can choose, and when the ladder stays too long. */
 export const BARN_NOTES = [
-  'The ladder is 14 m long, the barn 12. Both doors slam at once, with the ladder inside.',
-  'Now the barn is the short one. One door slams, and later the other.',
-  'Walk along the barn, and the two slams drift apart.',
+  'The ladder is 14 m long and the barn is 12 m. Both doors slam at once with the ladder inside.',
+  'Now the barn is shorter, and the doors slam at different times.',
+  'Walk along the barn and the two slams happen at different times.',
 ];
 /** At Bell's ships, once one is through with the question. */
 export const BELL_NOTES = Object.assign([
-  'The rockets stay as far apart as they were.',
-  'The front rocket gets away from you. The loose thread stays as it is.',
-  'Run along with them, and look again.',
-], { free: 'Make light faster, and the thread holds.' });
-export const LONG = 'Light is too fast for this. The ladder stays too long, and the doors wait.';
+  'The distance between the rockets stays the same.',
+  'The front rocket moves away from you. The loose thread keeps its length.',
+  'Run along with them and look again.',
+], { free: 'With faster light, the thread holds.' });
+export const LONG = 'Light is too fast here. The ladder does not fit, so the doors stay open.';
 /** Beside the rails in the town. */
-export const TRACKS = 'The tram pushes along at 6 m/s, whatever light does. Its marks are a metre apart by its own rulers. The clocks over both sheds strike together here, but not for those aboard.';
-export const HOLE = 'You are inside. There is no way out: every path leads to the middle. From far away you seem to fall forever. By your own watch it takes ';
+export const TRACKS = 'The marks on the tram are one metre apart for its passengers. The clocks at both ends agree for you, and disagree for them.';
+export const HOLE = 'You are inside, and there is no way out. Seen from outside, you fall forever. On your own watch it takes ';
 export const BACK = 'Nobody has ever done that.';
 export const SYNC = { done: 'Clocks synchronized in the lab frame.', not: 'Stand still to synchronize clocks.' };
 export const SAY = {
