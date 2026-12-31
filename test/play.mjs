@@ -45,10 +45,11 @@ const act = {
   all: async () => { await page.evaluate(() => { game.set('watch', true); game.set('mesh', true); game.act('launch'); }); await frames(12); },
   ...Object.fromEntries([['edge1', 3.6, 6, 62], ['edge2', -1.2, -96, 30], ['edge3', 0.0, 20, 125], ['edge4', 1.0, 84, -80], ['edge5', 2.6, 47, 74], ['edge6', -0.75, 128, 40]].map(([n, yaw, x, z]) => [n, async () => { await page.evaluate(([yaw, x, z]) => { game.dark = 1; if (game.mode !== 'walk') game.goWalk(); game.set('watch', false); game.set("open", true); game.tune(8.2, true); game.walk.w.set(0, 0, 0); game.walk.x.set(x, game.town.ground(x, z), z); game.walk.yaw = yaw; game.walk.pitch = 0; }, [yaw, x, z]); await frames(8); }])),
   // The barn: [frame, light, where the ladder is, seen by light].
-  ...Object.fromEntries(Object.entries({ barn: [0, 9, 0.3], barn0: [0, 9, -8], barn1: [1, 9, 0.3], barnA: [1, 9, 'A'], barnB: [1, 9, 'B'], barnlong: [0, 5, 0.3], barnsee: [0, 9, 'S', 1], barnyou: [2, 9, 0.3] }).map(([n, [f, s, at, see = 0]]) => [n, async () => {
+  ...Object.fromEntries(Object.entries({ barn: [0, 9, 0.3], barn0: [0, 9, -8], barn1: [1, 9, 0.3], barnA: [1, 9, 'A'], barnB: [1, 9, 'B'], barnlong: [0, 4, 0.3], barnsee: [0, 9, 'S', 1], barnslam: [0, 9, 'X'], barnyou: [2, 9, 0.3] }).map(([n, [f, s, at, see = 0]]) => [n, async () => {
     await page.evaluate(([f, s, see]) => { game.dark = 1; game.goBarn(); game.dark = 1; game.frames; game.act(`to${f}`); game.tune(s, true); game.set('see', !!see); }, [f, s, see]);
     await page.waitForFunction((f) => game.frame === f && game.dark > 0.95, f, { polling: 10 });
-    await page.evaluate(([at]) => { const S = game.town.ladder, L = S.now; S.way = at === 'A' ? -10 * L.g * L.b * 6 / game.c + 0.3 : at === 'B' ? 10 * L.g * L.b * 6 / game.c + 0.3 : at === 'S' ? 0.3 + L.v * 17 / game.c : at; }, [at]);
+    await page.evaluate(([at]) => { const S = game.town.ladder, L = S.now; S.way = at === 'A' ? -10 * L.g * L.b * 6 / game.c + 0.3 : at === 'B' ? 10 * L.g * L.b * 6 / game.c + 0.3 : at === 'X' ? 0 : at === 'S' ? 0.3 + L.v * 17 / game.c : at; }, [at]);
+    if (at === 'X') { await page.waitForFunction(() => Math.abs(game.town.ladder.way) < 1.5, null, { polling: 5 }); await page.evaluate(() => { const S = game.town.ladder; game.town.update(-S.way / S.now.v, game.c); S.update = () => {}; game.input.active = true; game.town.update = () => {}; }); }
     await frames(2);
   }])),
   station: async () => { await page.evaluate(() => { game.dark = 1; game.goWalk(); game.walk.x.set(40, 0.3, 9.4); game.walk.yaw = -1.45; game.walk.pitch = 0.12; }); await frames(6); },

@@ -631,7 +631,7 @@ function mark(q, ring, id = 'mark') {
 function state() {
   const plus = set.sign === '+', { zero } = game;
   const at = rel.uHead.value, { ladder: s } = town;
-  if (onGround()) return { chart: game.mode === 'barn' && { c: game.c, b: walk.beta.x, x: at.x - BARN.x, late: town.time - s.at, hold: s.now.hold, fits: s.now.fits, lad: s.now, see, away: Math.hypot(at.z - BARN.z, at.y - BARN.y - 1.2) }, kind: 'walk', plus, c: game.c, gamma: walk.gamma, alpha: 1, psi: 1, own: today(), far: today() + ahead() };
+  if (onGround()) return { chart: game.mode === 'barn' && { c: game.c, b: walk.beta.x, x: at.x - BARN.x, late: town.time - s.at, fits: s.now.fits, lad: s.now, see, away: Math.hypot(at.z - BARN.z, at.y - BARN.y - 1.2) }, kind: 'walk', plus, c: game.c, gamma: walk.gamma, alpha: 1, psi: 1, own: today(), far: today() + ahead() };
   const h = space.here(), p = space.probe, k = p.scale;
   return {
     kind: 'fly', plus, c: game.c, gamma: h.g, alpha: Math.max(h.alpha, 1e-3), psi: h.psi, own: space.own - zero.own, far: space.far - zero.far,

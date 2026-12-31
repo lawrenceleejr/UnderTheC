@@ -110,7 +110,7 @@ race.size = [420, 120];
 /** Space across, time (as ct) upwards, in my frame, along the line through the barn: the barn and the ladder as
  *  bands, a slam as a dot, and the moment I have got to. To me what is at rest stands upright. */
 export function chart(g, s) {
-  const { text, line } = pens(g), { c, b, x, late, hold, fits, lad, see, away } = s.chart, [w, h] = [300, 232], k = w / 44; // px to a metre
+  const { text, line } = pens(g), { c, b, x, late, fits, lad, see, away } = s.chart, [w, h] = [300, 232], k = w / 44; // px to a metre
   const spot = (X, T) => [w / 2 + k * X, h / 2 - k * T], at = (X, T) => spot(...seenBy(b, X, T)), far = 90, half = BARN.long / 2;
   const own = (lad.b - b) / (1 - lad.b * b), [barn, ladder] = [BARN.long * Math.sqrt(1 - b * b), LADDER.long * Math.sqrt(1 - own * own)];
   const band = (edge, fill, stroke) => { // `edge`: where an end is, at ct
@@ -121,7 +121,6 @@ export function chart(g, s) {
   g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip();
   band((e, T) => [e * half, T], 'rgba(255,122,98,0.22)', RED);
   band((e, T) => [lad.b * T + (e * LADDER.long) / 2 / lad.g, T], 'rgba(111,214,207,0.22)', TEAL);
-  if (fits) for (const e of [-1, 1]) line(RED, 6, at(e * half, 0), at(e * half, Math.max(c * hold, 0.25)));
   if (c < 200) { // now: a level line; or, for the eye, what light has brought by now
     const [mx, mt] = seenBy(b, x, c * late), p = [];
     for (let X = -22; X <= 22; X += 1) p.push(spot(X, mt - see * Math.hypot(X - mx, away)));

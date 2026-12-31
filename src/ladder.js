@@ -1,11 +1,11 @@
 // The ladder that runs through the barn, and the doors that slam behind it and before it. It goes on
 // all the time, out in the country; the mode `barn` only gives you a place to watch it from.
-import { AddEquation, BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, LessDepth, Mesh, Vector4 } from 'three';
+import { AddEquation, BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, LessDepth, Mesh, Vector3, Vector4 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BARN, DOOR, LADDER, slam } from './barn.js';
 
 const f = (x) => x.toFixed(4), LANE = 18; // m to either side of the barn
-const uniforms = { uSlam: { value: new Vector4(1e9, 0, 1, 0) }, uRun: { value: new Vector4(0, 0, 1, 1) } }; // x of its middle, v/c, γ, how thick (it comes out of nothing)
+const uniforms = { uSlam: { value: new Vector3(1e9, 1, 0) }, uRun: { value: new Vector4(0, 0, 1, 1) } }; // x of its middle, v/c, γ, how thick (it comes out of nothing)
 
 const LIT = /* glsl */ `
 /** The sun, and what of the sky comes in under the roof. */
@@ -102,7 +102,7 @@ varying float vA;
 void main() {
   float s = fract(iPuff.w * 7.31), k = fract(iPuff.w * 17.7);
   vec3 X = vec3(${f(BARN.x)} + iPuff.x * ${f(BARN.long / 2 + 0.15)}, ${f(BARN.y)} + iPuff.z, ${f(BARN.z)} + iPuff.y);
-  float age = when(X - eyeAt()) - uSlam.x, on = step(0.0, age) * uSlam.w, go = 1.0 - exp(-3.2 * max(age, 0.0));
+  float age = when(X - eyeAt()) - uSlam.x, on = step(0.0, age) * uSlam.z, go = 1.0 - exp(-3.2 * max(age, 0.0));
   X += vec3(iPuff.x * (0.35 + 1.1 * s), 0.10 + 0.35 * k, iPuff.y * 0.6 + 0.5 * (k - 0.5)) * go;
   float size = on * (0.10 + (0.35 + 0.45 * k) * go);
   vec3 r = X - eyeAt(), d = normalize(r), u = normalize(cross(d, vec3(0.0, 1.0, 0.0)));
@@ -167,7 +167,7 @@ export class Show {
     if (this.turned || this.way < this.from) { this.way = this.from; this.told = [false, false]; this.runs++; }
     this.at = time - this.way / l.v; // when it is in the middle, and the doors slam
     const u = uniforms.uSlam.value, end = Math.min(this.way - this.from, this.to - this.way);
-    u.set(this.at, Math.max(0, l.hold), l.swing, l.fits ? 1 : 0);
+    u.set(this.at, l.swing, l.fits ? 1 : 0);
     uniforms.uRun.value.set(this.way, l.b, l.g, this.whole ? 1 : Math.min(1, Math.max(0.001, end / 2)));
   }
 

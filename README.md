@@ -35,7 +35,8 @@ stand in one sky, from Saturn to a bowling ball, and the engines fly you to each
 stays until the end of the game.
 
 **The barn and the ladder.** The ladder runs through the barn again and again; the only control is the speed of
-light. From about 11 m/s down it is short enough for both doors to slam with it inside. In the barn's frame
+light. From 14 m/s down it is short enough for both doors to slam with it inside. A slam is a single
+event: the doors are shut for one instant and spring open again. In the barn's frame
 they slam at once, in the ladder's one after the other, and on your own feet it depends on how you walk. The
 diagram has space across and time upwards in the frame you are in; the white line is now. This mode begins
 with what rulers find, V shows what light brings.
@@ -51,7 +52,7 @@ H hides everything but the picture. The signs of the metric are (+ − − −);
 - **Clocks.** Your watch tells the real time. The town's clocks agree with it until you run; then they get
   ahead by γ − 1 seconds in each of yours. You see the far ones late.
 - **Doors and ladder.** The ladder's γv is 10 m/s, whatever light does. Each point of a door is drawn at its own
-  moment, and its tip stays slower than light. You hear a slam when you see it. What rulers find has no Doppler
+  moment, and its tip stays just slower than light. You hear a slam when you see it. What rulers find has no Doppler
   shift: things keep their own colours.
 - **Gravity.** Each pixel is a ray traced through the metric around bodies of their real mass and size, down
   to a bowling ball and you. What is more compact than 8/9 of its Schwarzschild radius falls in.

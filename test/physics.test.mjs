@@ -161,15 +161,14 @@ test('a thrown clock is seen to land after it has landed', () => {
 
 test('the ladder fits into the barn, and the doors never touch it', () => {
   // The doors as the shader has them.
-  const body = DOOR.slice(DOOR.indexOf('t -='), DOOR.lastIndexOf('}')).replace(/float /g, 'let '), open = new Function('t', 'uSlam', 'clamp', 'exp', 'abs', 'sin', body);
-  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  const open = new Function('t', 'uSlam', 'mix', 'min', 'abs', DOOR.slice(DOOR.indexOf('return'), DOOR.lastIndexOf('}'))), mix = (a, b, k) => a + (b - a) * k;
   let shut = 0;
   for (const c of [...BARN_LIGHT, 11.5, 10, 8, 6.7, 5.5]) {
-    const l = slam(c), u = { x: 0, y: Math.max(0, l.hold), z: l.swing, w: l.fits ? 1 : 0 };
+    const l = slam(c), u = { x: 0, y: l.swing, z: l.fits ? 1 : 0 }, at = (t) => open(t, u, mix, Math.min, Math.abs);
     near(l.long, LADDER.long * Math.sqrt(1 - (l.v / c) ** 2), 1e-6, 'contracted');
-    if (l.fits) { shut++; assert.ok(l.long < BARN.long && l.hold > 0); assert.ok(open(l.hold / 2, u, clamp, Math.exp, Math.abs, Math.sin) < 0.06, 'shut'); }
+    if (l.fits) { shut++; assert.ok(l.long < BARN.long); assert.equal(at(0), 0, 'shut'); assert.ok(at(1e-3) > 0 && at(-1e-3) > 0, 'for one instant only'); assert.ok((at(1e-3) / 1e-3) * BARN.door < c, 'slower than light'); }
     for (let t = -4; t < 4; t += 0.005) {
-      const gap = BARN.door * (1 - Math.cos(Math.min(Math.PI / 2, open(t, u, clamp, Math.exp, Math.abs, Math.sin)))); // from the middle to the tip of a leaf
+      const gap = BARN.door * (1 - Math.cos(Math.min(Math.PI / 2, at(t)))); // from the middle to the tip of a leaf
       for (const s of [-1, 1]) if (Math.abs(s * BARN.long / 2 - l.v * t) < l.long / 2) assert.ok(gap > 0.03, `c = ${c}: a door touches it at ${t.toFixed(3)} s`);
     }
   }
