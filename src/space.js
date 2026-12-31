@@ -534,7 +534,7 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
   /** Clock rate, stretch and so on where I am. My own field is counted for what I see and read,
    *  and left out of what moves me: nobody lifts themselves by their own bootstraps. */
   here() {
-    const f = R.field(this.x, this.feltAll);
+    const f = R.field(this.x, this.feltAll ?? []);
     const g = Math.sqrt(1 + R.dot(this.u, this.u));
     return { ...f, g, beta: R.len(this.u) / g, main: this.bodies[0] };
   }

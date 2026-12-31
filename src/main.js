@@ -231,7 +231,7 @@ const SETTLE = { lab: settleLab, barn: settle, bell: settleBell };
 /* ---------- levels ---------- */
 const PLACES = { lab: goLab, barn: goBarn, bell: goBell, fly: () => goFly(game.level.stop, 0) };
 /** Into level i, at its beginning. */
-function enter(i) { game.level = LEVELS[i]; PLACES[game.level.mode](); tour(0); }
+function enter(i) { game.back = null; game.level = LEVELS[i]; PLACES[game.level.mode](); tour(0); }
 /** What each step wants to be seen. */
 const PREPARE = {
   lab(s) {
@@ -266,6 +266,7 @@ function pass(n) { if ((game.level.steps[n].frame ?? 0) === game.frame || game.l
 function done() {
   const { level: l } = game, i = LEVELS.indexOf(l);
   if (!path.done.includes(l.id)) { path.done.push(l.id); keep(); sound.orb(12, 24); }
+  if (game.back) { const back = LEVELS.indexOf(game.back); quiet(); return cut(() => enter(back)); }
   explore(true);
   const n = i + 1, w = n < LEVELS.length && waits(n);
   if (n >= LEVELS.length) return say(l.slider, { hold: 6000 });

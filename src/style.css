@@ -72,13 +72,17 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
 @media (prefers-reduced-motion: reduce) { .glass { animation: none; } }
 #panels > * { position: fixed; z-index: 1; }
 #race { top: max(20px, env(safe-area-inset-top)); left: calc(50% - 210px); width: 420px; }
-#metric { left: var(--edge); bottom: 24px; width: 362px; }
+#metric { left: var(--edge); bottom: 24px; width: 388px; padding-right: 44px; }
+#learn { right: auto; left: 2px; }
 #chart { right: 24px; bottom: 20px; width: 272px; padding: 10px 16px; }
 #watch { left: calc(50% - 228px); bottom: 24px; width: 456px; }
 #sync { position: absolute; right: 18px; top: 12px; min-width: 0; min-height: 40px; padding: 0 12px; font-size: 14px; pointer-events: auto; width: 106px; white-space: normal; line-height: 1.15; transition: opacity 0.2s; }
 #sync:disabled { opacity: 0; pointer-events: none; }
 .watching #say { bottom: 206px; }
-@media (max-width: 1120px) and (min-width: 721px) and (min-height: 481px) { .watching #metric { bottom: 200px; } }
+@media (max-width: 1240px) and (min-width: 721px) and (min-height: 481px) { /* no room beside the text: up, below the slider */
+  #metric { bottom: auto; top: 112px; }
+  #race { left: auto; right: 24px; top: 84px; width: min(420px, calc(100% - 460px)); }
+}
 #launch { position: fixed; z-index: 1; width: 60px; height: 60px; right: 54px; bottom: 186px; border-radius: 50%; border: 1.5px solid rgba(111, 214, 207, 0.8); color: #6fd6cf; background: rgba(10, 8, 7, 0.35); }
 #tools { position: fixed; right: max(14px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); display: flex; }
 .icon { width: 48px; height: 48px; padding: 0; display: grid; place-items: center; filter: drop-shadow(0 0 4px rgba(8, 6, 4, 0.7)); }
@@ -108,7 +112,7 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
   #light { --w: min(calc(100vw - 32px), 380px); height: 44px; } #light i { top: 19px; } #ways { gap: 16px; } #ways small, #frames small { display: none; } #frames { gap: 26px; }
   #panels { position: fixed; z-index: 1; left: 16px; right: 16px; top: calc(max(12px, env(safe-area-inset-top)) + 122px); display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
   #panels > * { position: relative; inset: auto; width: 100%; max-width: 400px; padding: 10px 14px; }
-  #panels #metric { width: 290px; } #panels #race { max-width: 300px; } #panels #chart { width: 250px; }
+  #panels #metric { width: 300px; padding-right: 40px; } #panels #race { max-width: 300px; } #panels #chart { width: 250px; }
   #sync { right: 12px; top: 8px; width: 96px; font-size: 13px; }
 }
 @media (max-width: 720px) and (min-height: 481px) { /* a phone held upright: the diagram lies on the grass */
@@ -119,7 +123,7 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
 @media (max-height: 480px) {
   #levels { grid-template-columns: 1fr 1fr 1fr; margin-top: 12px; column-gap: 20px; } #levels button { min-height: 36px; font-size: 14.5px; } body.title #keys { display: none; }
   #say, .watching #say { bottom: 18px; width: calc(100% - 400px); min-width: 300px; left: 50%; right: auto; transform: translateX(-50%); font-size: 15px; }
-  #panels { width: 330px; right: auto; gap: 8px; } #panels #metric { width: 210px; } #panels #race { width: 230px; } #panels #chart { position: fixed; left: auto; right: 14px; bottom: 12px; width: 178px; padding: 8px 12px; }
+  #panels { width: 330px; right: auto; gap: 8px; } #panels #metric { width: 232px; padding-right: 38px; } #panels #race { width: 230px; } #panels #chart { position: fixed; left: auto; right: 14px; bottom: 12px; width: 178px; padding: 8px 12px; }
   .diagram.feet #panels #chart { right: calc(50% - 76px); width: 152px; padding: 6px 10px; } .diagram.feet #say { bottom: 156px; }
   #panels #watch { position: fixed; left: calc(50% - 165px); bottom: 14px; width: 330px; } .watching #say { bottom: 146px; }
   #launch { bottom: 172px; } #light { --w: 300px; height: 38px; } #light i { top: 16px; }
