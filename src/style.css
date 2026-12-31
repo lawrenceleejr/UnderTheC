@@ -129,6 +129,7 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
   #launch { bottom: 172px; } #light { --w: 300px; height: 38px; } #light i { top: 16px; }
   #card { bottom: 14px; width: min(700px, calc(100% - 48px)); } #card p { margin-top: 8px; } h1 { font-size: 40px; }
 }
+@media (max-height: 480px) and (min-width: 800px) { #panels #metric { position: fixed; left: 326px; top: 10px; } } /* clear of the thumbs */
 
 #options {
   --move: 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
