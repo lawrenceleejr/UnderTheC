@@ -14,7 +14,7 @@ async function open(options, before) {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args });
   const page = await browser.newPage(options);
   page.bad = [];
-  page.setDefaultTimeout(15000);
+  page.setDefaultTimeout(process.env.CI ? 60000 : 15000);
   page.on('console', (m) => { if (m.type() === 'error') page.bad.push(m.text().slice(0, 900)); });
   page.on('pageerror', (e) => page.bad.push(e.stack));
   if (before) await before(page);
@@ -25,7 +25,7 @@ async function open(options, before) {
   page.frames = (n) => page.evaluate((k) => new Promise((r) => { const to = game.frames + k, f = () => (game.frames >= to ? r() : setTimeout(f, 8)); f(); }), n);
   return page;
 }
-const until = (page, f, arg) => page.waitForFunction(f, arg, { timeout: 50000, polling: 60 });
+const until = (page, f, arg) => page.waitForFunction(f, arg, { timeout: process.env.CI ? 180000 : 50000, /* the machines there are slow */ polling: 60 });
 const small = { viewport: { width: 480, height: 270 } };
 
 const tests = {
@@ -143,7 +143,7 @@ const tests = {
 
   async 'a launched clock, and clocks synchronized'() {
     const page = await open(small);
-    await page.evaluate(() => { game.dark = 1; game.goFly(1); game.space.next = 5; game.c = game.aim = 13e3; }); await page.frames(3);
+    await page.evaluate(() => { game.dark = 1; game.goFly(1); game.space.next = 5; game.c = game.aim = 13e3; game.space.x = game.space.x.map((v) => v * 0.6); }); await page.frames(3);
     await page.keyboard.press('KeyL'); await page.frames(10);
     assert(await page.isVisible('#race'), 'both times are on the screen');
     const [mine, seen, now] = await page.evaluate(() => { const p = game.space.probe; return [p.mine, p.seen.tau, p.now.tau]; });

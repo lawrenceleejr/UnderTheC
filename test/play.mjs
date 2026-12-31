@@ -6,7 +6,7 @@ const server = await createServer({ server: { port: 0 }, logLevel: 'error' });
 await server.listen();
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const shape = { desktop: { viewport: { width: 1120, height: 630 } }, phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, wide: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true } }[kind];
-const page = await browser.newPage(shape);
+const page = await browser.newPage({ deviceScaleFactor: +(process.env.DSF ?? 1), ...shape });
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(m.text().slice(0, 1200)); });
 page.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 600)));
 await page.goto(server.resolvedUrls.local[0]);
