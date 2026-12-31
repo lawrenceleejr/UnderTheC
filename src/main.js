@@ -89,11 +89,11 @@ function toMode(mode) {
   if (game.saw) { for (const k in game.saw) show(k, game.saw[k]); game.saw = null; }
   if (game.level || ['lab', 'barn', 'bell'].includes(mode)) { game.saw = { see: set.see, mesh: set.mesh }; show('see', mode === 'fly' ? set.see : false); }
   game.lit = null; game.rise = game.lift = 0; game.slow = 1; game.show = []; town.ladder.force = false;
+  input.free = !!game.level; if (input.free) input.unlock();
   game.mode = mode; game.dip = 1; town.ladder.whole = false;
   document.body.classList.toggle('title', mode === 'title');
   for (const id of ['tools', 'count']) $(id).hidden = mode === 'title' || mode === 'end';
   $('launch').hidden = !(touch && mode === 'fly');
-  if (mode === 'end') $('tools').hidden = false;
   scenes[mode === 'fly' || mode === 'end' ? 'fly' : 'walk'].add(rig);
   $('t-assist').hidden = mode !== 'fly'; $('t-see').hidden = !onGround();
   input.active = onGround() || mode === 'fly';
@@ -323,14 +323,28 @@ function goFly(i, s = game.flown ? game.sky ?? 0 : 0) {
   headset.fresh = true; rig.rotation.set(0, 0, 0); rig.position.set(0, 0, 0);
   say(space.got ? space.place.note : FLY_NOTES[0][1]);
 }
+/** Nothing is left to see. A last text; a few seconds later the credits go by, and there is a way home. */
 function end() {
-  toMode('end');
-  input.unlock();
-  const rs = (2 * R.G * YOU.M) / game.c ** 2;
-  say(`You are a black hole, ${length(2 * rs)} across. Your ${time(space.own)} were ${time(space.far)} for the rest of the universe. Everything here is real except the speed of light.`, { action: { label: 'Home', run: () => cut(title) } });
+  quiet(); toMode('end'); input.unlock(); game.dip = 0;
+  const rs = (2 * R.G * YOU.M) / game.c ** 2, text = `You are a black hole, ${length(2 * rs)} across. Your ${time(space.own)} were ${time(space.far)} for the rest of the universe. Everything here is real except the speed of light.`;
+  if (headset.session) return say(text, { action: { label: 'Home', run: () => choose(0) } });
+  const el = $('end'), roll = $('roll');
+  roll.firstElementChild.textContent = text;
+  const name = document.createElement('h1'); name.innerHTML = 'Under the <i>c</i>';
+  $('cast').replaceChildren(name, ...[...$('credits').children].map((e) => e.cloneNode(true)));
+  el.className = ''; el.hidden = false; roll.getAnimations().forEach((a) => a.cancel());
+  if (calm.matches) return el.classList.add('late');
+  setTimeout(() => {
+    if (el.hidden) return;
+    el.classList.add('late');
+    // Until the last of it, the logo, stands in the middle.
+    const last = $('cast').lastElementChild, y = last.getBoundingClientRect(), way = y.top + y.height / 2 - innerHeight * 0.45;
+    roll.animate([{ transform: 'translate(-50%, 0)' }, { transform: `translate(-50%, ${-way}px)` }], { duration: (way / 46) * 1000, fill: 'forwards', easing: 'cubic-bezier(0.12, 0.05, 0.6, 1)' });
+  }, 6000);
 }
 function title() {
   if (game.mode === 'end') { game.sky = 0; space.fallen.me = 0; }
+  $('end').hidden = true;
   quiet(); input.unlock(); game.level = game.back = null; game.orbs = game.got = game.s = 0; toMode('title'); home(); tune(0, true); town.reset(); town.time = 0; walk.beta.set(0, 0, 0); walk.gamma = 1; game.t = 0;
 }
 
@@ -357,11 +371,12 @@ function openOptions(on) {
 function act(what, own = false) {
   if (what === 'home') return goHome();
   if (what === 'options') return openOptions(!game.options);
-  if (what === 'unlocked') { if (input.active && !game.options && !asked && !document.hidden && !headset.session) openOptions(true); return; }
+  if (what === 'unlocked') { if (!input.free && input.active && !game.options && !asked && !document.hidden && !headset.session) openOptions(true); return; }
   if (asked?.stay && ((what === 'sync' && headset.session) || (what === 'assist' && hands() === 'pad'))) what = 'stay';
   if (what === 'stay') { if (asked?.stay) { const { no } = asked; quiet(); sound.click(); if (no) no(); else say('The options take you further, any time.'); } return; }
   if (what === 'go' && asked) { const a = asked; quiet(); sound.click(); a.run(); return; }
   if (game.mode === 'title') return;
+  if (game.mode === 'end') { if (what === 'go' || what === 'stay') goHome(); return; }
   if ((what === 'go' || what === 'launch') && game.mode === 'fly' && !turning && !game.options && (own || game.step === null || game.level?.steps[game.step].launch)) {
     space.launch(new Vector3(0, 0, -1).applyQuaternion(headset.session ? headset.look : camera.quaternion)); game.told = false;
     sound.launch(); headset.knock(0.6, 50); navigator.vibrate?.(12);
@@ -448,7 +463,7 @@ function choose(n) {
   quiet(); say(`${name}?`, { action: { label: 'Go', stay: 'Next', run: () => cut(go), no: () => choose(n + 1) } });
 }
 game.home = goHome;
-$('t-home').onclick = $('o-home').onclick = goHome;
+$('t-home').onclick = $('o-home').onclick = $('e-home').onclick = goHome;
 $('read').onclick = () => { readTable(game.step === null ? null : ((n) => () => tour(n))(game.step)); };
 $('learn').onclick = readChart;
 $('again').onclick = () => { if ($('again').dataset.sure) { forget(); game.flown = false; game.sky = 0; delete $('again').dataset.sure; $('again').textContent = 'Start over'; if (game.mode === 'title') home(); else goHome(); } else { $('again').dataset.sure = 1; $('again').textContent = 'Forget all orbs and levels?'; } };
@@ -725,6 +740,7 @@ function step(x) { const on = Math.abs(x) > 0.6, s = on && !pushed ? Math.sign(x
 
 function aboard(run, dt, look, vr, was) {
   const ending = game.mode === 'end', stop = space.place;
+  if (ending && !vr) return sound.hear({ wind: 0, thrust: 0, ship: false });
   if (vr) { look.x += headset.turn.x * Math.abs(headset.turn.x) * dt * 1.6; look.y += headset.turn.y * Math.abs(headset.turn.y) * dt * 1.6; }
   const engines = fly.assist || fly.course !== null;
   space.pace(game.c, engines);
@@ -869,7 +885,7 @@ function thumbs() {
 
 /* ---------- loading ---------- */
 async function load() {
-  $('keys').textContent = touch ? 'The left stick moves you, the right one looks around.' : 'W A S D and the mouse. Shift to run. Headphones help.';
+  $('keys').textContent = touch ? 'The left stick moves you, the right one looks around.' : 'W A S D and the mouse. Shift to run. Backspace takes you home.';
   const part = { town: 0, sky: 0 }, bar = () => { $('bar').firstElementChild.style.transform = `scaleX(${0.75 * part.town + 0.25 * part.sky})`; };
   const vr = headset.supported();
   await Promise.all([town.load((x) => { part.town = x; bar(); }), space.load().then(() => { part.sky = 1; bar(); }), document.fonts?.ready]);

@@ -232,8 +232,8 @@ const tests = {
     await until(page, () => game.space.fallen.me > 0.3);
     assert(await page.evaluate(() => game.space.here().alpha) < rate * 0.8, 'your own clock runs slow in your own field');
     await until(page, () => game.mode === 'end');
-    assert.match(await page.textContent('#say p'), /You are a black hole/);
-    await page.click('#go');
+    assert.match(await page.textContent('#end p'), /You are a black hole/); assert(!(await page.isVisible('#tools')));
+    await page.waitForSelector('#end.late'); assert(await page.isVisible('#cast #nsf')); await page.click('#e-home');
     await until(page, () => game.mode === 'title');
     return page;
   },
@@ -337,7 +337,7 @@ const tests = {
     for (let i = 0; i < 4; i++) { await page.evaluate((k) => { const o = game.town.orbs[k]; game.walk.x.set(o.x.x, 0, o.x.z); }, i); await until(page, (k) => game.orbs === k, i + 1); }
     assert.equal(await page.evaluate(() => game.s), 4); assert.match(await page.textContent('#say p'), /level 1/);
     await page.keyboard.press('Enter'); await until(page, () => game.mode === 'lab' && game.dark > 0.9); await through(1);
-    await page.click('#stay'); await page.click('#t-home'); await until(page, () => game.mode === 'title' && game.dark > 0.9);
+    await page.click('#stay'); assert(await page.evaluate(() => !document.pointerLockElement)); await page.click('#t-home'); await until(page, () => game.mode === 'title' && game.dark > 0.9);
     list = await rows(); assert.deepEqual(list.slice(0, 4), [[false, '✓'], [false, '✓'], [false, '3 more orbs'], [true, '']]);
     await page.click('#walk'); await until(page, () => game.mode === 'walk' && game.dark > 0.9); assert.equal(await page.evaluate(() => game.orbs), 4, 'orbs are kept');
     await page.evaluate(() => game.home()); await until(page, () => game.mode === 'title' && game.dark > 0.9); await page.evaluate(() => game.set('open', true));

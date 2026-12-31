@@ -17,6 +17,7 @@ export class Input {
   keys = new Set();
   sticks = [null, null]; // under the left and the right thumb: { id, x, y, dx, dy }, −1..1
   drag = null;
+  free = false; // the pointer stays a pointer: in the levels it is for buttons and the slider, and one drags to look
 
   constructor(canvas, act) {
     this.canvas = canvas;
@@ -45,7 +46,7 @@ export class Input {
   }
 
   lock() {
-    if (matchMedia('(pointer: coarse)').matches || document.pointerLockElement) return;
+    if (this.free || matchMedia('(pointer: coarse)').matches || document.pointerLockElement) return;
     try { this.canvas.requestPointerLock({ unadjustedMovement: true })?.catch?.(() => { try { this.canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* it stays a drag */ } }); } catch { /* it stays a drag */ }
   }
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
