@@ -3,6 +3,7 @@
 export const WALK_NOTES = {
   0: 'Pick up an orb.',
   1: 'Light now goes as fast as a racing car.',
+  2: '{light} to change the speed of light. Orbs unlock more.',
   3: 'The far clocks seem late. Their light is.',
   5: '{run}. Blue ahead, red behind.',
   8: '{watch} for your watch and your ruler.',
@@ -13,24 +14,29 @@ export const WALK_NOTES = {
   22: 'Push as hard as you like. You will not catch it.',
   24: 'Light walks. Next: gravity.',
 };
+/** After so many orbs; with a name, only there. */
 export const FLY_NOTES = {
-  saturn: {
-    1: '{launch} to launch a clock.',
-    2: 'The far side of the rings rises. Its light is bent over the planet.',
-    4: '{mesh} for the shape of space.',
-    6: 'Launch a clock at the planet. Low clocks run slow.',
-    8: 'Nothing this compact can hold itself up.',
-  },
-  earth: { 3: 'You see round the edge of the Earth.', 7: 'One orb too many.' },
-  moon: { 1: 'The ring of stars far behind the Moon is Earth.', 4: '{assist} to cut the engines, and fall.', 7: 'And the Moon goes, too.' },
-  bennu: { 4: 'Even gravel bends light now.', 7: 'Now for something lighter.' },
-  you: { 1: 'Which of you bends the light?', 4: 'You are at the bottom of a well, and the well is yours.', 7: 'All this is done by 150 pounds.', 8: 'One more.', 9: 'You are falling into yourself.' },
+  0: ['', 'Five things to explore. {next} to fly there.'],
+  1: ['', '{launch} to launch a clock.'],
+  2: ['', '{light} to change the speed of light.'],
+  3: ['saturn', 'The far side of the rings rises. Its light is bent over the planet.'],
+  4: ['', '{mesh} for the shape of space.'],
+  5: ['saturn', 'Nothing this compact can hold itself up.'],
+  8: ['earth', 'You see round the edge of the Earth.'],
+  10: ['earth', 'One orb too many.'],
+  12: ['moon', '{assist} to cut the engines, and fall.'],
+  15: ['moon', 'And the Moon goes, too.'],
+  18: ['bennu', 'Even gravel bends light now.'],
+  21: ['', 'Now light bends around you.'],
+  23: ['', 'You are at the bottom of a well, and the well is yours.'],
+  24: ['', 'All this is done by 150 pounds. One more.'],
+  25: ['', 'You are falling into yourself. Make light faster, or stay.'],
 };
 export const HOLE = 'You crossed the horizon. Here you are again.';
 export const SYNC = { done: 'Clocks synchronized in the lab frame.', not: 'Stand still to synchronize clocks.' };
 export const SAY = {
-  keys: { launch: 'Click', watch: 'Press T', assist: 'Press F', mesh: 'Press M', see: 'Press V', run: 'Hold Shift to run', go: 'Press Enter' },
-  touch: { launch: 'Tap the clock', watch: 'Tap the watch', assist: 'Tap the rocket', mesh: 'Tap the net', see: 'Tap the eye', run: 'Push the left stick to its edge to run', go: 'Tap' },
-  pad: { launch: 'Press A', watch: 'Press up on the cross', assist: 'Press B', mesh: 'Press Y', see: 'Press X', run: 'Press the left stick to run', go: 'Press A' },
-  xr: { launch: 'Pull the right trigger', watch: 'Look at your left wrist', assist: 'Press X', mesh: 'Press A', see: 'Press B', run: 'Hold the left trigger to run', go: 'Pull the right trigger' },
+  keys: { light: 'Turn the wheel, or press [ and ],', next: 'Press its number', launch: 'Click', watch: 'Press T', assist: 'Press F', mesh: 'Press M', see: 'Press V', run: 'Hold Shift to run', go: 'Press Enter' },
+  touch: { light: 'Slide along the gold dots', next: 'Tap its name', launch: 'Tap the clock', watch: 'Tap the watch', assist: 'Tap the rocket', mesh: 'Tap the net', see: 'Tap the eye', run: 'Push the left stick to its edge to run', go: 'Tap' },
+  pad: { light: 'Press left and right on the cross', next: 'Press Back', launch: 'Press A', watch: 'Press up on the cross', assist: 'Press B', mesh: 'Press Y', see: 'Press X', run: 'Press the left stick to run', go: 'Press A' },
+  xr: { light: 'Hold the right grip and push its stick', next: 'Press the left stick', launch: 'Pull the right trigger', watch: 'Look at your left wrist', assist: 'Press X', mesh: 'Press A', see: 'Press B', run: 'Hold the left trigger to run', go: 'Pull the right trigger' },
 };

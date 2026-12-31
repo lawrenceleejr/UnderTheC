@@ -3,13 +3,15 @@ const HELD = {
   KeyW: ['z', -1], ArrowUp: ['z', -1], KeyS: ['z', 1], ArrowDown: ['z', 1], KeyA: ['x', -1], ArrowLeft: ['x', -1], KeyD: ['x', 1], ArrowRight: ['x', 1],
   Space: ['y', 1], KeyC: ['y', -1], KeyQ: ['roll', 1], KeyE: ['roll', -1],
 };
-const PRESS = { KeyM: 'mesh', KeyV: 'see', KeyF: 'assist', KeyT: 'watch', KeyR: 'sync', KeyL: 'launch', KeyK: 'stay', KeyH: 'hud', Enter: 'go', KeyO: 'options', Backspace: 'options' };
+const PRESS = { KeyM: 'mesh', KeyV: 'see', KeyF: 'assist', KeyT: 'watch', KeyR: 'sync', KeyL: 'launch', KeyK: 'stay', KeyH: 'hud', Enter: 'go', KeyN: 'next', Digit1: 'to0', Digit2: 'to1', Digit3: 'to2', Digit4: 'to3', Digit5: 'to4', KeyO: 'options', Backspace: 'options' };
+const LIGHT = { BracketLeft: -1, Minus: -1, BracketRight: 1, Equal: 1 };
 export const STICK = 58; // px, how far a stick goes
 
 export class Input {
   move = { x: 0, y: 0, z: 0, roll: 0 };
   look = { x: 0, y: 0 }; // rad since the last frame
   boost = false;
+  light = 0; // how far to move the slider of light, in orbs, since the last frame
   active = false; // whether the world has the pointer
   used = 'mouse';
   keys = new Set();
@@ -22,6 +24,7 @@ export class Input {
     addEventListener('keydown', (e) => {
       if (e.target.closest?.('input, a') || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.code === 'Enter' && e.target.closest?.('button')) return;
+      if (LIGHT[e.code]) this.keys.add(e.code);
       if (HELD[e.code] || e.code.startsWith('Shift')) { this.keys.add(e.code); this.used = 'keys'; if (this.active) e.preventDefault(); }
       if (PRESS[e.code] && !e.repeat) act(PRESS[e.code]);
     });
@@ -37,6 +40,7 @@ export class Input {
     canvas.addEventListener('pointerdown', (e) => this.down(e));
     addEventListener('pointermove', (e) => this.moved(e));
     for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => this.up(e));
+    addEventListener('wheel', (e) => { if (this.active && !e.target.closest?.('#options')) this.light += Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 30 : 1))) * 0.004; }, { passive: true });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
@@ -81,6 +85,7 @@ export class Input {
   read(dt) {
     const m = { x: 0, y: 0, z: 0, roll: 0 };
     for (const k of this.keys) if (HELD[k]) m[HELD[k][0]] += HELD[k][1];
+    for (const k of this.keys) if (LIGHT[k]) this.light += LIGHT[k] * dt * 3;
     this.boost = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
     const [go, turn] = this.sticks;
     if (go) {
@@ -99,8 +104,9 @@ export class Input {
       m.x += a; m.z += b; m.y += on(7) - on(6); m.roll += on(4) - on(5);
       this.look.x += c * Math.abs(c) * 2.6 * dt; this.look.y += d * Math.abs(d) * 1.9 * dt;
       if (on(10)) this.boost = true;
+      this.light += (on(15) - on(14)) * dt * 3;
       const was = this.pad ?? [], now = g.buttons.map((x) => x.pressed);
-      [[0, 'go'], [2, 'see'], [3, 'mesh'], [1, 'assist'], [9, 'options'], [12, 'watch'], [13, 'sync']].forEach(([i, what]) => { if (now[i] && !was[i]) this.act(what); });
+      [[0, 'go'], [2, 'see'], [3, 'mesh'], [1, 'assist'], [8, 'next'], [9, 'options'], [12, 'watch'], [13, 'sync']].forEach(([i, what]) => { if (now[i] && !was[i]) this.act(what); });
       this.pad = now;
       if (a || b || c || d) this.used = 'pad';
     }

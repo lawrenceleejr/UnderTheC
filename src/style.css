@@ -30,8 +30,20 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
 
 #count { position: fixed; z-index: 1; left: var(--edge); top: max(20px, env(safe-area-inset-top)); color: #ffc46b; text-shadow: 0 0 8px rgba(8, 6, 4, 0.8); pointer-events: none; }
 #count p { font: 400 18px/1.2 'IBM Plex Mono', monospace; }
-#count i { display: block; --d: 8px; width: calc(var(--n) * var(--d)); height: 5px; margin-top: 9px; background:
-  linear-gradient(#ffc46b, #ffc46b) 0 0 / calc(var(--k) * var(--d)) 100% no-repeat, rgba(245, 238, 230, 0.42); -webkit-mask: radial-gradient(circle at 2.5px 2.5px, #000 2.2px, transparent 2.7px) 0 0 / var(--d) 5px; mask: radial-gradient(circle at 2.5px 2.5px, #000 2.2px, transparent 2.7px) 0 0 / var(--d) 5px; }
+/* The track: a dot for each orb, gold once it is yours. The knob is the speed of light. */
+#light { --w: 300px; --d: calc((var(--w) - 20px) / var(--n)); position: relative; width: var(--w); height: 36px; margin: 2px 0 0 -8px; }
+#light i { position: absolute; left: 0; right: 0; top: 15px; height: 6px; background: linear-gradient(#ffc46b, #ffc46b) 0 0 / calc(13px + var(--k) * var(--d)) 100% no-repeat, rgba(245, 238, 230, 0.42);
+  -webkit-mask: radial-gradient(circle at 50% 50%, #000 2.2px, transparent 2.7px) calc(10px - var(--d) / 2) 0 / var(--d) 6px; mask: radial-gradient(circle at 50% 50%, #000 2.2px, transparent 2.7px) calc(10px - var(--d) / 2) 0 / var(--d) 6px; }
+#light input { position: absolute; inset: 0; width: 100%; height: 100%; background: none; pointer-events: auto; }
+#light input::-webkit-slider-thumb { width: 20px; height: 20px; background: #ffc46b; box-shadow: 0 0 0 3px rgba(10, 8, 7, 0.45); }
+#light input::-moz-range-thumb { width: 20px; height: 20px; background: #ffc46b; box-shadow: 0 0 0 3px rgba(10, 8, 7, 0.45); }
+#ways { display: flex; gap: 18px; }
+#ways button { font-size: 14px; min-height: 40px; padding: 4px 0; text-decoration: none; pointer-events: auto; text-shadow: inherit; color: #ddd5cc; white-space: nowrap; }
+#ways small { font: 400 11px 'IBM Plex Mono', monospace; margin-right: 5px; opacity: 0.7; }
+#ways span { display: block; height: 5px; width: calc(var(--left) * 6px); background: #ffc46b; -webkit-mask: radial-gradient(circle at 2px 2.5px, #000 1.4px, transparent 1.9px) 0 0 / 6px 5px; mask: radial-gradient(circle at 2px 2.5px, #000 1.4px, transparent 1.9px) 0 0 / 6px 5px; }
+#ways button.here { color: #fff; font-weight: 600; } #ways button.goal { color: #ffc46b; }
+#names p { position: fixed; left: 0; top: 0; font-size: 14px; line-height: 1; color: #f5eee6; text-shadow: 0 0 4px rgba(8, 6, 4, 0.9), 0 0 12px rgba(8, 6, 4, 0.8); pointer-events: none; white-space: nowrap; }
+#names p.goal { color: #ffc46b; }
 .glass { padding: 14px 18px; border-radius: 16px; background: rgba(16, 13, 12, 0.58); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); pointer-events: none; animation: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .glass canvas { display: block; width: 100%; }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
@@ -62,7 +74,7 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
 #mark.off i { border-right: 2px solid #ffc46b; border-top: 2px solid #ffc46b; transform: rotate(45deg); filter: drop-shadow(0 0 3px rgba(8, 6, 4, 0.9)); }
 #mark.on i { left: -17px; top: -17px; width: 34px; height: 34px; border: 1px solid rgba(255, 196, 107, 0.75); border-radius: 50%; }
 #mark2 i { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border: 1px solid rgba(111, 214, 207, 0.8); border-radius: 50%; }
-.bare :is(#count, #tools, #panels, #mark, #mark2, #say) { visibility: hidden; }
+.bare :is(#names, #count, #tools, #panels, #mark, #mark2, #say) { visibility: hidden; }
 .stick { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
 .stick::before { content: ''; position: absolute; left: -58px; top: -58px; width: 116px; height: 116px; border: 1.5px solid rgba(245, 238, 230, 0.45); border-radius: 50%; background: rgba(10, 8, 7, 0.22); }
 .stick i { position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; border-radius: 50%; background: rgba(245, 238, 230, 0.42); box-shadow: 0 1px 6px rgba(8, 6, 4, 0.4); }
@@ -70,8 +82,8 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
 
 @media (max-width: 720px), (max-height: 480px) {
   #say, .watching #say { font-size: 17px; bottom: 262px; }
-  #count i { --d: 6px; }
-  #panels { position: fixed; z-index: 1; left: 16px; right: 16px; top: calc(max(12px, env(safe-area-inset-top)) + 62px); display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+  #light { --w: min(calc(100vw - 32px), 380px); height: 44px; } #light i { top: 19px; } #ways { gap: 16px; } #ways small { display: none; }
+  #panels { position: fixed; z-index: 1; left: 16px; right: 16px; top: calc(max(12px, env(safe-area-inset-top)) + 122px); display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
   #panels > * { position: relative; inset: auto; width: 100%; max-width: 400px; padding: 10px 14px; }
   #panels #metric { width: 290px; } #panels #race { max-width: 300px; }
   #sync { right: 12px; top: 8px; width: 96px; font-size: 13px; }
@@ -80,7 +92,7 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
   #say, .watching #say { bottom: 18px; width: calc(100% - 400px); min-width: 300px; left: 50%; right: auto; transform: translateX(-50%); font-size: 15px; }
   #panels { width: 330px; right: auto; gap: 8px; } #panels #metric { width: 210px; } #panels #race { width: 230px; }
   #panels #watch { position: fixed; left: calc(50% - 165px); bottom: 14px; width: 330px; } .watching #say { bottom: 146px; }
-  #launch { bottom: 172px; }
+  #launch { bottom: 172px; } #light { --w: 300px; height: 38px; } #light i { top: 16px; }
   #card { bottom: 16px; width: min(620px, calc(100% - 48px)); } #card p { margin-top: 8px; } h1 { font-size: 40px; }
 }
 

@@ -12,7 +12,7 @@ import { Headset } from './xr.js';
 import { Panel, length, matrix, race, reading, speed, time, watch } from './hud.js';
 import { rel, day } from './glsl.js';
 import * as R from './relativity.js';
-import { STOPS, WALK, YOU, arrival, footSpeed, speedAt, lapse } from './stops.js';
+import { STOPS, SPACE_LIGHT, WALK, WALK_LIGHT, YOU, lightAt } from './stops.js';
 import { WALK_NOTES, FLY_NOTES, HOLE, SAY, SYNC } from './notes.js';
 
 const $ = (id) => document.getElementById(id);
@@ -22,7 +22,7 @@ const EYE = 1.65;
 const renderer = new WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
 renderer.xr.enabled = true;
 renderer.info.autoReset = true;
-const lens = new Lens(renderer), pace = new Pace(touch ? 3 : 1), sound = new Sound();
+const lens = new Lens(renderer), pace = new Pace(3), sound = new Sound();
 const panels = { race: new Panel($('race').firstChild, race), metric: new Panel($('metric').firstChild, matrix), watch: new Panel($('watch').firstChild, watch) };
 const camera = new PerspectiveCamera(66, 1, 0.05, 2500), rig = new Group();
 rig.add(camera);
@@ -35,11 +35,13 @@ scenes.fly.add(space.dome, fly.cabin);
 const game = window.game = {
   mode: 'title', // title, walk, fly, end
   c: R.C0, aim: R.C0, // light now, and where it is going
-  orbs: 0, zero: { own: 0, far: 0 }, /* when clocks were set */ since: 0, // s since the last orb
+  s: 0, got: 0, // the slider of light, and how much of it is unlocked: in orbs
+  goal: 0, // the thing one is shown the way to
+  orbs: 0, zero: { own: 0, far: 0 }, /* when clocks were set */ since: 0, on: null, // s since the last orb, and since the last one of a place
   options: false, fade: 1, dark: 0, // 1: seen, 0: black; and what it goes to
   renderer, lens, pace, walk, fly, town, space, rig, camera, sound, rel, frames: 0,
 };
-const set = { see: true, colour: true, beam: true, mesh: false, watch: false, hints: true, sign: '+', shutter: true, dof: true, flare: true, sway: true, assist: true, head: false, smooth: false, turn: 1 };
+const set = { open: false, see: true, colour: true, beam: true, mesh: false, watch: false, hints: true, sign: '+', shutter: true, dof: true, flare: true, sway: true, assist: true, head: false, smooth: false, turn: 1 };
 const KEPT = ['hints', 'sign', 'shutter', 'dof', 'flare', 'sway', 'turn', 'smooth', 'head'];
 try { const old = JSON.parse(localStorage.getItem('under-the-c')); for (const k of KEPT) if (k in (old ?? {})) set[k] = old[k]; } catch { /* private window */ }
 
@@ -85,35 +87,72 @@ function toMode(mode) {
   scenes[mode === 'walk' || mode === 'title' ? 'walk' : 'fly'].add(rig);
   $('t-assist').hidden = mode !== 'fly'; $('t-see').hidden = mode !== 'walk';
   input.active = mode === 'walk' || mode === 'fly';
+  $('ways').hidden = $('names').hidden = mode !== 'fly';
   count();
 }
+/* ---------- the slider of light ---------- */
+const slider = $('light').lastElementChild;
+const list = () => (game.mode === 'fly' || game.mode === 'end' ? SPACE_LIGHT : WALK_LIGHT);
+const limit = () => (set.open ? list().length - 1 : game.got);
+/** Orbs only unlock. Where one has pulled the slider back it stays; at its end it goes along. */
 function count() {
-  const s = game.mode === 'fly' ? space.place : null;
-  const [k, n] = s ? [space.next, s.u.length] : [game.orbs, WALK.orbs], dots = $('count').lastElementChild;
-  dots.style.setProperty('--n', n); dots.style.setProperty('--k', k); dots.title = `${k} of ${n} orbs`;
+  const got = game.mode === 'fly' ? space.got : game.orbs, along = game.s >= limit() - 0.02;
+  game.got = got;
+  const n = list().length - 1, el = $('light');
+  slider.max = n; el.style.setProperty('--n', n); el.style.setProperty('--k', limit()); el.title = `${got} of ${n} orbs`;
+  tune(along && !set.open ? got : game.s);
+  if (game.mode === 'fly') [...$('ways').children].forEach((b, i) => b.lastElementChild.style.setProperty('--left', space.left[i].filter(Boolean).length));
 }
-const setLight = (c, now = false) => { game.aim = c; if (now) game.c = c; sound.mood = game.mode === 'walk' ? Math.min(1, game.orbs / WALK.orbs) : (space.stop + 1) / STOPS.length; };
+function tune(s, now = false) {
+  game.s = Math.max(0, Math.min(limit(), s));
+  game.aim = lightAt(list(), game.s); if (now) game.c = game.aim;
+  slider.value = game.s; slider.ariaValueText = speed(game.aim);
+  sound.mood = game.s / (list().length - 1);
+}
+slider.oninput = () => { tune(+slider.value); sound.start(); };
+for (const t of ['pointerup', 'pointercancel', 'change']) slider.addEventListener(t, () => slider.blur()); // the keys are for walking
+
+/* ---------- the way ---------- */
+const [ways, names] = [$('ways'), $('names')];
+STOPS.forEach((s, i) => {
+  const b = document.createElement('button'), p = document.createElement('p'), name = s.title.replace('The Moon', 'Moon').replace('Asteroid ', '').replace('A bowling ball', 'Ball');
+  b.innerHTML = `${touch ? '' : `<small>${i + 1}</small>`}${name}<span></span>`; b.title = `Fly to ${s.body.name}`;
+  b.onclick = () => { act(`to${i}`); b.blur(); };
+  p.textContent = name; p.hidden = true;
+  ways.append(b); names.append(p);
+});
+/** Where to go next: whatever still has orbs, from here on. */
+function next() {
+  const at = space.order[0];
+  for (let k = 0; k < STOPS.length; k++) { const i = (at + k) % STOPS.length; if (space.left[i].some(Boolean)) return i; }
+  return at;
+}
+/** The engines take you there. */
+function sail(i) {
+  if (game.mode !== 'fly' || turning) return;
+  game.goal = i; fly.course = i; sound.click(); if (!asked) quiet();
+}
 
 function goWalk() {
   quiet();
   toMode('walk');
   town.reset(); town.time = 0; walk.start(); game.orbs = 0; game.since = 0;
-  setLight(R.C0, true); game.zero = { own: 0, far: 0 }; rel.uZero.value.set(0, 0);
+  game.got = game.s = 0; count(); tune(game.s, true); game.zero = { own: 0, far: 0 }; rel.uZero.value.set(0, 0);
   headset.fresh = true; rig.rotation.set(0, 0, 0);
-  count();
   say(WALK_NOTES[0], { hint: true });
 }
-function goFly(i, afresh = true) {
+/** To thing i, all at once. What one has found in space stays found until the end of the game. */
+function goFly(i, s = game.flown ? game.sky ?? 0 : 0) {
   quiet();
-  toMode('fly');
-  if (afresh) { space.own = space.far = 0; game.zero = { own: 0, far: 0 }; }
-  const c = arrival(i);
-  space.arrive(i, c); setLight(c, true);
-  fly.spin.set(0, 0, 0); fly.push.set(0, 0, 0);
-  game.since = 0; game.finish = null;
+  if (!game.flown) { game.flown = true; space.left.forEach((l) => l.fill(true)); space.own = space.far = 0; game.zero = { own: 0, far: 0 }; }
+  game.zero = { own: space.own, far: space.far };
+  game.s = s; game.got = space.got;
+  toMode('fly'); tune(s, true);
+  space.arrive(i, game.c); space.arrive(i, game.c);
+  fly.spin.set(0, 0, 0); fly.push.set(0, 0, 0); fly.course = null;
+  game.since = 0; game.goal = next();
   headset.fresh = true; rig.rotation.set(0, 0, 0); rig.position.set(0, 0, 0);
-  count();
-  say(space.place.note);
+  say(space.got ? space.place.note : FLY_NOTES[0][1]);
 }
 function end() {
   toMode('end');
@@ -122,7 +161,7 @@ function end() {
   say(`You are a black hole, ${length(2 * rs)} across. Your ${time(space.own)} were ${time(space.far)} for the rest of the universe. Everything here is real except the speed of light.`, { action: { label: 'Begin again', run: () => cut(title) } });
 }
 function title() {
-  quiet(); toMode('title'); town.reset(); town.time = 0; setLight(R.C0, true); walk.beta.set(0, 0, 0); walk.gamma = 1; game.t = 0;
+  quiet(); game.orbs = game.got = game.s = 0; game.flown = false; toMode('title'); tune(0, true); town.reset(); town.time = 0; walk.beta.set(0, 0, 0); walk.gamma = 1; game.t = 0;
 }
 
 /* ---------- what buttons do ---------- */
@@ -130,6 +169,7 @@ function show(k, on) {
   set[k] = on;
   const box = $(`o-${k}`);
   if (k === 'sign') box.value = on;
+  if (k === 'open') count();
   if (k === 'watch') { $('t-watch').setAttribute('aria-pressed', on); document.body.classList.toggle('watching', on); }
   if (box?.type === 'checkbox') box.checked = on;
   if (k === 'mesh') $('t-mesh').setAttribute('aria-pressed', on);
@@ -148,13 +188,15 @@ function act(what) {
   if (what === 'options') return openOptions(!game.options);
   if (what === 'unlocked') { if (input.active && !game.options && !asked && !document.hidden && !headset.session) openOptions(true); return; }
   if (asked?.stay && ((what === 'sync' && headset.session) || (what === 'assist' && hands() === 'pad'))) what = 'stay';
-  if (what === 'stay') { if (asked?.stay) { quiet(); sound.click(); game.finish = null; say('The options take you further, any time.'); } return; }
+  if (what === 'stay') { if (asked?.stay) { quiet(); sound.click(); say('The options take you further, any time.'); } return; }
   if (what === 'go' && asked) { const a = asked; quiet(); sound.click(); a.run(); return; }
   if (game.mode === 'title') return;
   if ((what === 'go' || what === 'launch') && game.mode === 'fly' && !turning && !game.options) {
     space.launch(new Vector3(0, 0, -1).applyQuaternion(headset.session ? headset.look : camera.quaternion)); game.told = false;
     sound.launch(); headset.knock(0.6, 50); navigator.vibrate?.(12);
   }
+  if (what.startsWith('to')) return sail(+what[2]);
+  if (what === 'next') return sail(game.mode === 'fly' && fly.course === null && next() !== space.order[0] ? next() : ((fly.course ?? space.order[0]) + 1) % STOPS.length);
   if (what === 'watch') { show('watch', !set.watch); sound.click(); }
   if (what === 'sync') {
     if (!still()) return say(SYNC.not);
@@ -175,7 +217,7 @@ const today = () => { const d = new Date(); return d.getHours() * 3600 + d.getMi
 const still = () => (game.mode === 'walk' ? walk.w.length() < 0.06 : R.len(space.u) * space.speed < 0.08);
 const input = new Input($('gl'), act);
 const headset = new Headset(renderer, act);
-game.input = input; game.headset = headset; game.act = act; game.set = show; game.cut = cut; game.goFly = goFly; game.goWalk = goWalk;
+game.input = input; game.headset = headset; game.act = act; game.set = show; game.cut = cut; game.goFly = goFly; game.goWalk = goWalk; game.tune = tune;
 rig.add(headset.tools);
 headset.tools.visible = false;
 
@@ -220,8 +262,8 @@ let [last, W, H] = [0, 0, 0];
 function resize(force) {
   if (renderer.xr.isPresenting) return;
   const [w, h] = [innerWidth, innerHeight], l = pace.now;
-  let ratio = Math.min(devicePixelRatio || 1, 2) * l.size;
-  ratio *= Math.min(1, Math.sqrt(3.7e6 / (w * h * ratio * ratio))); // at most 1440p
+  let ratio = Math.min(devicePixelRatio || 1, 3); // every pixel of the screen, as long as there is time and memory
+  ratio *= Math.min(1, Math.sqrt((touch ? 3.3e6 : 6.5e6) / (w * h * ratio * ratio))) * l.size;
   if (force || w !== W || h !== H || ratio !== renderer.getPixelRatio()) {
     [W, H] = [w, h];
     renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
@@ -261,13 +303,19 @@ function frame(now, xrFrame) {
 
   // Light slows down smoothly, by factors.
   const was = game.c, left = Math.log(game.aim / game.c);
-  game.c = Math.abs(left) < 1e-4 ? game.aim : game.c * Math.exp(left * (1 - Math.exp(-run * 3.2)));
+  game.c = Math.abs(left) < 1e-4 ? game.aim : game.c * Math.exp(left * (1 - Math.exp(-run * 5)));
   mesh += ((set.mesh ? 1 : 0) - mesh) * (1 - Math.exp(-dt * 6)); rel.uMesh.value = mesh < 0.004 ? 0 : mesh;
   see += ((set.see ? 1 : 0) - see) * (1 - Math.exp(-dt * 5)); rel.uSee.value = Math.abs(see - (set.see ? 1 : 0)) < 0.002 ? (set.see ? 1 : 0) : see;
   rel.uColour.value = set.colour ? 1 : 0; rel.uBeam.value = set.beam ? 1 : 0;
 
   rel.uDay.value = (today() + ahead() - town.time + 86400) % 43200;
   const look = input.read(dt);
+  if (input.active) {
+    const by = input.light + (vr ? headset.light * dt * 3 : 0);
+    if (by) { tune(game.s + by); if (vr) say(speed(game.aim), { hold: 900 }); }
+  }
+  input.light = 0;
+  if (space.got || game.mode === 'fly') game.sky = game.mode === 'fly' ? game.s : game.sky;
   look.x *= set.turn; look.y *= set.turn;
   if (vr) { Object.assign(input.move, headset.move); input.boost = headset.boost; }
   const f = game.mode === 'walk' ? onFoot : game.mode === 'title' ? opening : aboard;
@@ -342,7 +390,7 @@ function onFoot(run, dt, look, vr) {
     if (d < 1.15 && run) {
       town.take(i); town.flash(o.x, town.time);
       game.orbs++; game.since = 0;
-      setLight(footSpeed(game.orbs)); sound.orb(game.orbs, WALK.orbs); headset.knock(); navigator.vibrate?.(18);
+      sound.orb(game.orbs, WALK.orbs); headset.knock(); navigator.vibrate?.(18);
       count();
       const done = game.orbs === town.orbs.length;
       if (WALK_NOTES[game.orbs]) say(WALK_NOTES[game.orbs], done ? { action: { label: 'Fly', stay: 'Keep walking', run: () => cut(() => goFly(0)) } } : { hint: true });
@@ -366,38 +414,35 @@ function step(x) { const on = Math.abs(x) > 0.6, s = on && !pushed ? Math.sign(x
 function aboard(run, dt, look, vr, was) {
   const ending = game.mode === 'end', stop = space.place;
   if (vr) { look.x += headset.turn.x * Math.abs(headset.turn.x) * dt * 1.6; look.y += headset.turn.y * Math.abs(headset.turn.y) * dt * 1.6; }
-  if (was !== game.c) { const p = space.probe.now; for (let i = 0; i < 3; i++) { space.u[i] *= was / game.c; if (p) p.u[i] *= was / game.c; } } // momentum stays
+  const before = space.speed;
   space.measure(game.c);
+  if (was !== game.c) { const p = space.probe.now, k = before / space.speed; for (let i = 0; i < 3; i++) { space.u[i] *= k; if (p) p.u[i] *= k; } } // momentum stays
   if (run && !ending) {
-    const event = fly.step(run, look, input.move, input.boost);
-    if (event === 'horizon' && !turning) { say(HOLE); sound.collapse(1.2); cut(() => { space.x = [...stop.from]; space.u = [0, 0, 0]; }); }
+    const event = fly.step(run, look, input.move, input.boost, !vr);
+    if (event === 'horizon' && !turning) { say(HOLE); sound.collapse(1.2); fly.course = null; cut(() => { space.x = R.add(stop.at, stop.from); space.u = [0, 0, 0]; }); }
     if (event === 'ground' && game.bump !== true) { sound.thud(); headset.knock(0.8, 80); }
     game.bump = event === 'ground';
-    for (const b of space.collapse(run)) sound.collapse(b === space.you ? 7 : 3, b === space.you);
-    if (game.aim !== was || space.fallen[0] > 0) space.clear();
+    for (const b of space.collapse(run)) if (b === space.you || b.id === space.place.id) sound.collapse(b === space.you ? 7 : 3, b === space.you);
+    if (game.aim !== was || Object.values(space.fallen).some(Boolean)) space.clear();
     space.measure(game.c);
 
-    const orb = space.orb();
-    if (orb && R.len(R.add(orb, space.x, -1)) < 0.55 && !turning) {
-      space.next++; game.since = 0;
-      const n = stop.u.length, done = space.next === n;
-      setLight(speedAt(stop, space.next)); sound.orb(space.next + space.stop * 2, 16); headset.knock(); navigator.vibrate?.(18);
-      count();
-      const note = FLY_NOTES[stop.id][space.next];
-      if (note) say(note, { hint: !done, hold: done ? 6000 : 0 });
-      if (done) game.finish = 0;
+    const orb = space.orbs()[0];
+    if (orb && R.len(R.add(orb.x, space.x, -1)) < 0.55 && !turning) {
+      space.left[orb.i][orb.k] = false; game.since = 0;
+      const got = space.got, [where, note] = FLY_NOTES[got] ?? [];
+      count(); sound.orb(got, SPACE_LIGHT.length - 1); headset.knock(); navigator.vibrate?.(18);
+      if (note && (!where || where === stop.id)) say(note, { hint: true });
+      if (!space.left[orb.i].some(Boolean)) game.on = 0;
     }
-    if (game.finish !== null) {
-      game.finish += run;
-      const next = STOPS[space.stop + 1];
-      if (next && game.finish > 5.5 && !asked && !turning) say(FLY_NOTES[stop.id][stop.u.length], { action: { label: `On to ${next.title.replace('The ', 'the ').replace('You', 'the last stop')}`, stay: 'Stay here', run: () => cut(() => goFly(space.stop + 1, false)) } });
-      if (!next && space.fallen[2] >= 1 && !turning) { game.finish = null; cut(end, 3); }
-    }
+    game.goal = fly.course ?? next();
+    // All orbs of a place taken: the way to the next.
+    if (game.on !== null && (game.on += run) > 5.5) { game.on = null; if (game.goal !== space.order[0]) say(`${SAY[hands()].next.replace('its number', game.goal + 1)} to fly on to ${STOPS[game.goal].body.name}.`, { hint: true }); }
+    if (space.fallen.me >= 1 && !turning) cut(end, 3);
   }
   const { probe } = space;
   if (probe.done && !game.told) {
     game.told = true; if (probe.done.why === 'ground') sound.thud();
-    const [hit, light] = [probe.done.mine * space.scale, (probe.mine - probe.done.mine) * space.scale];
+    const [hit, light] = [probe.done.mine * probe.scale, (probe.mine - probe.done.mine) * probe.scale];
     if (probe.done.why === 'hole') say('The clock stands still at the horizon, for you.');
     else if (probe.done.why === 'ground' && light > 0.06 * hit) say(`It hit ${probe.done.name} at ${reading(hit)}. Its light needed ${reading(light)} more to show you.`);
   }
@@ -407,9 +452,10 @@ function aboard(run, dt, look, vr, was) {
   rel.uBeta.value.set(0, 0, 0); rel.uGamma.value = 1; rel.uSee.value = 1; rel.uMesh.value = 0;
 
   const l = pace.now, here = space.here();
-  const orb = !ending && space.orb();
-  _q.copy(space.turn).invert();
-  const to = orb ? _v.set(...R.unit(R.seen(R.sight(space.x, orb, space.place.eva ? space.all : space.bodies), R.mul(space.u, 1 / here.g)))).applyQuaternion(_q) : null;
+  /** Where a place on the map is seen from the ship. */
+  const see = (x, out) => out.set(...R.unit(R.seen(R.sight(space.x, x, space.heavy ? space.all : space.bodies), R.mul(space.u, 1 / here.g)))).applyQuaternion(_e.copy(space.turn).invert());
+  const orb = !ending && fly.course === null && space.near < 11 && space.orbs()[0];
+  const to = orb ? see(orb.x, _v) : ending ? null : see(STOPS[game.goal].at, _v);
   if (vr) {
     rig.position.copy(headset.seat).negate(); rig.updateMatrixWorld();
     const [vw, vh] = [headset.view.y - headset.view.x, headset.view.w - headset.view.z], k = 880 / Math.max(vw, vh);
@@ -424,12 +470,23 @@ function aboard(run, dt, look, vr, was) {
     camera.updateMatrixWorld();
     const t = Math.tan((camera.fov * Math.PI) / 360);
     space.render(renderer, camera.quaternion, _view.set(-t * camera.aspect, t * camera.aspect, -t, t), Math.round(lens.w * l.trace), Math.round(lens.h * l.trace), run);
-    const c = !ending && probe.seen && R.len(R.add(probe.seen.x, space.x, -1)) > 1.2 ? _h.set(...R.unit(R.seen(R.sight(space.x, probe.seen.x, space.place.eva ? space.all : space.bodies), R.mul(space.u, 1 / here.g)))).applyQuaternion(_e.copy(space.turn).invert()).applyQuaternion(_e.copy(camera.quaternion).invert()) : null;
+    const c = !ending && probe.seen && R.len(R.add(probe.seen.x, space.x, -1)) > 1.2 ? see(probe.seen.x, _h).applyQuaternion(_e.copy(camera.quaternion).invert()) : null;
     mark(c && c.z < 0 ? c : null, true, 'mark2');
-    mark(to ? _d.copy(to).applyQuaternion(_q.copy(camera.quaternion).invert()) : null, true);
+    mark(to ? _d.copy(to).applyQuaternion(_q.copy(camera.quaternion).invert()) : null, !!orb);
+    // Names of what is in view, but not of what one is beside.
+    const t2 = t * camera.aspect;
+    STOPS.forEach((s, i) => {
+      const el = names.children[i], away = R.len(R.add(s.at, space.x, -1)), q = _h;
+      let on = !ending && away > 10 && game.dark > 0.9 && !game.options;
+      if (on) { see(s.at, q).applyQuaternion(_q); on = q.z < 0 && Math.abs(q.x / q.z) < t2 * 0.96 && Math.abs(q.y / q.z) < t * 0.96; }
+      el.hidden = !on;
+      if (!on) return;
+      el.classList.toggle('goal', i === game.goal);
+      el.style.transform = `translate(${(0.5 + (0.5 * q.x) / -q.z / t2) * W}px, ${(0.5 - (0.5 * (q.y / -q.z - 1.25 / away)) / t) * H + 8}px) translateX(-50%)`;
+    });
     picture(scenes.fly, dt, { iris: 0.0026, focus: 400, most: 0.95, glare: 11, turn: space.turn, cabin: 8 });
   }
-  sound.hear({ wind: 0, thrust: run ? fly.thrust ?? 0 : 0, ship: !stop.eva && !ending });
+  sound.hear({ wind: 0, thrust: run ? fly.thrust ?? 0 : 0, ship: !space.heavy && !ending });
 }
 
 /** Without a light meter, in a headset: from what the Doppler shift ahead must do. */
@@ -459,7 +516,7 @@ function mark(q, ring, id = 'mark') {
 function state() {
   const plus = set.sign === '+', { zero } = game;
   if (game.mode === 'walk') return { kind: 'walk', plus, c: game.c, gamma: walk.gamma, alpha: 1, psi: 1, own: today(), far: today() + ahead() };
-  const h = space.here(), p = space.probe, k = space.scale;
+  const h = space.here(), p = space.probe, k = p.scale;
   return {
     kind: 'fly', plus, c: game.c, gamma: h.g, alpha: Math.max(h.alpha, 1e-3), psi: h.psi, own: space.own - zero.own, far: space.far - zero.far,
     race: p.seen && { mine: p.mine * k, tau: p.seen.tau * k, full: Math.max(6, p.mine) * k },
@@ -471,6 +528,7 @@ function read() {
   const on = { race: !!s?.race, metric: !!s && set.mesh, watch: !!s && set.watch };
   for (const k in on) { if ($(k).hidden === on[k]) $(k).hidden = !on[k]; if (on[k]) panels[k].draw(s); }
   if (s) { const t = speed(game.c), el = $('count').firstElementChild; if (el.textContent !== t) el.textContent = t; }
+  if (game.mode === 'fly') [...ways.children].forEach((b, i) => { b.classList.toggle('here', space.near < 10 && i === space.order[0]); b.classList.toggle('goal', i === fly.course); });
   if (on.watch) $('sync').disabled = !still();
 }
 game.state = state;
@@ -504,6 +562,7 @@ async function load() {
   $('load').hidden = true; $('start').hidden = false;
   if (await vr) $('vr').hidden = false;
   title();
+  game.loop = frame;
   renderer.setAnimationLoop(frame);
   game.ready = true;
 }

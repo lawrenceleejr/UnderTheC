@@ -21,7 +21,7 @@ export class Headset {
   seat = new Vector3(0, 1.5, 0); // where the head was when it began
   head = new Vector3(); look = new Quaternion();
   view = new Vector4(-1, 1, -1, 1);
-  move = { x: 0, y: 0, z: 0, roll: 0 }; turn = { x: 0, y: 0 }; boost = false;
+  move = { x: 0, y: 0, z: 0, roll: 0 }; turn = { x: 0, y: 0 }; boost = false; light = 0;
   tools = new Group();
   was = {};
 
@@ -65,7 +65,7 @@ export class Headset {
     const v = [0, 0, 0, 0];
     for (const { projectionMatrix: m } of pose.views) [(m[8] - 1) / m[0], (m[8] + 1) / m[0], (m[9] - 1) / m[5], (m[9] + 1) / m[5]].forEach((t, i) => { v[i] = i % 2 ? Math.max(v[i], t) : Math.min(v[i], t); });
     this.view.set(...v.map((t) => t * 1.04));
-    this.move = { x: 0, y: 0, z: this.pinch ? -1 : 0, roll: 0 }; this.turn = { x: 0, y: 0 }; this.boost = false; this.left = null;
+    this.move = { x: 0, y: 0, z: this.pinch ? -1 : 0, roll: 0 }; this.turn = { x: 0, y: 0 }; this.boost = false; this.light = 0; this.left = null;
     const dead = (x = 0) => (Math.abs(x) < 0.15 ? 0 : (x - Math.sign(x) * 0.15) / 0.85);
     for (const s of this.session.inputSources) {
       const grip = s.gripSpace && frame.getPose(s.gripSpace, space);
@@ -74,8 +74,8 @@ export class Headset {
       if (!pad || s.hand) continue;
       const on = (i) => pad.buttons[i]?.value ?? 0, x = dead(pad.axes[2]), y = dead(pad.axes[3]);
       const press = (i, what) => { const k = `${s.handedness}${i}`, now = !!pad.buttons[i]?.pressed; if (now && !this.was[k]) this.act(what); this.was[k] = now; };
-      if (s.handedness === 'left') { this.move.x += x; this.move.z += y; this.boost ||= on(0) > 0.5 || on(3) > 0.5; this.move.y -= on(1); press(4, 'assist'); press(5, 'sync'); }
-      else { if (on(1) > 0.5) this.move.roll -= x; else this.turn.x += x; this.turn.y += y; press(0, 'go'); press(4, 'mesh'); press(5, 'see'); }
+      if (s.handedness === 'left') { this.move.x += x; this.move.z += y; this.boost ||= on(0) > 0.5; this.move.y -= on(1); press(3, 'next'); press(4, 'assist'); press(5, 'sync'); }
+      else { if (on(1) > 0.5) { this.move.roll -= x; this.light = y; } else { this.turn.x += x; this.turn.y += y; } press(0, 'go'); press(4, 'mesh'); press(5, 'see'); }
     }
     return true;
   }

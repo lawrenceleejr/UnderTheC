@@ -12,9 +12,9 @@ import {
 import { rel, day, COLOUR } from './glsl.js';
 import * as R from './relativity.js';
 import { Probe, SIZE } from './probe.js';
-import { STOPS, YOU, BUCHDAHL, lapse, orbAt } from './stops.js';
+import { STOPS, EACH, YOU, BUCHDAHL, SUNWARD, orbAt } from './stops.js';
 
-const N = 3; // bodies: the main one, another, and you
+const N = 3, FAR = 3; // bodies: the two nearest and you, whose field each ray is traced through; and those further off
 
 const TRACE = /* glsl */ `
 precision highp float;
@@ -22,9 +22,10 @@ ${COLOUR}
 uniform sampler2D uGrain, uEarth, uNight, uMoon, uCloud, uWay, uStars;
 uniform mat3 uSky; // to the galaxy's own axes
 uniform float uGlow;
-uniform vec4 uBody[${N}]; // place, isotropic radius of the surface
-uniform float uMass[${N}], uDense[${N}]; // GM/2c²; 2GM/Rc²
-uniform int uKind[${N}];
+uniform vec4 uBody[${N + FAR}]; // place, isotropic radius of the surface. The nearest is the origin.
+uniform int uRing; // which one has rings
+uniform float uMass[${N + FAR}], uDense[${N + FAR}]; // GM/2c²; 2GM/Rc²
+uniform int uKind[${N + FAR}];
 uniform vec4 uOrb[2];
 uniform vec4 uDial; uniform vec3 uDialV; uniform float uDialRate; uniform vec2 uDialHand; // a clock that was thrown
 uniform vec3 uEye, uVel, uSun;
@@ -110,6 +111,25 @@ vec2 ringAt(float r) {
   float A = smoothstep(2.02, 2.04, r) * smoothstep(2.275, 2.265, r) * (0.42 + 0.35 * fine) * (1.0 - 0.9 * smoothstep(0.006, 0.003, abs(r - 2.214)));
   float E = smoothstep(2.5, 3.0, r) * smoothstep(5.2, 3.4, r) * (0.02 + 0.30 * fine * fine);
   return vec2(clamp(C + B + A + E, 0.0, 0.97), 0.55 + 0.75 * fine);
+}
+
+/** What the rings of body i add at z, and how much they hide. v: along the ray. */
+vec4 rings(vec3 z, vec3 v, int i, float D) {
+  float r = length(z.xz), m = uMass[i], R_ = r * (1.0 + m / r) * (1.0 + m / r), rs = 4.0 * m;
+  if (R_ > 6.0 || R_ < 1.0) return vec4(0.0);
+  vec2 ring = ringAt(R_);
+  ring.x *= smoothstep(2.85 * rs, 3.15 * rs, R_); // closer in there are no stable orbits
+  if (ring.x < 0.002) return vec4(0.0);
+  float b = sqrt(min(0.5 * rs / max(R_ - rs, 1e-4), 0.98));
+  vec3 w = vec3(z.z, 0.0, -z.x) / r * b;
+  // The sun's light is shifted when it meets the moving ice, and again when it leaves.
+  float shiftBy = (1.0 + dot(w, uSun)) / (1.0 + dot(w, v));
+  float back = dot(z, uSun), miss = length(z - uSun * back);
+  float dark = back < 0.0 ? smoothstep(0.985, 1.015, miss * mix(1.0, 1.25, uDense[i])) : 1.0;
+  float same = (v.y < 0.0) == (uSun.y > 0.0) ? 1.0 : 0.38 * (1.2 - ring.x);
+  float o = ring.x < 0.25 ? 1.0 - pow(1.0 - ring.x, min(1.0 / max(abs(v.y), 0.12), 5.0)) : ring.x;
+  vec3 L = mix(vec3(0.62, 0.50, 0.38), vec3(0.96, 0.86, 0.72), ring.y - 0.45) * (0.03 + 1.55 * dark * same * (0.75 + 0.6 * pow(max(dot(v, uSun), 0.0), 4.0)));
+  return vec4(o * shift(L, vec2(0.7, 0.3) * dot(L, LUM), D * shiftBy), o);
 }
 
 /** Sunlight on a surface: light bends round a compact body, so more than half of it is in the
@@ -208,7 +228,7 @@ float well(float r, int i) {
   float m = uMass[i];
   if (m <= 0.0) return 0.0;
   float rs = 4.0 * m, edge = 14.0;
-  float R_ = r > m ? r * (1.0 + m / r) * (1.0 + m / r) : rs;
+  float R_ = min(r > m ? r * (1.0 + m / r) * (1.0 + m / r) : rs, edge);
   float at = max(rs / uDense[i], rs); // its surface
   float z;
   if (R_ >= at || uDense[i] >= 0.99) z = 2.0 * sqrt(max(rs * (R_ - rs), 0.0));
@@ -268,28 +288,12 @@ void main() {
       float b = dot(o, v), disc = b * b - dot(o, o) + uDial.w * uDial.w, t = -b - sqrt(max(disc, 0.0));
       if (disc > 0.0 && t > 0.0 && t <= l && t / l < hit) { hit = t / l; who = ${N}; hn = (o + v * t) / uDial.w; }
     }
-    // Rings, in the plane y = 0.
-    if (uKind[0] == 0 && (x.y > 0.0) != (y.y > 0.0)) {
-      float t = x.y / (x.y - y.y);
-      if (t < hit) {
-        vec3 z = x + s * t - uBody[0].xyz;
-        float r = length(z.xz), m = uMass[0], R_ = r * (1.0 + m / r) * (1.0 + m / r), rs = 4.0 * m;
-        vec2 ring = R_ < 6.0 ? ringAt(R_) : vec2(0.0);
-        ring.x *= smoothstep(2.85 * rs, 3.15 * rs, R_); // closer in there are no stable orbits
-        if (ring.x > 0.002) {
-          float b = sqrt(min(0.5 * rs / max(R_ - rs, 1e-4), 0.98));
-          vec3 w = vec3(z.z, 0.0, -z.x) / r * b;
-          // The sun's light is shifted when it meets the moving ice, and again when it leaves.
-          float shiftBy = (1.0 + dot(w, uSun)) / (1.0 + dot(w, v));
-          float back = dot(z, uSun), miss = length(z - uSun * back);
-          float dark = back < 0.0 ? smoothstep(0.985, 1.015, miss / max(uBody[0].w, 1e-3) * mix(1.0, 1.25, uDense[0])) : 1.0;
-          float same = (v.y < 0.0) == (uSun.y > 0.0) ? 1.0 : 0.38 * (1.2 - ring.x);
-          float o = ring.x < 0.25 ? 1.0 - pow(1.0 - ring.x, min(1.0 / max(abs(v.y), 0.12), 5.0)) : ring.x;
-          vec3 L = mix(vec3(0.62, 0.50, 0.38), vec3(0.96, 0.86, 0.72), ring.y - 0.45) * (0.03 + 1.55 * dark * same * (0.75 + 0.6 * pow(max(dot(v, uSun), 0.0), 4.0)));
-          c += T * o * shift(L, vec2(0.7, 0.3) * dot(L, LUM), D * shiftBy);
-          T *= 1.0 - o;
-          seen = min(seen, path + t * l);
-        }
+    // Rings, in the plane of their planet's equator.
+    if (uRing >= 0) {
+      float ya = x.y - uBody[uRing].y, yb = y.y - uBody[uRing].y;
+      if ((ya > 0.0) != (yb > 0.0)) {
+        float t = ya / (ya - yb);
+        if (t < hit) { vec4 ring = rings(x + s * t - uBody[uRing].xyz, v, uRing, D); c += T * ring.rgb; T *= 1.0 - ring.a; if (ring.a > 0.002) seen = min(seen, path + t * l); }
       }
     }
     // The sheet.
@@ -338,7 +342,10 @@ void main() {
     k *= index(f.w) / length(k); // light stays light
     // Out in the open: the rest of the bending in one go.
     bool out_ = length(x) > 8.0;
-    for (int j = 0; j < ${N}; j++) if (uMass[j] > 1e-5 && (dot(x - uBody[j].xyz, k) < 0.0 || length(x - uBody[j].xyz) < 14.0 * uMass[j])) out_ = false;
+    for (int j = 0; j < ${N}; j++) if (uBody[j].w > 0.0) {
+      vec3 o = x - uBody[j].xyz; float to = dot(o, k) / length(k), l2 = dot(o, o);
+      if ((to < 0.0 && l2 - to * to < 60.0) || l2 < 196.0 * uMass[j] * uMass[j]) out_ = false;
+    }
     if (out_ && (uGrid <= 0.0 || length(x.xz) > 13.5)) break;
     if (T < 0.01) break;
   }
@@ -348,7 +355,21 @@ void main() {
     vec3 turn = vec3(0.0);
     for (int j = 0; j < ${N}; j++) { vec3 o = x - uBody[j].xyz; float r = length(o); float cs = dot(o, d) / r; turn -= 4.0 * uMass[j] * (o - d * dot(o, d)) / (r * r * max(1.0 + cs, 0.05)); }
     d = normalize(d + turn);
-    c += T * sky(d, D);
+    // Those further off: as large as they look from afar, and with their bending all at once.
+    int who = -1; float ft = 1e9; turn = vec3(0.0);
+    for (int j = ${N}; j < ${N + FAR}; j++) {
+      vec3 o = x - uBody[j].xyz;
+      float b = dot(o, d), l2 = dot(o, o), p2 = l2 - b * b, r = uBody[j].w, t = -b - sqrt(max(r * r - p2, 0.0));
+      if (p2 < r * r && t > 0.0 && t < ft) { ft = t; who = j; }
+      if (uKind[j] == 0) { float z = -o.y / d.y; if (z > 0.0 && z < ft) { vec4 ring = rings(o + d * z, d, j, D); c += T * ring.rgb; T *= 1.0 - ring.a; } }
+      if (p2 > r * r) turn -= 4.0 * uMass[j] * (o - d * b) / (l2 * max(1.0 + b / sqrt(l2), 1e-4));
+    }
+    if (who >= 0) {
+      if (uDense[who] < 0.99) c += T * surface(who, normalize(x + d * ft - uBody[who].xyz), d, D);
+      T = 0.0; seen = min(seen, path + ft);
+    }
+    d = normalize(d + turn);
+    if (T > 0.0) c += T * sky(d, D);
     if (uAura > 0.0) {
       float lit = smoothstep(-0.25, 0.5, uDense[0] + (1.0 - uDense[0]) * dot(lowN, uSun));
       vec3 L = vec3(0.16, 0.42, 1.0) * uAura * exp(-max(low, 0.0) / (0.013 * uBody[0].w)) * lit * 1.5 * (1.0 - uDense[0]);
@@ -361,12 +382,13 @@ void main() {
 const triangle = () => { const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); return g; };
 
 export class Space {
-  stop = 0;
   x = [0, 0, 5];
   u = [0, 0, 0]; // γβ, as someone at rest beside me finds it
   far = 0; // s, by clocks far away
   own = 0; // s, by mine
-  fallen = [0, 0, 0]; // 0..1: how far each body has fallen in
+  fallen = Object.fromEntries([...STOPS.map((b) => [b.id, 0]), ['me', 0]]); // 0..1: how far each has fallen in
+  left = STOPS.map(() => Array(EACH).fill(true)); // orbs
+  order = [0, 1, 2, 3, 4]; // the nearest first
   spin = 0;
   probe = new Probe();
   grid = 0;
@@ -377,7 +399,7 @@ export class Space {
     this.uniforms = {
       uSpec: rel.uSpec, uColour: rel.uColour, uBeam: rel.uBeam, uExposure: { value: 1 }, uPost: { value: 1 }, uGrain: day.uGrain,
       uSky: { value: new Matrix3() }, uGlow: { value: 0.34 }, uWay: { value: null }, uStars: { value: null }, uEarth: { value: null }, uNight: { value: null }, uMoon: { value: null }, uCloud: { value: null },
-      uBody: vec4s(N), uMass: { value: new Float32Array(N) }, uDense: { value: new Float32Array(N) }, uKind: { value: new Int32Array(N) }, uOrb: vec4s(2), uDial: { value: new Vector4() }, uDialV: { value: new Vector3() }, uDialRate: { value: 1 }, uDialHand: { value: new Vector2() },
+      uBody: vec4s(N + FAR), uMass: { value: new Float32Array(N + FAR) }, uDense: { value: new Float32Array(N + FAR) }, uKind: { value: new Int32Array(N + FAR) }, uRing: { value: -1 }, uOrb: vec4s(2), uDial: { value: new Vector4() }, uDialV: { value: new Vector3() }, uDialRate: { value: 1 }, uDialHand: { value: new Vector2() },
       uEye: { value: new Vector3() }, uVel: { value: new Vector3() }, uSun: { value: new Vector3(0, 1, 0) }, uTurn: { value: new Matrix3() }, uView: { value: new Vector4(-1, 1, -1, 1) },
       uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uSpin: { value: 0 }, uSteps: { value: 90 },
     };
@@ -414,54 +436,61 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
     this.uniforms.uEarth.value = a; this.uniforms.uNight.value = b; this.uniforms.uMoon.value = c;
   }
 
-  get place() { return STOPS[this.stop]; }
+  /** The nearest thing. */
+  get place() { return STOPS[this.order[0]]; }
+  /** Orbs taken so far. */
+  get got() { return this.left.flat().filter((x) => !x).length; }
 
-  /** Go to a stop. c is set by the caller. */
+  /** To the place before thing i, all at once. c is set by the caller. */
   arrive(i, c) {
-    this.stop = i;
-    const s = this.place;
-    this.x = [...s.from];
+    const s = STOPS[i];
+    this.x = R.add(s.at, s.from);
     this.u = [0, 0, 0];
-    this.fallen = [0, 0, 0];
-    this.next = 0;
     this.probe.clear();
-    this.spin = 0.6;
-    this.measure(c);
-    this.bodies.forEach((b, k) => { if (b.u > BUCHDAHL) this.fallen[k] = 1; });
-    this.measure(c);
-    // Face the main thing.
+    // Face it.
     const to = new Vector3(...s.from).negate().normalize();
     this.turn = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(new Vector3(), to, new Vector3(0, 1, 0)));
-    // The heart of the galaxy stands a little beside it, its band across the view.
+    this.measure(c);
+    for (const b of this.all) this.fallen[b.id] = b.u > BUCHDAHL && b !== this.you ? 1 : 0;
+    this.measure(c);
+    if (this.placed) return;
+    this.placed = true;
+    // The heart of the galaxy stands a little beside the first of them, its band across the view.
     const core = to.clone().applyAxisAngle(new Vector3(0, 1, 0), -0.42).applyAxisAngle(new Vector3(1, 0, 0), 0.20);
     const pole = new Vector3(0, 1, 0).applyAxisAngle(to, 0.75);
     pole.addScaledVector(core, -pole.dot(core)).normalize();
     const side = new Vector3().crossVectors(core, pole); // the map's centre is −x, its north +y
     this.uniforms.uSky.value.set(-core.x, -core.y, -core.z, pole.x, pole.y, pole.z, -side.x, -side.y, -side.z);
-    return s;
   }
 
-  /** Masses and radii in the units of the stop, for a speed of light in m/s. */
+  /** Masses and radii on the map, for a speed of light in m/s. */
   measure(c) {
-    const s = this.place;
     this.c = c;
-    this.scale = lapse(s);
-    this.speed = (c * this.scale) / s.L; // of light, in L per second of the player
-    const of = (b, k, x) => {
-      const u = (2 * R.G * b.M) / (b.R * c * c);
-      const rs = (u * b.R) / s.L; // Schwarzschild radius, in L
-      const f = this.fallen[k];
-      const surface = Math.max(b.R / s.L, rs * 1.0001) * (1 - f) + rs * 1.0001 * f; // areal
-      const m = rs / 4;
-      return { ...b, x, m, rs, u, dense: Math.min(rs / surface, 0.9999), r: R.isotropic(surface, m), gone: f >= 1 || rs >= surface * 0.9999 };
+    const of = (b, id, x) => {
+      const u = (2 * R.G * b.M) / (b.R * c * c), f = this.fallen[id];
+      const rs = Math.min(u, 1), unit = b.R * Math.max(u, 1); // on the map; and m, what one of its units is there
+      const surface = 1 - f + rs * 1.0001 * f, m = rs / 4; // areal
+      return { ...b, id, x, m, rs, u, unit, dense: Math.min(rs / surface, 0.9999), r: R.isotropic(surface, m), gone: f >= 1 || u >= 1 };
     };
-    this.bodies = s.bodies.map((b, k) => of(b, k, b.x));
+    const away = STOPS.map((s) => R.len(R.add(this.x, s.at, -1)));
+    this.order = STOPS.map((_, i) => i).sort((a, b) => away[a] - away[b]);
+    this.near = away[this.order[0]];
+    this.bodies = this.order.map((i) => of(STOPS[i].body, STOPS[i].id, STOPS[i].at));
     // You are where you are: your eyes at the surface of 68 kg that lie behind and below them.
-    const you = of({ ...YOU, name: 'you', kind: 5 }, 2, null);
+    const you = of({ ...YOU, name: 'you', kind: 5 }, 'me', null);
     const back = this.turn ? new Vector3(0, -0.42, 0.91).normalize().applyQuaternion(this.turn).toArray() : [0, 0, 1];
     you.x = R.add(this.x, back, you.r);
     this.you = you;
+    this.heavy = you.u > 1e-4; // whether your own field counts
     this.all = [...this.bodies, you];
+    // Time runs so that light crosses a thing that is about to fall in within a second of yours.
+    // From one thing to the next this goes over smoothly, and so does the unit of length.
+    let [w, speed, unit] = [0, 0, 0];
+    for (const b of this.bodies) { const d = R.len(R.add(this.x, b.x, -1)) ** -4; w += d; speed += d * Math.max(0, -0.5 * Math.log(b.u)); unit += d * Math.log(b.unit); }
+    this.speed = Math.min(Math.exp(speed / w), Math.max(1, you.u ** -0.5)); // of light, on the map, in a second of the player
+    this.speed *= 1 + 0.4 * Math.max(0, this.near - 7); // and out where nothing is, time may fly
+    this.unit = Math.exp(unit / w);
+    this.scale = (this.speed * this.unit) / c; // how much time is sped up
   }
 
   /** Clock rate, stretch and so on where I am. My own field is counted for what I see and read,
@@ -469,9 +498,7 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
   here() {
     const f = R.field(this.x, this.all);
     const g = Math.sqrt(1 + R.dot(this.u, this.u));
-    const main = this.bodies[0];
-    const r = R.len(R.add(this.x, main.x, -1));
-    return { ...f, g, beta: R.len(this.u) / g, r, areal: R.areal(r, main.m), main };
+    return { ...f, g, beta: R.len(this.u) / g, main: this.bodies[0] };
   }
 
   /** dt seconds of the player: the same for the ship, which is their frame. `push`, in L/s², in the frame at rest. */
@@ -487,8 +514,8 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
     const s = R.fly({ x: this.x, u: this.u, t: 0 }, this.bodies, c, dt, a);
     if (s.x.every(Number.isFinite)) { this.x = s.x; this.u = s.u; }
     // My own field does not move me, but my clock is as deep in it as in any other.
-    const far = Math.min(this.place.eva ? (dt * Math.sqrt(1 + R.dot(this.u, this.u))) / Math.max(R.field(this.x, this.all).alpha, 1e-4) : s.t, dt * 1e4);
-    this.probe.step(far, dt, this.place.eva ? this.all : this.bodies, c, this.x);
+    const far = Math.min(this.heavy ? (dt * Math.sqrt(1 + R.dot(this.u, this.u))) / Math.max(R.field(this.x, this.all).alpha, 1e-4) : s.t, dt * 1e4);
+    this.probe.step(far, dt, this.heavy ? this.all : this.bodies, c, this.x);
     this.far += far * this.scale;
     this.own += dt * this.scale;
     this.spin += (Math.min(s.t, dt * 20)) * 0.02;
@@ -505,20 +532,19 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
         event = 'ground';
       }
     }
-    const out = R.len(this.x);
-    if (out > 24) { this.x = R.mul(this.x, 24 / out); const n = R.unit(this.x), v = R.dot(this.u, n); if (v > 0) this.u = R.add(this.u, n, -v); }
+    // The map ends where nothing more is.
+    const main = this.bodies[0], d = R.add(this.x, main.x, -1), out = R.len(d);
+    if (out > 45) { const n = R.mul(d, 1 / out), v = R.dot(this.u, n); this.x = R.add(main.x, n, 45); if (v > 0) this.u = R.add(this.u, n, -v); }
     return event;
   }
 
-  /** What is too compact to stand falls in. Returns the bodies that begin to. */
+  /** What is too compact to stand falls in; and out again, if light is made faster. Returns those that begin to fall. */
   collapse(dt) {
     const began = [];
-    this.all.forEach((b, i) => {
-      const k = b === this.you ? 2 : i;
-      if (b.u <= BUCHDAHL || this.fallen[k] >= 1) return;
-      if (this.fallen[k] === 0) began.push(b);
-      this.fallen[k] = Math.min(1, this.fallen[k] + dt / (b === this.you ? 7 : 2.8));
-    });
+    for (const b of this.all) {
+      const f = this.fallen[b.id];
+      if (b.u > BUCHDAHL) { if (f === 0) began.push(b); this.fallen[b.id] = Math.min(1, f + dt / (b === this.you ? 7 : 2.8)); } else if (f > 0) this.fallen[b.id] = Math.max(0, f - dt / 1.2);
+    }
     return began;
   }
   /** A hole that grows under someone does not swallow them for having picked up an orb. */
@@ -529,39 +555,48 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
     }
   }
 
-  /** Throw a clock along `look`, a direction in the ship. */
-  launch(look) { this.probe.launch(this.x, this.u, look.applyQuaternion(this.turn).toArray(), this.speed); }
+  /** The orbs that are left around the nearest thing, the nearest first: { i, k, x }. */
+  orbs() {
+    const i = this.order[0];
+    return this.left[i].flatMap((on, k) => (on ? [{ i, k, x: R.add(STOPS[i].at, orbAt(STOPS[i], k)) }] : [])).sort((a, b) => R.len(R.add(a.x, this.x, -1)) - R.len(R.add(b.x, this.x, -1)));
+  }
 
-  orb(k = this.next) { return k < this.place.u.length ? orbAt(this.place, k) : null; }
+  /** Throw a clock along `look`, a direction in the ship. */
+  launch(look) { this.probe.launch(this.x, this.u, look.applyQuaternion(this.turn).toArray(), this.speed); this.probe.scale = this.scale; }
 
   /** Draw what is seen with tangents `view` from an eye turned by `look` in the ship. */
   render(renderer, look, view, w, h, dt) {
     const U = this.uniforms;
     this.target.setSize(w, h);
-    U.uEye.value.set(...this.x);
+    const zero = this.bodies[0].x, from = (x) => R.add(x, zero, -1); // small numbers, near the nearest
+    U.uEye.value.set(...from(this.x));
     const g = Math.sqrt(1 + R.dot(this.u, this.u));
     U.uVel.value.set(...R.mul(this.u, 1 / g));
-    this.all.forEach((b, i) => {
-      const k = b === this.you ? 2 : i;
-      U.uBody.value[k].set(...b.x, b === this.you ? b.r * 0.985 : b.r * (b.gone ? 1.02 : 1));
-      U.uMass.value[k] = b.m; U.uDense.value[k] = b.dense; U.uKind.value[k] = b.kind;
+    U.uRing.value = -1;
+    [...this.bodies.slice(0, 2), this.you, ...this.bodies.slice(2)].forEach((b, k) => {
+      // From afar a compact thing looks larger, as light from beside it is bent towards you.
+      const size = k >= N ? (b.rs < 2 / 3 ? (b.gone ? 0 : 1) / Math.sqrt(1 - b.rs) : 2.598 * b.rs) : b === this.you ? b.r * 0.985 : b.r * (b.gone ? 1.02 : 1);
+      U.uBody.value[k].set(...from(b.x), size);
+      U.uMass.value[k] = b.m; U.uDense.value[k] = b.gone ? 0.9999 : b.dense; U.uKind.value[k] = b.kind;
+      if (b.kind === 0 && k < 2) U.uRing.value = k;
     });
-    if (this.bodies.length < 2) { U.uBody.value[1].set(0, 0, 0, 0); U.uMass.value[1] = 0; U.uDense.value[1] = 0; U.uKind.value[1] = -1; }
-    // Very far from the last stop's scale nobody is a sphere behind the eye.
-    if (!this.place.eva) { U.uBody.value[2].w = 0; U.uMass.value[2] = 0; }
-    [0, 1].forEach((k) => { const o = this.orb(this.next + k); if (o) U.uOrb.value[k].set(...o, k ? 0.25 : 1 + 0.25 * Math.sin(U.uClock.value * 3)); else U.uOrb.value[k].w = 0; });
+    if (!this.heavy) { U.uBody.value[2].w = 0; U.uMass.value[2] = 0; }
+    const orbs = this.orbs();
+    [0, 1].forEach((k) => { const o = orbs[k]; if (o) U.uOrb.value[k].set(...from(o.x), 1 + 0.25 * Math.sin(U.uClock.value * 3 + k)); else U.uOrb.value[k].w = 0; });
     const p = this.probe.seen;
     U.uDial.value.w = 0;
     if (p) {
-      const G = Math.sqrt(1 + R.dot(p.u, p.u)), turn = ((p.tau * this.scale) / 3600) * 2 * Math.PI;
-      U.uDial.value.set(...p.x, SIZE); U.uDialV.value.set(...R.mul(p.u, 1 / G)); U.uDialRate.value = Math.max(p.alpha, 1e-3) / G;
+      const G = Math.sqrt(1 + R.dot(p.u, p.u)), turn = ((p.tau * this.probe.scale) / 3600) * 2 * Math.PI;
+      U.uDial.value.set(...from(p.x), SIZE); U.uDialV.value.set(...R.mul(p.u, 1 / G)); U.uDialRate.value = Math.max(p.alpha, 1e-3) / G;
       U.uDialHand.value.set(turn % (2 * Math.PI), (turn / 12) % (2 * Math.PI)); // once round in an hour, and in twelve
     }
-    U.uSun.value.set(...this.place.sun).normalize();
-    U.uAura.value = this.bodies[0].kind === 1 && !this.bodies[0].gone ? 1 - this.fallen[0] : 0;
+    U.uSun.value.set(...SUNWARD).normalize();
+    U.uAura.value = this.bodies[0].kind === 1 && !this.bodies[0].gone ? 1 - this.fallen.earth : 0;
     U.uClock.value += dt; U.uSpin.value = this.spin;
-    U.uGrid.value += (this.grid - U.uGrid.value) * Math.min(1, dt * 5);
-    if (U.uGrid.value < 0.01 && !this.grid) U.uGrid.value = 0;
+    // The sheet belongs to the nearest thing, and fades on the way to the next.
+    const grid = this.grid * Math.min(1, Math.max(0, (12 - this.near) / 3));
+    U.uGrid.value += (grid - U.uGrid.value) * Math.min(1, dt * 5);
+    if (U.uGrid.value < 0.01 && !grid) U.uGrid.value = 0;
     _q.copy(this.turn).multiply(look);
     U.uTurn.value.setFromMatrix4(_m.makeRotationFromQuaternion(_q));
     U.uView.value.copy(view);

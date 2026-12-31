@@ -1,4 +1,4 @@
-// Where one flies: five places, each lighter than the last, with their real masses and sizes.
+// What one flies among: five things, each lighter than the last, with their real masses and sizes.
 // A thing of mass M and radius R bends light by 2u where u = 2GM/Rc² = (escape speed / c)².
 // So as c falls the heavy things go first, and in the end so do you.
 import { G, C0 } from './relativity.js';
@@ -15,49 +15,35 @@ const BALL = { name: 'the bowling ball', kind: KIND.ball, M: 7.26, R: 0.1085 };
 
 export const escape = ({ M, R }) => Math.sqrt((2 * G * M) / R);
 
-// `u`: how compact the main thing is after each orb. `L`: the unit of length, m.
+/* One map holds them all. Everything on it is magnified to the same size: one unit is the radius of
+   the thing, or that of its horizon once this is larger. The metric only knows GM/Rc², so each looks
+   and bends light exactly as it would. What the map leaves out is how far they are apart.
+   `at`: place on the map. `u`: how compact the thing is with each of its orbs, which gives the speed
+   of light that the orb unlocks. `orbit`: of its orbs, distance and rise. */
 export const STOPS = [
-  {
-    id: 'saturn', title: 'Saturn', L: SATURN.R, main: SATURN, bodies: [{ ...SATURN, x: [0, 0, 0] }], u: [0.006, 0.03, 0.08, 0.17, 0.30, 0.47, 0.68, 0.93],
-    from: [-3.2, 1.55, 7.6], sun: [0.80, 0.30, 0.42], orbit: [4.4, 0.55],
-    note: 'Saturn, at its real mass.',
-  },
-  {
-    id: 'earth', title: 'Earth', L: EARTH.R, main: EARTH, bodies: [{ ...EARTH, x: [0, 0, 0] }], u: [0.14, 0.22, 0.33, 0.47, 0.64, 0.80, 0.93],
-    from: [2.6, 0.9, 6.2], sun: [-0.75, 0.25, 0.55], orbit: [3.7, 0.9],
-    note: 'A hundredth of the mass. Light must be slower still.',
-  },
-  {
-    id: 'moon', title: 'The Moon', L: MOON.R, main: MOON, bodies: [{ ...MOON, x: [0, 0, 0] }, { ...EARTH, x: [-118, 34, -184] }], u: [0.07, 0.13, 0.22, 0.35, 0.52, 0.74, 0.93],
-    from: [1.8, 0.7, 6.4], sun: [0.55, 0.42, 0.55], orbit: [3.6, 0.8],
-    note: 'Past the Moon is Earth, now a black hole.',
-  },
-  {
-    id: 'bennu', title: 'Asteroid Bennu', L: BENNU.R, main: BENNU, bodies: [{ ...BENNU, x: [0, 0, 0] }], u: [0.01, 0.05, 0.13, 0.26, 0.45, 0.70, 0.93],
-    from: [-1.5, 0.8, 6.0], sun: [0.72, 0.38, 0.42], orbit: [3.5, 0.9],
-    note: 'A pile of rubble, half a kilometre wide.',
-  },
-  {
-    id: 'you', title: 'You', L: YOU.R, main: YOU, bodies: [{ ...BALL, x: [0, 0, 0] }], u: [0.01, 0.04, 0.10, 0.19, 0.32, 0.48, 0.64, 0.80, 0.93],
-    from: [0.7, 0.35, 5.2], sun: [0.62, 0.45, 0.50], orbit: [3.0, 0.7], eva: true,
-    note: 'A bowling ball, and you: 150 lb.',
-  },
+  { id: 'saturn', title: 'Saturn', body: SATURN, at: [0, 0, 0], from: [-3.2, 1.55, 7.6], u: [0.03, 0.12, 0.30, 0.60, 0.93], orbit: [4.4, 0.55], note: 'Saturn, at its real mass.' },
+  { id: 'earth', title: 'Earth', body: EARTH, at: [24, 3, -13], from: [2.6, 0.9, 5.4], u: [0.14, 0.25, 0.45, 0.70, 0.93], orbit: [3.7, 0.9], note: 'A hundredth of the mass. Light must be slower still.' },
+  { id: 'moon', title: 'The Moon', body: MOON, at: [36, -2, 5], from: [-1.8, 0.7, 5.4], u: [0.10, 0.22, 0.45, 0.70, 0.93], orbit: [3.6, 0.8], note: 'You could jump six times as high here.' },
+  { id: 'bennu', title: 'Asteroid Bennu', body: BENNU, at: [58, 4, -12], from: [-1.5, 0.8, 5.2], u: [0.01, 0.08, 0.30, 0.60, 0.93], orbit: [3.5, 0.9], note: 'A pile of rubble, half a kilometre wide.' },
+  { id: 'you', title: 'A bowling ball', body: BALL, heavy: YOU, at: [78, 1, 22], from: [-1.4, 0.5, 5.2], u: [0.03, 0.15, 0.40, 0.70, 0.93], orbit: [3.0, 0.7], note: 'A bowling ball, and you: 150 lb. You are the heavier one.' },
 ];
-export const speedAt = (stop, k) => (k > 0 ? escape(stop.main) / Math.sqrt(stop.u[Math.min(k, stop.u.length) - 1]) : null);
-/** c on arrival: as it was left at the stop before. */
-export const arrival = (i) => (i === 0 ? C0 : speedAt(STOPS[i - 1], STOPS[i - 1].u.length));
-/** One second for you is this many seconds there: light crosses L in one of yours at the last orb. */
-export const lapse = (stop) => stop.L / speedAt(stop, stop.u.length);
+export const EACH = 5; // orbs to a thing
+export const SUNWARD = [0.70, 0.34, 0.50];
 
-/** Orbs lie on a rising and falling path around the main thing. */
+/** m/s: the speed of light that 0, 1, 2 … orbs unlock. */
+export const SPACE_LIGHT = [C0, ...STOPS.flatMap((s) => s.u.map((u) => escape(s.heavy ?? s.body) / Math.sqrt(u)))];
+
+/** Orbs lie on a rising and falling path around their thing. Relative to it. */
 export function orbAt(stop, k) {
   const [R, h] = stop.orbit;
-  const a0 = Math.atan2(stop.from[0], stop.from[2]);
-  const a = a0 + 0.45 + k * 0.95;
-  const r = R + 0.5 * Math.sin(k * 2.1);
+  const a = Math.atan2(stop.from[0], stop.from[2]) + 0.45 + k * 1.2, r = R + 0.5 * Math.sin(k * 2.1);
   return [r * Math.sin(a), h * Math.sin(k * 1.7 + 0.8) + 0.35, r * Math.cos(a)];
 }
 
 /* ---------- on foot ---------- */
 export const WALK = { orbs: 24, first: 110, last: 3.6 }; // m/s, after the first orb and after the last
 export const footSpeed = (k) => (k <= 0 ? C0 : WALK.first * (WALK.last / WALK.first) ** ((k - 1) / (WALK.orbs - 1)));
+export const WALK_LIGHT = Array.from({ length: WALK.orbs + 1 }, (_, k) => footSpeed(k));
+
+/** The slider: at s, between the orbs, light has this speed. */
+export const lightAt = (list, s) => { const i = Math.min(list.length - 2, Math.max(0, Math.floor(s))), t = Math.min(1, Math.max(0, s - i)); return list[i] ** (1 - t) * list[i + 1] ** t; };

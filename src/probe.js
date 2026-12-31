@@ -67,7 +67,7 @@ export class Probe {
         const d = R.add(x, b.x, -1), r = R.len(d);
         if (b.gone ? r < 1.12 * b.m : r < b.r && R.dot(u, d) < 0) { this.end = { why: b.gone ? 'hole' : 'ground', name: b.name, mine: this.mine, tau: this.now.tau }; if (!b.gone) this.now.u = [0, 0, 0]; }
       }
-      if (!this.end && R.len(x) > 30) this.end = { why: 'away', mine: this.mine, tau: this.now.tau };
+      if (!this.end && R.len(R.add(x, eye, -1)) > 30) this.end = { why: 'away', mine: this.mine, tau: this.now.tau };
       this.keep(R.field(x, bodies).alpha);
     }
     // The last moment whose light has arrived by now.

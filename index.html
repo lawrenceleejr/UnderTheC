@@ -34,7 +34,12 @@
   <p class="dim" id="keys"></p>
   <p id="error" role="alert"></p>
 </main>
-<div id="count" hidden><p></p><i></i></div>
+<div id="count" hidden>
+  <p></p>
+  <div id="light"><i></i><input type="range" min="0" max="24" step="0.01" value="0" aria-label="Speed of light: to the right it is slower" title="The speed of light. To the right it is slower. (Wheel, or [ and ])"></div>
+  <nav id="ways" aria-label="Fly to"></nav>
+</div>
+<div id="names" aria-hidden="true"></div>
 <button id="launch" class="icon" hidden aria-label="Launch a clock"><svg viewBox="0 0 24 24" width="30" height="30"><circle cx="12" cy="13" r="7.5"/><path d="M12 8.5V13l3 2M9.5 2.5h5M12 2.5v3"/></svg></button>
 <div id="say" aria-live="polite"><p></p><div class="row"><button id="go" class="key" hidden></button><button id="stay" class="key" hidden></button></div></div>
 <nav id="tools" hidden>
@@ -54,6 +59,7 @@
       <label><input type="checkbox" id="o-mesh"> Spacetime: mesh and metric</label>
       <label><input type="checkbox" id="o-watch"> Watch and ruler</label>
       <label><input type="checkbox" id="o-hints" checked> Hints</label>
+      <label><input type="checkbox" id="o-open"> The whole slider of light <small>without the orbs</small></label>
       <label class="slide">Signs of the metric <select id="o-sign"><option value="+">+ − − −</option><option value="-">− + + +</option></select></label>
     </section>
     <section><h3>The camera</h3>
@@ -75,9 +81,9 @@
     </section>
     <section><h3>Go to</h3><p id="places"></p></section>
     <section class="small"><h3>What is right, and what is left out</h3>
-      <p>Every point is put where its light seems to come from, by the Lorentz transform of the event at which that light set out. Colours are spectra, from infrared to ultraviolet, shifted by the Doppler factor. Clocks and distances follow from your momentum. In space every pixel is a ray traced through the metric of the bodies at their real masses and sizes, and time is sped up about a thousand times.</p>
+      <p>Every point is put where its light seems to come from, by the Lorentz transform of the event at which that light set out. Colours are spectra, from infrared to ultraviolet, shifted by the Doppler factor. Clocks and distances follow from your momentum. In space every pixel is a ray traced through the metric of the bodies at their real masses and sizes. Only GM/Rc² matters to it, so all of them can be magnified to one size and put side by side. Their distances from each other are not real, and time is sped up.</p>
       <p>Your watch and the town’s clocks tell the real time, until you run and the town gets ahead. Synchronizing sets all clocks alike again, at one instant of the lab frame. You see the far ones change later, when their light comes. A launched clock falls freely; you see it, and its time, as late as its light. The gold ruler is the town’s, or a far one’s, as yours finds it along your way.</p>
-      <p>The town has gravity to walk with, but its bending of space is left out: with light at 4 m/s it would have a horizon 1.6 m under your feet. For two bodies at once the metric is right to the first order beyond Newton. Your own field is that of a ball of water. Infrared and ultraviolet colours of things are guesses.</p>
+      <p>The town has gravity to walk with, but its bending of space is left out: with light at 4 m/s it would have a horizon 1.6 m under your feet. For two bodies at once the metric is right to the first order beyond Newton; those further off bend light by their first order only. Your own field is that of a ball of water. Infrared and ultraviolet colours of things are guesses.</p>
       <p>After <a href="https://gamelab.mit.edu/games/a-slower-speed-of-light/" target="_blank" rel="noopener">A Slower Speed of Light</a> by the MIT Game Lab. Earth, Moon and stars: NASA.</p>
     </section>
   </div>

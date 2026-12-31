@@ -133,15 +133,15 @@ const tests = {
 
   async 'the shadow of a hole has the size it should'() {
     const page = await open(small);
-    await page.evaluate(() => { game.dark = 1; game.goFly(3); }); await page.frames(2);
+    await page.evaluate(() => { game.dark = 1; game.set('open', true); game.goFly(3, 20); }); await page.frames(2);
     const all = await page.evaluate(() => {
       const { space, renderer, camera, rel } = game, out = [];
       renderer.setAnimationLoop(null); rel.uPost.value = 0;
-      space.uniforms.uSteps.value = 400; space.uniforms.uStride.value = 0.1; space.next = 99;
+      space.uniforms.uSteps.value = 400; space.uniforms.uStride.value = 0.1; space.left.forEach((l) => l.fill(false)); const at = space.bodies[0].x;
       const look = camera.quaternion.clone().identity(), view = space.uniforms.uView.value.clone();
       for (const [R, t] of [[4, 1.2], [7, 0.6], [12, 0.35]]) {
-        space.fallen[0] = 1; space.measure(space.c); const rs = space.bodies[0].rs, m = rs / 4, r = 0.5 * (R * rs - 2 * m + Math.sqrt(R * rs * (R * rs - 4 * m)));
-        space.x = [0, 0, r]; space.u = [0, 0, 0]; space.turn.identity(); space.measure(space.c); space.fallen[0] = 1; space.measure(space.c);
+        space.fallen.bennu = 1; space.measure(space.c); const rs = space.bodies[0].rs, m = rs / 4, r = 0.5 * (R * rs - 2 * m + Math.sqrt(R * rs * (R * rs - 4 * m)));
+        space.x = [at[0], at[1], at[2] + r]; space.u = [0, 0, 0]; space.turn.identity(); space.measure(space.c);
         const W = 401; space.render(renderer, look, view.set(-t, t, -t, t), W, W, 0);
         const px = new Uint16Array(W * 4); renderer.readRenderTargetPixels(space.target, 0, (W - 1) / 2, W, 1, px);
         let n = 0; for (let i = 0; i < W; i++) if (!px[i * 4] && !px[i * 4 + 1] && !px[i * 4 + 2]) n++;
@@ -153,23 +153,44 @@ const tests = {
     return page;
   },
 
-  async 'a flight: Saturn falls in, and Earth is next'() {
+  async 'a flight: Saturn falls in, and the way to all the others'() {
     const page = await open(small);
     await page.click('#fly');
     await until(page, () => game.mode === 'fly' && game.dark > 0.9);
     const from = await page.evaluate(() => [...game.space.x]);
     await page.keyboard.down('KeyW'); await page.frames(60); await page.keyboard.up('KeyW');
     assert(await page.evaluate((a) => Math.hypot(...game.space.x.map((v, i) => v - a[i])), from) > 0.3, 'W flies ahead');
-    await page.evaluate(async () => { const s = game.space; while (s.orb()) { s.x = s.orb(); await new Promise((r) => setTimeout(r, 20)); } });
+    await page.evaluate(async () => { const s = game.space; for (let o; s.place.id === 'saturn' && (o = s.orbs()[0]);) { s.x = o.x; await new Promise((r) => setTimeout(r, 20)); } });
+    assert.equal(await page.evaluate(() => game.space.got), 5);
     await until(page, () => game.space.bodies[0].gone);
-    await until(page, () => !document.getElementById('go').hidden);
-    await page.keyboard.press('Enter');
-    await until(page, () => game.space.place.id === 'earth' && game.dark > 0.5);
+    // Faster light, and it stands again.
+    await page.evaluate(() => game.tune(3)); await until(page, () => !game.space.bodies[0].gone && game.space.fallen.saturn === 0);
+    await page.evaluate(() => game.tune(9)); assert.equal(await page.evaluate(() => game.s), 5, 'not further than the orbs go');
+    // The way to the next.
+    await page.keyboard.press('KeyN');
+    assert.equal(await page.evaluate(() => game.fly.course), 1);
+    await until(page, () => game.fly.course === null);
+    assert(await page.evaluate(() => game.space.place.id === 'earth' && game.space.near < 7), 'it brings one to the Earth');
+    assert(await page.evaluate(() => { const s = game.space, d = s.bodies[0].x.map((v, i) => v - s.x[i]), f = game.camera.position.clone().set(0, 0, -1).applyQuaternion(s.turn), l = Math.hypot(...d); return (f.x * d[0] + f.y * d[1] + f.z * d[2]) / l; }) > 0.95, 'and looks at it');
+    // From any thing to any other, without running into something.
+    const trips = await page.evaluate(async () => {
+      const { space, fly } = game, still = { x: 0, y: 0, z: 0, roll: 0 }, out = [];
+      game.renderer.setAnimationLoop(null);
+      for (const c of [2e5, 4e4, 2.3e-4]) for (let a = 0; a < 5; a++) for (let b = 0; b < 5; b++) if (a !== b) {
+        space.arrive(a, c); space.arrive(a, c); fly.course = b; let t = 0, bad = '';
+        while (fly.course !== null && t < 90) { space.measure(c); const e = fly.step(1 / 40, { x: 0, y: 0 }, still, false); if (e) bad = e; t += 1 / 40; }
+        space.measure(c); out.push([c, a, b, +t.toFixed(1), bad, space.order[0] === b]);
+      }
+      game.goFly(1); game.renderer.setAnimationLoop(game.loop);
+      return out;
+    });
+    for (const t of trips) assert(t[3] < 45 && !t[4] && t[5], `a trip: ${t}`);
+    console.log(`      trips take ${Math.min(...trips.map((t) => t[3]))} to ${Math.max(...trips.map((t) => t[3]))} s`);
     // Without engines one falls.
     const fell = await page.evaluate(async () => {
-      game.c = game.aim = 14e3; game.act('assist'); const r0 = Math.hypot(...game.space.x), to = game.frames + 25;
+      const far = () => Math.hypot(...game.space.bodies[0].x.map((v, i) => v - game.space.x[i])); game.c = game.aim = 14e3; game.act('assist'); const r0 = far(), to = game.frames + 25;
       await new Promise((r) => { const f = () => (game.frames >= to ? r() : setTimeout(f, 8)); f(); });
-      return r0 - Math.hypot(...game.space.x);
+      return r0 - far();
     });
     assert(fell > 0.001, `fell by ${fell}`);
     return page;
@@ -177,7 +198,7 @@ const tests = {
 
   async 'a launched clock, and clocks synchronized'() {
     const page = await open(small);
-    await page.evaluate(() => { game.dark = 1; game.goFly(1); game.space.next = 5; game.c = game.aim = 13e3; game.space.x = game.space.x.map((v) => v * 0.6); }); await page.frames(3);
+    await page.evaluate(() => { game.dark = 1; game.goFly(1); game.c = game.aim = 13e3; const at = game.space.bodies[0].x; game.space.x = game.space.x.map((v, i) => at[i] + (v - at[i]) * 0.6); }); await page.frames(3);
     await page.keyboard.press('KeyL'); await page.frames(10);
     assert(await page.isVisible('#race'), 'both times are on the screen');
     const [mine, seen, now] = await page.evaluate(() => { const p = game.space.probe; return [p.mine, p.seen.tau, p.now.tau]; });
@@ -205,10 +226,10 @@ const tests = {
 
   async 'the end: you'() {
     const page = await open(small);
-    await page.evaluate(() => { game.dark = 1; game.goFly(4); }); await page.frames(2);
+    await page.evaluate(() => { game.dark = 1; game.set('open', true); game.goFly(4, 24); }); await page.frames(2);
     const rate = await page.evaluate(() => game.space.here().alpha);
-    await page.evaluate(async () => { const s = game.space; while (s.orb()) { s.x = s.orb(); await new Promise((r) => setTimeout(r, 20)); } });
-    await until(page, () => game.space.fallen[2] > 0.3);
+    await page.evaluate(() => game.tune(25));
+    await until(page, () => game.space.fallen.me > 0.3);
     assert(await page.evaluate(() => game.space.here().alpha) < rate * 0.8, 'your own clock runs slow in your own field');
     await until(page, () => game.mode === 'end');
     assert.match(await page.textContent('#say p'), /You are a black hole/);
@@ -230,6 +251,18 @@ const tests = {
     assert(now[0] < was[0] - 0.3, 'the left stick walks'); assert(now[1] < was[1] - 0.2, 'the right stick turns');
     await send('touchEnd', []); await page.frames(3);
     assert.equal(await page.evaluate(() => game.input.sticks.filter(Boolean).length), 0);
+    // The slider of light: as far as the orbs go.
+    await page.evaluate(() => { for (let i = 0; i < 12; i++) game.town.orbs[i].left = false; game.orbs = 11; const o = game.town.orbs[12].x; game.walk.x.x = o.x; game.walk.x.z = o.z; });
+    await until(page, () => game.orbs === 12 && game.s === 12);
+    const box = await page.locator('#light input').boundingBox(), y = box.y + box.height / 2, X = (s) => box.x + 10 + (s / 24) * (box.width - 20);
+    assert(box.height >= 44 && box.width > 300, 'large enough for a thumb');
+    const slide = async (a, b) => { const p = (x) => [{ x, y, id: 0 }]; await send('touchStart', p(X(a))); await send('touchMove', p(X((a + b) / 2))); await send('touchMove', p(X(b))); await send('touchEnd', []); await page.frames(2); };
+    const c = await page.evaluate(() => game.aim);
+    await slide(12, 5); const back = await page.evaluate(() => [game.s, game.aim]);
+    assert(Math.abs(back[0] - 5) < 0.7 && back[1] > 2 * c, `light is faster again: ${back}`);
+    await slide(back[0], 22); assert.equal(await page.evaluate(() => game.s), 12, 'locked beyond');
+    await slide(12, 6); await page.evaluate(() => { const o = game.town.orbs[13].x; game.walk.x.x = o.x; game.walk.x.z = o.z; }); await until(page, () => game.orbs === 13);
+    const stay = await page.evaluate(() => [game.s, game.got]); assert(stay[0] < 7 && stay[1] === 13, `an orb only unlocks: ${stay}`);
     await page.tap('#t-options'); await page.waitForTimeout(500); await page.tap('#close');
     assert(!(await page.evaluate(() => game.options)));
     return page;
