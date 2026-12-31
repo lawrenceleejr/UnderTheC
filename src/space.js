@@ -493,6 +493,16 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
     this.scale = (this.speed * this.unit) / c; // how much time is sped up
   }
 
+  /** The same, on the way. The engines keep your speed over the map, though time runs faster out there;
+   *  and momentum stays when light changes. Without engines nobody does the first. */
+  pace(c, engines) {
+    const was = this.speed, changed = c !== this.c;
+    this.measure(c);
+    const k = was / this.speed;
+    if (engines || changed) this.u = R.mul(this.u, k);
+    if (changed && this.probe.now) this.probe.now.u = R.mul(this.probe.now.u, k);
+  }
+
   /** Clock rate, stretch and so on where I am. My own field is counted for what I see and read,
    *  and left out of what moves me: nobody lifts themselves by their own bootstraps. */
   here() {

@@ -414,9 +414,8 @@ function step(x) { const on = Math.abs(x) > 0.6, s = on && !pushed ? Math.sign(x
 function aboard(run, dt, look, vr, was) {
   const ending = game.mode === 'end', stop = space.place;
   if (vr) { look.x += headset.turn.x * Math.abs(headset.turn.x) * dt * 1.6; look.y += headset.turn.y * Math.abs(headset.turn.y) * dt * 1.6; }
-  const before = space.speed;
-  space.measure(game.c);
-  if (was !== game.c) { const p = space.probe.now, k = before / space.speed; for (let i = 0; i < 3; i++) { space.u[i] *= k; if (p) p.u[i] *= k; } } // momentum stays
+  const engines = fly.assist || fly.course !== null;
+  space.pace(game.c, engines);
   if (run && !ending) {
     const event = fly.step(run, look, input.move, input.boost, !vr);
     if (event === 'horizon' && !turning) { say(HOLE); sound.collapse(1.2); fly.course = null; cut(() => { space.x = R.add(stop.at, stop.from); space.u = [0, 0, 0]; }); }
@@ -424,7 +423,7 @@ function aboard(run, dt, look, vr, was) {
     game.bump = event === 'ground';
     for (const b of space.collapse(run)) if (b === space.you || b.id === space.place.id) sound.collapse(b === space.you ? 7 : 3, b === space.you);
     if (game.aim !== was || Object.values(space.fallen).some(Boolean)) space.clear();
-    space.measure(game.c);
+    space.pace(game.c, engines);
 
     const orb = space.orbs()[0];
     if (orb && R.len(R.add(orb.x, space.x, -1)) < 0.55 && !turning) {

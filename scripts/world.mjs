@@ -134,14 +134,18 @@ const paved = (x, z) => min(max(abs(x) - AVENUE.x, z - AVENUE.from, AVENUE.to - 
 const arcadeAt = (x, z) => abs(hypot(x - PLAZA[0], z - PLAZA[1]) - 20.4) - 2.6;
 export function ground(x, z) {
   const d = paved(x, z);
-  const far = step(2, 26, min(d, arcadeAt(x, z) + 6)) * step(2.2, 9, abs(z - TRACK));
+  const line = abs(x) > 82 ? 99 : abs(z - TRACK) + 60 * step(76, 82, abs(x)); // the valley of the tram ends behind its sheds
+  const far = step(2, 26, min(d, arcadeAt(x, z) + 6)) * step(2.2, 9, line);
   const r = hypot(x, z + 10);
   const hills = 1.5 * fbm(x * 0.035, 3, z * 0.035) + 0.3 * fbm(x * 0.11, 9, z * 0.13);
-  return 0.10 + 0.10 * fbm(x * 0.28, 5, z * 0.28) * step(1.2, 3, abs(z - TRACK)) + far * (hills + 0.4) + 9 * step(56, 100, r) * step(2.2, 30, abs(z - TRACK));
+  return 0.10 + 0.10 * fbm(x * 0.28, 5, z * 0.28) * step(1.2, 3, abs(z - TRACK)) + far * (hills + 0.4)
+    + 2.6 * (fbm(x * 0.017, 21, z * 0.017) + 0.3) * step(50, 95, r) * step(5, 40, line) // open country
+    + 10 * Math.exp(-(((abs(x) - 93) / 15) ** 2) - ((z - TRACK) / 19) ** 2) * step(73, 83, abs(x)) // a hill behind each shed
+    + 17 * step(155, 240, r); // and hills all round
 }
 {
-  const [nx, nz] = [150, 160];
-  const s = (t) => { const u = 2 * t - 1; return u * (30 + 66 * u * u) ; };
+  const [nx, nz] = [200, 210];
+  const s = (t) => { const u = 2 * t - 1; return u * (36 + 206 * u * u); };
   part(...sheet(nx, nz, (u, v) => { const x = s(u), z = s(v) - 12; return [x, ground(x, z), z]; }), { mat: MAT.field, color: [0.30, 0.27, 0.09], ir: 0.9, open: true });
 }
 // The avenue: slabs, each a little out of level.
@@ -330,7 +334,9 @@ for (const [x, z, s, lie] of [[-4.6, 14.2, 1, 0], [-4.2, 13.5, 0.8, 1], [4.7, -9
   lathe([[0.10, 0], [0.13, 0.04], [0.24, 0.26], [0.33, 0.52], [0.32, 0.74], [0.18, 0.92], [0.10, 1.0], [0.10, 1.14], [0.16, 1.2], [0.12, 1.2], [0.07, 1.1], [0, 1.0]], 24, { mat: MAT.stone, color: shaded([0.55, 0.24, 0.12], 0.1), ir: 0.8, erode: 0.006, place: then(lie ? tilt(1.45, 0.1) : tilt(0.05, 0.04), turn(rnd() * 6, s, [x, 0.24 + lie * 0.28, z])) });
 
 /* ---------- trees and stones ---------- */
+export const POSTS = []; // what stands in the way: x, z, radius
 function rock(x, z, r, tall = 1, sink = 0.35) {
+  POSTS.push([x, z, r * 1.05]);
   const s = rnd() * 99, n = 22, g = ground(x, z);
   part(...sheet(n, n / 2, (u, v) => {
     const [a, b] = [u * 2 * PI, (v - 0.5) * PI];
@@ -340,9 +346,10 @@ function rock(x, z, r, tall = 1, sink = 0.35) {
   }, true), { mat: MAT.rock, color: shaded([0.40, 0.35, 0.28], 0.2), ir: 0.5 });
 }
 const free = (x, z, m) => paved(x, z) > m && abs(z - TRACK) > 1.6 + m && (abs(x) > 8.2 + m || z < -28 || z > 35) && arcadeAt(x, z) > m && hypot(x - TOWER[0], z - TOWER[1]) > 6 + m;
-function cypress(x, z, h) {
+function cypress(x, z, h, [n, m] = [20, 24]) {
+  POSTS.push([x, z, 0.24]);
   const k = rnd() * 90, g = ground(x, z), w = h * span(0.085, 0.115), [bx, bz] = [span(-0.02, 0.02), span(-0.02, 0.02)];
-  part(...sheet(20, 24, (u, v) => {
+  part(...sheet(n, m, (u, v) => {
     const a = u * 2 * PI, y = 0.45 + (h - 0.45) * v;
     const r = w * (1 - (1 - min(1, v * 5)) ** 2 * 0.75) * (1 - v ** 2.3) ** 0.85 * (1 + 0.42 * fbm(cos(a) * 1.7 + k, y * 0.9, sin(a) * 1.7) + 0.20 * noise(cos(a) * 5 + k, y * 2.4, sin(a) * 5)) + 0.01;
     return [x + r * cos(a) + bx * y, g + y, z + r * sin(a) + bz * y];
@@ -370,6 +377,24 @@ for (let i = 0, n = 0; n < 16 && i < 900; i++) { const [x, z] = [span(-44, 44), 
 for (const [x, y, z] of LAMPS) {
   part(...sheet(14, 9, (u, v) => { const [a, b] = [u * 2 * PI, (v - 0.5) * PI]; return [x + 0.13 * cos(b) * cos(a), y + 0.17 * sin(b), z + 0.13 * cos(b) * sin(a)]; }, true), { mat: MAT.lamp, color: [1, 0.6, 0.25], ir: 1 });
   tube([[x, y + 0.16, z], [x, y + 0.9, z], [x, y + 1.62, z]], [0.012, 0.012, 0.012], 5, { mat: MAT.bronze, color: BRONZE, ir: 0.7 });
+}
+
+// Open country: a few groups of trees, and stones, with much room between them.
+{
+  const clear = (x, z) => [[58, 88], [-104, -64], [92, -98]].every((c) => hypot(x - c[0], z - c[1]) > 22);
+  const wild = (from, to) => { for (;;) { const [a, r] = [rnd() * 2 * PI, span(from, to)], [x, z] = [r * sin(a), r * cos(a) - 10]; if (clear(x, z) && (abs(z - TRACK) > 9 || abs(x) > 100)) return [x, z]; } };
+  for (let i = 0; i < 30; i++) { const [x, z] = wild(66, 205), n = 1 + Math.floor(rnd() * 3.4); for (let k = 0; k < n; k++) cypress(x + k * span(2, 4), z + span(-3, 3) * k, span(7, 13), [14, 16]); }
+  // Three large clocks, 100 m away and more: you see them late, and catch up with them as you go there.
+  for (const [x, z] of [[58, 88], [-104, -64], [92, -98]]) {
+    const g = ground(x, z), to = Math.atan2(-x, -10 - z);
+    lathe([[0.24, -0.2], [0.24, 0.12], [0.13, 0.2], [0.06, 0.5], [0.05, 1.1], [0.05, 1.7], [0.075, 1.78], [0.05, 1.86], [0.05, 2.02]], 12, { mat: MAT.bronze, color: BRONZE, ir: 0.7, place: turn(to, 2.6, [x, g, z]) });
+    for (const f of [to, to + PI]) {
+      ring(0.60, 0.06, then((p) => [p[0], p[1] + 2.62, p[2] + 0.07], turn(f, 2.6, [x, g, z])), 40, 7);
+      CLOCKS.push({ x: [x + 0.17 * sin(f), g + 6.81, z + 0.17 * cos(f)], a: f, r: 1.5 });
+    }
+    POSTS.push([x, z, 0.62]);
+  }
+  for (let i = 0; i < 34; i++) { const [x, z] = wild(62, 190); rock(x, z, span(0.4, 1.5), span(0.6, 1)); }
 }
 
 export function mesh() {

@@ -5,7 +5,7 @@ import {
   InstancedBufferGeometry, LessEqualCompare, LinearFilter, Mesh, OrthographicCamera, Points, RedFormat, Scene, ShaderMaterial, SphereGeometry, TorusGeometry, UnsignedIntType,
   Vector2, Vector3, WebGLRenderTarget,
 } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Matrix4, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { day, REL, COLOUR, DAY, PLACE } from './glsl.js';
 import * as S from './daylight.js';
@@ -39,8 +39,9 @@ flat varying int vMat;
 void main() {
   vN = aNor.xyz; vC = aCol.rgb * aCol.rgb; vIr = aCol.a;
   vGi = vec4(aGi.rgb * aGi.rgb * ${S.GI_MAX.toFixed(2)}, aGi.a);
-  vMat = int(aPos.w * 32767.0 + 0.5);
-  place(aPos.xyz * ${S.HALF.toFixed(1)});
+  int w = int(aPos.w * 32767.0 + 0.5); // +100: far out
+  vMat = w % 100;
+  place(aPos.xyz * (w > 99 ? ${(2 * S.HALF).toFixed(1)} : ${S.HALF.toFixed(1)}));
 }`, /* glsl */ `
 varying vec3 vN, vC;
 varying vec4 vGi;
@@ -472,13 +473,16 @@ export class Piazza {
     // Between the points of the map everything is smooth, so that one glides along a round wall.
     const { G, W, H, X0, Z0, ROOM } = map, bytes = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
     const heights = new Int16Array(bytes(map.heights).buffer), room = bytes(map.room);
-    const at2 = (a, k) => (x, z) => {
+    const at2 = (a, k, { G, W, H, X0, Z0 } = map) => (x, z) => {
       const u = Math.min(W - 1.001, Math.max(0, (x - X0) / G)), v = Math.min(H - 1.001, Math.max(0, (z - Z0) / G));
       const i = Math.floor(u), j = Math.floor(v), p = u - i, q = v - j, n = j * W + i;
       return ((a[n] * (1 - p) + a[n + 1] * p) * (1 - q) + (a[n + W] * (1 - p) + a[n + W + 1] * p) * q) * k;
     };
-    this.ground = at2(heights, 0.01);
-    this.room = at2(room, ROOM / 255); // m to the nearest thing in the way, up to half a metre
+    const inside = (x, z) => x > X0 && x < X0 + (W - 1) * G && z > Z0 && z < Z0 + (H - 1) * G;
+    const [near, far, by] = [at2(heights, 0.01), at2(new Int16Array(bytes(map.far.heights).buffer), 0.01, map.far), at2(room, ROOM / 255)];
+    this.ground = (x, z) => (inside(x, z) ? near : far)(x, z);
+    this.room = (x, z) => { let r = inside(x, z) ? by(x, z) : ROOM; for (const p of map.posts) { const dx = x - p[0], dz = z - p[1], l = p[2] + ROOM; if (dx * dx + dz * dz < l * l) r = Math.min(r, Math.hypot(dx, dz) - p[2]); } return r; };
+ // m to the nearest thing in the way, up to half a metre
     this.blocked = (x, z) => this.room(x, z) < 0.32;
     const paved = (x, z) => (Math.abs(x) < 7.6 && z < 36 && z > -30) || Math.hypot(x - info.plaza[0], z - info.plaza[1]) < 24 || Math.abs(z - info.track) < 1.7;
     const [ka, ks] = [[], []];
@@ -486,6 +490,11 @@ export class Piazza {
       const [x, z] = [span(-52, 52), span(-62, 48)], k = Math.sin(x * 0.31 + 1) * Math.cos(z * 0.27) + 0.6 * Math.sin(x * 0.13 - z * 0.17);
       if (paved(x, z) || this.blocked(x, z) || k < span(-1.2, 0.6)) continue;
       ka.push(x, this.ground(x, z) - 0.03, z, rnd() * 6.3); ks.push(span(0.30, 0.75) * (0.8 + 0.3 * k), rnd() * 6.3, 0.012, Math.min(1, Math.max(0, 0.45 + 0.5 * k * rnd())));
+    }
+    // Out in the country it stands in tufts.
+    for (let i = 0; i < 260; i++) {
+      const [a, r] = [rnd() * 6.283, span(60, 170)], [cx, cz] = [r * Math.sin(a), r * Math.cos(a) - 10];
+      for (let k = 0; k < 13; k++) { const [x, z] = [cx + span(-3, 3) * rnd(), cz + span(-3, 3) * rnd()]; if (paved(x, z)) continue; ka.push(x, this.ground(x, z) - 0.05, z, rnd() * 6.3); ks.push(span(0.35, 0.8), rnd() * 6.3, 0.012, rnd()); }
     }
     add(instanced(ribbons(6, 3), { iAt: [ka, 4], iShape: [ks, 4] }, ks.length / 4), GRASS);
 
@@ -532,28 +541,31 @@ export class Piazza {
   prepare(renderer, small) {
     const xr = renderer.xr.enabled;
     renderer.xr.enabled = false;
-    const size = small ? 2048 : 4096;
-    const target = new WebGLRenderTarget(size, size, { format: RedFormat });
-    target.depthTexture = new DepthTexture(size, size, UnsignedIntType);
-    target.depthTexture.compareFunction = LessEqualCompare;
-    target.depthTexture.minFilter = target.depthTexture.magFilter = LinearFilter;
-    const camera = new OrthographicCamera(-56, 56, 44, -44, 1, 230);
-    camera.position.set(...S.SUN).multiplyScalar(115).add(new Vector3(0, 4, -14));
-    camera.lookAt(0, 4, -14);
-    camera.updateMatrixWorld();
-    camera.updateProjectionMatrix();
-    day.uToSun.value.makeTranslation(0.5, 0.5, 0.5).scale(new Vector3(0.5, 0.5, 0.5)).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
     const mesh = new Mesh(this.solid.geometry, new ShaderMaterial({
-      vertexShader: `attribute vec4 aPos; void main() { gl_Position = projectionMatrix * viewMatrix * vec4(aPos.xyz * ${S.HALF.toFixed(1)}, 1.0); }`,
+      vertexShader: `attribute vec4 aPos; void main() { gl_Position = projectionMatrix * viewMatrix * vec4(aPos.xyz * (aPos.w * 32767.0 > 50.0 ? ${(2 * S.HALF).toFixed(1)} : ${S.HALF.toFixed(1)}), 1.0); }`,
       fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }', side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 2.5, polygonOffsetUnits: 4,
     }));
     mesh.frustumCulled = false;
     const scene = new Scene();
     scene.add(mesh);
-    renderer.setRenderTarget(target);
-    renderer.clear();
-    renderer.render(scene, camera);
-    day.uShadow.value = target.depthTexture;
+    /** What the sun sees of `w` × `h` m around the town. */
+    const cast = (size, w, h, away) => {
+      const target = new WebGLRenderTarget(size, size, { format: RedFormat });
+      target.depthTexture = new DepthTexture(size, size, UnsignedIntType);
+      target.depthTexture.compareFunction = LessEqualCompare;
+      target.depthTexture.minFilter = target.depthTexture.magFilter = LinearFilter;
+      const camera = new OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 1, 2 * away);
+      camera.position.set(...S.SUN).multiplyScalar(away).add(new Vector3(0, 4, -14));
+      camera.lookAt(0, 4, -14);
+      camera.updateMatrixWorld();
+      camera.updateProjectionMatrix();
+      renderer.setRenderTarget(target);
+      renderer.clear();
+      renderer.render(scene, camera);
+      return [target.depthTexture, new Matrix4().makeTranslation(0.5, 0.5, 0.5).scale(new Vector3(0.5, 0.5, 0.5)).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse)];
+    };
+    [day.uShadow.value, day.uToSun.value] = cast(small ? 2048 : 4096, 112, 88, 115);
+    [day.uShadow2.value, day.uToSun2.value] = cast(2048, 470, 300, 330); // and of the country
 
     renderer.setRenderTarget(null);
     renderer.xr.enabled = xr;

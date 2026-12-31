@@ -5,6 +5,7 @@
   "type": "module",
   "description": "A walk and a flight through spacetime while the speed of light falls",
   "scripts": {
+    "icons": "node scripts/icon.mjs && node scripts/icon.mjs 26.5 maskable && cd public/icons && for n in 192 512; do for k in icon maskable; do convert $k-1024.png -resize ${n}x$n $k-$n.png; done; done; convert icon-1024.png -resize 180x180 apple-touch-icon.png; convert icon-1024.png -gravity center -crop 760x760+0+0 +repage -resize 48x48 icon-48.png",
     "bake": "node scripts/bake.mjs && node scripts/ground.mjs",
     "predev": "node scripts/bake.mjs --if-missing && node scripts/ground.mjs --if-missing",
     "dev": "vite --host",

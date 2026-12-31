@@ -125,8 +125,8 @@ const tests = {
       return out;
     });
     assert(got.back.z > 48, `the way back from the start is open: ${got.back.z}`);
-    for (const r of got.far) assert(r < 70, `the world holds one: ${r}`);
-    assert(Math.max(...got.far) > 60, 'and one gets far');
+    for (const r of got.far) assert(r < 178, `the world holds one: ${r}`);
+    assert(got.far.filter((r) => r > 130).length > 10, `and one gets far: ${got.far.map(Math.round)}`);
     for (const h of got.hits) { assert(h.room > 0.25, `never inside a wall: ${h.room}`); assert(h.jump < 9.5, `no jumps: ${h.jump} m/s`); }
     return page;
   },
@@ -178,7 +178,7 @@ const tests = {
       game.renderer.setAnimationLoop(null);
       for (const c of [2e5, 4e4, 2.3e-4]) for (let a = 0; a < 5; a++) for (let b = 0; b < 5; b++) if (a !== b) {
         space.arrive(a, c); space.arrive(a, c); fly.course = b; let t = 0, bad = '';
-        while (fly.course !== null && t < 90) { space.measure(c); const e = fly.step(1 / 40, { x: 0, y: 0 }, still, false); if (e) bad = e; t += 1 / 40; }
+        while (fly.course !== null && t < 90) { space.pace(c, true); const e = fly.step(1 / 40, { x: 0, y: 0 }, still, false); if (e) bad = e; t += 1 / 40; }
         space.measure(c); out.push([c, a, b, +t.toFixed(1), bad, space.order[0] === b]);
       }
       game.goFly(1); game.renderer.setAnimationLoop(game.loop);

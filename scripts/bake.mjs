@@ -52,13 +52,14 @@ if (isMainThread) {
 
   const pos = new Int16Array(nv * 4), nor = new Int8Array(nv * 4), col = new Uint8Array(nv * 4), gi = new Uint8Array(nv * 4);
   for (let v = 0; v < nv; v++) {
+    const wide = Math.max(...[0, 1, 2].map((c) => Math.abs(m.position[v * 3 + c]))) > HALF ? 2 : 1; // out there steps twice as large will do
     for (let c = 0; c < 3; c++) {
-      pos[v * 4 + c] = Math.round((m.position[v * 3 + c] / HALF) * 32767);
+      pos[v * 4 + c] = Math.round((m.position[v * 3 + c] / HALF / wide) * 32767);
       nor[v * 4 + c] = Math.round(m.normal[v * 3 + c] * 127);
       col[v * 4 + c] = Math.round(Math.sqrt(m.color[v * 4 + c]) * 255);
       gi[v * 4 + c] = Math.round(Math.sqrt(Math.min(1, (data.gi[v * 3 + c] + LAMP[c] * data.lamp[v]) / GI_MAX)) * 255);
     }
-    pos[v * 4 + 3] = m.material[v];
+    pos[v * 4 + 3] = m.material[v] + (wide > 1 ? 100 : 0);
     col[v * 4 + 3] = Math.round(m.color[v * 4 + 3] * 255);
     gi[v * 4 + 3] = Math.round(Math.min(1, data.next[v * 4 + 3]) * 255);
   }

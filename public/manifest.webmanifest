@@ -1,1 +1,13 @@
-{ "name": "Under the c", "short_name": "Under the c", "start_url": "./", "display": "fullscreen", "orientation": "any", "background_color": "#0a0a0b", "theme_color": "#0a0a0b", "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml" }] }
+{
+  "id": "./", "name": "Under the c", "short_name": "Under the c", "description": "Every orb you pick up makes light slower.",
+  "start_url": "./", "scope": "./", "display": "fullscreen", "display_override": ["fullscreen", "standalone"], "orientation": "any", "categories": ["games", "education"],
+  "background_color": "#0a0a0b", "theme_color": "#0a0a0b",
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-1024.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "./icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "./icons/maskable-1024.png", "sizes": "1024x1024", "type": "image/png", "purpose": "maskable" }
+  ]
+}

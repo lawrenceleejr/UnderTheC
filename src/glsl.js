@@ -86,6 +86,7 @@ export const day = {
   ...rel,
   uShadow: { value: null },
   uToSun: { value: new Matrix4() },
+  uShadow2: { value: null }, uToSun2: { value: new Matrix4() },
   uGrain: { value: GRAIN },
   uSlope: { value: SLOPE },
   uFlash: { value: Array.from({ length: FLASHES }, () => new Vector4(0, 0, 0, -1e9)) },
@@ -166,9 +167,9 @@ vec4 develop(vec3 c) {
 `;
 
 export const DAY = /* glsl */ `
-uniform sampler2DShadow uShadow;
+uniform sampler2DShadow uShadow, uShadow2;
 uniform sampler2D uGrain, uSlope;
-uniform mat4 uToSun;
+uniform mat4 uToSun, uToSun2;
 uniform vec4 uFlash[${FLASHES}];
 uniform int uShafts;
 uniform float uFine;
@@ -207,10 +208,12 @@ vec3 firmament(vec3 d) {
   return mix(c, vec3(0.30, 0.27, 0.19), smoothstep(0.012, -0.02, d.y));
 }
 
-float shade1(vec3 p) { vec3 s = (uToSun * vec4(p, 1.0)).xyz; return max(abs(s.x - 0.5), abs(s.y - 0.5)) > 0.499 ? 1.0 : texture(uShadow, s); }
+/** Further out, on the coarser map. */
+float shadow2(vec3 p) { vec3 s = (uToSun2 * vec4(p, 1.0)).xyz; return max(abs(s.x - 0.5), abs(s.y - 0.5)) > 0.499 ? 1.0 : texture(uShadow2, s - vec3(0.0, 0.0, 0.0009)); }
+float shade1(vec3 p) { vec3 s = (uToSun * vec4(p, 1.0)).xyz; return max(abs(s.x - 0.5), abs(s.y - 0.5)) > 0.499 ? shadow2(p) : texture(uShadow, s); }
 float shadow(vec3 p) {
   vec3 s = (uToSun * vec4(p, 1.0)).xyz;
-  if (max(abs(s.x - 0.5), abs(s.y - 0.5)) > 0.495) return 1.0;
+  if (max(abs(s.x - 0.5), abs(s.y - 0.5)) > 0.495) return shadow2(p);
   if (uFine < 0.5) return texture(uShadow, s);
   vec4 o = vec4(0.38, 0.92, -0.92, 0.38) * 0.00036;
   return 0.25 * (texture(uShadow, vec3(s.xy + o.xy, s.z)) + texture(uShadow, vec3(s.xy + o.zw, s.z)) + texture(uShadow, vec3(s.xy - o.xy, s.z)) + texture(uShadow, vec3(s.xy - o.zw, s.z)));

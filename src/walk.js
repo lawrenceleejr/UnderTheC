@@ -4,7 +4,7 @@ import { rel } from './glsl.js';
 
 export const [STROLL, RUN] = [4.2, 8.0]; // m/s of proper velocity: ground covered per second of one's own
 const BODY = 0.34; // m
-const MIDDLE = -12, HILLS = [52, 68]; // m: z of the middle, and how far from it the hills begin to hold one back
+const MIDDLE = -12, HILLS = [145, 175]; // m: z of the middle, and how far from it the hills begin to hold one back
 const UP = new Vector3(0, 1, 0);
 
 export class Walk {
