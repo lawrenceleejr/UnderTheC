@@ -47,10 +47,11 @@ let how = touch ? 'touch' : 'keys';
 const hands = () => (headset.session ? 'xr' : input.used === 'touch' ? 'touch' : input.used === 'pad' ? 'pad' : how);
 let hush = 0, asked = null;
 function say(text, { action = null, hold = 0 } = {}) {
+  if (asked && !action) return; // a question stays until it is answered
   text = text.replace(/\{(\w+)\}/g, (_, k) => SAY[hands()][k]);
   $('say').firstElementChild.textContent = text;
   $('go').hidden = !action;
-  if (action) $('go').textContent = action.label;
+  if (action) $('go').textContent = hands() === 'keys' ? `${action.label}  ↵` : action.label;
   asked = action;
   $('say').classList.add('up');
   headset.say(text, action && `${SAY.xr.go}: ${action.label.toLowerCase()}`);
@@ -88,6 +89,7 @@ function count() {
 const setLight = (c, now = false) => { game.aim = c; if (now) game.c = c; sound.mood = game.mode === 'walk' ? Math.min(1, game.orbs / WALK.orbs) : (space.stop + 1) / STOPS.length; };
 
 function goWalk() {
+  quiet();
   toMode('walk');
   town.reset(); town.time = 0; walk.start(); game.orbs = 0; game.since = 0;
   setLight(R.C0, true);
@@ -96,6 +98,7 @@ function goWalk() {
   say(WALK_NOTES[0]);
 }
 function goFly(i, afresh = true) {
+  quiet();
   toMode('fly');
   if (afresh) { space.own = space.far = 0; }
   const c = arrival(i);

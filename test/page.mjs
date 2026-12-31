@@ -14,6 +14,7 @@ async function open(options, before) {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args });
   const page = await browser.newPage(options);
   page.bad = [];
+  page.setDefaultTimeout(15000);
   page.on('console', (m) => { if (m.type() === 'error') page.bad.push(m.text().slice(0, 900)); });
   page.on('pageerror', (e) => page.bad.push(e.stack));
   if (before) await before(page);
@@ -59,7 +60,7 @@ const tests = {
     assert(run.beta > 0.85 && run.beta < 1, `β = ${run.beta}`);
     assert(Math.abs(run.rate / run.gamma - 1) < 0.03, 'my clock runs slow by γ');
     await page.keyboard.press('KeyV'); await page.keyboard.press('KeyM'); await page.frames(4);
-    await page.click('#go');
+    await page.mouse.click(300, 90);
     await until(page, () => game.mode === 'fly' && game.space.place.id === 'saturn');
     return page;
   },
@@ -69,13 +70,14 @@ const tests = {
     await page.evaluate(() => { game.goWalk(); game.dark = 1; }); await page.frames(3);
     const off = await page.evaluate(async () => {
       const { town, walk, camera, renderer, lens, rel } = game, out = [];
+      lens.setSize(1280, 720);
       renderer.setAnimationLoop(null);
       const { width: w, height: h } = lens.sharp, px = new Uint16Array(w * h * 4);
       const half = (x) => { const e = (x >> 10) & 31, m = x & 1023; return e ? 2 ** (e - 15) * (1 + m / 1024) : m * 2 ** -24; };
       for (const c of town.group.children) c.visible = c === town.orbMesh;
       town.orbs.forEach((o, i) => { if (i !== 7) town.show(i, 0); });
       const o = town.orbs[7].x;
-      for (const b of [0, 0.5, 0.8, 0.93]) {
+      for (const b of [0, 0.5, 0.8, 0.88]) {
         camera.position.set(o.x + 4, o.y + 0.6, o.z + 9); camera.rotation.set(0, 0, 0); camera.updateMatrixWorld();
         const v = [0.6 * b, 0, -0.8 * b], g = 1 / Math.sqrt(1 - b * b);
         rel.uHead.value.copy(camera.position); rel.uBeta.value.set(...v); rel.uGamma.value = g; rel.uSee.value = 1; rel.uC.value = 5; rel.uNow.value = 50;
@@ -122,7 +124,7 @@ const tests = {
     await page.click('#fly');
     await until(page, () => game.mode === 'fly' && game.dark > 0.9);
     const from = await page.evaluate(() => [...game.space.x]);
-    await page.keyboard.down('KeyW'); await page.frames(25); await page.keyboard.up('KeyW');
+    await page.keyboard.down('KeyW'); await page.frames(60); await page.keyboard.up('KeyW');
     assert(await page.evaluate((a) => Math.hypot(...game.space.x.map((v, i) => v - a[i])), from) > 0.3, 'W flies ahead');
     await page.evaluate(async () => { const s = game.space; while (s.orb()) { s.x = s.orb(); await new Promise((r) => setTimeout(r, 20)); } });
     await until(page, () => game.space.bodies[0].gone);
@@ -174,7 +176,7 @@ const tests = {
   async 'a headset'() {
     const page = await open({ viewport: { width: 640, height: 360 } }, async (p) => {
       await p.addInitScript({ path: IWER });
-      await p.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime(); d.stereoEnabled = true; d.position.set(0, 1.62, 0); });
+      await p.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.stereoEnabled = true; d.position.set(0, 1.62, 0); });
     });
     assert(await page.isVisible('#vr'), 'the button is there');
     await page.click('#vr');

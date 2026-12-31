@@ -51,7 +51,8 @@ export class Input {
 
   down(e) {
     if (!this.active) return;
-    if (e.pointerType === 'mouse') { this.used = 'mouse'; if (!document.pointerLockElement) { this.lock(); this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; } return; }
+    if (e.pointerType === 'mouse') { this.used = 'mouse'; if (document.pointerLockElement) this.act('go'); // it holds the pointer, so nothing else can be clicked
+      else { this.lock(); this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; } return; }
     this.used = 'touch';
     const k = e.clientX < innerWidth / 2 ? 0 : 1;
     if (this.sticks[k]) return;
