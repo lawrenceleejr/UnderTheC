@@ -33,7 +33,7 @@ export function menu(m, rows, hover) {
   const { g, canvas } = m, [W, P] = [canvas.width, 56]; let y = 48; m.zones = [];
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, canvas.height);
   const tall = rows.reduce((s, r) => s + (r.title ? 62 : r.slider ? 112 : Math.ceil(r.buttons.length / r.cols) * ((r.high ?? 88) + 16) + 14), 0) + 76;
-  g.fillStyle = 'rgba(16,13,12,0.88)'; box(g, 0, 0, W, tall, 44); g.fill();
+  g.fillStyle = 'rgba(16,13,12,0.93)'; box(g, 0, 0, W, tall, 44); g.fill();
   for (const r of rows) {
     if (r.title) { g.fillStyle = DIM; g.font = '400 32px Inter, sans-serif'; g.textAlign = 'left'; g.fillText(r.title, P + 4, y + 40); y += 62; } else if (r.slider) {
       const { label, text, v, max = 1, set, n } = r.slider, id = `s${label}`, [a, b, t] = [P + 20, W - P - 20, y + 76];

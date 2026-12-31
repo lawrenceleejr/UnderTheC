@@ -101,6 +101,8 @@ live link.
 | `src/space.js` | the ray tracer for curved spacetime |
 | `src/lens.js` | the camera: exposure, focus, motion blur, flares, film |
 | `src/walk.js`, `src/fly.js`, `src/input.js`, `src/xr.js` | feet, ship, hands, headset |
+| `src/sheet.js` | the menu and the buttons of a headset |
+| `src/pace.js` | how fine the picture can be on this machine |
 | `src/levels.js` | the levels: their words, their order, what is kept |
 | `src/trolley.js` | the trolley, built from code |
 | `src/lab.js`, `src/train.js`; `src/barn.js`, `src/ladder.js`; `src/bell.js`, `src/rockets.js` | what they are played with |

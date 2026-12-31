@@ -46,7 +46,7 @@ export class Headset {
     session.addEventListener('selectstart', (e) => { if (e.inputSource.hand && e.inputSource.handedness === 'left') { if (this.menu.visible) this.pick('left'); else this.pinch = true; } });
     session.addEventListener('selectend', (e) => { if (e.inputSource.handedness === 'left') this.pinch = false; });
     await this.renderer.xr.setSession(session);
-    this.renderer.xr.setFoveation?.(0.6);
+    this.sharp = null; this.edge(0.6);
     const rates = session.supportedFrameRates;
     if (rates?.includes?.(72)) session.updateTargetFrameRate?.(72)?.catch?.(() => {});
   }
@@ -93,6 +93,9 @@ export class Headset {
   /** Words, and what one can answer: { label, run }. */
   say(text, actions = [], must = false) { this.text = text; this.actions = actions; this.must = must; this.words.want = text ? 1 : 0; if (text) write(this.words, text, actions, this.over); else this.words.zones = []; }
 
+  /** How coarse the edge of the view may be, 0 to 1. In space the picture is cheap to show, so all of it can be fine. */
+  edge(f) { if (f !== this.sharp) { this.sharp = f; this.renderer.xr.setFoveation?.(f); } }
+
   /** The menu, in front of you and then where it is. `rows()` tells what is on it. */
   toggle(on = !this.menu.visible) {
     this.menu.visible = on; this.drawn = null; if (!on) return;
@@ -122,7 +125,7 @@ export class Headset {
     const lit = !!aim && (open || !!this.on);
     this.ray.visible = lit; this.dot.visible = lit && !!this.on;
     if (lit) { this.ray.position.copy(aim[0]); this.ray.quaternion.setFromUnitVectors(_v.set(0, 0, -1), aim[1]); this.ray.scale.set(1, 1, this.on?.d ?? 2.5); if (this.on) this.dot.position.copy(aim[0]).addScaledVector(aim[1], this.on.d); }
-    for (const k of ['left', 'right']) { const h = this.hands[k], t = this.grips[k]; h.visible = !!t; if (!t) { h.label.visible = false; continue; } h.position.copy(t.position); h.quaternion.copy(t.orientation); h.label.visible = open || this.up < 40; h.label.position.copy(h.position).add(_v.set(0, 0.085, -0.03)); face(h.label, this.head); }
+    for (const k of ['left', 'right']) { const h = this.hands[k], t = this.grips[k]; h.visible = !!t; if (!t) { h.label.visible = false; continue; } h.position.copy(t.position); h.quaternion.copy(t.orientation); h.label.visible = open || this.up < 40; h.label.position.copy(h.position).add(_v.set(0, k === 'left' ? -0.115 : 0.085, -0.03)); face(h.label, this.head); }
   }
 
   /** The tools live in the frame of the floor one stands on, as the head does. */

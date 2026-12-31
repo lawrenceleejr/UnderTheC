@@ -577,6 +577,7 @@ function resize(force) {
 }
 function quality(vr) {
   const l = pace.now;
+  if (vr) headset.edge(game.mode === 'fly' ? 0.15 : 0.6);
   day.uShafts.value = vr ? 0 : l.shafts; day.uFine.value = vr ? 0 : l.fine;
   space.uniforms.uSteps.value = vr ? 64 : l.steps; space.uniforms.uStride.value = vr ? 0.19 : l.steps > 85 ? 0.15 : 0.19;
   lens.taps = Math.max(5, l.taps); lens.bokeh = l.bokeh; lens.samples = l.msaa;

@@ -3,7 +3,7 @@ import { chromium } from 'playwright';
 import { preview } from 'vite';
 const server = await preview({ preview: { port: 4300 + Math.floor(Math.random() * 500) }, logLevel: 'error' });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: 1100, height: 620 } });
+const page = await browser.newPage({ viewport: { width: 1100, height: 620 }, deviceScaleFactor: +(process.env.DSF ?? 1) });
 page.on('console', (m) => { if (m.type() === 'error') console.log(m.text().slice(0, 1500)); }); page.on('pageerror', (e) => console.log(e.stack));
 await page.goto(server.resolvedUrls.local[0]);
 await page.waitForFunction('window.game?.ready || document.getElementById("error").textContent', null, { timeout: 60000 });
