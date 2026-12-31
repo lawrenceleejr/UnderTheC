@@ -249,19 +249,19 @@ void main() {
   // Marks along the skirt, a metre apart by the tram's own rulers.
   if (paint && abs(vL.y - 0.78) < 0.07 && abs(vL.z) > 1.0) c = mix(c, vec3(0.93, 0.86, 0.68), smoothstep(0.032, 0.024, abs(fract(vL.x + 0.5) - 0.5)));
   if (paint && abs(vL.z) > 1.0 && vL.y < 1.45) { // a gold line, and a thin one inside it
-    vec2 b = vec2(3.06 - abs(vL.x), min(vL.y - 0.90, 1.40 - vL.y)); float m = min(b.x, b.y);
-    if (abs(vL.x) < 3.19) c = mix(c, vec3(0.80, 0.55, 0.17), max(smoothstep(0.010, 0.006, abs(m)), smoothstep(0.005, 0.002, abs(m - 0.030))));
+    vec2 b = vec2(3.06 - abs(vL.x), min(vL.y - 0.90, 1.40 - vL.y)); float m = min(b.x, b.y), a = max(fwidth(vL.y) + 0.7 * fwidth(vL.x) * step(b.x, b.y), 1e-4); // m to a pixel
+    if (abs(vL.x) < 3.19) c = mix(c, vec3(0.80, 0.55, 0.17), max(clamp((0.008 - abs(m)) / a + 0.5, 0.0, 1.0) * min(1.0, 0.016 / a), clamp((0.0035 - abs(m - 0.030)) / a + 0.5, 0.0, 1.0) * min(1.0, 0.007 / a)));
   }
   float up = smoothstep(0.0, 1.0, vL.y), under = 0.35 + 0.65 * smoothstep(0.30, 0.75, vL.y);
   vec3 e = ambient(n) * (0.25 + 0.75 * up) * under + KEY * max(dot(n, SUN), 0.0) * shadow(p + n * 0.05) * (vL.y < 0.62 && abs(vL.z) < 0.9 ? 0.25 : 1.0) + echo(p, n, t);
   vec3 r = reflect(d, n); float side = pow(1.0 - max(dot(-d, n), 0.0), 5.0), sun = max(dot(r, SUN), 0.0) * 1.0;
   if (vE > 0.5) { // a pane: what it mirrors, and through it what is behind
-    float f = 0.06 + 0.9 * side; vec3 L = f * (mirror(r) + KEY * 40.0 * pow(sun, 900.0) * shadow(p + n * 0.05));
+    float f = 0.06 + 0.9 * side; vec3 L = f * (min(mirror(r), 5.0) + KEY * 6.0 * pow(sun, 700.0) * shadow(p + n * 0.05));
     gl_FragColor = vec4(finish(L, vec2(0.7, 0.2) * dot(L, LUM)).rgb, (1.0 - f) * 0.90); return;
   }
   vec3 f = metal ? c + (1.0 - c) * side * 0.6 : vec3(0.045 + 0.75 * side);
-  vec3 gloss = metal ? KEY * 5.0 * pow(sun, 60.0) : KEY * 14.0 * pow(sun, 260.0);
-  vec3 L = c * e * (metal ? 0.35 : 1.0) + f * (mirror(r) * under * (metal ? 0.8 : 1.0) + gloss * shadow(p + n * 0.05));
+  vec3 gloss = metal ? KEY * 0.7 * pow(sun, 40.0) : KEY * 1.5 * pow(sun, 120.0);
+  vec3 L = c * e * (metal ? 0.35 : 1.0) + f * (min(mirror(r), 5.0) * under * (metal ? 0.8 : 1.0) + gloss * shadow(p + n * 0.05));
   vec2 x = vec2(0.7, 0.2) * dot(e, LUM);
   gl_FragColor = finish(L, x);
 }`;

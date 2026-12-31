@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const [HALF, NOSE, WIDE, SQUARE] = [4, 1, 1.06, 2.5]; // m: half of the straight part, a rounded end, half the width; how square the ends are
 /** What the shader does with a surface. */
 const [PAINT, METAL, GLASS, HEAD, GLOW, INSIDE] = [0, 0.3, 1, -1, -0.65, -0.35];
-const [RED, CREAM, ROOF, BRASS, IRON, STEEL, WOOD, DARK, GOLD, SASH] = [[0.36, 0.022, 0.018], [0.74, 0.62, 0.41], [0.13, 0.028, 0.024], [0.72, 0.46, 0.16], [0.035, 0.035, 0.04], [0.42, 0.41, 0.40], [0.30, 0.135, 0.05], [0.02, 0.02, 0.022], [0.78, 0.50, 0.14], [0.20, 0.075, 0.028]];
+const [RED, CREAM, ROOF, BRASS, IRON, STEEL, WOOD, DARK, GOLD, SASH] = [[0.30, 0.018, 0.015], [0.74, 0.62, 0.41], [0.13, 0.028, 0.024], [0.72, 0.46, 0.16], [0.035, 0.035, 0.04], [0.42, 0.41, 0.40], [0.30, 0.135, 0.05], [0.02, 0.02, 0.022], [0.78, 0.50, 0.14], [0.20, 0.075, 0.028]];
 
 /* ---------- the outline ---------- */
 const nose = [[0, 1e-9, WIDE]];
@@ -47,7 +47,7 @@ class Kit {
     (e === GLASS ? this.panes : this.parts).push(short(g)); return this;
   }
   /** A box with soft edges, somewhere in the car. */
-  box(w, h, d, x, y, z, c, e = METAL, r = 0.008, turn = 0) { return this.add((r ? new RoundedBoxGeometry(w, h, d, 1, Math.min(r, w / 2.1, h / 2.1, d / 2.1)) : new BoxGeometry(w, h, d)).rotateZ(turn).translate(x, y, z), c, e); }
+  box(w, h, d, x, y, z, c, e = METAL, r = 0.008, turn = 0) { return this.add((r && w < 0.5 ? new RoundedBoxGeometry(w, h, d, 1, Math.min(r, w / 2.1, h / 2.1, d / 2.1)) : new BoxGeometry(w, h, d, Math.ceil(w / 0.25))).rotateZ(turn).translate(x, y, z), c, e); }
   /** A rod from p to q. */
   rod(p, q, r, c, e = METAL, n = 10) {
     const a = new Vector3(...p), b = new Vector3(...q), l = a.distanceTo(b), g = new CylinderGeometry(r, r, l, n, Math.max(1, Math.round(l / 0.25)));
@@ -132,7 +132,7 @@ function walls(k) {
     k.slab(a, b, 0.64, 1.50, -0.05, 0, RED);
     k.sweep([[1.475, 0], [1.475, 0.018], [1.49, 0.03], [1.55, 0.03], [1.565, 0.014], [1.575, 0]], a, b, CREAM);
     k.sweep([[0.62, 0], [0.62, 0.022], [0.635, 0.03], [0.665, 0.03], [0.68, 0.012], [0.68, 0]], a, b, IRON, METAL);
-    for (let s = a + 0.05; s < b - 0.03; s += 0.115) for (const y of [0.70, 1.44]) k.wrap(new SphereGeometry(0.0085, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).translate(0, y, 0), s, RED, PAINT);
+    for (let s = a + 0.05; s < b - 0.03; s += 0.13) for (const y of [0.70, 1.44]) k.wrap(new SphereGeometry(0.0085, 6, 2, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).translate(0, y, 0), s, RED, PAINT);
   }
   k.slab(0, ROUND, 2.46, 2.60, -0.05, 0.002, CREAM); // above the windows, all round
   k.sweep([[2.465, 0], [2.465, 0.014], [2.475, 0.022], [2.49, 0.014], [2.495, 0]], 0, ROUND, RED);
@@ -179,7 +179,7 @@ function walls(k) {
 }
 
 function roof(k) {
-  const low = (f) => 1 - 0.24 * (1 - f), up = (f) => 0.80 + 0.12 * (f - 0.56);
+  const low = (f) => 1 - 0.45 * (1 - f), up = (f) => 0.80 + 0.12 * (f - 0.56);
   k.dome([[0.97, 2.595], [1.026, 2.60], [1.034, 2.612], [1.026, 2.628], [0.985, 2.648], [0.92, 2.668], [0.82, 2.690], [0.70, 2.708], [0.54, 2.722]], low, ROOF);
   k.dome([[0.575, 2.70], [0.575, 2.812]], up, CREAM, PAINT, false); // the clerestory
   k.dome([[0.575, 2.808], [0.622, 2.810], [0.630, 2.819], [0.622, 2.830], [0.56, 2.846], [0.42, 2.864], [0.24, 2.876], [0.0, 2.880]], up, ROOF);
@@ -259,8 +259,8 @@ function within(k) {
   const row = [-2.55, -1.7, -0.85, 0.05, 0.9, 1.75, 2.6];
   for (const m of [-1, 1]) for (const x of row) { // seats of slats
     const z = m * 0.68;
-    for (let i = 0; i < 5; i++) k.box(0.075, 0.02, 0.60, x + i * 0.088, 1.115 - 0.004 * i * (4 - i), z, WOOD, INSIDE, 0.006);
-    for (let i = 0; i < 6; i++) k.box(0.02, 0.068, 0.60, x - 0.05 - 0.018 * i, 1.19 + i * 0.080, z, WOOD, INSIDE, 0.006);
+    for (let i = 0; i < 5; i++) k.box(0.075, 0.02, 0.60, x + i * 0.088, 1.115 - 0.004 * i * (4 - i), z, WOOD, INSIDE, 0);
+    for (let i = 0; i < 6; i++) k.box(0.02, 0.068, 0.60, x - 0.05 - 0.018 * i, 1.19 + i * 0.080, z, WOOD, INSIDE, 0);
     for (const u of [-0.25, 0.25]) { k.box(0.36, 0.03, 0.025, x + 0.17, 1.09, z + u, IRON, INSIDE, 0); k.box(0.03, 0.40, 0.025, x + 0.02, 0.88, z + u, IRON, INSIDE, 0); k.box(0.03, 0.40, 0.025, x + 0.33, 0.88, z + u, IRON, INSIDE, 0); k.box(0.025, 0.55, 0.025, x - 0.09, 1.36, z + u, IRON, INSIDE, 0, 0.21); }
     k.tube([[x - 0.15, 1.62, z - 0.29], [x - 0.17, 1.70, z - 0.24], [x - 0.17, 1.71, z], [x - 0.17, 1.70, z + 0.24], [x - 0.15, 1.62, z + 0.29]], 0.012, BRASS, INSIDE, 16, 6);
   }

@@ -11,9 +11,9 @@ await page.evaluate((l) => { game.pace.level = l; game.pace.tick = () => false; 
 const frames = (n) => page.evaluate((k) => new Promise((r) => { const to = game.frames + k, f = () => (game.frames >= to ? r() : setTimeout(f, 8)); f(); }), n);
 for (const a of process.argv.slice(2)) {
   const [name, v] = a.split('='), q = v.split(',').map(Number);
-  await page.evaluate(([, , , , , s = 0]) => { game.options = false; game.tour(1); game.tune(s, true); game.c = game.aim; }, q); await page.waitForFunction(() => game.dark > 0.98);
+  await page.evaluate(([, , , , , s = 0]) => { game.options = false; game.tour(1); game.tune(s, true); game.c = game.aim; game.explore(); game.act('to2'); }, q); await page.waitForFunction(() => game.frame === 2 && game.dark > 0.98);
   await page.evaluate(([x, y, z, yaw, pitch]) => {
-    game.options = true; const t = game.town.train; t.way = 0; t.has = { car: true }; t.update(0, game.c, game.town.time);
+    game.options = true; const t = game.town.train; t.way = 0; t.has = { car: true, strikes: false, clocks: false, lamp: false }; t.update(0, game.c, game.town.time);
     game.walk.x.set(-45 + x, game.town.ground(-45 + x, 108 + z) + y, 108 + z); game.walk.yaw = yaw; game.walk.pitch = pitch;
   }, q);
   await frames(8); await page.waitForTimeout(400);
