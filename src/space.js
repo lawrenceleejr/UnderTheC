@@ -12,7 +12,7 @@ import {
 import { rel, day, COLOUR, FACE } from './glsl.js';
 import * as R from './relativity.js';
 import { Probe, SIZE } from './probe.js';
-import { SHIP } from './ship.js';
+import { Shuttle } from './shuttle.js';
 import { POD } from './pod.js';
 import { STOPS, EACH, YOU, BUCHDAHL, SUNWARD, orbAt } from './stops.js';
 
@@ -244,19 +244,6 @@ vec3 dial(vec3 n, vec3 v, float D, float e) {
   c = mix(c, steel, smoothstep(0.83 - e, 0.83 + e, l));
   return c * thermal(6500.0, d) * 1.3; // lit by a white lamp: orange and then red when it flees
 }
-/** Your ship, from outside, as it falls into the hole at the middle of the map: what is loose and falls from rest far away
- *  gets longer as R^-1/2 and thinner as R. o: from the hole; p: there on the ship, from its nose (−1) to its tail (1). */
-uniform vec4 uMan, uManOut, uManOn; // the sphere around you; outwards, 1.5 of your middle's R^1.5; towards the eye, and whether
-#define TALL ${f4(MAN.tall)}
-#define FROM ${f4(MAN.from)}
-#ifdef SHIP
-vec3 onBody(vec3 o) {
-  float r = length(o), m = uMass[0], R_ = r * (1.0 + m / r) * (1.0 + m / r) / (4.0 * m), up = dot(o, uManOut.xyz) / r;
-  vec3 side = (o / r - uManOut.xyz * up) * (FROM / TALL);
-  return vec3(dot(side, cross(uManOut.xyz, uManOn.xyz)), up > 0.0 ? (pow(R_, 1.5) - uManOut.w) / (1.5 * sqrt(FROM) * TALL) : -9.0, dot(side, uManOn.xyz));
-}
-${SHIP}
-#endif
 /** Bennu is a spinning top made of boulders. */
 float bumpy(vec3 n, int i) {
   float s = sin(uTurned[i]), c = cos(uTurned[i]);
@@ -444,18 +431,6 @@ void main() {
       float b = dot(o, v), disc = b * b - dot(o, o) + uDial.w * uDial.w, t = -b - sqrt(max(disc, 0.0));
       if (disc > 0.0 && t > 0.0 && t <= l && t / l < hit) { hit = t / l; who = ${N}; hn = (o + v * t) / uDial.w; }
     }
-    if (uManOn.w > 0.0) {
-      vec3 o = x - uMan.xyz; float b = dot(o, v), disc = b * b - dot(o, o) + uMan.w * uMan.w;
-#ifdef MAP
-      { vec3 at = o + v * clamp(-b, 0.0, l); if (length(at) < uMan.w + 2.0 * wide * (path + l)) bad = true; }
-#endif
-#ifdef SHIP
-      if (disc > 0.0) {
-        float t = max(-b - sqrt(disc), 0.0), to = min(-b + sqrt(disc), min(hit, 1.0) * l);
-        for (int w = 0; w < 48 && t < to; w++) { vec3 z = x + v * t - uBody[0].xyz; float r = length(z), gap = man(onBody(z)) * r * TALL / FROM; if (gap < 0.25 * pix * (path + t) + 1e-5) { hit = t / l; who = ${N + 1}; hn = z; break; } t += max(0.8 * gap, 0.0004); }
-      }
-#endif
-    }
     // Rings, in the plane of their planet's equator.
     if (uRing >= 0) {
       float ya = x.y - uBody[uRing].y, yb = y.y - uBody[uRing].y;
@@ -513,9 +488,6 @@ void main() {
     }
 #endif
     if (who >= 0) {
-#ifdef SHIP
-      if (who == ${N + 1}) c += T * suit(hn, v, D, pix * (path + hit * l) * FROM / (TALL * length(hn))); else
-#endif
       if (who == ${N}) c += T * dial(hn, v, D, pix * (path + hit * l) / uDial.w);
       else if (uDense[who] < 0.99) c += T * surface(who, hn, v, D);
       T = 0.0; seen = min(seen, path + hit * l); done = true;
@@ -659,7 +631,7 @@ export class Space {
       uSky: { value: new Matrix3() }, uGlow: { value: 0.34 }, uWay: { value: null }, uStars: { value: null }, uEarth: { value: null }, uNight: { value: null }, uMoon: { value: null }, uCloud: { value: null },
       uBody: vec4s(N + FAR), uMass: { value: new Float32Array(N + FAR) }, uDense: { value: new Float32Array(N + FAR) }, uKind: { value: new Int32Array(N + FAR) }, uRing: { value: -1 }, uOrb: vec4s(2), uDial: { value: new Vector4() }, uDialV: { value: new Vector3() }, uDialRate: { value: 1 }, uDialHand: { value: new Vector3() },
       uEye: { value: new Vector3() }, uVel: { value: new Vector3() }, uSun: { value: new Vector3(0, 1, 0) }, uTurn: { value: new Matrix3() }, uView: { value: new Vector4(-1, 1, -1, 1) },
-      uPod: { value: new Vector4() }, uAboard: { value: new Matrix3() }, uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uTurned: { value: new Float32Array(N + FAR) }, uTwist: { value: new Vector3() }, uCatch: { value: 0 }, uDrag: { value: new Vector3() }, uSoft: { value: 0 }, uLamp: { value: new Vector4() }, uMan: { value: new Vector4() }, uManOut: { value: new Vector4() }, uManOn: { value: new Vector4() }, uSteps: { value: 90 }, uWarp: { value: 0 }, uPart: { value: new Vector2(0, 1) }, uIn: { value: new Vector4() }, uMap0: { value: null }, uMap1: { value: null }, uMap2: { value: null }, uMap3: { value: null }, uCell0: { value: null }, uCell1: { value: null }, uCell2: { value: null }, uCell3: { value: null },
+      uPod: { value: new Vector4() }, uAboard: { value: new Matrix3() }, uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uTurned: { value: new Float32Array(N + FAR) }, uTwist: { value: new Vector3() }, uCatch: { value: 0 }, uDrag: { value: new Vector3() }, uSoft: { value: 0 }, uLamp: { value: new Vector4() }, uSteps: { value: 90 }, uWarp: { value: 0 }, uPart: { value: new Vector2(0, 1) }, uIn: { value: new Vector4() }, uMap0: { value: null }, uMap1: { value: null }, uMap2: { value: null }, uMap3: { value: null }, uCell0: { value: null }, uCell1: { value: null }, uCell2: { value: null }, uCell3: { value: null },
     };
     this.material = new ShaderMaterial({ uniforms: this.uniforms, vertexShader: FULL, fragmentShader: TRACE, depthTest: false, depthWrite: false });
     const quad = new Mesh(triangle(), this.material);
@@ -670,7 +642,6 @@ export class Space {
     // For a headset: one ray in 16 first, and then the pixels between them.
     const make = (defines, more) => new ShaderMaterial({ uniforms: this.uniforms, defines, vertexShader: FULL, fragmentShader: TRACE, depthTest: false, depthWrite: false, ...more });
     this.whole = this.material; this.few = make({ MAP: 1 }, { glslVersion: GLSL3 }); this.easy = make({ EASY: 1 });
-    this.withShip = [make({ SHIP: 1 }), make({ SHIP: 1, EASY: 1 })]; // larger; only built when one is about to need them
     this.sort = new ShaderMaterial({ uniforms: this.uniforms, glslVersion: GLSL3, vertexShader: FULL, fragmentShader: CELLS, depthTest: false, depthWrite: false });
     [this.map, this.cells] = ['uMap', 'uCell'].map((name) => {
       const t = new WebGLRenderTarget(8, 8, { count: 4, type: FloatType, format: RGBAFormat, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false });
@@ -701,6 +672,7 @@ void main() {
     }));
     this.dome.frustumCulled = false;
     this.dome.renderOrder = 5;
+    this.shuttle = new Shuttle(this.uniforms, MAN);
   }
 
   async load() {
@@ -861,12 +833,11 @@ void main() {
     const w = this.watch, { b, n, side } = w, k = 1.5 * Math.sqrt(MAN.from) * MAN.tall, at = (q) => R.isotropic(Math.max(q, 1.001) ** (2 / 3) * b.rs, b.m);
     w.t += dt; w.q = Math.max(1.03 + k, w.q - 1.5 * dt * (1 - 1 / Math.max(w.q - k, 1.03) ** (2 / 3)));
     this.far += dt * this.scale; this.own += dt * this.scale * Math.max(0, 1 - 1 / Math.max(w.q - k, 1.03) ** (2 / 3)); // yours all but stops
-    const [feet, mid, head] = [at(w.q - 1.1 * k), at(w.q), at(w.q + 1.1 * k)], z = still ? 1 : Math.min(1, w.t / 4.5), far = (1.4 + 1.9 * z * z * (3 - 2 * z)) * b.rs, up = new Vector3(...n);
+    const mid = at(w.q), z = still ? 1 : Math.min(1, w.t / 4.5), far = (1.4 + 1.9 * z * z * (3 - 2 * z)) * b.rs, up = new Vector3(...n);
     const to = up.clone().multiplyScalar(mid * (1 - 0.18 * z)), eye = side.clone().addScaledVector(up, 0.22).normalize().multiplyScalar(far).add(to), over = up.clone().applyAxisAngle(side, -0.5);
     if (!still) to.addScaledVector(over.clone().cross(side), 0.16 * far); // to the left of the clocks
     this.x = R.add(b.x, eye.toArray()); this.turn.setFromRotationMatrix(_m.lookAt(eye, to, over));
-    const U = this.uniforms, middle = (feet + head) / 2; w.front = side.clone().addScaledVector(up, -side.dot(up)).normalize();
-    U.uMan.value.set(...R.mul(n, middle), (head - feet) / 2 + 0.12 * b.rs); U.uManOut.value.set(...n, w.q); U.uManOn.value.set(...w.front.toArray(), 1);
+    w.front = side.clone().addScaledVector(up, -side.dot(up)).normalize();
   }
   /** On the way in. By one's own clock it goes ever faster; so it is shown ever slower, and never gets to the end. */
   sink(dt) {
@@ -924,7 +895,6 @@ void main() {
       if (this.dark && !k) U.uBody.value[k].w = 0; else if (b.kind === 0 && k < 2) U.uRing.value = k;
     });
     if (!this.heavy) { U.uBody.value[2].w = 0; U.uMass.value[2] = 0; }
-    if (!this.watch) U.uManOn.value.w = 0;
     const orbs = this.dark || this.watch ? [] : this.orbs();
     [0, 1].forEach((k) => { const o = orbs[k]; if (o) U.uOrb.value[k].set(...from(o.x), 1 + 0.25 * Math.sin(U.uClock.value * 3 + k)); else U.uOrb.value[k].w = 0; });
     const p = this.probe.seen;
@@ -958,10 +928,8 @@ void main() {
     this.size(8, 8); this.map.setSize(8, 8); this.cells.setSize(8, 8); this.uniforms.uIn.value.w = 0; if (!this.bodies) return;
     for (const [m, t] of [[this.few, this.map], [this.sort, this.cells], [this.easy, this.target], [this.whole, this.target]]) { this.quad.material = m; this.draw(renderer, t === this.target, t); }
   }
-  /** Of a pair, the one that can draw your ship. */
-  either(wide) { return this.watch ? this.withShip[+wide] : wide ? this.easy : this.whole; }
-  /** Someone fell in, and will soon see the ship from outside. */
-  ready(renderer) { for (const m of this.withShip) { const s = new Scene(), q = new Mesh(this.quad.geometry, m); q.frustumCulled = false; s.add(q); renderer.compileAsync?.(s, this.camera)?.catch?.(() => {}); } }
+  /** Your ship as it falls in, over the picture that was just traced. */
+  ship(renderer) { const w = this.watch; if (w) { this.shuttle.build(renderer); this.shuttle.show(renderer, { hole: w.b, eye: _v.set(...R.add(this.x, w.b.x, -1)), n: w.n, front: w.front, q: w.q, turn: this.turn, tau: this.own / this.scale }); } else this.shuttle.visible = false; }
   render(renderer, look, view, w, h, dt) {
     const U = this.uniforms, B = this.back;
     this.size(w, h); this.tell(dt); U.uPod.value.w = 0;
@@ -969,7 +937,7 @@ void main() {
     U.uView.value.copy(view); B.uView.value.copy(view); U.uWarp.value = B.uWarp.value = 0; this.part = 0; this.shown = null;
     U.uPix.value = (view.w - view.z) / h;
     B.uFrom.value.setFromMatrix4(_m.makeRotationFromQuaternion(look)).transpose(); B.uMap.value = this.smooth.texture;
-    this.quad.material = this.either(false); this.draw(renderer); this.quad.material = this.whole;
+    this.quad.material = this.whole; this.draw(renderer);
   }
   /** For a headset: one picture, `size` pixels long, in `parts` frames, each of which draws some of its tiles. It is of
    *  one moment and holds a little more than the eyes see; in every frame it is turned with the head and the ship. */
@@ -995,12 +963,12 @@ void main() {
       this.cells.setSize(this.map.width, this.map.height); this.quad.material = this.sort; this.draw(renderer, false, this.cells);
     }
     U.uPart.value.set(this.part, this.parts);
-    this.quad.material = quick && (this.mapped || !this.part) ? this.either(true) : this.either(false); if (!this.part) this.mapped = quick;
+    this.quad.material = quick && (this.mapped || !this.part) ? this.easy : this.whole; if (!this.part) this.mapped = quick;
     this.part = (this.part + 1) % this.parts;
     this.draw(renderer, !this.part); this.quad.material = this.whole;
     if (!this.part) { [this.smooth, this.spare] = [this.spare, this.smooth]; this.shown = this.next; B.uMap.value = this.spare.texture; B.uView.value.copy(U.uView.value); B.uWarp.value = 1; }
     if (this.shown) B.uFrom.value.setFromMatrix4(_m.makeRotationFromQuaternion(_q.copy(this.shown).invert().multiply(this.turn)));
   }
 }
-const _q = new Quaternion();
+const _q = new Quaternion(), _v = new Vector3();
 const _m = new Matrix4();

@@ -117,7 +117,7 @@ live link.
 | `src/space.js` | the ray tracer for curved spacetime |
 | `src/lens.js` | the camera: exposure, focus, motion blur, flares, film |
 | `src/walk.js`, `src/fly.js`, `src/input.js`, `src/xr.js` | feet, ship, hands, headset |
-| `src/pod.js`, `src/ship.js` | the ship from inside, and as seen from outside |
+| `src/pod.js`, `src/shuttle.js` | the ship from inside, and as seen from outside |
 | `src/sheet.js` | the menu and the buttons of a headset |
 | `src/pace.js` | how fine the picture can be on this machine |
 | `src/levels.js` | the chapters: their words, their order, what is kept |

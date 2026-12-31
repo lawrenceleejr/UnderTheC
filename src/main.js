@@ -34,7 +34,7 @@ const [town, space] = [new Piazza(), new Space()];
 const [walk, fly] = [new Walk(town), new Fly(space)];
 const scenes = { walk: new Scene(), fly: new Scene() };
 scenes.walk.add(town.group);
-scenes.fly.add(space.dome, fly.cabin, fly.board);
+scenes.fly.add(space.dome, space.shuttle, fly.cabin, fly.board);
 
 const game = window.game = {
   mode: 'title', // title, walk, fly, lab, barn, bell, end
@@ -844,7 +844,7 @@ function aboard(run, dt, look, vr, was) {
   if (run && !ending) {
     if (space.watch) space.outside(run, vr || calm.matches);
     const event = space.watch ? null : fly.step(run, look, input.move, input.boost, !vr);
-    if (event === 'horizon') { quiet(); sound.collapse(1.6); headset.knock(1, 300); navigator.vibrate?.(200); fly.course = null; game.sunk = false; space.ready(renderer); }
+    if (event === 'horizon') { quiet(); sound.collapse(1.6); headset.knock(1, 300); navigator.vibrate?.(200); fly.course = null; game.sunk = false; space.shuttle.build(renderer); }
     if (space.inside && space.inside.t > 4.5 && !game.sunk && !game.lit && !turning) {
       game.sunk = true; say(HOLE, { hold: 5000 });
     }
@@ -901,7 +901,7 @@ function aboard(run, dt, look, vr, was) {
   if (vr) {
     rig.position.copy(headset.seat).negate(); rig.updateMatrixWorld();
     space.renderWide(renderer, headset.look, headset.view, ...eyes.now, run, { head: fly.cabin.visible ? _d.copy(headset.head).sub(headset.seat) : null, spin: fly.spin.length() });
-    headset.place(state(), dt, to);
+    space.ship(renderer); headset.place(state(), dt, to);
     expose(0.9, space.inside ? 1 : 1 / Math.max(here.alpha, 0.1), dt);
     renderer.render(scenes.fly, camera);
   } else {
@@ -925,7 +925,7 @@ function aboard(run, dt, look, vr, was) {
       el.classList.toggle('goal', i === game.goal);
       el.style.transform = `translate(${(0.5 + (0.5 * q.x) / -q.z / t2) * W}px, ${(0.5 - (0.5 * (q.y / -q.z - 1.25 / away)) / t) * H + 8}px) translateX(-50%)`;
     });
-    picture(scenes.fly, dt, { iris: 0.0026, focus: 400, most: 0.95, glare: 11, turn: space.turn, cabin: 8 });
+    space.ship(renderer); picture(scenes.fly, dt, { iris: 0.0026, focus: 400, most: 0.95, glare: 11, turn: space.turn, cabin: 8 });
   }
   sound.hear({ wind: 0, thrust: run ? fly.thrust ?? 0 : 0, ship: !space.heavy && !ending });
 }
