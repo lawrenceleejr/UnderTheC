@@ -116,9 +116,9 @@ export class Panel {
     paint(this.g, this.of, s, r);
   }
 }
-/** Drawn afresh, `r` px to one of its own. */
-export function paint(g, draw, s, r, x = 0, y = 0) {
+/** `r` px to one of its own. `clear`: nothing lies under it. */
+export function paint(g, draw, s, r, x = 0, y = 0, clear = true) {
   g.setTransform(r, 0, 0, r, x, y);
-  g.clearRect(0, 0, ...draw.size);
+  if (clear) g.clearRect(0, 0, ...draw.size);
   draw(g, s);
 }

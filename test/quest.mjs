@@ -1,0 +1,20 @@
+// Pictures from an emulated Quest 3: node test/quest.mjs (needs `npm run build`)
+import { chromium } from 'playwright';
+import { preview } from 'vite';
+import { fileURLToPath } from 'node:url';
+const server = await preview({ root: fileURLToPath(new URL('..', import.meta.url)), preview: { port: 4190 }, logLevel: 'error' });
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 1000, height: 500 } });
+page.on('pageerror', (e) => console.log(e.stack));
+await page.addInitScript({ path: fileURLToPath(new URL('../node_modules/iwer/build/iwer.min.js', import.meta.url)) });
+await page.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.stereoEnabled = true; d.position.set(0, 1.62, 0); });
+await page.goto(server.resolvedUrls.local[0]);
+await page.waitForFunction('window.game?.ready', null, { timeout: 40000 });
+const frames = (n) => page.evaluate((k) => new Promise((r) => { const to = game.frames + k, f = () => (game.frames >= to ? r() : setTimeout(f, 8)); f(); }), n);
+await page.click('#vr');
+await page.waitForFunction(() => game.renderer.xr.isPresenting && game.mode === 'walk' && game.dark > 0.9, null, { timeout: 60000 });
+await page.evaluate(() => { game.set('mesh', true); game.c = game.aim = 6; game.orbs = 20; const p = device.controllers.left; p.position.set(-0.12, 1.42, -0.42); p.quaternion.set(0.55, 0, 0, 0.83); });
+await frames(14); await page.screenshot({ path: 'shots/quest-town.png' });
+await page.evaluate(() => { game.set('mesh', false); game.goFly(1); game.space.next = 5; game.c = game.aim = 14e3; });
+await frames(4); await page.evaluate(() => game.act('go')); await frames(12); await page.screenshot({ path: 'shots/quest-space.png' });
+await browser.close(); await server.close(); process.exit();

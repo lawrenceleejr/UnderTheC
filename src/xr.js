@@ -13,6 +13,9 @@ const plane = (w, h, px, py) => {
   return Object.assign(m, { canvas, g: canvas.getContext('2d'), map });
 };
 
+/** A dark sheet to write on. */
+function back({ g, canvas }, h) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, canvas.width, canvas.height); g.fillStyle = 'rgba(14,12,11,0.68)'; g.beginPath(); g.roundRect(0, 0, canvas.width, h, 40); g.fill(); }
+
 export class Headset {
   session = null;
   seat = new Vector3(0, 1.5, 0); // where the head was when it began
@@ -25,7 +28,7 @@ export class Headset {
   constructor(renderer, act) {
     this.renderer = renderer; this.act = act;
     this.wrist = plane(0.30, 0.165, 1380, 760);
-    this.race = plane(0.84, 0.24, 1260, 360);
+    this.race = plane(1.15, 0.38, 1380, 456);
     this.words = plane(1.5, 0.42, 1500, 420);
     this.words.material.opacity = 0;
     this.pointer = new Mesh(new ConeGeometry(0.018, 0.07, 4), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.85, depthTest: false }));
@@ -105,12 +108,10 @@ export class Headset {
     }
     if (this.tick > 0.12) {
       this.tick = 0;
-      wrist.g.setTransform(1, 0, 0, 1, 0, 0);
-      wrist.g.clearRect(0, 0, wrist.canvas.width, wrist.canvas.height);
-      wrist.g.fillStyle = 'rgba(14,12,11,0.55)'; wrist.g.beginPath(); wrist.g.roundRect(0, 0, wrist.canvas.width, mesh ? wrist.canvas.height : 440, 36); wrist.g.fill();
-      paint(wrist.g, watch, state, 3, 60, 40);
-      if (mesh) paint(wrist.g, matrix, state, 3, 60, 460);
-      if (state.race) paint(this.race.g, race, state, 3);
+      back(wrist, mesh ? wrist.canvas.height : 460);
+      paint(wrist.g, watch, state, 3, 60, 40, false);
+      if (mesh) paint(wrist.g, matrix, state, 3, 60, 460, false);
+      if (state.race) { back(this.race, 456); paint(this.race.g, race, state, 3, 60, 48, false); }
       this.race.map.needsUpdate = !!state.race;
       wrist.map.needsUpdate = true;
     }
@@ -123,7 +124,7 @@ export class Headset {
     words.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.9, -0.50, -Math.cos(this.yaw) * 1.9));
     words.rotation.set(-0.22, this.yaw, 0, 'YXZ');
     this.race.visible = !!state.race;
-    this.race.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.9, 0.52, -Math.cos(this.yaw) * 1.9)); this.race.rotation.set(0.24, this.yaw, 0, 'YXZ');
+    this.race.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.9, 0.66, -Math.cos(this.yaw) * 1.9)); this.race.rotation.set(0.32, this.yaw, 0, 'YXZ');
     words.material.opacity += ((words.want ?? 0) - words.material.opacity) * (1 - Math.exp(-dt * 6));
     words.visible = words.material.opacity > 0.01;
     // Where the next orb is, if it is out of sight.
