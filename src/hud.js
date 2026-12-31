@@ -110,11 +110,11 @@ watch.size = [420, 124];
 
 /** The thrown clock against mine: two numbers, and each once more as a length. */
 export function race(g, s) {
-  const { text, line } = pens(g), { mine, tau, full } = s.race, most = 420;
-  [['you', mine, INK], ['clock', tau, TEAL]].forEach(([name, t, colour], i) => {
+  const { text, line } = pens(g), { mine, tau, full, lab } = s.race, most = 420;
+  (lab === undefined ? [['you', mine, INK], ['clock', tau, TEAL]] : [['flat lab frame', lab, GOLD], ['you', mine, INK]]).forEach(([name, t, colour], i) => {
     const y = 42 + i * 62;
     text(name, 0, y, `400 17px ${SANS}`, colour); text(reading(t, s.kind), most, y, `400 48px ${MONO}`, colour, 'right');
-    line(colour, 3, [0, y + 12], [Math.max(0.5, (t / full) * most), y + 12]);
+    line(colour, 3, [0, y + 12], [Math.max(0.5, Math.min(1, t === Infinity ? 1 : t / full) * most), y + 12]);
   });
 }
 race.size = [420, 120];

@@ -49,8 +49,8 @@ export const LONG = 'Light is too fast here. The ladder does not fit, so the doo
 /** Beside the rails in the town. */
 export const TRACKS = 'The marks on the tram are one metre apart for its passengers. The clocks at both ends agree for you, and disagree for them.';
 export const HOLE = 'You are inside a black hole, and there is no way out. You fall forever.';
-export const THREAD = 'From outside, you look like this. The hole pulls harder on your feet than on your head, so it stretches you into a thread.';
-export const NEVER = 'Nobody outside ever sees you cross the edge. By their clocks it takes forever, while your light gets redder and fainter.';
+export const THREAD = 'From outside, this is your ship. The hole pulls harder on the front than on the back, so it stretches you into a thread.';
+export const NEVER = 'Nobody outside ever sees you cross the edge. By their clocks it takes forever, and yours nearly stops.';
 export const BACK = 'Nobody has ever done that.';
 export const SYNC = { done: 'Clocks synchronized in the lab frame.', not: 'Stand still to synchronize clocks.' };
 export const SAY = {

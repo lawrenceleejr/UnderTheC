@@ -957,14 +957,13 @@ function state() {
   const h = space.here(), p = space.probe, k = p.scale;
   return {
     inside: space.inside, drag: h.drag, beside: space.near < 10 && !space.dark && `${h.main.name.replace(/^the b/, 'B').replace(/^the /, 'The ')}, ${kg(h.main.M)}`, lit: game.lit, kind: 'fly', plus, c: game.c, gamma: h.g, alpha: Math.max(h.alpha, 1e-3), psi: h.psi, own: space.own - zero.own, far: space.lab - zero.far,
-    race: p.seen && { mine: p.mine * k, tau: p.seen.tau * k, full: Math.max(6, p.mine) * k },
+    race: space.lost ? { mine: space.own - space.edge[0], lab: space.lab - space.edge[1], full: Math.min(space.lab - space.edge[1], 1e300) } : p.seen && { mine: p.mine * k, tau: p.seen.tau * k, full: Math.max(6, p.mine) * k },
   };
 }
 /** Twenty times a second is enough for reading. */
 function read() {
   const s = input.active ? state() : null;
-  const on = { chart: !!s?.chart, race: !!s?.race, metric: !!s && set.mesh, watch: !!s && (set.watch || (s.kind === 'fly' && !!space.lost)) };
-  if (document.body.classList.contains('watching') !== on.watch) document.body.classList.toggle('watching', on.watch);
+  const on = { chart: !!s?.chart, race: !!s?.race, metric: !!s && set.mesh, watch: !!s && set.watch };
   for (const k in on) { if ($(k).hidden === on[k]) $(k).hidden = !on[k]; if (on[k]) panels[k].draw(s); }
   if (s) { const t = speed(game.c), el = $('count').firstElementChild; if (el.textContent !== t) el.textContent = t; }
   if (game.mode === 'fly') [...ways.children].forEach((b, i) => { b.classList.toggle('here', space.near < 10 && i === space.order[0]); b.classList.toggle('goal', i === fly.course); });

@@ -250,7 +250,7 @@ const tests = {
     await page.evaluate(() => { game.set('mesh', true); game.tune(3); }); await page.frames(5);
     assert(await page.evaluate((c) => game.space.bodies[0].gone && Math.abs(game.aim / c - 1) < 0.01, light), 'light cannot be changed in there');
     await until(page, () => /no way out/.test(document.querySelector('#say p').textContent)); assert(!(await page.isVisible('#go')), 'nothing is offered yet');
-    assert(await page.evaluate(() => game.space.inside.R < 0.6 && game.space.lab === Infinity && !document.getElementById('watch').hidden), 'by lab clocks it took forever'); assert.doesNotMatch(await page.textContent('#say p'), /minute/);
+    assert(await page.evaluate(() => game.space.inside.R < 0.6 && game.space.lab === Infinity && !document.getElementById('race').hidden), 'by lab clocks it took forever'); assert.doesNotMatch(await page.textContent('#say p'), /minute/);
     const deep = await page.evaluate(() => { game.space.inside.R = 0.02; return game.space.inside.R; }); await page.frames(10); assert(await page.evaluate(() => game.space.inside.R) < deep, 'and it goes on');
     await until(page, () => game.space.watch && /stretches you/.test(document.querySelector('#say p').textContent)); const q = await page.evaluate(() => game.space.watch.q); await page.frames(6); assert(await page.evaluate(() => game.space.watch.q) < q, 'seen from outside, one falls');
     await page.waitForSelector('#say.up #go'); assert.equal((await page.textContent('#go')).slice(0, 13), 'Magic Way Out');

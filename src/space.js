@@ -14,7 +14,7 @@ import * as R from './relativity.js';
 import { Probe, SIZE } from './probe.js';
 import { STOPS, EACH, YOU, BUCHDAHL, SUNWARD, orbAt } from './stops.js';
 
-const MAN = { tall: 0.33, from: 7 }; // half as tall as you look at this distance from a hole, in its rs: far too large, like the clock
+const MAN = { tall: 0.33, from: 7 }; // half as long as the ship looks at this distance from a hole, in its rs: far too large, like the clock
 const HOLD = 1.6; // L/s²: what the engines can do against gravity. Within a tenth of rs of a horizon it is not enough.
 const N = 3, FAR = 3; // bodies: the two nearest and you, whose field each ray is traced through; and those further off
 
@@ -240,8 +240,8 @@ vec3 dial(vec3 n, vec3 v, float D, float e) {
   c = mix(c, steel, smoothstep(0.83 - e, 0.83 + e, l));
   return c * thermal(6500.0, d) * 1.3; // lit by a white lamp: orange and then red when it flees
 }
-/** You, from outside, as you fall into the hole at the middle of the map: what is loose and falls from rest far away
- *  gets longer as R^-1/2 and thinner as R. o: from the hole; p: there on your body, from feet (−1) to head (1). */
+/** Your ship, from outside, as it falls into the hole at the middle of the map: what is loose and falls from rest far away
+ *  gets longer as R^-1/2 and thinner as R. o: from the hole; p: there on the ship, from its nose (−1) to its tail (1). */
 uniform vec4 uMan, uManOut, uManOn; // the sphere around you; outwards, 1.5 of your middle's R^1.5; towards the eye, and whether
 #define TALL ${f4(MAN.tall)}
 #define FROM ${f4(MAN.from)}
@@ -252,21 +252,44 @@ vec3 onBody(vec3 o) {
   vec3 side = (o / r - uManOut.xyz * up) * (FROM / TALL);
   return vec3(dot(side, cross(uManOut.xyz, uManOn.xyz)), up > 0.0 ? (pow(R_, 1.5) - uManOut.w) / (1.5 * sqrt(FROM) * TALL) : -9.0, dot(side, uManOn.xyz));
 }
-float man(vec3 p) {
-  vec3 a = vec3(abs(p.x), p.yz);
-  float d = length(p - vec3(0.0, 0.76, 0.0)) - 0.215;
-  d = join(d, limb(a, vec3(0.07, 0.40, 0.0), vec3(0.05, 0.02, 0.0), 0.175), 0.06);
-  d = min(d, length(max(abs(p - vec3(0.0, 0.30, -0.22)) - vec3(0.15, 0.22, 0.05), 0.0)) - 0.04); // the pack
-  d = join(d, min(limb(a, vec3(0.20, 0.44, 0.0), vec3(0.43, 0.26, 0.04), 0.075), limb(a, vec3(0.43, 0.26, 0.04), vec3(0.58, 0.55, 0.10), 0.062)), 0.05);
-  return join(d, min(limb(a, vec3(0.11, -0.04, 0.0), vec3(0.17, -0.48, 0.05), 0.10), min(limb(a, vec3(0.17, -0.48, 0.05), vec3(0.19, -0.88, -0.02), 0.08), limb(a, vec3(0.19, -0.92, 0.0), vec3(0.20, -0.93, 0.13), 0.07))), 0.06);
+/** Your ship, a small shuttle: x is up, y forwards, z to its left. It is turned a little, so that one sees its roof. */
+vec3 aboard(vec3 p) { return vec3(p.x * 0.88 + p.z * 0.47, -p.y, p.z * 0.88 - p.x * 0.47); }
+float box(vec3 p, vec3 b, float r) { vec3 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - r; }
+float hull(vec3 s) {
+  float d = box(s, vec3(0.27, 0.80, 0.36), 0.06);
+  d = max(d, dot(s, vec3(0.80, 0.60, 0.0)) - 0.375); // the windshield
+  return max(d, dot(vec3(s.xy, abs(s.z)), vec3(0.30, 0.10, 0.95)) - 0.345); // the walls lean in
 }
-/** A suit in the light of the sun. Its light gets redder and dimmer the deeper you are; it would be too dark to see, so only half of that is shown. */
+float man(vec3 p) {
+  vec3 s = aboard(p), a = vec3(s.xy, abs(s.z));
+  float d = hull(s);
+  d = min(d, box(a - vec3(-0.27, -0.10, 0.36), vec3(0.05, 0.42, 0.07), 0.02)); // what holds the engines
+  d = min(d, limb(a, vec3(-0.33, -0.80, 0.43), vec3(-0.33, 0.52, 0.43), 0.088));
+  return min(d, box(s - vec3(0.27, -0.45, 0.0), vec3(0.035, 0.22, 0.13), 0.02));
+}
+/** In the light of the sun. Its light gets redder and dimmer the deeper it is; it would be too dark to see, so only half of that is shown. */
 vec3 suit(vec3 o, vec3 v, float D) {
-  vec3 p = onBody(o); float e = 0.0015 * length(o), d = man(p);
+  vec3 p = onBody(o), s = aboard(p); float e = 0.0015 * length(o), d = man(p);
   vec3 n = normalize(vec3(man(onBody(o + vec3(e, 0, 0))) - d, man(onBody(o + vec3(0, e, 0))) - d, man(onBody(o + vec3(0, 0, e))) - d));
-  float visor = smoothstep(0.02, -0.02, length((p - vec3(0.0, 0.77, 0.20)) * vec3(1.0, 1.25, 1.0)) - 0.15), stripe = smoothstep(0.012, 0.0, abs(abs(p.y + 0.30) - 0.03) - 0.012) + smoothstep(0.012, 0.0, abs(p.y - 0.10) - 0.012);
-  vec3 c = mix(vec3(0.80, 0.80, 0.78), vec3(0.75, 0.10, 0.05), clamp(stripe, 0.0, 1.0)), L = vec3(0.16) + 2.4 * max(dot(n, uSun), 0.0) + 0.5 * max(dot(n, -v), 0.0);
-  c = mix(c * L, vec3(0.9, 0.55, 0.14) * (0.15 + 6.0 * pow(max(dot(reflect(v, n), uSun), 0.0), 40.0)) + galaxy(reflect(v, n), 1.0, 2.0) * 4.0, visor);
+  bool body = hull(s) < d + 0.004;
+  vec3 c = body ? vec3(0.66, 0.68, 0.70) : vec3(0.26, 0.28, 0.31), glow = vec3(0.0); float glass = 0.0;
+  if (body) {
+    float slope = dot(s, vec3(0.80, 0.60, 0.0)) - 0.375;
+    float pane = smoothstep(0.225, 0.215, abs(s.z)) * smoothstep(0.004, 0.012, abs(abs(s.z) - 0.075)) * smoothstep(0.20, 0.19, s.x) * smoothstep(-0.03, -0.02, s.x);
+    if (slope > -0.03) glass = pane;
+    else if (abs(s.z) > 0.2) { // the side: windows, a door, a stripe
+      vec2 w = vec2(abs(fract((s.y + 0.02) / 0.17) - 0.5) * 0.17, abs(s.x - 0.09));
+      glass = smoothstep(0.006, 0.0, max(w.x - 0.052, w.y - 0.055)) * step(s.y, 0.24) * step(-0.62, s.y);
+      c = mix(c, vec3(0.72, 0.10, 0.05), smoothstep(0.006, 0.0, abs(s.x + 0.075) - 0.022));
+      float door = max(abs(s.y + 0.36) - 0.10, abs(s.x + 0.02) - 0.18); c *= 1.0 - 0.6 * smoothstep(0.007, 0.002, abs(door));
+    }
+    c *= 1.0 - 0.35 * smoothstep(0.006, 0.002, abs(abs(s.y + 0.10) - 0.36)); // seams
+  } else if (s.x < -0.2) {
+    glow = vec3(2.6, 0.45, 0.10) * smoothstep(0.47, 0.51, s.y) + vec3(0.25, 0.80, 2.2) * smoothstep(0.020, 0.0, abs(s.x + 0.33)) * step(abs(s.y + 0.16), 0.46);
+  }
+  vec3 to = reflect(v, n);
+  c = c * (vec3(0.13, 0.14, 0.16) + 2.3 * max(dot(n, uSun), 0.0) + 0.55 * max(dot(n, -v), 0.0)) + 0.8 * pow(max(dot(to, uSun), 0.0), 30.0);
+  c = mix(c, vec3(1.0, 0.72, 0.36) * 0.75 + galaxy(to, 1.0, 2.0) * 3.0 + 3.0 * pow(max(dot(to, uSun), 0.0), 60.0), glass) + glow;
   float m = uMass[0], r = length(o), dim = clamp(sqrt(max(1.0 - 4.0 * m / (r * (1.0 + m / r) * (1.0 + m / r)), 0.0)), 0.52, 1.0);
   return shift(c, vec2(0.8, 0.2) * dot(c, LUM), dim * min(D, 1.2)) / (dim * dim) * 0.7;
 }
@@ -835,7 +858,8 @@ void main() {
     return { b, n, R: at, w: R.compose(R.mul(n, v / Math.sqrt(Math.max(1 - v * v, 1e-6))), this.u) };
   }
   /** Over the horizon. From here on x stays where it was: that map ends there, and inside goes on. */
-  cross(b) { this.inside = { ...this.beside(b), t: 0, all: ((2 / 3) * b.rs * b.unit) / this.c, since: [this.own, this.far] }; this.u = [0, 0, 0]; this.probe.clear(); }
+  cross(b) { this.inside = { ...this.beside(b), t: 0, all: ((2 / 3) * b.rs * b.unit) / this.c, since: [this.own, this.far] };
+    this.edge = [this.own, this.far]; this.u = [0, 0, 0]; this.probe.clear(); }
   /** Out of oneself, to see from a distance how one falls in. */
   leave() {
     const { b, n, since } = this.inside, a = new Vector3(...n), side = new Vector3(0, 1, 0).cross(a); if (side.lengthSq() < 0.05) side.set(1, 0, 0).cross(a);
@@ -851,7 +875,8 @@ void main() {
     w.t += dt; w.q = Math.max(1.03 + k, w.q - 1.5 * dt * (1 - 1 / Math.max(w.q - k, 1.03) ** (2 / 3)));
     this.far += dt * this.scale; this.own += dt * this.scale * Math.max(0, 1 - 1 / Math.max(w.q - k, 1.03) ** (2 / 3)); // yours all but stops
     const [feet, mid, head] = [at(w.q - 1.1 * k), at(w.q), at(w.q + 1.1 * k)], z = still ? 1 : Math.min(1, w.t / 4.5), far = (1.4 + 1.9 * z * z * (3 - 2 * z)) * b.rs, up = new Vector3(...n);
-    const to = up.clone().multiplyScalar(mid * (1 - 0.18 * z)), eye = side.clone().addScaledVector(up, 0.22).normalize().multiplyScalar(far).add(to), over = up.clone().applyAxisAngle(side, 0.42);
+    const to = up.clone().multiplyScalar(mid * (1 - 0.18 * z)), eye = side.clone().addScaledVector(up, 0.22).normalize().multiplyScalar(far).add(to), over = up.clone().applyAxisAngle(side, -0.5);
+    if (!still) to.addScaledVector(over.clone().cross(side), 0.16 * far); // to the left of the clocks
     this.x = R.add(b.x, eye.toArray()); this.turn.setFromRotationMatrix(_m.lookAt(eye, to, over));
     const U = this.uniforms, middle = (feet + head) / 2; w.front = side.clone().addScaledVector(up, -side.dot(up)).normalize();
     U.uMan.value.set(...R.mul(n, middle), (head - feet) / 2 + 0.12 * b.rs); U.uManOut.value.set(...n, w.q); U.uManOn.value.set(...w.front.toArray(), 1);
