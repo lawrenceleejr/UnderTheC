@@ -18,7 +18,7 @@ function back({ g, canvas }, h) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(
 
 export class Headset {
   session = null;
-  seat = new Vector3(0, 1.5, 0); // where the head was when it began
+  seat = new Vector3(0, 1.2, 0); // where the head is while one sits still
   head = new Vector3(); look = new Quaternion();
   view = new Vector4(-1, 1, -1, 1);
   move = { x: 0, y: 0, z: 0, roll: 0 }; turn = { x: 0, y: 0 }; boost = false; light = 0;
@@ -79,6 +79,13 @@ export class Headset {
       else { if (on(1) > 0.5) { this.move.roll -= x; this.light = y; } else { this.turn.x += x; this.turn.y += y; } press(0, 'go'); press(3, 'home'); press(4, 'mesh'); press(5, 'see'); }
     }
     return true;
+  }
+  /** Whether the head has come to rest at another height, as when one sits down. */
+  moved(dt) {
+    const y = this.head.y; this.level ??= y;
+    if (Math.abs(y - this.level) > 0.05) { this.level = y; this.still = 0; } else this.still = (this.still ?? 0) + dt;
+    if (this.still < 1.2 || Math.abs(y - this.seat.y) < 0.2) return false;
+    this.still = 0; return true;
   }
   knock(k = 0.5, ms = 60) { for (const s of this.session?.inputSources ?? []) s.gamepad?.hapticActuators?.[0]?.pulse?.(k, ms)?.catch?.(() => {}); }
 

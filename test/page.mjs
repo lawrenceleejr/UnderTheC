@@ -410,17 +410,23 @@ const tests = {
   async 'a headset'() {
     const page = await open({ viewport: { width: 640, height: 360 } }, async (p) => {
       await p.addInitScript({ path: IWER });
-      await p.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.stereoEnabled = true; d.position.set(0, 1.62, 0); });
+      await p.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.stereoEnabled = true; d.position.set(0, 1.18, 0); });
     });
     assert(await page.isVisible('#vr'), 'the button is there');
     await page.click('#vr');
     await until(page, () => game.renderer.xr.isPresenting && game.mode === 'walk' && game.dark > 0.9);
+    assert.match(await page.textContent('#say p'), /sit down/);
+    await page.evaluate(() => { device.controllers.right.updateButtonValue('trigger', 1); }); await page.frames(3); await page.evaluate(() => { device.controllers.right.updateButtonValue('trigger', 0); });
+    await until(page, () => /Left stick/.test(document.querySelector('#say p').textContent) && game.dark > 0.9);
     const was = await page.evaluate(() => [game.walk.x.z, game.rig.rotation.y]);
     await page.evaluate(() => { device.controllers.left.updateAxes('thumbstick', 0, -1); }); await page.frames(18);
     await page.evaluate(() => { device.controllers.left.updateAxes('thumbstick', 0, 0); device.controllers.right.updateAxes('thumbstick', 1, 0); }); await page.frames(4);
     const now = await page.evaluate(() => [game.walk.x.z, game.rig.rotation.y, game.rel.uHead.value.y]);
-    assert(now[0] < was[0] - 0.3, 'the left stick walks'); assert(Math.abs(now[1] + Math.PI / 6) < 1e-6, 'one push of the right stick is 30°');
-    assert(now[2] > 1.5 && now[2] < 2.2, `eyes at ${now[2]} m`);
+    assert(now[0] < was[0] - 0.3, 'the left stick walks'); assert(now[1] < -0.02, 'the right stick turns');
+    const eye = () => page.evaluate(() => game.rel.uHead.value.y - game.walk.x.y); assert(Math.abs(await eye() - 1.65) < 0.05, `eyes at ${await eye()} m, sitting`);
+    await page.evaluate(() => { device.controllers.right.updateAxes('thumbstick', 0, 0); device.position.set(0, 1.66, 0); }); await until(page, () => Math.abs(game.headset.seat.y - 1.66) < 0.02 && game.dark > 0.9); assert(Math.abs(await eye() - 1.65) < 0.05, 'and standing');
+    await page.evaluate(() => { game.set('steps', true); device.controllers.right.updateAxes('thumbstick', 0, 0); }); await page.frames(3); const from = await page.evaluate(() => game.rig.rotation.y);
+    await page.evaluate(() => { device.controllers.right.updateAxes('thumbstick', 1, 0); }); await page.frames(6); assert(Math.abs(await page.evaluate(() => game.rig.rotation.y) - from + Math.PI / 6) < 1e-6, 'or in steps of 30°');
     await page.evaluate(() => { device.controllers.right.updateAxes('thumbstick', 0, 0); game.goBarn(); game.act('to1'); }); await until(page, () => game.frame === 1 && game.dark > 0.9); await page.frames(4);
     assert(await page.evaluate(() => game.headset.tools.visible && Math.abs(game.rel.uHead.value.z - 111) < 1.5), 'beside the barn');
     await page.evaluate(() => { game.goFly(1); }); await page.frames(6);

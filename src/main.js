@@ -47,8 +47,8 @@ const game = window.game = {
   options: false, fade: 1, dark: 0, // 1: seen, 0: black; and what it goes to
   renderer, lens, pace, walk, fly, town, space, rig, camera, sound, rel, frames: 0,
 };
-const set = { open: false, see: true, colour: true, beam: true, mesh: false, watch: false, hints: true, sign: '+', shutter: true, dof: true, flare: true, sway: true, assist: true, head: false, smooth: false, turn: 1, mouse: 1.6 };
-const KEPT = ['hints', 'sign', 'shutter', 'dof', 'flare', 'sway', 'turn', 'mouse', 'smooth', 'head'];
+const set = { open: false, see: true, colour: true, beam: true, mesh: false, watch: false, hints: true, sign: '+', shutter: true, dof: true, flare: true, sway: true, assist: true, head: false, steps: false, turn: 1, mouse: 1.6 };
+const KEPT = ['hints', 'sign', 'shutter', 'dof', 'flare', 'sway', 'turn', 'mouse', 'steps', 'head'];
 try { const old = JSON.parse(localStorage.getItem('under-the-c')); for (const k of KEPT) if (k in (old ?? {})) set[k] = old[k]; } catch { /* private window */ }
 
 /* ---------- words ---------- */
@@ -524,14 +524,17 @@ $('t-home').onclick = $('o-home').onclick = $('e-home').onclick = goHome;
 $('read').onclick = () => { readTable(game.step === null ? null : ((n) => () => tour(n))(game.step)); };
 $('learn').onclick = readChart;
 $('again').onclick = () => { if ($('again').dataset.sure) { forget(); game.flown = false; game.sky = 0; delete $('again').dataset.sure; $('again').textContent = 'Start over'; if (game.mode === 'title') home(); else goHome(); } else { $('again').dataset.sure = 1; $('again').textContent = 'Forget all orbs and lessons?'; } };
+/** Moving without moving makes many people sick, less so when they sit. */
+function sit() {
+  say('Please sit down. This is more comfortable in a chair.', { action: { label: 'Ready', run: () => cut(() => { headset.fresh = true; say('Left stick to move, right stick to turn.'); }) } });
+}
 $('vr').onclick = async () => {
   sound.start();
   try {
     await headset.start(() => { headset.tools.visible = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); lens.cut(); resize(true); if (input.active) openOptions(true); });
     headset.tools.visible = true;
     if (game.options) openOptions(false);
-    if (game.mode === 'title') cut(goWalk);
-    say('Left stick to move, right stick to turn.');
+    if (game.mode === 'title') cut(() => { goWalk(); sit(); }); else sit();
   } catch (e) { $('error').textContent = `The headset would not start: ${e.message}`; }
 };
 
@@ -569,6 +572,7 @@ function frame(now, xrFrame) {
   const vr = !!headset.session && renderer.xr.isPresenting;
   if (vr && !headset.read(xrFrame)) return;
   if (vr && !headset.tools.visible) headset.tools.visible = true;
+  if (vr && headset.moved(dt)) cut(() => { headset.fresh = true; }); // sat down, or stood up
   game.frames++;
   const dt = Math.min(0.05, Math.max(0.001, ms / 1000)), run = game.options && !vr ? 0 : dt;
   if (!vr) { resize(); if (pace.tick(ms)) resize(); }
@@ -656,8 +660,10 @@ function astern(run, dt, look, vr) {
   town.update(Math.max(0, k.at + (k.rear + p.b * p.g * ahead_) / c - town.time), c);
   stage(dt, vr, { x: BELL.x + p.x + p.g * ahead_, y: BARN.y, z: BELL.z + d, d, b: p.b, g: p.g });
 }
+/** What the right stick of a headset turns one by, to the right: smoothly, or in steps of 30°. */
+const turnBy = (dt) => (set.steps ? (step(headset.turn.x) * Math.PI) / 6 : headset.turn.x * 1.9 * set.turn * dt);
 function turnHead(run, dt, look, vr) {
-  if (vr) { const spin = set.smooth ? headset.turn.x * 1.9 * dt : step(headset.turn.x) * Math.PI / 6; rig.rotation.y -= spin; }
+  if (vr) { const spin = turnBy(dt); rig.rotation.y -= spin; }
   if (run) { gaze.x -= look.x; gaze.y = Math.max(-1.2, Math.min(1.2, gaze.y - look.y)); }
 }
 /** A picture from a place that moves along x with b, and from which one can look around. */
@@ -667,7 +673,7 @@ function stage(dt, vr, { x, y, z, d, b, g, turn = 0 }) {
   let head;
   if (vr) {
     _h.copy(headset.seat).applyAxisAngle(UP, rig.rotation.y);
-    rig.position.set(x - _h.x, y + 0.1, z - _h.z); rig.updateMatrixWorld();
+    rig.position.set(x - _h.x, y + 1.75 - headset.seat.y, z - _h.z); rig.updateMatrixWorld();
     head = _h.copy(headset.head).applyMatrix4(rig.matrixWorld);
   } else {
     const k = calm.matches || !set.sway ? 0 : 1, t = walk.own;
@@ -722,7 +728,7 @@ function onFoot(run, dt, look, vr) {
     // Where the head really is, on the floor of the town.
     const h = _h.copy(headset.head).applyAxisAngle(UP, rig.rotation.y);
     if (!headset.placed || headset.placed !== headset.session) { headset.placed = headset.session; rig.rotation.y = 0; rig.position.set(walk.x.x - headset.head.x, 0, walk.x.z - headset.head.z); }
-    const spin = set.smooth ? -headset.turn.x * 1.9 * dt : step(headset.turn.x) * -Math.PI / 6;
+    const spin = -turnBy(dt);
     if (spin) { rig.rotation.y += spin; const h2 = _v.copy(headset.head).applyAxisAngle(UP, rig.rotation.y); rig.position.x += h.x - h2.x; rig.position.z += h.z - h2.z; h.copy(h2); }
     walk.x.x = rig.position.x + h.x; walk.x.z = rig.position.z + h.z;
     _v.set(0, 0, -1).applyQuaternion(headset.look).applyAxisAngle(UP, rig.rotation.y);
@@ -745,7 +751,7 @@ function onFoot(run, dt, look, vr) {
   let head;
   if (vr) {
     const h = _h.copy(headset.head).applyAxisAngle(UP, rig.rotation.y);
-    rig.position.set(walk.x.x - h.x, walk.x.y, walk.x.z - h.z);
+    rig.position.set(walk.x.x - h.x, walk.x.y + EYE - headset.seat.y, walk.x.z - h.z); // one sits, and sees what one would see standing
     rig.updateMatrixWorld();
     head = _h.copy(headset.head).applyMatrix4(rig.matrixWorld);
     if (set.head) { // the neck moves, too

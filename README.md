@@ -74,6 +74,8 @@ Approximations:
 - Time in space is sped up, and the clock and orbs are drawn larger than they could be.
 - Infrared and ultraviolet colours are guesses.
 
+In a headset, sit down. The game puts your eyes at standing height, and does so again if you sit down or get up later.
+
 The picture is as fine as your screen allows, and gets coarser only below 24 frames a second. A headset keeps its
 own rate.
 
@@ -100,6 +102,7 @@ live link.
 | `src/lens.js` | the camera: exposure, focus, motion blur, flares, film |
 | `src/walk.js`, `src/fly.js`, `src/input.js`, `src/xr.js` | feet, ship, hands, headset |
 | `src/levels.js` | the levels: their words, their order, what is kept |
+| `src/trolley.js` | the trolley, built from code |
 | `src/lab.js`, `src/train.js`; `src/barn.js`, `src/ladder.js`; `src/bell.js`, `src/rockets.js` | what they are played with |
 | `src/hud.js`, `src/notes.js` | what one reads |
 | `src/main.js` | the game |
