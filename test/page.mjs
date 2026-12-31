@@ -267,7 +267,7 @@ const tests = {
     await page.waitForSelector('#say.up #go', { timeout: 60000 }); assert.equal((await page.textContent('#go')).slice(0, 13), 'Magic Way Out');
     // One can fly around what falls forever.
     const was = await page.evaluate(() => [...game.space.x]); await page.keyboard.down('KeyD'); await page.frames(25); await page.keyboard.up('KeyD');
-    assert(await page.evaluate((a) => Math.hypot(...game.space.x.map((v, i) => v - a[i])) > 0.1 * game.space.watch.b.rs && game.space.shuttle.visible, was), 'one can move'); assert(await page.evaluate(() => game.space.fall.own < game.space.fall.edge), 'never past the edge');
+    assert(await page.evaluate((a) => Math.hypot(...game.space.x.map((v, i) => v - a[i])) > 0.1 * game.space.watch.b.rs && game.space.shuttle.visible, was), 'one can move'); assert(await page.evaluate(() => !game.fly.cabin.visible && !game.fly.board.visible), 'without a cockpit'); assert(await page.evaluate(() => game.space.fall.own < game.space.fall.edge), 'never past the edge');
     await page.keyboard.press('Enter'); await until(page, () => !game.space.lost && game.dark > 0.9);
     assert(await page.evaluate(() => game.space.place.id === 'moon' && game.space.near > 6 && game.space.bodies[0].gone), 'back outside, with the hole in view');
     return page;

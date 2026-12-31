@@ -143,7 +143,7 @@ export class Headset {
     this.ray.visible = lit; this.dot.visible = lit && !!this.on;
     if (lit) { this.ray.position.copy(aim[0]); this.ray.quaternion.setFromUnitVectors(_v.set(0, 0, -1), aim[1]); this.ray.scale.set(1, 1, this.on?.d ?? 2.5); if (this.on) this.dot.position.copy(aim[0]).addScaledVector(aim[1], this.on.d); }
     for (const k of ['left', 'right']) { const h = this.hands[k], t = this.grips[k]; h.visible = !!t && (!this.clear || open); if (!h.visible) { h.label.visible = false; continue; } h.position.copy(t.position); h.quaternion.copy(t.orientation); h.label.visible = true; h.label.position.copy(h.position).add(_v.set(0, -0.115, -0.03)); face(h.label, this.head); }
-    if (this.named !== this.ship) { this.named = this.ship; this.hands.right.write('A  Mesh', this.ship ? 'B  Engines' : 'B  Delay of light'); }
+    const b = this.eye ? '' : this.ship ? 'B  Engines' : 'B  Delay of light'; if (this.named !== b) { this.named = b; this.hands.right.write('A  Mesh', b); }
   }
 
   /** The tools live in the frame of the floor one stands on, as the head does. */
@@ -152,7 +152,7 @@ export class Headset {
     const { wrist, words, pointer, dash, menu: { visible: open } } = this;
     this.tick = (this.tick ?? 0) + dt;
     // On foot the readings are at your right hand, in the ship on its dashboard.
-    const ship = this.ship = state.kind === 'fly'; this.beside = state.beside;
+    const ship = this.ship = state.kind === 'fly'; this.beside = state.beside; this.eye = state.eye;
     const bare = open || this.clear; wrist.visible = !ship && !bare;
     if (this.right) { const { position: p } = this.right; wrist.position.set(p.x, p.y + 0.155, p.z - 0.02); face(wrist, this.head); } // it turns to you, however you hold it
     else { wrist.position.copy(this.head).add(_v.set(0, -0.52, -0.62)); wrist.quaternion.setFromAxisAngle(_v.set(1, 0, 0), -0.75); } // no hand: at the waist
