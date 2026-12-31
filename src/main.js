@@ -490,7 +490,7 @@ function stage(dt, vr, { x, y, z, d, b, g, turn = 0 }) {
   } else {
     const k = calm.matches || !set.sway ? 0 : 1, t = walk.own;
     camera.position.set(x, Math.max(y + 2.0, town.ground(x, z) + 1.3) + 0.004 * k * Math.sin(1.5 * t), z);
-    camera.rotation.set((touch ? -0.02 : -0.06) + gaze.y, gaze.x + turn + 0.004 * k * Math.sin(0.4 * t), 0, 'YXZ');
+    camera.rotation.set((!touch ? -0.06 : game.mode === 'bell' && camera.aspect < 1 ? -0.15 : -0.02) + gaze.y, gaze.x + turn + 0.004 * k * Math.sin(0.4 * t), 0, 'YXZ');
     head = camera.position;
   }
   walk.x.set(head.x, head.y - EYE, head.z);

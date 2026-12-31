@@ -10,13 +10,13 @@ export const radius = (c) => (c * c) / BELL.a;
 /** ct at which the thread tears; Infinity if it does not on this way. */
 export function tear(c) { const r = radius(c), ct = r * Math.sqrt(BELL.tears ** 2 - 1); return r * (BELL.tears - 1) < BELL.go ? ct : Infinity; }
 /** ct at which the ships have come to the end of the way. */
-export function last(c) { const r = radius(c); return Math.sqrt((r + BELL.go) ** 2 - r * r); }
+export function last(c) { const r = radius(c); return Math.sqrt((2 * r + BELL.go) * BELL.go); }
 /** Where a point is, ct after the start. `q`: m from its ship, at the start. If `rigid` it keeps its length for
  *  those aboard, as a ship does or a thread tied at one end only; or else it does just what its ship does. */
 export function along(ct, from, q, c, rigid = false) {
   if (ct <= 0) return from + q;
-  const r = radius(c);
-  return rigid ? from - r + Math.hypot(r + q, ct) : from + q - r + Math.hypot(r, ct);
+  const r = radius(c) + (rigid ? q : 0);
+  return from + q + (ct * ct) / (Math.hypot(r, ct) + r); // that is √(r² + ct²) − r, also when r is huge
 }
 /** The same as an event for one who has b = v/c and is at x at ct: { x, ct } at his or her instant. */
 export function meets(b, x, ct, line) {
