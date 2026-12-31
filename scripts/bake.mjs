@@ -1,6 +1,6 @@
 // Gathers the bounced light for every corner of the world and packs both into one file.
 //   node scripts/bake.mjs [--if-missing] [--rays 256]
-// Two bounces, with the water's own light and what it swallows on the way.
+// Sun, sky and the lamps of the arcade, and two bounces of all of them.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
 import { existsSync, writeFileSync, readFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { BufferGeometry, BufferAttribute, Ray, Vector3, DoubleSide } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { SUN, KEY, SIGMA, HALF, GI_MAX, water } from '../src/sealight.js';
+import { SUN, KEY, LAMP, HALF, GI_MAX, heaven } from '../src/daylight.js';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const OUT = here('../public/world.bin.gz');
@@ -17,7 +17,7 @@ const OUT = here('../public/world.bin.gz');
 if (isMainThread) {
   const t0 = Date.now();
   // Bake again only when something that matters has changed.
-  const stamp = createHash('sha1').update(['./world.mjs', './bake.mjs', '../src/sealight.js'].map((f) => readFileSync(here(f))).join()).digest('hex').slice(0, 12);
+  const stamp = createHash('sha1').update(['./world.mjs', './bake.mjs', '../src/daylight.js'].map((f) => readFileSync(here(f))).join()).digest('hex').slice(0, 12);
   const mark = here('../public/world.json');
   if (process.argv.includes('--if-missing') && existsSync(OUT) && existsSync(mark) && JSON.parse(readFileSync(mark)).stamp === stamp) process.exit(0);
   const world = await import('./world.mjs');
@@ -25,7 +25,7 @@ if (isMainThread) {
   const nv = m.material.length;
   console.log(`world: ${nv} corners, ${m.index.length / 3} triangles`);
   const share = (a) => { const s = new a.constructor(new SharedArrayBuffer(a.byteLength)); s.set(a); return s; };
-  const data = { position: share(m.position), normal: share(m.normal), color: share(m.color), index: share(m.index), gi: share(new Float32Array(nv * 3)), next: share(new Float32Array(nv * 4)), sun: share(new Float32Array(nv)), at: share(new Int32Array(1)), rays: +(process.argv[process.argv.indexOf('--rays') + 1] || 0) || 256 };
+  const data = { position: share(m.position), normal: share(m.normal), color: share(m.color), index: share(m.index), gi: share(new Float32Array(nv * 3)), next: share(new Float32Array(nv * 4)), sun: share(new Float32Array(nv)), lamp: share(new Float32Array(nv)), lamps: world.LAMPS, at: share(new Int32Array(1)), rays: +(process.argv[process.argv.indexOf('--rays') + 1] || 0) || 256 };
   const n = Math.min(8, availableParallelism());
   const workers = Array.from({ length: n }, () => new Worker(fileURLToPath(import.meta.url), { workerData: data }));
   const run = (job) => { data.at[0] = 0; return Promise.all(workers.map((w) => new Promise((ok, no) => { w.once('message', ok); w.once('error', no); w.postMessage(job); }))); };
@@ -56,7 +56,7 @@ if (isMainThread) {
       pos[v * 4 + c] = Math.round((m.position[v * 3 + c] / HALF) * 32767);
       nor[v * 4 + c] = Math.round(m.normal[v * 3 + c] * 127);
       col[v * 4 + c] = Math.round(Math.sqrt(m.color[v * 4 + c]) * 255);
-      gi[v * 4 + c] = Math.round(Math.sqrt(Math.min(1, data.gi[v * 3 + c] / GI_MAX)) * 255);
+      gi[v * 4 + c] = Math.round(Math.sqrt(Math.min(1, (data.gi[v * 3 + c] + LAMP[c] * data.lamp[v]) / GI_MAX)) * 255);
     }
     pos[v * 4 + 3] = m.material[v];
     col[v * 4 + 3] = Math.round(m.color[v * 4 + 3] * 255);
@@ -91,11 +91,11 @@ if (isMainThread) {
     }
     solid.push(near);
   }
-  writeFileSync(mark, JSON.stringify({ stamp, corners: nv, triangles: m.index.length / 3, clocks: world.CLOCKS, plaza: world.PLAZA, tower: world.TOWER, grid: { G, W, H, X0, Z0, heights, solid: solid.join('') } }));
+  writeFileSync(mark, JSON.stringify({ stamp, corners: nv, track: world.TRACK, triangles: m.index.length / 3, clocks: world.CLOCKS, plaza: world.PLAZA, tower: world.TOWER, grid: { G, W, H, X0, Z0, heights, solid: solid.join('') } }));
   console.log(`wrote ${(zipped.length / 1e6).toFixed(2)} MB in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   process.exit(0);
 } else {
-  const { position: P, normal: N, color: C, index: I, gi, next, sun, at, rays } = workerData;
+  const { position: P, normal: N, color: C, index: I, gi, next, sun, lamp, lamps, at, rays } = workerData;
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(P, 3));
   geometry.setIndex(new BufferAttribute(new Uint32Array(I), 1)); // a copy: the tree sorts it
@@ -107,6 +107,15 @@ if (isMainThread) {
   const jobs = {
     sun(v) {
       const k = N[v * 3] * SUN[0] + N[v * 3 + 1] * SUN[1] + N[v * 3 + 2] * SUN[2];
+      // The lamps nearby, each if it is in sight.
+      for (const l of lamps) {
+        const d = [l[0] - P[v * 3], l[1] - P[v * 3 + 1], l[2] - P[v * 3 + 2]], r = Math.hypot(...d);
+        if (r > 9 || r < 0.25) continue;
+        const u = d.map((x) => x / r), f = u[0] * N[v * 3] + u[1] * N[v * 3 + 1] + u[2] * N[v * 3 + 2];
+        if (f <= 0) continue;
+        start(v, u);
+        if (!bvh.raycastFirst(ray, DoubleSide, 0, r - 0.22)) lamp[v] += (f / (r * r + 0.05)) * (1 - r / 9);
+      }
       if (k <= 0) { sun[v] = 0; return; }
       start(v, SUN);
       sun[v] = bvh.raycastFirst(ray, DoubleSide) ? 0 : k;
@@ -124,18 +133,14 @@ if (isMainThread) {
         const d = [0, 1, 2].map((c) => T[c] * x + B[c] * y + n[c] * z);
         start(v, d);
         const hit = bvh.raycastFirst(ray, DoubleSide);
-        const w = water(d);
-        if (!hit) { open++; for (let c = 0; c < 3; c++) out[c] += w[c]; continue; }
+        if (!hit) { open++; const w = heaven(d); for (let c = 0; c < 3; c++) out[c] += w[c]; continue; }
         open += Math.min(1, hit.distance / 6);
         const h = hit.faceIndex * 3;
         // Light at the nearest corner of the face will do.
         const p = hit.point;
         let best = 0, near = Infinity;
         for (let j = 0; j < 3; j++) { const q = index[h + j] * 3; const e = (P[q] - p.x) ** 2 + (P[q + 1] - p.y) ** 2 + (P[q + 2] - p.z) ** 2; if (e < near) { near = e; best = index[h + j]; } }
-        for (let c = 0; c < 3; c++) {
-          const t = Math.exp(-SIGMA[c] * hit.distance);
-          out[c] += t * C[best * 4 + c] * (KEY[c] * sun[best] + gi[best * 3 + c]) + (1 - t) * w[c];
-        }
+        for (let c = 0; c < 3; c++) out[c] += C[best * 4 + c] * (KEY[c] * sun[best] + LAMP[c] * lamp[best] + gi[best * 3 + c]);
       }
       for (let c = 0; c < 3; c++) next[v * 4 + c] = out[c] / rays;
       next[v * 4 + 3] = open / rays;

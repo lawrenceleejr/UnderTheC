@@ -6,10 +6,10 @@
 // It is drawn once per frame into a texture, for both eyes of a headset together: the nearest
 // thing is so far off, beside the distance of the eyes, that they see the same.
 import {
-  BufferAttribute, BufferGeometry, Camera, HalfFloatType, LinearMipmapLinearFilter, Matrix3, Matrix4, Mesh, Quaternion, RGBAFormat, RepeatWrapping, Scene, ShaderMaterial,
+  BufferAttribute, BufferGeometry, Camera, DataTexture, HalfFloatType, LinearMipmapLinearFilter, Matrix3, Matrix4, Mesh, Quaternion, RGBAFormat, RepeatWrapping, Scene, ShaderMaterial,
   TextureLoader, Vector3, Vector4, WebGLRenderTarget,
 } from 'three';
-import { rel, sea, COLOUR } from './glsl.js';
+import { rel, day, COLOUR } from './glsl.js';
 import * as R from './relativity.js';
 import { STOPS, YOU, BUCHDAHL, lapse, orbAt } from './stops.js';
 
@@ -18,7 +18,9 @@ const N = 3; // bodies: the main one, another, and you
 const TRACE = /* glsl */ `
 precision highp float;
 ${COLOUR}
-uniform sampler2D uGrain, uEarth, uNight, uMoon;
+uniform sampler2D uGrain, uEarth, uNight, uMoon, uWay, uStars;
+uniform mat3 uSky; // to the galaxy's own axes
+uniform float uGlow;
 uniform vec4 uBody[${N}]; // place, isotropic radius of the surface
 uniform float uMass[${N}], uDense[${N}]; // GM/2c²; 2GM/Rc²
 uniform int uKind[${N}];
@@ -55,44 +57,43 @@ vec4 grain3(vec3 p, vec3 n) {
 }
 float hash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 
-/** Stars are black bodies, so a shift by D shows them at the temperature D·T. */
-vec3 stars(vec3 d, float D) {
+/** The real stars, brightest first, one to a cell of a cube (Gaia, Tycho and Hipparcos, from
+ *  NASA's Deep Star Maps). They are black bodies, so a shift by D shows them at D·T. */
+vec3 stars(vec3 d, float D, float crowd) {
   vec3 a = abs(d), c = vec3(0.0);
-  float face = a.x > a.y && a.x > a.z ? (d.x > 0.0 ? 1.0 : 2.0) : a.y > a.z ? (d.y > 0.0 ? 3.0 : 4.0) : (d.z > 0.0 ? 5.0 : 6.0);
-  vec2 q = face < 2.5 ? d.zy / a.x : face < 4.5 ? d.xz / a.y : d.xy / a.z;
-  float s = max(uPix * 0.62, 0.0006);
-  for (int l = 0; l < 2; l++) {
-    float n = l == 0 ? 26.0 : 70.0;
-    vec2 g = q * n, i = floor(g);
-    float h = hash(vec3(i, face + 7.0 * float(l))), k = hash(vec3(i.yx, face + 31.0));
-    if (h > (l == 0 ? 0.55 : 0.62)) continue;
-    vec2 o = vec2(hash(vec3(i, 71.0 + face)), hash(vec3(i, 13.0 + face))) * 0.7 + 0.15;
-    vec2 e = (g - i - o) / n;
-    float r2 = dot(e, e) / (s * s);
-    if (r2 > 30.0) continue;
-    float m = pow(k, 9.0) * (l == 0 ? 5.0 : 0.9) + 0.045;
-    c += thermal(2700.0 + 9000.0 * h * h * 3.3, D) * m * exp(-r2) * 1.2e-6 / (s * s);
+  int face = a.x > a.y && a.x > a.z ? (d.x > 0.0 ? 0 : 1) : a.y > a.z ? (d.y > 0.0 ? 2 : 3) : (d.z > 0.0 ? 4 : 5);
+  vec2 q = face < 2 ? d.zy / a.x : face < 4 ? d.xz / a.y : d.xy / a.z;
+  float s = max(uPix * 0.60, 0.0005), far = 1.0 + dot(q, q);
+  vec2 g = (q * 0.5 + 0.5) * 64.0;
+  ivec2 i = ivec2(clamp(floor(g), 0.0, 63.0));
+  vec4 st = texelFetch(uStars, ivec2(i.x + 64 * face, i.y), 0);
+  if (st.b > 0.0) {
+    vec2 e = (g - vec2(i) - st.rg) / 32.0;
+    float r2 = dot(e, e) / (far * s * s), F = exp2(15.0 * st.b - 15.0);
+    // Bright ones are wider, as on film.
+    c += thermal(exp2(11.0 + 4.0 * st.a), D) * F * (exp(-r2) + 0.02 * F * exp(-r2 * 0.05) * smoothstep(0.5, 0.3, max(abs(g.x - float(i.x) - 0.5), abs(g.y - float(i.y) - 0.5)))) * 2.0e-4 / (s * s);
+  }
+  // Beyond the catalogue: many more, too faint for it.
+  vec2 h = q * 90.0, j = floor(h);
+  float k = hash(vec3(j, float(face))), m = hash(vec3(j.yx, float(face) + 31.0));
+  if (k < 0.25 + crowd) {
+    vec2 e = (h - j - 0.15 - 0.7 * vec2(hash(vec3(j, 71.0)), hash(vec3(j, 13.0)))) / 90.0;
+    c += thermal(2700.0 + 26000.0 * m * m * m, D) * (0.02 + pow(k * 2.0, 8.0) * 0.02) * exp(-dot(e, e) / (far * s * s)) * 3.0e-6 / (s * s);
   }
   return c;
 }
-/** The Milky Way: starlight, and dust before it. */
-vec3 galaxy(vec3 d, float D) {
-  const vec3 P = vec3(0.36, 0.84, -0.41);
-  float h = dot(d, P);
-  vec3 e = normalize(d - P * h);
-  vec4 a = grain3(d * 0.55, d), b = grain3(d * 1.9 + 0.3, d);
-  float core = pow(max(dot(e, normalize(vec3(0.75, -0.10, 0.45))), 0.0), 3.0);
-  float w = h + 0.06 * (a.r - 0.5);
-  float band = exp(-w * w / (0.020 + 0.035 * core));
-  float dust = smoothstep(0.30, 0.72, a.a * 0.55 + b.r * 0.45 + 0.25 * exp(-w * w / 0.003) - 0.1);
-  vec3 c = mix(vec3(0.30, 0.42, 0.75), vec3(1.0, 0.72, 0.46), 0.25 + 0.6 * core) * band * (0.25 + 1.5 * core) * (0.35 + 1.1 * a.g * b.r * 2.0) * mix(1.0, 0.12, dust * smoothstep(0.0, 0.5, band));
-  c += vec3(0.55, 0.12, 0.22) * smoothstep(0.62, 0.95, b.r * a.g * 2.2) * band * 0.4;
-  c = c * 0.045 + vec3(0.0011, 0.0012, 0.0017);
-  return shift(c, vec2(0.9, 0.5) * dot(c, LUM), D);
+/** The Milky Way, as Gaia measured it. */
+vec3 galaxy(vec3 d, float D, float lod) {
+  vec3 q = uSky * d;
+  vec2 uv = vec2(atan(-q.z, -q.x) / (2.0 * PI) + 0.5, asin(clamp(q.y, -1.0, 1.0)) / PI + 0.5);
+  vec3 c = textureLod(uWay, uv, lod).rgb;
+  c = c * c * uGlow + vec3(0.0006, 0.0007, 0.0010);
+  return shift(c, vec2(1.1 * c.r, 0.5 * c.b), D);
 }
+float crowdAt(vec3 d) { vec3 q = uSky * d; return textureLod(uWay, vec2(atan(-q.z, -q.x) / (2.0 * PI) + 0.5, asin(clamp(q.y, -1.0, 1.0)) / PI + 0.5), 3.0).g; }
 vec3 sky(vec3 d, float D) {
   float s = dot(d, uSun);
-  vec3 c = stars(d, D) + galaxy(d, D);
+  vec3 g = galaxy(d, D, 0.0), c = stars(uSky * d, D, min(1.2 * crowdAt(d), 0.7)) + g;
   float a = acos(clamp(s, -1.0, 1.0));
   c += thermal(5800.0, D) * (900.0 * smoothstep(0.0125, 0.0105, a) + 0.0016 / (a * a + 0.0009) + 0.012 * exp(-a * 5.0));
   return c;
@@ -105,7 +106,7 @@ vec2 ringAt(float r) {
   float C = smoothstep(1.24, 1.28, r) * smoothstep(1.53, 1.51, r) * (0.16 + 0.25 * fine);
   float B = smoothstep(1.52, 1.55, r) * smoothstep(1.955, 1.94, r) * (0.70 + 0.5 * fine);
   float A = smoothstep(2.02, 2.04, r) * smoothstep(2.275, 2.265, r) * (0.42 + 0.35 * fine) * (1.0 - 0.9 * smoothstep(0.006, 0.003, abs(r - 2.214)));
-  float E = smoothstep(2.5, 3.0, r) * smoothstep(5.2, 3.6, r) * (0.06 + 0.42 * fine * fine);
+  float E = smoothstep(2.5, 3.0, r) * smoothstep(5.2, 3.4, r) * (0.02 + 0.30 * fine * fine);
   return vec2(clamp(C + B + A + E, 0.0, 0.97), 0.55 + 0.75 * fine);
 }
 
@@ -171,7 +172,7 @@ vec3 surface(int i, vec3 n, vec3 k, float D) {
     vec3 r = reflect(k, m);
     float f = 0.04 + 0.96 * pow(1.0 - max(dot(-k, m), 0.0), 5.0), h = max(dot(r, uSun), 0.0);
     out_ += thermal(5800.0, D) * gloss * f * (1.0 - u) * (kind == 4 ? 260.0 * smoothstep(0.9991, 0.9998, h) + 30.0 * pow(h, 300.0) + 0.25 : 60.0 * pow(h, 90.0));
-    if (kind == 4) out_ += galaxy(r, D) * f * 5.0;
+    if (kind == 4) out_ += galaxy(r, D, 2.0) * f * 5.0;
   }
   if (glow.r > 0.0) out_ += thermal(2700.0, D * a_e) * glow; // lamps down there do lose energy on the way up
   return out_;
@@ -280,7 +281,7 @@ void main() {
           vec3 z = x + s * t;
           vec2 sl = vec2(sheetAt(z.xz + vec2(0.02, 0.0)) - z.y, sheetAt(z.xz + vec2(0.0, 0.02)) - z.y) / 0.02;
           vec3 nn = normalize(vec3(-sl.x, 1.0, -sl.y));
-          float w = (path + t * l) * uPix / max(abs(dot(v, nn)), 0.06) * 0.75;
+          float w = (path + t * l) * uPix / max(abs(dot(v, nn)), 0.06) * 0.5;
           vec2 e2 = abs(fract(z.xz * 2.0 - 0.5) - 0.5) / 2.0, w2 = vec2(w) * sqrt(1.0 / (1.0 + sl * sl)) + 1e-5;
           vec2 on = (1.0 - smoothstep(vec2(0.6), vec2(1.9), e2 / w2)) * min(vec2(1.0), 0.10 / w2);
           float S = 0.0; for (int j = 0; j < ${N}; j++) S += uMass[j] / max(length(z.xz - uBody[j].xz), uMass[j]);
@@ -350,8 +351,8 @@ export class Space {
     this.target = new WebGLRenderTarget(8, 8, { type: HalfFloatType, format: RGBAFormat, depthBuffer: false });
     const vec4s = (n) => ({ value: Array.from({ length: n }, () => new Vector4()) });
     this.uniforms = {
-      uSpec: rel.uSpec, uColour: rel.uColour, uBeam: rel.uBeam, uExposure: { value: 1 }, uPost: { value: 1 }, uGrain: sea.uGrain,
-      uEarth: { value: null }, uNight: { value: null }, uMoon: { value: null },
+      uSpec: rel.uSpec, uColour: rel.uColour, uBeam: rel.uBeam, uExposure: { value: 1 }, uPost: { value: 1 }, uGrain: day.uGrain,
+      uSky: { value: new Matrix3() }, uGlow: { value: 0.34 }, uWay: { value: null }, uStars: { value: null }, uEarth: { value: null }, uNight: { value: null }, uMoon: { value: null },
       uBody: vec4s(N), uMass: { value: new Float32Array(N) }, uDense: { value: new Float32Array(N) }, uKind: { value: new Int32Array(N) }, uOrb: vec4s(2),
       uEye: { value: new Vector3() }, uVel: { value: new Vector3() }, uSun: { value: new Vector3(0, 1, 0) }, uTurn: { value: new Matrix3() }, uView: { value: new Vector4(-1, 1, -1, 1) },
       uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uSpin: { value: 0 }, uSteps: { value: 90 },
@@ -382,7 +383,10 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
   async load() {
     const loader = new TextureLoader();
     const get = async (url) => { const t = await loader.loadAsync(url); t.wrapS = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.anisotropy = 4; return t; };
-    const [a, b, c] = await Promise.all(['./sky/earth.jpg', './sky/earth-night.jpg', './sky/moon.jpg'].map(get));
+    const [a, b, c, way, bytes] = await Promise.all([...['earth', 'earth-night', 'moon', 'milkyway'].map((n) => get(`./sky/${n}.jpg`)), fetch('./sky/stars.bin').then((r) => r.arrayBuffer())]);
+    const stars = new DataTexture(new Uint8Array(bytes), 384, 64);
+    stars.needsUpdate = true;
+    this.uniforms.uWay.value = way; this.uniforms.uStars.value = stars;
     this.uniforms.uEarth.value = a; this.uniforms.uNight.value = b; this.uniforms.uMoon.value = c;
   }
 
@@ -403,6 +407,12 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
     // Face the main thing.
     const to = new Vector3(...s.from).negate().normalize();
     this.turn = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(new Vector3(), to, new Vector3(0, 1, 0)));
+    // The heart of the galaxy stands a little beside it, its band across the view.
+    const core = to.clone().applyAxisAngle(new Vector3(0, 1, 0), -0.42).applyAxisAngle(new Vector3(1, 0, 0), 0.20);
+    const pole = new Vector3(0, 1, 0).applyAxisAngle(to, 0.75);
+    pole.addScaledVector(core, -pole.dot(core)).normalize();
+    const side = new Vector3().crossVectors(core, pole); // the map's centre is −x, its north +y
+    this.uniforms.uSky.value.set(-core.x, -core.y, -core.z, pole.x, pole.y, pole.z, -side.x, -side.y, -side.z);
     return s;
   }
 

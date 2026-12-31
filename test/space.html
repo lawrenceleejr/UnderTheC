@@ -1,0 +1,47 @@
+<!doctype html><base href="/"><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style><canvas id="gl"></canvas>
+<script type="module">
+// A bench for the space side alone: ?stop=0&u=0.5&back=1 …
+import { WebGLRenderer, Vector4, Quaternion, Euler, Scene, PerspectiveCamera } from 'three';
+import { Space } from '/src/space.js';
+import { rel } from '/src/glsl.js';
+import { STOPS, escape } from '/src/stops.js';
+const q = new URLSearchParams(location.search), n = (k, d) => +(q.get(k) ?? d);
+const [w, h] = [n('w', 960), n('h', 540)];
+const r = new WebGLRenderer({ canvas: document.getElementById('gl') });
+r.setSize(w, h);
+const s = new Space(); await s.load();
+window.draw = (o) => {
+  const stop = STOPS[o.stop];
+  const c = o.c ?? escape(stop.main) / Math.sqrt(o.u);
+  s.arrive(o.stop, c); s.next = o.next ?? 0;
+  if (o.x) s.x = o.x;
+  if (o.v) s.u = o.v;
+  if (o.fallen) s.fallen[2] = o.fallen;
+  s.measure(c); s.grid = o.grid ?? 0; s.uniforms.uGrid.value = s.grid;
+  const look = new Quaternion().setFromEuler(new Euler(o.pitch ?? 0, o.yaw ?? 0, 0, 'YXZ'));
+  const t = Math.tan((o.fov ?? 62) * Math.PI / 360);
+  s.render(r, look, new Vector4(-t * w / h, t * w / h, -t, t), w, h, 0);
+  rel.uExposure.value = o.exposure ?? 1; rel.uPost.value = 0;
+  const cam = new PerspectiveCamera(o.fov ?? 62, w / h); cam.quaternion.copy(look); cam.updateMatrixWorld();
+  const sc = new Scene(); sc.add(s.dome); r.setRenderTarget(null); r.render(sc, cam);
+  const px = new Float32Array(4); return s.here();
+};
+import { Piazza } from '/src/piazza.js';
+let town;
+window.walk = async (o) => {
+  if (!town) { town = new Piazza(); await town.load(() => {}); town.prepare(r, false); town.scene = new Scene(); town.scene.add(town.group); }
+  const c = o.c ?? 1e8, y = o.y ?? town.ground(o.x, o.z) + 1.65;
+  const look = new Quaternion().setFromEuler(new Euler(o.pitch ?? 0, o.yaw ?? 0, 0, 'YXZ'));
+  const cam = new PerspectiveCamera(o.fov ?? 68, w / h, 0.05, 2500); cam.position.set(o.x, y, o.z); cam.quaternion.copy(look); cam.updateMatrixWorld();
+  town.time = 0; town.update(0, c); town.way[0] = o.tram ?? -3; town.update(o.t ?? 4, c);
+  rel.uHead.value.copy(cam.position); rel.uNow.value = town.time; rel.uC.value = c;
+  const b = o.b ?? 0; const f = new (cam.position.constructor)(0, 0, -1).applyQuaternion(look); f.y = 0; f.normalize();
+  rel.uBeta.value.copy(f).multiplyScalar(b); rel.uGamma.value = 1 / Math.sqrt(1 - b * b);
+  rel.uMesh.value = o.mesh ?? 0; rel.uSee.value = o.see ?? 1;
+  if (o.flash) town.flash(cam.position.clone().addScaledVector(f, 1), town.time - o.flash);
+  rel.uExposure.value = o.exposure ?? 0.5; rel.uPost.value = 0;
+  r.setRenderTarget(null); r.render(town.scene, cam);
+  return r.info.render;
+};
+window.ready = true;
+</script>

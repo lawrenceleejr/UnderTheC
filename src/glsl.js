@@ -1,6 +1,6 @@
-// What every shader shares: where things seem to be, what colour they seem to have, and the sea.
+// What every shader shares: where things seem to be, what colour they seem to have, and the light of the day.
 import { Vector3, Vector4, Matrix4, DataTexture, FloatType, HalfFloatType, LinearFilter, RGBAFormat, DataUtils, RepeatWrapping, LinearMipmapLinearFilter } from 'three';
-import * as S from './sealight.js';
+import * as S from './daylight.js';
 import { table, WIDTH, ROWS, SPAN, LINE, TEMP } from './spectrum.js';
 
 const f = (x) => { const s = String(+x.toFixed(6)); return /[.e]/.test(s) ? s : `${s}.0`; };
@@ -73,14 +73,13 @@ export const rel = {
   uPost: { value: 0 }, // 1 when a lens pass develops the picture
   uMesh: { value: 0 }, // lines of the metric on everything
 };
-export const sea = {
+export const day = {
   ...rel,
   uShadow: { value: null },
   uToSun: { value: new Matrix4() },
-  uCaustic: { value: null },
   uGrain: { value: grain() },
   uFlash: { value: Array.from({ length: FLASHES }, () => new Vector4(0, 0, 0, -1e9)) },
-  uShafts: { value: 8 }, // samples of the light in the water
+  uShafts: { value: 8 }, // samples of the light in the air
   uFine: { value: 1 }, // 0 sheds the costly half of the surfaces
 };
 
@@ -156,9 +155,8 @@ vec4 develop(vec3 c) {
 }
 `;
 
-export const SEA = /* glsl */ `
+export const DAY = /* glsl */ `
 uniform sampler2DShadow uShadow;
-uniform highp sampler3D uCaustic;
 uniform sampler2D uGrain;
 uniform mat4 uToSun;
 uniform vec4 uFlash[${FLASHES}];
@@ -167,30 +165,44 @@ uniform float uFine;
 const vec3 SUN = ${v3(S.SUN)};
 const vec3 KEY = ${v3(S.KEY)};
 const vec3 SIGMA = ${v3(S.SIGMA)};
-const float TOP = ${f(S.SURFACE)};
+const vec3 LUM = vec3(0.30, 0.45, 0.25);
 
-/** What the open water sends from direction d. The bake uses the same (sealight.js). */
-vec3 water(vec3 d) {
-  vec3 c = mix(${v3(S.DEEP)}, ${v3(S.LEVEL)}, smoothstep(-0.7, 0.2, d.y));
-  c = mix(c, ${v3(S.ABOVE)}, smoothstep(0.1, 0.95, d.y));
+/** The clear sky. The bake uses the same (daylight.js). */
+vec3 heaven(vec3 d) {
+  float s = max(dot(d, SUN), 0.0), low = exp(-7.0 * max(d.y, 0.0));
+  vec3 c = mix(${v3(S.HORIZON)}, ${v3(S.ZENITH)}, pow(max(d.y, 0.0), 0.55));
+  c += (0.34 * s * s * s * s * low + 0.22 * pow(s, 14.0) + 0.10 * low) * vec3(1.9, 1.05, 0.42);
+  return mix(c, ${v3(S.EARTH)}, smoothstep(0.02, -0.10, d.y));
+}
+/** With the sun itself, clouds, and hills too far away to be anywhere in particular. */
+vec3 firmament(vec3 d) {
   float s = max(dot(d, SUN), 0.0);
-  return c + (0.16 * pow(s, 5.0) + 0.10 * pow(s, 24.0)) * vec3(0.55, 0.95, 0.9);
+  vec3 c = heaven(vec3(d.x, max(d.y, 0.0), d.z));
+  if (d.y > 0.0) {
+    vec2 q = d.xz / (d.y + 0.16);
+    vec4 a = texture2D(uGrain, q * 0.055 + 0.21), b = texture2D(uGrain, q * vec2(0.20, 0.13) + 0.13 * a.rg);
+    float n = a.r * 0.62 + b.r * 0.30 + b.g * 0.08;
+    float w = smoothstep(0.50, 0.78, n) * smoothstep(0.02, 0.16, d.y);
+    // Their edges towards the sun are thin, and burn.
+    vec3 lit = mix(vec3(0.95, 0.72, 0.58), vec3(3.2, 1.9, 1.0), pow(s, 6.0)) * (1.25 - 0.75 * smoothstep(0.55, 0.9, n));
+    c = mix(c, lit, w * 0.80);
+    c += vec3(1.0, 0.80, 0.52) * ((smoothstep(0.99995, 0.99998, s) * 900.0 + 7.0 * pow(s, 2200.0)) * (1.0 - 0.9 * w) + 0.9 * pow(s, 160.0));
+  }
+  float az = atan(d.z, d.x);
+  for (int i = 0; i < 2; i++) {
+    float k = float(i), h = 0.030 - 0.012 * k + (0.085 - 0.035 * k) * texture2D(uGrain, vec2(az * (0.32 + 0.3 * k) + 0.3 * k, 0.17 + 0.4 * k)).r * (0.7 + 0.3 * sin(az * 3.0 + k)) + 0.006 * texture2D(uGrain, vec2(az * 2.4, 0.5)).g;
+    float e = max(fwidth(d.y), 1e-4);
+    c = mix(c, mix(vec3(0.27, 0.33, 0.45), vec3(0.20, 0.215, 0.20), k) + 0.30 * pow(s, 3.0) * vec3(1.0, 0.62, 0.30), smoothstep(h + e, h - e, d.y));
+  }
+  return mix(c, vec3(0.30, 0.27, 0.19), smoothstep(0.012, -0.02, d.y));
 }
 
-/** Sunlight through the waves. t is when the light was there: far away one sees older waves. */
-float caustic(vec3 p, float t, float lod) {
-  vec2 q = p.xz - SUN.xz / SUN.y * p.y;
-  float a = textureLod(uCaustic, vec3(q / 9.0, t / 11.0), lod).r;
-  if (uFine < 0.5) return a;
-  float b = textureLod(uCaustic, vec3(vec2(q.y, -q.x) / 14.3 + 0.37, t / 14.0), lod).r;
-  return 0.5 * (a + b) + 0.35 * (a * b - 1.0);
-}
 float shade1(vec3 p) { vec3 s = (uToSun * vec4(p, 1.0)).xyz; return max(abs(s.x - 0.5), abs(s.y - 0.5)) > 0.499 ? 1.0 : texture(uShadow, s); }
 float shadow(vec3 p) {
   vec3 s = (uToSun * vec4(p, 1.0)).xyz;
   if (max(abs(s.x - 0.5), abs(s.y - 0.5)) > 0.495) return 1.0;
   if (uFine < 0.5) return texture(uShadow, s);
-  vec4 o = vec4(0.38, 0.92, -0.92, 0.38) * 0.00042;
+  vec4 o = vec4(0.38, 0.92, -0.92, 0.38) * 0.00036;
   return 0.25 * (texture(uShadow, vec3(s.xy + o.xy, s.z)) + texture(uShadow, vec3(s.xy + o.zw, s.z)) + texture(uShadow, vec3(s.xy - o.xy, s.z)) + texture(uShadow, vec3(s.xy - o.zw, s.z)));
 }
 
@@ -204,41 +216,34 @@ vec3 echo(vec3 p, vec3 n, float t) {
     float l = length(d) + 0.05;
     float a = t - uFlash[i].w - l / uC;
     if (a < 0.0) continue;
-    sum += vec3(1.0, 0.70, 0.34) * smoothstep(0.0, 0.05, a) * exp(-a * 2.6) * (0.4 + 0.6 * max(dot(n, d / l), 0.0)) * 30.0 / (2.0 + 0.35 * l * l) * exp(-0.035 * l);
+    sum += vec3(1.0, 0.66, 0.30) * smoothstep(0.0, 0.05, a) * exp(-a * 2.6) * (0.4 + 0.6 * max(dot(n, d / l), 0.0)) * 60.0 / (2.0 + 0.30 * l * l);
   }
   return sum;
 }
 
 /** Light on a surface at p, facing n; gi is what the bake found. */
-vec3 light(vec3 p, vec3 n, float t, vec3 gi, float dist) {
+vec3 light(vec3 p, vec3 n, float t, vec3 gi) {
   float k = max(dot(n, SUN), 0.0);
-  vec3 c = gi + echo(p, n, t);
-  if (k > 0.0) c += KEY * k * shadow(p + n * 0.03) * mix(1.0, caustic(p, t, clamp(log2(dist * 0.12), 0.0, 5.0)), 0.80);
-  return c;
+  return gi + echo(p, n, t) + (k > 0.0 ? KEY * k * shadow(p + n * 0.03) : vec3(0.0));
 }
 
-/** The water between p and me: it takes away, and adds its own, with shafts of sun in it. */
-void through(inout vec3 c, inout vec2 x, vec3 eye, vec3 d, float len, float t) {
+/** The air between p and me: haze, with the sun in it wherever nothing stands before it. */
+void through(inout vec3 c, inout vec2 x, vec3 eye, vec3 d, float len) {
   vec3 T = exp(-SIGMA * len);
-  vec3 w = water(d);
-  vec3 rays = vec3(0.0);
+  float s = max(dot(d, SUN), 0.0), g = 0.10 + 0.9 * s * s * s * s + 1.6 * pow(s, 24.0);
+  vec3 w = mix(heaven(vec3(d.x, 0.04, d.z)), heaven(vec3(d.x, 0.35, d.z)), 0.4);
+  float sum = 0.0;
   if (uShafts > 0) {
-    float reach = min(len, 46.0), s = max(dot(d, SUN), 0.0), sum = 0.0;
-    float dt = reach / float(uShafts), at = dt * (0.15 + 0.7 * dither());
-    for (int i = 0; i < uShafts; i++) {
-      vec3 p = eye + d * at;
-      float b = textureLod(uCaustic, vec3((p.xz - SUN.xz / SUN.y * p.y) / 19.0, (t - at / uC) / 26.0), 1.6).r;
-      sum += b * b * b * shade1(p) * exp(-0.045 * at) * dt * smoothstep(-2.0, 10.0, p.y);
-      at += dt;
-    }
-    rays = vec3(0.55, 0.95, 0.90) * sum * (0.0035 + 0.024 * pow(s, 4.0));
-  }
+    float reach = min(len, 60.0), dt = reach / float(uShafts), at = dt * dither();
+    for (int i = 0; i < uShafts; i++) { sum += shade1(eye + d * at) * dt; at += dt; }
+  } else sum = min(len, 60.0) * 0.7;
+  vec3 rays = KEY * g * 0.0030 * sum;
   c = c * T + w * (1.0 - T) + rays;
-  x = x * T.r + vec2(0.55, 0.7) * w.g * (1.0 - T.r);
+  x = x * T.r + vec2(0.7, 0.4) * (dot(w, LUM) * (1.0 - T.g) + dot(rays, LUM));
 }
 
-/** Lines of the metric on whatever is there: blue-green ones a metre apart … four of them, by
- *  the world's rulers, and gold ones, each a second further in my past. */
+/** Lines of the metric on whatever is there: blue-green ones, two metres apart by the world's
+ *  rulers, and gold ones, each a second further in my past. */
 vec3 metric(vec3 c, vec3 p, vec3 n, float back) {
   if (uMesh <= 0.0) return c;
   vec3 q = p / 2.0, w = fwidth(q) + 1e-5;
@@ -247,7 +252,7 @@ vec3 metric(vec3 c, vec3 p, vec3 n, float back) {
   float a = max(on.x, max(on.y, on.z));
   float s = back, v = fwidth(s) + 1e-6;
   float b = s < 0.5 ? 0.0 : (1.0 - smoothstep(1.0, 2.4, abs(fract(s - 0.5) - 0.5) / v)) * min(1.0, 0.3 / v);
-  return mix(mix(c, vec3(0.18, 0.95, 0.85), 0.55 * a * uMesh), vec3(3.2, 1.7, 0.45), b * uMesh);
+  return mix(mix(c, vec3(0.05, 1.10, 1.00), 0.65 * a * uMesh), vec3(6.0, 2.9, 0.5), b * uMesh);
 }
 vec3 rough(vec3 n, vec3 p, float h) {
   vec3 a = dFdx(p), b = dFdy(p), r1 = cross(b, n), r2 = cross(n, a);

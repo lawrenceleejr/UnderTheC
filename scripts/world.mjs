@@ -1,7 +1,5 @@
-// The sunken agora, built from formulas. Every part is subdivided to edges of about half a
+// The piazza, built from formulas. Every part is subdivided to edges of about half a
 // metre or less: a Lorentz transform bends straight lines, and light is kept at the corners.
-import { SURFACE } from '../src/sealight.js';
-
 let seed = 20;
 export const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const span = (a, b) => a + (b - a) * rnd();
@@ -22,10 +20,10 @@ export function noise(x, y = 0, z = 0) { // value noise, −1..1
 }
 const fbm = (x, y, z, n = 4) => { let s = 0, a = 0.5; for (let i = 0; i < n; i++) { s += a * noise(x, y, z); x *= 2.03; y *= 2.03; z *= 2.03; a *= 0.5; } return s; };
 
-export const MAT = { sand: 0, stone: 1, rock: 2, coral: 3, bronze: 4, brain: 5 };
+export const MAT = { field: 0, stone: 1, rock: 2, leaf: 3, bronze: 4, cloth: 5, lamp: 6 };
+export const TRACK = 6; // z of the tram line, which runs along x
 const TRAV = [0.60, 0.52, 0.41];
 const BRONZE = [0.58, 0.35, 0.14];
-const CORAL = [[0.80, 0.09, 0.30], [0.92, 0.27, 0.05], [0.86, 0.58, 0.07], [0.36, 0.13, 0.66], [0.66, 0.04, 0.05], [0.50, 0.62, 0.10], [0.06, 0.44, 0.44], [0.85, 0.36, 0.42]];
 
 /* ---------- the mesh ---------- */
 const tally = {};
@@ -136,15 +134,15 @@ const paved = (x, z) => min(max(abs(x) - AVENUE.x, z - AVENUE.from, AVENUE.to - 
 const arcadeAt = (x, z) => abs(hypot(x - PLAZA[0], z - PLAZA[1]) - 20.4) - 2.6;
 export function ground(x, z) {
   const d = paved(x, z);
-  const far = step(2, 26, min(d, arcadeAt(x, z) + 6));
+  const far = step(2, 26, min(d, arcadeAt(x, z) + 6)) * step(2.2, 9, abs(z - TRACK));
   const r = hypot(x, z + 10);
-  const dunes = 1.5 * fbm(x * 0.035, 3, z * 0.035) + 0.45 * fbm(x * 0.11, 9, z * 0.13);
-  return 0.10 + 0.16 * fbm(x * 0.28, 5, z * 0.28) + 0.07 * step(1.5, 0, d) * noise(x * 0.4, 1, z * 0.4) + far * (dunes + 0.5) + 7 * step(52, 96, r);
+  const hills = 1.5 * fbm(x * 0.035, 3, z * 0.035) + 0.3 * fbm(x * 0.11, 9, z * 0.13);
+  return 0.10 + 0.10 * fbm(x * 0.28, 5, z * 0.28) * step(1.2, 3, abs(z - TRACK)) + far * (hills + 0.4) + 9 * step(56, 100, r) * step(2.2, 30, abs(z - TRACK));
 }
 {
   const [nx, nz] = [150, 160];
   const s = (t) => { const u = 2 * t - 1; return u * (30 + 66 * u * u) ; };
-  part(...sheet(nx, nz, (u, v) => { const x = s(u), z = s(v) - 12; return [x, ground(x, z), z]; }), { mat: MAT.sand, color: [0.74, 0.62, 0.45], ir: 0.8, open: true });
+  part(...sheet(nx, nz, (u, v) => { const x = s(u), z = s(v) - 12; return [x, ground(x, z), z]; }), { mat: MAT.field, color: [0.30, 0.27, 0.09], ir: 0.9, open: true });
 }
 // The avenue: slabs, each a little out of level.
 for (let i = 0; i < 5; i++) for (let j = 0; j < 31; j++) {
@@ -181,13 +179,11 @@ function column(x, z, h, o = {}) {
   lathe(p, 48, { mat: MAT.stone, color: stone, ir: 0.75, erode: whole ? 0.022 : 0.05, place }, { n: 16, from: 0.5, to: top - 0.05 });
   if (whole) block(1.36, 0.24, 1.36, { mat: MAT.stone, color: stone, ir: 0.75, erode: 0.02, place: turn(0, 1, [x, base + top + 0.26, z]) }, { bevel: 0.04, cell: 0.7 });
 }
-export const STUMPS = [];
 const ROW = Array.from({ length: 16 }, (_, i) => 32 - i * 4);
 const broken = { '-1,3': 2.1, '-1,7': 3.4, '1,1': 1.2, '1,5': 2.8, '1,6': 0.9, '1,10': 3.9, '-1,12': 1.6 };
 for (const s of [-1, 1]) ROW.forEach((z, i) => {
   const h = broken[`${s},${i}`];
   column(s * 6.3, z, h ?? COL_H);
-  if (h) STUMPS.push([s * 6.3, h + 0.2, z]);
 });
 for (const s of [-1, 1]) for (let i = 0; i + 1 < ROW.length; i++) {
   if (broken[`${s},${i}`] || broken[`${s},${i + 1}`] || (s > 0 && i === 13)) continue;
@@ -202,9 +198,26 @@ const drum = (x, z, a, l) => {
   p.push([0, l]);
   lathe(p, 32, { mat: MAT.stone, color: shaded(TRAV, 0.14), ir: 0.75, erode: 0.03, place: then(tilt(PI / 2 + span(-0.1, 0.1), 0), turn(a, 1, [x, ground(x, z) + 0.32, z])) }, { n: 16, from: -1, to: 9 });
 };
-for (const [x, z, a, l] of [[-8.6, 21, 0.6, 1.4], [-9.8, 18.4, 1.9, 1.1], [8.8, 27, 2.6, 1.5], [9.9, 11.4, 0.3, 1.3], [8.4, 7.6, 1.2, 1.6], [11.2, 8.2, 2.2, 0.9], [-8.9, -15, 1.4, 1.4], [3.4, 15.5, 1.1, 1.2]]) drum(x, z, a, l);
+for (const [x, z, a, l] of [[-8.6, 21, 0.6, 1.4], [-9.8, 18.4, 1.9, 1.1], [8.8, 27, 2.6, 1.5], [9.9, 11.4, 0.3, 1.3], [9.4, 0.6, 1.2, 1.6], [11.2, 1.8, 2.2, 0.9], [-8.9, -15, 1.4, 1.4], [3.4, 15.5, 1.1, 1.2]]) drum(x, z, a, l);
 block(1.0, 0.62, 3.6, { mat: MAT.stone, color: shaded(TRAV), ir: 0.75, erode: 0.04, place: then(tilt(0.13, 0.22), turn(0.5, 1, [9.2, 0.2, 17.5])) }, { cell: 0.6 });
 block(1.0, 0.62, 2.6, { mat: MAT.stone, color: shaded(TRAV), ir: 0.75, erode: 0.04, place: then(tilt(-0.2, -0.1), turn(-0.7, 1, [-9.4, 0.15, 5.2])) }, { cell: 0.6 });
+// Rails for the tram.
+for (const e of [-0.72, 0.72]) part(...sheet(170, 3, (u, v) => { const x = (u - 0.5) * 170, [dz, y] = [[-0.05, 0.16], [-0.035, 0.275], [0.035, 0.275], [0.05, 0.16]][Math.round(v * 3)]; return [x, y, TRACK + e + dz]; }), { mat: MAT.bronze, color: [0.42, 0.40, 0.38], ir: 0.6, open: true });
+// The tram goes into a shed at either end, out of sight.
+for (const s of [-1, 1]) {
+  const at = (x) => (p) => [s * (x + p[0]), p[1], TRACK + p[2]];
+  const o = { mat: MAT.stone, color: shaded([0.56, 0.44, 0.32], 0.08), ir: 0.75, erode: 0.03 };
+  for (const e of [-1, 1]) block(16, 5.2, 0.8, { ...o, place: then((p) => [p[0], p[1], p[2] + e * 2.6], at(68)) }, { cell: 1 });
+  block(16.6, 0.5, 6.8, { ...o, place: then((p) => [p[0], p[1] + 5.2, p[2]], at(68)) }, { cell: 1 });
+  block(0.7, 5.2, 5, { ...o, place: at(76) }, { cell: 1 });
+  block(0.9, 1.1, 4.6, { ...o, place: then((p) => [p[0], p[1] + 4.15, p[2]], at(60.4)) }, { cell: 0.8 });
+}
+// Banners between the columns: strong colours, to see what a shift does to them.
+export const DYES = [[0.62, 0.02, 0.03], [0.02, 0.07, 0.48], [0.85, 0.42, 0.02], [0.01, 0.24, 0.10], [0.34, 0.03, 0.30]];
+[[-1, 0], [1, 2], [-1, 1], [1, 3], [-1, 5], [1, 8], [-1, 9], [1, 11], [-1, 10], [-1, 14], [1, 14], [1, 7]].forEach(([s, i], n) => {
+  const z = ROW[i] - 2, k = rnd() * 6;
+  block(1.25, 2.9, 0.03, { mat: MAT.cloth, color: DYES[n % 5], ir: 0.8, place: then((p) => [p[0] * (1 - 0.03 * sin(p[1] * 2 + k)), p[1], p[2] + (2.9 - p[1]) * (0.045 * sin(p[0] * 4.6 + k) + 0.03 * sin(p[1] * 2.3 + k))], turn(PI / 2, 1, [s * 6.3, 2.72, z])) }, { bevel: 0.012, cell: 0.24 });
+});
 
 /* ---------- arcades ---------- */
 /** One bay of an arcade: a wall of width b and height h with an arched opening a wide. */
@@ -253,6 +266,7 @@ function raw([pos, idx], o) {
     for (let i = (P.length / 3 - pos.length) * 3; i < N.length; i++) N[i] = -N[i];
   }
 }
+export const LAMPS = [];
 const RA = 19, BAYS = 19, BW = (RA * 1.36 * PI) / BAYS; // an arc of 245° behind the plaza
 for (let i = 0; i < BAYS; i++) {
   if (i === 9) continue; // the tower stands here
@@ -263,6 +277,7 @@ for (let i = 0; i < BAYS; i++) {
   block(BW + 0.01, 0.34, 1.5, { mat: MAT.stone, color: stone, ir: 0.75, erode: 0.03, place: bend(5.42) }, { cell: 0.7 });
   // The wall behind makes a dark walk of it.
   block(BW + 0.02, 5.4, 0.5, { mat: MAT.stone, color: shaded([0.50, 0.41, 0.32], 0.08), ir: 0.75, erode: 0.03, place: then((p) => [p[0] * 1.17, p[1], p[2] - 3.4], bend(0.0)) }, { cell: 0.9 });
+  LAMPS.push(bend(0.05)([0, 3.75, -1.75]));
   if (i > 3 && i < 17) block(BW + 0.02, 0.3, 4.1, { mat: MAT.stone, color: stone, ir: 0.75, erode: 0.02, place: then((p) => [p[0] * (1 - p[2] * 0.045), p[1], p[2] - 1.65], bend(5.36)) }, { cell: 0.85 });
   if ([5, 6, 7, 8, 10, 11, 14].includes(i)) {
     bay(BW, 4.0, 1.9, 2.0, 0.95, bend(5.75), stone);
@@ -314,67 +329,50 @@ part(...sheet(24, 14, (u, v) => { const [a, b] = [u * 2 * PI, (v - 0.5) * PI]; r
 for (const [x, z, s, lie] of [[-4.6, 14.2, 1, 0], [-4.2, 13.5, 0.8, 1], [4.7, -9.4, 1.1, 0], [4.9, 28.6, 0.9, 1], [-6, -34, 1.2, 0], [7.4, -35.5, 1.1, 0], [8.3, -36, 0.9, 1]])
   lathe([[0.10, 0], [0.13, 0.04], [0.24, 0.26], [0.33, 0.52], [0.32, 0.74], [0.18, 0.92], [0.10, 1.0], [0.10, 1.14], [0.16, 1.2], [0.12, 1.2], [0.07, 1.1], [0, 1.0]], 24, { mat: MAT.stone, color: shaded([0.55, 0.24, 0.12], 0.1), ir: 0.8, erode: 0.006, place: then(lie ? tilt(1.45, 0.1) : tilt(0.05, 0.04), turn(rnd() * 6, s, [x, 0.24 + lie * 0.28, z])) });
 
-/* ---------- rocks and corals ---------- */
+/* ---------- trees and stones ---------- */
 function rock(x, z, r, tall = 1, sink = 0.35) {
-  const s = rnd() * 99, n = r > 3 ? 44 : 22, g = ground(x, z);
+  const s = rnd() * 99, n = 22, g = ground(x, z);
   part(...sheet(n, n / 2, (u, v) => {
     const [a, b] = [u * 2 * PI, (v - 0.5) * PI];
     const d = [cos(b) * cos(a), sin(b), cos(b) * sin(a)];
     const k = 1 + 0.55 * fbm(d[0] * 1.3 + s, d[1] * 1.3, d[2] * 1.3) + 0.22 * abs(noise(d[0] * 3.7 + s, d[1] * 6, d[2] * 3.7));
     return [x + r * k * d[0], g + r * tall * (k * d[1] + 1 - 2 * sink), z + r * k * d[2]];
-  }, true), { mat: MAT.rock, color: shaded([0.20, 0.17, 0.145], 0.2), ir: 0.4 });
+  }, true), { mat: MAT.rock, color: shaded([0.40, 0.35, 0.28], 0.2), ir: 0.5 });
 }
-const free = (x, z, m) => paved(x, z) > m && (abs(x) > 8.6 || z < -28 || z > 35) && arcadeAt(x, z) > m && hypot(x - TOWER[0], z - TOWER[1]) > 6 + m;
-for (let i = 0, n = 0; n < 30 && i < 900; i++) { const [x, z] = [span(-44, 44), span(-76, 46)]; if (free(x, z, 2.5) && hypot(x, z + 10) > 14) { rock(x, z, span(0.5, 1.7), span(0.6, 1)); n++; } }
-for (let i = 0; i < 13; i++) { const a = (i / 13) * 2 * PI + 0.2, R = span(50, 60); rock(R * cos(a), R * sin(a) - 12, span(5, 9), span(1.1, 2.0), 0.3); }
-
-function staghorn(at, s, c) {
-  const grow = (p, d, r, l, k) => {
-    const q = p.map((v, i) => v + d[i] * l), m = p.map((v, i) => (v + q[i]) / 2 + span(-0.06, 0.06) * l);
-    tube([p, m, q], [r, r * 0.88, r * (k ? 0.76 : 0.45)], k > 1 ? 7 : 5, { mat: MAT.coral, color: (x) => c.map((v, i) => lerp(v, 0.95, 0.5 * clamp((x[1] - at[1]) / (1.6 * s)) ** 2 * (i ? 0.9 : 1))), ir: 0.95 });
-    if (!k) return;
-    for (let j = 0; j < (k > 2 ? 3 : 2 + (rnd() < 0.4)); j++) grow(q, unit([d[0] + span(-0.8, 0.8), d[1] + span(-0.1, 0.75), d[2] + span(-0.8, 0.8)]), r * 0.74, l * span(0.68, 0.92), k - 1);
-  };
-  for (let j = 0; j < 4; j++) grow([at[0] + span(-0.15, 0.15) * s, at[1] - 0.1, at[2] + span(-0.15, 0.15) * s], unit([span(-0.7, 0.7), 1, span(-0.7, 0.7)]), 0.085 * s, 0.46 * s, 3);
+const free = (x, z, m) => paved(x, z) > m && abs(z - TRACK) > 1.6 + m && (abs(x) > 8.2 + m || z < -28 || z > 35) && arcadeAt(x, z) > m && hypot(x - TOWER[0], z - TOWER[1]) > 6 + m;
+function cypress(x, z, h) {
+  const k = rnd() * 90, g = ground(x, z), w = h * span(0.085, 0.115), [bx, bz] = [span(-0.02, 0.02), span(-0.02, 0.02)];
+  part(...sheet(20, 24, (u, v) => {
+    const a = u * 2 * PI, y = 0.45 + (h - 0.45) * v;
+    const r = w * (1 - (1 - min(1, v * 5)) ** 2 * 0.75) * (1 - v ** 2.3) ** 0.85 * (1 + 0.42 * fbm(cos(a) * 1.7 + k, y * 0.9, sin(a) * 1.7) + 0.20 * noise(cos(a) * 5 + k, y * 2.4, sin(a) * 5)) + 0.01;
+    return [x + r * cos(a) + bx * y, g + y, z + r * sin(a) + bz * y];
+  }, true), { mat: MAT.leaf, color: shaded([0.060, 0.095, 0.035], 0.2), ir: 0.95 });
+  tube([[x, g - 0.2, z], [x, g + 0.4, z], [x, g + 0.9, z]], [0.22, 0.16, 0.14], 8, { mat: MAT.rock, color: [0.20, 0.13, 0.08], ir: 0.6 });
 }
-function brain(at, s, c) {
-  const k = rnd() * 50;
-  part(...sheet(30, 14, (u, v) => { const [a, b] = [u * 2 * PI, (v * 0.62 - 0.12) * PI]; const r = s * (1 + 0.16 * fbm(cos(a) * cos(b) * 1.8 + k, sin(b) * 2, sin(a) * cos(b) * 1.8)); return [at[0] + r * cos(b) * cos(a), at[1] - 0.12 * s + 0.8 * r * sin(b), at[2] + r * cos(b) * sin(a)]; }, true), { mat: MAT.brain, color: shaded(c, 0.1), ir: 0.95 });
-}
-function table(at, s, c) {
-  const k = rnd() * 50, lean = tilt(span(-0.14, 0.14), span(-0.14, 0.14)), h = 0.5 * s * span(0.8, 1.4);
-  const rim = (a) => 1 + 0.16 * noise(3 * cos(a) + k, 3 * sin(a)) + 0.05 * noise(9 * cos(a) + k, 9 * sin(a));
-  const pr = [[0.10, -0.1], [0.12, 0.5 * h], [0.30, 0.86 * h], [0.70, 0.98 * h], [1.0, 1.05 * h], [1.03, 1.09 * h], [0.95, 1.12 * h], [0.6, 1.07 * h], [0.3, 1.04 * h], [0, 1.03 * h]];
-  part(...sheet(40, pr.length - 1, (u, v) => { const [r, y] = pr[Math.round(v * (pr.length - 1))], a = u * 2 * PI, q = r * s * (r > 0.2 ? rim(a) : 1); return [q * cos(a), y + 0.05 * s * r * noise(2 * r * cos(a) + k, 2 * r * sin(a)), q * sin(a)]; }, true), { mat: MAT.coral, color: shaded(c, 0.1), ir: 0.95, place: then(lean, turn(0, 1, at)) });
-}
-function sponge(at, s, c) {
-  for (let j = 0; j < 7; j++) {
-    const [h, r] = [s * span(0.5, 1.5), s * span(0.10, 0.17)], a = rnd() * 6.3, o = s * span(0.05, 0.4);
-    const pr = [[0.75, -0.1], [0.9, 0.25], [1.0, 0.55], [1.05, 0.85], [1.15, 0.97], [1.08, 1.0], [0.85, 0.96], [0.72, 0.7], [0.6, 0.4], [0, 0.38]];
-    lathe(pr.map(([x, y]) => [x * r, y * h]), 14, { mat: MAT.coral, color: shaded(c, 0.2), ir: 0.95, place: then(tilt(span(-0.25, 0.25), span(-0.25, 0.25)), turn(0, 1, [at[0] + o * cos(a), at[1], at[2] + o * sin(a)])) });
+for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const z = 37 - i * 7.4; if (abs(z - TRACK) > 3) cypress(s * (12.2 + 0.4 * sin(i * 3)), z, span(8.5, 12.5)); }
+for (let i = 0; i < 17; i++) { const a = PI + (i - 8) * 0.262, r = 27.5 + 1.2 * sin(i * 2.7); const [x, z] = [PLAZA[0] + r * sin(a), PLAZA[1] + r * cos(a)]; if (free(x, z, 0.6)) cypress(x, z, span(10, 15)); }
+for (let i = 0, n = 0; n < 16 && i < 400; i++) { const [x, z] = [span(-52, 52), span(-70, 50)]; if (abs(x) > 19 && free(x, z, 3)) { cypress(x, z, span(7, 14)); n++; } }
+/** An orange tree in a pot. */
+function orange(x, z, y, s) {
+  const place = turn(rnd() * 6, s, [x, y, z]), k = rnd() * 50;
+  lathe([[0.26, 0], [0.30, 0.04], [0.40, 0.50], [0.42, 0.56], [0.47, 0.58], [0.47, 0.68], [0.41, 0.68], [0.39, 0.60], [0, 0.59]], 28, { mat: MAT.stone, color: shaded([0.55, 0.23, 0.11], 0.08), ir: 0.8, erode: 0.004, place });
+  tube([[0, 0.5, 0], [0.03, 0.95, 0.02], [0, 1.4, 0]], [0.05, 0.04, 0.05], 7, { mat: MAT.rock, color: [0.22, 0.15, 0.09], ir: 0.6, place });
+  const R = (d) => 0.62 * (1 + 0.32 * fbm(d[0] * 2.4 + k, d[1] * 2.4, d[2] * 2.4) + 0.13 * noise(d[0] * 7 + k, d[1] * 7, d[2] * 7));
+  part(...sheet(22, 13, (u, v) => { const [a, b] = [u * 2 * PI, (v - 0.5) * PI], d = [cos(b) * cos(a), sin(b), cos(b) * sin(a)], r = R(d); return [r * d[0], 1.78 + r * 0.95 * d[1], r * d[2]]; }, true), { mat: MAT.leaf, color: shaded([0.055, 0.13, 0.025], 0.15), ir: 0.95, place });
+  for (let i = 0; i < 15; i++) {
+    const d = unit([span(-1, 1), span(-0.75, 0.6), span(-1, 1)]), r = R(d) + 0.01, c = [r * d[0], 1.76 + r * 0.95 * d[1], r * d[2]];
+    part(...sheet(8, 5, (u, v) => { const [a, b] = [u * 2 * PI, (v - 0.5) * PI]; return [c[0] + 0.062 * cos(b) * cos(a), c[1] + 0.06 * sin(b), c[2] + 0.062 * cos(b) * sin(a)]; }, true), { mat: MAT.cloth, color: [0.95, 0.30, 0.012], ir: 0.95, place });
   }
 }
-function fan(at, s, c) {
-  const spin = turn(rnd() * 6.3, s, at);
-  const grow = (p, a, r, l, k) => {
-    const q = [p[0] + sin(a) * l, p[1] + cos(a) * l, p[2] + span(-0.03, 0.03)];
-    tube([p, q], [r, r * 0.8], 4, { mat: MAT.coral, color: shaded(c, 0.15), ir: 0.95, place: spin });
-    if (k) for (const e of rnd() < 0.8 ? [-1, 1] : [0]) grow(q, clamp(a + e * span(0.2, 0.5), -1.35, 1.35), r * 0.76, l * span(0.78, 0.98), k - 1);
-  };
-  for (const a of [-0.6, 0, 0.6]) grow([0, -0.05, 0], a, 0.05, 0.3, 5);
+for (const [x, z] of [[-3.7, 30.5], [3.7, 30.5], [3.8, 22.5], [-3.8, 14.8], [3.8, 9.6], [-3.8, 1.6], [3.8, -6], [-3.8, -10], [-3.8, -18], [3.8, -20]]) orange(x, z, 0.24, span(0.92, 1.08));
+for (let i = 0; i < 10; i++) { const a = (i / 10) * 2 * PI + 0.16; orange(PLAZA[0] + 11.6 * sin(a), PLAZA[1] + 11.6 * cos(a), 0.28, 1.1); }
+for (let i = 0, n = 0; n < 16 && i < 900; i++) { const [x, z] = [span(-44, 44), span(-76, 46)]; if (free(x, z, 2.0) && hypot(x, z + 10) > 14) { rock(x, z, span(0.3, 0.9), span(0.6, 1)); n++; } }
+for (const [x, y, z] of LAMPS) {
+  part(...sheet(14, 9, (u, v) => { const [a, b] = [u * 2 * PI, (v - 0.5) * PI]; return [x + 0.13 * cos(b) * cos(a), y + 0.17 * sin(b), z + 0.13 * cos(b) * sin(a)]; }, true), { mat: MAT.lamp, color: [1, 0.6, 0.25], ir: 1 });
+  tube([[x, y + 0.16, z], [x, y + 0.9, z], [x, y + 1.62, z]], [0.012, 0.012, 0.012], 5, { mat: MAT.bronze, color: BRONZE, ir: 0.7 });
 }
-const KINDS = [[staghorn, 0.8, 1.5], [brain, 0.4, 1.1], [table, 0.7, 1.7], [sponge, 0.7, 1.3], [fan, 0.8, 1.4], [brain, 0.25, 0.5]];
-const grown = [];
-const plant = (x, z, y, kind, s) => { kind[0]([x, y, z], s, pick(CORAL)); grown.push([x, z, s]); };
-for (const [cx, cz, R, n] of [[17, 14, 7, 13], [21, -4, 7, 11], [-15, 24, 5, 6], [13, 30, 5, 6], [-13, 2, 4, 4], [12, -18, 4, 5], [-14, -20, 5, 4]]) for (let i = 0, k = 0; k < n && i < 200; i++) {
-  const [a, r] = [rnd() * 6.3, R * sqrt(rnd())], x = cx + r * cos(a), z = cz + r * sin(a), kind = pick(KINDS), s = span(kind[1], kind[2]);
-  if (!free(x, z, 0.9) || grown.some(([u, v, w]) => hypot(u - x, v - z) < 0.75 * (w + s))) continue;
-  plant(x, z, ground(x, z), kind, s); k++;
-}
-STUMPS.forEach(([x, y, z], i) => plant(x, z, y - 0.05, KINDS[[4, 0, 5, 3, 1, 4, 0][i % 7]], 0.55));
-for (const [x, z] of [[-5.4, 20.2], [5.5, 6], [5.3, -20], [-5.3, -11], [-9, -31], [10.5, -30.2]]) plant(x, z, 0.2, pick(KINDS), 0.5);
 
 export function mesh() {
   if (process.env.COUNT) console.table(Object.entries(tally).sort((a, b) => b[1] - a[1]).slice(0, 24));
-  return { position: new Float32Array(P), normal: new Float32Array(N), color: new Float32Array(C), material: new Uint8Array(M), index: new Uint32Array(I), top: SURFACE };
+  return { position: new Float32Array(P), normal: new Float32Array(N), color: new Float32Array(C), material: new Uint8Array(M), index: new Uint32Array(I) };
 }
