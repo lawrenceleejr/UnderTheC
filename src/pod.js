@@ -21,7 +21,7 @@ bool dashed(vec3 p, vec3 d) {
   float A = -0.5088 * d.x * d.x, B = d.z - 1.0176 * p.x * d.x, C = p.z + 1.012 - 0.5088 * p.x * p.x;
   if (C <= 0.0) return false;
   vec3 at = p + d * (2.0 * C / (sqrt(max(B * B - 4.0 * A * C, 0.0)) - B));
-  return at.y < (abs(at.x) < 0.70 ? -0.30 : -0.47);
+  return at.y < -0.30;
 }
 bool clearOf(vec3 p, vec3 d) { return opening(p, d) > 0.0 && !dashed(p, d); }`;
 
@@ -52,15 +52,15 @@ void main() {
   if (!rib && vP.z < ${FRONT.toFixed(3)} && vP.y > ${SILL.toFixed(3)}) discard;
   vec3 q = (vP - ${v3(MID)}) / ${v3(HALF)}, n = rib ? normalize(vN) : -normalize(q * q * q / ${v3(HALF)}), v = normalize(cameraPosition - vP);
   if (rib && dot(n, v) < 0.0) n = -n;
-  vec3 c = vec3(0.30, 0.31, 0.32), glow = vec3(0.0); float gloss = 0.05;
-  if (rib) { c = vec3(0.34, 0.34, 0.35); gloss = 0.25; }
+  vec3 c = vec3(0.26, 0.285, 0.31), glow = vec3(0.0); float gloss = 0.05;
+  if (rib) { c = vec3(0.32, 0.335, 0.35); gloss = 0.25; }
   else if (n.y > 0.75) { // the floor: dark, with grooves
     c = vec3(0.075, 0.078, 0.085) * (1.0 - 0.45 * stroke(fract(vP.x * 14.0) - 0.5, 0.10));
   } else {
     float ahead = abs(n.z), low = smoothstep(-0.63, -0.66, vP.y);
     if (ahead > 0.6) { // the hatch at the back
       vec2 h = vP.xy - vec2(0.0, -0.20); float d = slab(h, vec2(0.40, 0.70), 0.16);
-      c *= 1.0 - 0.8 * stroke(d, 0.007); c = mix(c, vec3(0.36, 0.37, 0.38), 0.7 * clamp(-d / max(fwidth(d), 1e-5), 0.0, 1.0));
+      c *= 1.0 - 0.8 * stroke(d, 0.007); c = mix(c, vec3(0.31, 0.335, 0.36), 0.7 * clamp(-d / max(fwidth(d), 1e-5), 0.0, 1.0));
       c *= 1.0 - 0.45 * stroke(slab(h, vec2(0.33, 0.63), 0.11), 0.003);
       float grip = slab(h - vec2(0.24, -0.05), vec2(0.022, 0.105), 0.02); c = mix(c, vec3(0.72, 0.36, 0.08), clamp(0.5 - grip / max(fwidth(grip), 1e-5), 0.0, 1.0));
       float lamp = slab(h - vec2(0.0, 0.79), vec2(0.075, 0.010), 0.009); glow += vec3(0.05, 0.55, 0.50) * clamp(0.5 - lamp / max(fwidth(lamp), 1e-5), 0.0, 1.0);
@@ -69,16 +69,16 @@ void main() {
       c = mix(c, vec3(0.13, 0.135, 0.145), low);
     }
     float strip = abs(abs(vP.x) - 0.44) - 0.018; // two lamps along the ceiling
-    if (n.y < -0.5 && vP.z > 0.17 && vP.z < 1.09) { float px = max(fwidth(vP.x), 1e-5); glow += vec3(1.0, 0.74, 0.48) * 0.62 * clamp(0.5 - strip / px, 0.0, 1.0) * (1.0 - smoothstep(0.42, 0.46, abs(vP.z - 0.63))); }
+    if (n.y < -0.5 && vP.z > 0.17 && vP.z < 1.09) { float px = max(fwidth(vP.x), 1e-5); glow += vec3(1.0, 0.86, 0.70) * 0.62 * clamp(0.5 - strip / px, 0.0, 1.0) * (1.0 - smoothstep(0.42, 0.46, abs(vP.z - 0.63))); }
   }
   // Their light, as from three points on each; softer the nearer the corner.
   vec3 L = vec3(0.0);
-  for (int i = 0; i < 6; i++) { vec3 to = vec3(i < 3 ? -0.44 : 0.44, 0.86, 0.29 + 0.34 * float(i % 3)) - vP; float d2 = dot(to, to) + 0.05; to = normalize(to); L += c * vec3(1.0, 0.74, 0.48) * 0.020 * (0.25 + 0.75 * max(dot(n, to), 0.0)) * max(to.y, 0.12) / d2 + vec3(1.0, 0.74, 0.48) * gloss * 0.010 * pow(max(dot(n, normalize(to + v)), 0.0), 60.0); }
+  for (int i = 0; i < 6; i++) { vec3 to = vec3(i < 3 ? -0.44 : 0.44, 0.86, 0.29 + 0.34 * float(i % 3)) - vP; float d2 = dot(to, to) + 0.05; to = normalize(to); L += c * vec3(1.0, 0.87, 0.74) * 0.15 * (0.25 + 0.75 * max(dot(n, to), 0.0)) * max(to.y, 0.12) / d2 + vec3(1.0, 0.86, 0.70) * gloss * 0.05 * pow(max(dot(n, normalize(to + v)), 0.0), 60.0); }
   // What falls in through the front: the sun as a patch on the wall, the light of what is near, the stars.
   vec3 in_ = vec3(0.0, 0.15, -0.8) - vP; float d2 = dot(in_, in_) + 0.3, way = max(dot(n, normalize(in_)), 0.0) / d2;
   float patch_ = smoothstep(0.0, 0.10, opening(vP, uSun)) * (dashed(vP, uSun) ? 0.0 : 1.0);
   vec3 sun = thermal(5800.0, uSunD) * uSunOn;
-  L += c * sun * (0.55 * max(dot(n, uSun), 0.0) * patch_ + 0.030 * way * max(-uSun.z, 0.0)) + c * uGlow * way * (0.4 + 0.6 * max(-uPlanet.z, 0.0)) + c * vec3(0.010, 0.013, 0.020) * way;
+  L += c * sun * (0.55 * max(dot(n, uSun), 0.0) * patch_ + 0.10 * way * max(-uSun.z, 0.0)) + c * uGlow * 2.0 * way * (0.4 + 0.6 * max(-uPlanet.z, 0.0)) + c * vec3(0.010, 0.013, 0.020) * way;
   gl_FragColor = develop(L + glow);
 }`,
   }));

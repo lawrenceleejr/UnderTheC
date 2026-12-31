@@ -1,6 +1,6 @@
 // In the ship: how it steers, and the cockpit around you. The cockpit is at rest with you; only
 // the light that falls into it has gone through your motion and through gravity.
-import { BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CatmullRomCurve3, CylinderGeometry, Euler, ExtrudeGeometry, Group, Matrix4, Mesh, Path, Quaternion, ShaderMaterial, Shape, SphereGeometry, TubeGeometry, Vector3 } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CatmullRomCurve3, CylinderGeometry, Euler, Group, Matrix4, Mesh, Quaternion, ShaderMaterial, SphereGeometry, TubeGeometry, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rel, COLOUR } from './glsl.js';
 import * as R from './relativity.js';
@@ -10,6 +10,7 @@ import { pod } from './pod.js';
 const THRUST = 1.25; // L/s²
 
 const METAL = new ShaderMaterial({
+  side: 2,
   uniforms: { ...rel, uSun: { value: new Vector3() }, uSunD: { value: 1 }, uSunOn: { value: 1 }, uPlanet: { value: new Vector3() }, uGlow: { value: new Vector3() }, uThrust: { value: 0 }, uOut: { value: 0 } },
   vertexShader: 'attribute vec4 aCol; varying vec3 vN, vP; varying vec4 vC; void main() { vN = normal; vP = position; vC = aCol; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `${COLOUR}
@@ -52,17 +53,17 @@ function cockpit() {
   const [FRAME, DARK] = [[0.42, 0.42, 0.43], [0.035, 0.036, 0.040]];
   const squared = (a, n) => [Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** n, Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** n];
   const dash = (r) => surface(64, 40, (s, t) => { const u = s * 2 - 1, [a, b] = squared(t * 2 * Math.PI, 0.45); return [1.30 * u, -0.575 + 0.075 * u * u + 0.085 * b * r, -0.98 + 0.50 * u * u + 0.16 * a * r]; });
-  const parts = [
+  const plain = [
     paint(dash(1), DARK),
+    paint(bar([[-0.92, -0.462, -0.66], [-0.5, -0.468, -0.93], [0, -0.470, -1.02], [0.5, -0.468, -0.93], [0.92, -0.462, -0.66]].map(([x, y, z]) => [x, y - 0.012, z + 0.04]), 0.0022), [0.95, 0.42, 0.10], 0.9),
+  ];
+  const parts = [
     paint(bar([[-1.02, -0.55, -0.70], [-0.90, 0.05, -0.86], [-0.60, 0.50, -0.84], [-0.45, 0.80, -0.25], [-0.40, 0.86, 0.5]], 0.019), FRAME),
     paint(bar([[1.02, -0.55, -0.70], [0.90, 0.05, -0.86], [0.60, 0.50, -0.84], [0.45, 0.80, -0.25], [0.40, 0.86, 0.5]], 0.019), FRAME),
     paint(bar([[-0.61, 0.49, -0.84], [-0.32, 0.545, -0.90], [0, 0.565, -0.92], [0.32, 0.545, -0.90], [0.61, 0.49, -0.84]], 0.015), FRAME),
-    paint(bar([[-0.92, -0.462, -0.66], [-0.5, -0.468, -0.93], [0, -0.470, -1.02], [0.5, -0.468, -0.93], [0.92, -0.462, -0.66]].map(([x, y, z]) => [x, y - 0.012, z + 0.04]), 0.0022), [0.95, 0.42, 0.10], 0.9),
   ];
-  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) parts.push(paint(bar([[s * (0.18 + i * 0.09), -0.489, -0.93 + 0.03 * i], [s * (0.22 + i * 0.09), -0.489, -0.92 + 0.03 * i]], 0.0022), i === 1 ? [0.10, 0.55, 0.55] : [0.6, 0.45, 0.25], 0.7));
-  const m = new Mesh(mergeGeometries(parts), METAL);
-  m.frustumCulled = false;
-  return m;
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) plain.push(paint(bar([[s * (0.18 + i * 0.09), -0.489, -0.93 + 0.03 * i], [s * (0.22 + i * 0.09), -0.489, -0.92 + 0.03 * i]], 0.0022), i === 1 ? [0.10, 0.55, 0.55] : [0.6, 0.45, 0.25], 0.7));
+  return [parts, plain].map((g) => { const m = new Mesh(mergeGeometries(g), METAL); m.frustumCulled = false; return m; });
 }
 
 /** The screens of a dashboard, for a headset (xr.js draws them): m from the eyes; rad. */
@@ -71,36 +72,51 @@ export const SCREENS = {
   mid: { x: 0, y: -0.383, z: -0.945, yaw: 0, tilt: -0.36, w: 0.45, h: 0.174 },
   right: { x: 0.542, y: -0.383, z: -0.803, yaw: -0.50, tilt: -0.36, w: 0.46, h: 0.174 },
 };
-/** What holds them: bezels with screws, a hood against glare with a strip of light under it, switches between. */
+/** What holds them: one console from wall to wall, bent round the seat. Its shape is a single profile, drawn along the
+ *  line of the screens: a hood with a strip of light under its lip, a band of dark glass in which the screens and
+ *  the switches sit, a padded edge for the hands, and the front down to the floor. */
 function dashboard() {
-  const [STEEL, DARK, BLACK] = [[0.30, 0.31, 0.33], [0.075, 0.078, 0.085], [0.028, 0.028, 0.031]], parts = [];
-  const rounded = (s, w, h, r) => { const [x, y] = [w / 2, h / 2]; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.absarc(x - r, -y + r, r, -Math.PI / 2, 0); s.lineTo(x, y - r); s.absarc(x - r, y - r, r, 0, Math.PI / 2); s.lineTo(-x + r, y); s.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI); s.lineTo(-x, -y + r); s.absarc(-x + r, -y + r, r, Math.PI, 1.5 * Math.PI); return s; };
-  for (const { x, y, z, yaw, tilt, w, h } of Object.values(SCREENS)) {
-    const at = new Matrix4().makeRotationFromQuaternion(new Quaternion().setFromEuler(new Euler(tilt, yaw, 0, 'YXZ'))).setPosition(x, y, z);
-    const put = (g, c, e, dx = 0, dy = 0, dz = 0) => { parts.push(paint(g.translate(dx, dy, dz).applyMatrix4(at), c, e)); };
-    const ring = (out, r, depth, bevel) => { const s = rounded(new Shape(), w + 2 * out, h + 2 * out, r); s.holes.push(rounded(new Path(), w - 0.006, h - 0.006, 0.010)); return new ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 4, curveSegments: 8 }); };
-    put(ring(0.024, 0.026, 0.016, 0.004), DARK, 0.3, 0, 0, -0.008);
-    put(ring(0.004, 0.012, 0.014, 0.0025), STEEL, 0.3, 0, 0, 0.004); // a brighter lip round the glass
-    put(new BoxGeometry(w + 0.045, h + 0.045, 0.07), BLACK, 0.3, 0, 0, -0.047);
-    for (const i of [-1, 1]) for (const j of [-1, 1]) { const [a, b] = [i * (w / 2 + 0.0135), j * (h / 2 + 0.0135)]; put(new CylinderGeometry(0.0046, 0.0052, 0.003, 18).rotateX(Math.PI / 2), STEEL, 0.3, a, b, 0.0135); put(new BoxGeometry(0.0075, 0.0011, 0.001), BLACK, 0.3, a, b, 0.0152); }
-  }
-  // The hood follows the tops of the screens.
-  const over = (u) => [0.93 * u, -0.262 - 0.030 * u * u, -1.012 + 0.44 * u * u];
-  parts.push(paint(surface(72, 18, (s, t) => { const u = s * 2 - 1, [x, y, z] = over(u), a = t * 2 * Math.PI, [p, q] = [Math.cos(a), Math.sin(a)]; const n = [0.88 * u, 0, 0.9], l = Math.hypot(...n), d = 0.062 * p; return [x - (d * n[0]) / l * 0.75, y + 0.0085 * q * (1 - 0.35 * p) - 0.010 * p, z + (d * n[2]) / l]; }), DARK, 0.3));
-  const strip = (y, d, r, c, e, k = 0.86) => parts.push(paint(bar(Array.from({ length: 9 }, (_, i) => { const u = k * (i / 4 - 1), [x, h, z] = over(u), l = Math.hypot(0.88 * u, 0.9); return [x - (d * 0.66 * u) / l, h + y, z + (d * 0.9) / l]; }), r), c, e));
-  strip(-0.0155, 0.040, 0.0016, [1.0, 0.50, 0.14], 0.7);
-  // Between the screens: switches, their lamps, a knob.
+  const [STEEL, DARK, GLASS] = [[0.34, 0.35, 0.37], [0.070, 0.073, 0.080], [0.012, 0.014, 0.017]], parts = [];
+  const { left, mid, right } = SCREENS, tilt = mid.tilt, [cy, sy] = [Math.cos(tilt), Math.sin(-tilt)];
+  // In plan: straight across the middle, then along the screens at the sides, with round corners.
+  const k = Math.tan(right.yaw * -1), corner = right.x - (right.z - mid.z) / k, end = 1.20, far = (x) => right.z + (x - right.x) * k, A = 0.235, B = 0.332;
+  const flat = (u) => { // u: m along x, right half
+    if (u <= A) return [u, mid.z, 0];
+    if (u >= B) return [u, far(u), -right.yaw];
+    const t = (u - A) / (B - A), m = (a, b, c) => (1 - t) ** 2 * a + 2 * t * (1 - t) * b + t * t * c;
+    return [m(A, corner, B), m(mid.z, mid.z, far(B)), Math.atan2(2 * t * (far(B) - mid.z), 2 * (1 - t) * (corner - A) + 2 * t * (B - corner))];
+  };
+  const US = [0, 0.08, 0.16, A, ...Array.from({ length: 9 }, (_, i) => A + ((B - A) * (i + 1)) / 10), B, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95, 1.05, 1.13, end], us = [...US.slice(1).reverse().map((u) => -u), ...US];
+  const at = (u, d, h) => { const [x, z, a] = flat(Math.abs(u)), s = Math.sign(u); return [s * (x - d * Math.sin(a)), mid.y + h, z + d * Math.cos(a)]; };
+  const face = (t, out = 0) => [-t * sy + out * cy, t * cy + out * sy]; // up the glass, and out of it
+  const sweep = (profile, c, smooth = true) => {
+    const line = smooth ? new CatmullRomCurve3(profile.map(([d, h]) => new Vector3(d, h, 0))).getPoints(profile.length * 6).map((p) => [p.x, p.y]) : profile, n = us.length;
+    const g = surface(n - 1, line.length - 1, (s, t) => at(us[Math.round(s * (n - 1))], ...line[Math.round(t * (line.length - 1))]));
+    parts.push(paint(g, c, 0.3));
+  };
+  const along = (d, h, r, c, e) => parts.push(paint(new TubeGeometry(new CatmullRomCurve3(us.map((u) => new Vector3(...at(u, d, h)))), 220, r, 8), c, e));
+  sweep([[-0.30, -0.05], [-0.285, 0.075], [-0.22, 0.120], [-0.10, 0.127], [0.004, 0.120], [0.022, 0.111], [0.020, 0.102], [0.000, 0.099], face(0.108, -0.006)], DARK);
+  sweep([face(0.108, -0.006), face(-0.108, -0.006)], GLASS, false);
+  sweep([face(-0.108, -0.006), [0.055, -0.108], [0.105, -0.110], [0.146, -0.117], [0.160, -0.137], [0.146, -0.162], [0.085, -0.190], [0.00, -0.26], [-0.06, -0.45], [-0.08, -0.80]], DARK);
+  along(...face(0.1055, -0.004), 0.0018, STEEL, 0.3); along(...face(-0.1055, -0.004), 0.0018, STEEL, 0.3);
+  along(-0.012, 0.0975, 0.0016, [1.0, 0.50, 0.14], 0.7);
+  along(0.1585, -0.136, 0.0013, STEEL, 0.3);
+  /** On the glass at u, y m up it. */
+  const on = (u, y) => { const [x, z, a] = flat(Math.abs(u)), m = new Matrix4().makeRotationFromQuaternion(new Quaternion().setFromEuler(new Euler(tilt, -Math.sign(u) * a, 0, 'YXZ'))), p = at(u, ...face(y, -0.006)); m.setPosition(...p); return (g, c, e, dx = 0, dy = 0, dz = 0) => { parts.push(paint(g.translate(dx, dy, dz).applyMatrix4(m), c, e)); }; };
+  const knob = (put, r, y) => { put(new CylinderGeometry(r * 1.22, r * 1.28, 0.003, 32).rotateX(Math.PI / 2), DARK, 0.3, 0, y, 0.0015); put(new CylinderGeometry(r * 0.94, r, 0.014, 32).rotateX(Math.PI / 2), STEEL, 0.3, 0, y, 0.008); put(new BoxGeometry(0.0015, r * 0.7, 0.001), [1.0, 0.9, 0.75], 0.7, 0, y + r * 0.5, 0.0153); };
   for (const s of [-1, 1]) {
-    const at = new Matrix4().makeRotationFromQuaternion(new Quaternion().setFromEuler(new Euler(-0.36, -s * 0.25, 0, 'YXZ'))).setPosition(s * 0.284, -0.383, -0.925);
-    const put = (g, c, e, x, y, z) => { parts.push(paint(g.translate(x, y, z).applyMatrix4(at), c, e)); };
-    put(new BoxGeometry(0.056, 0.205, 0.03), BLACK, 0.3, 0, 0, -0.018);
+    // Between the screens: switches, their lamps, a knob.
+    const put = on(s * 0.284, 0);
     for (let i = 0; i < 4; i++) {
-      const y = 0.066 - i * 0.034, up = (i + (s > 0 ? 1 : 0)) % 3 !== 0;
-      put(new CylinderGeometry(0.0075, 0.0082, 0.004, 6).rotateX(Math.PI / 2), STEEL, 0.3, 0.006, y, -0.001);
-      put(new CapsuleGeometry(0.0026, 0.015, 4, 10).translate(0, 0.009, 0).rotateX(up ? 0.95 : 2.2), STEEL, 0.3, 0.006, y, 0.001);
-      put(new SphereGeometry(0.0024, 12, 8), up ? [0.10, 0.75, 0.70] : [0.55, 0.20, 0.05], 0.7, -0.014, y, -0.002);
+      const y = 0.070 - i * 0.032, up = (i + (s > 0 ? 1 : 0)) % 3 !== 0;
+      put(new CylinderGeometry(0.0072, 0.0080, 0.003, 24).rotateX(Math.PI / 2), STEEL, 0.3, 0.005, y, 0.0015);
+      put(new CapsuleGeometry(0.0024, 0.013, 4, 12).translate(0, 0.008, 0).rotateX(up ? 0.95 : 2.2), STEEL, 0.3, 0.005, y, 0.003);
+      put(new SphereGeometry(0.0020, 12, 8), up ? [0.10, 0.75, 0.70] : [0.55, 0.20, 0.05], 0.7, -0.013, y, 0.001);
     }
-    put(new CylinderGeometry(0.0125, 0.0145, 0.014, 28).rotateX(Math.PI / 2), STEEL, 0.3, 0, -0.076, 0.004); put(new BoxGeometry(0.0016, 0.010, 0.002), [1.0, 0.9, 0.75], 0.7, 0, -0.070, 0.0115);
+    knob(put, 0.0115, -0.072);
+    // Out at the sides: a grille, and two larger knobs.
+    const out = on(s * 0.86, 0); for (let i = 0; i < 9; i++) out(new CapsuleGeometry(0.0022, 0.062, 4, 8).rotateZ(Math.PI / 2), STEEL, 0.3, 0, 0.076 - i * 0.0105, 0.002);
+    for (const x of [-0.021, 0.021]) knob(((q) => (g, c, e, dx, dy, dz) => q(g, c, e, dx + x, dy, dz))(out), 0.0135, -0.062);
   }
   const m = new Mesh(mergeGeometries(parts), METAL); m.frustumCulled = false; m.visible = false;
   return m;
@@ -116,7 +132,7 @@ export class Fly {
   looked = 9; // s since somebody steered
   cabin = new Group();
 
-  constructor(space) { this.space = space; this.cabin.add(cockpit(), pod(METAL.uniforms)); }
+  constructor(space) { this.space = space; const [frame, plain] = cockpit(); this.plain = plain; this.cabin.add(frame, plain, pod(METAL.uniforms)); }
 
   /** Where the engines push to get there: straight on, but round what is in the way. In L/s². */
   pilot(dt, face) {

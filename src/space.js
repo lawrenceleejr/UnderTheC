@@ -881,7 +881,7 @@ void main() {
     const began = [];
     for (const b of this.all) {
       const f = this.fallen[b.id];
-      if (b.u > BUCHDAHL) { if (f === 0) began.push(b); this.fallen[b.id] = Math.min(1, f + dt / (b === this.you ? 7 : 2.8)); } else if (f > 0) this.fallen[b.id] = Math.max(0, f - dt / 1.2);
+      if (b.u > BUCHDAHL) { if (f === 0) began.push(b); this.fallen[b.id] = Math.min(1, f + dt / (b === this.you ? 16 : 2.8)); } else if (f > 0) this.fallen[b.id] = Math.max(0, f - dt / 1.2);
     }
     return began;
   }

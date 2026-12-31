@@ -12,12 +12,12 @@ import { Headset } from './xr.js';
 import { metric, Panel, chart, length, matrix, race, reading, speed, time, watch } from './hud.js';
 import { rel, day } from './glsl.js';
 import * as R from './relativity.js';
-import { STOPS, SPACE_LIGHT, kg, WALK, WALK_LIGHT, YOU, lightAt } from './stops.js';
+import { STOPS, SPACE_LIGHT, kg, WALK, WALK_LIGHT, YOU, BUCHDAHL, escape, lightAt } from './stops.js';
 import { BARN, BARN_LIGHT, LADDER, ladder, slam } from './barn.js';
 import { LAB, train } from './lab.js';
 import { LEVELS, OUTSIDE, INSIDE, ahead as nextLevel, forget, keep, waits, way as path } from './levels.js';
 import { BELL, BELL_LIGHT, FRONT, REAR, along, last as wayEnd, measure } from './bell.js';
-import { BARN_NOTES, BELL_NOTES, LONG, TRACKS, WALK_NOTES, FLY_NOTES, HOLE, SIGN, THREAD, NEVER, BACK, SAY, SYNC } from './notes.js';
+import { BARN_NOTES, BELL_NOTES, LONG, TRACKS, WALK_NOTES, FLY_NOTES, HOLE, SIGN, THREAD, NEVER, FALLING, SAVED, BACK, SAY, SYNC } from './notes.js';
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -854,9 +854,15 @@ function aboard(run, dt, look, vr, was) {
     if (space.watch && space.watch.t > 8 && !game.sunk && !turning) { game.sunk = true; say(NEVER, { action: { label: 'Magic Way Out', run: () => cut(wayOut) } }); }
     if (event === 'ground' && game.bump !== true) { sound.thud(); headset.knock(0.8, 80); }
     game.bump = event === 'ground';
-    if (!space.lost) for (const b of space.collapse(run)) if (b === space.you || b.id === space.place.id) sound.collapse(b === space.you ? 7 : 3, b === space.you);
+    if (!space.lost) for (const b of space.collapse(run)) if (b === space.you || b.id === space.place.id) sound.collapse(b === space.you ? 16 : 3, b === space.you);
     if (!space.lost) if (game.aim !== was || Object.values(space.fallen).some((f) => f > 0 && f < 1)) space.clear();
     space.pace(game.c, engines);
+    // You cannot hold yourself up any more. There is time to undo it.
+    const falling = space.you.u > BUCHDAHL && space.fallen.me > 0;
+    if (falling && !game.falls && !turning && !space.lost) {
+      const s = list().findLastIndex((c, i) => i < game.s && escape(YOU) ** 2 / c ** 2 < BUCHDAHL);
+      game.falls = { label: 'Speed up light', stay: 'Let it happen', run: () => { quiet(); tune(s); say(SAVED, { hold: 5000 }); }, no: quiet }; say(FALLING, { action: game.falls });
+    } else if (!falling && game.falls) { if (asked === game.falls) quiet(); game.falls = null; }
 
     const orb = space.orbs()[0];
     if (orb && !space.watch && R.len(R.add(orb.x, space.x, -1)) < 0.55 && !turning) {
@@ -883,7 +889,7 @@ function aboard(run, dt, look, vr, was) {
   }
   if (probe.done && probe.after > 1.5) probe.clear();
   if ($('launch').hidden !== !!(ending || space.lost)) $('launch').hidden = !!(ending || space.lost);
-  fly.shine(); fly.board.visible = vr; if (space.watch && !vr) fly.cabin.visible = false;
+  fly.shine(); fly.board.visible = vr; fly.plain.visible = !vr; if (space.watch && !vr) fly.cabin.visible = false;
   space.grid = set.mesh ? 1 : 0;
   rel.uBeta.value.set(0, 0, 0); rel.uGamma.value = 1; rel.uSee.value = 1; rel.uMesh.value = 0;
 
