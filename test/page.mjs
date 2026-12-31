@@ -229,6 +229,15 @@ const tests = {
     assert.equal(end[0], 'ground'); assert.equal(end[1], 'Earth'); assert(end[2] > end[3], 'it is seen to hit after it has hit');
     assert(await page.isVisible('#race'), 'it stays for a moment'); await until(page, () => !game.space.probe.on); await page.frames(6);
     assert(!(await page.isVisible('#race')));
+    // Slow light: it flees so fast that its light is infrared, and still its face is not black.
+    const red = await page.evaluate(async () => {
+      game.goFly(1, 10); game.dark = 1; game.act('launch', true); const { space, renderer } = game; await new Promise((r) => { const f = () => (space.probe.seen?.tau > 0 ? r() : setTimeout(f, 8)); f(); });
+      const U = space.uniforms, p = space.probe.seen, { width: w, height: h } = space.target, px = new Uint16Array(4 * w * h); await new Promise((r) => { const to = game.frames + 2, f = () => (game.frames >= to ? r() : setTimeout(f, 8)); f(); });
+      renderer.readRenderTargetPixels(space.target, 0, 0, w, h, px); let n = 0; // half floats: 0x3000 is 0.125
+      for (let i = 0; i < px.length; i += 4) if (px[i] > 0x3000 && px[i] < 0x7c00 && px[i + 2] < 0.6 * px[i]) n++;
+      return { part: n / (w * h), rate: U.uDialRate.value, seen: !!p };
+    });
+    assert(red.seen && red.rate < 0.6 && red.part > 0.004, JSON.stringify(red));
     // Clocks: only at rest.
     await page.evaluate(() => { game.goWalk(); }); await page.keyboard.press('KeyT'); await page.frames(6);
     assert(await page.isVisible('#watch'));

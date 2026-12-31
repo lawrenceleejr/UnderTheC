@@ -77,7 +77,7 @@ Whatever spins drags space around with it, and the metric shows this as numbers 
 - Your legs and engines change γv, so you never reach c.
 - Your watch shows the real time. The town's clocks run ahead of it by γ − 1 seconds per second while you move.
 - In space, each pixel is a ray traced through the metric around bodies with their real masses and sizes. Anything more compact than 8/9 of its Schwarzschild radius collapses.
-- A launched clock follows a geodesic, and you see it with the delay of its light.
+- A launched clock follows a geodesic, and you see it with the delay of its light. Its colour is exact, but its lamp turns itself up as it flees. Without that it would look black when light is slow, because its light would reach you as infrared.
 - Inside a black hole the fall is shown in ever slower motion, so it never ends. Your clock shows the true time. By the clocks of the flat lab frame it takes forever to reach the edge. The metric shown in there is that of someone in free fall (Gullstrand and Painlevé), because the one from outside stops at the edge.
 - Seen from outside, your ship is stretched far more than it should be. Loose dust would only become about twice as long before the edge, and its light would soon be too faint to see. The paths of the light are exact.
 
