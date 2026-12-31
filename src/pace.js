@@ -46,3 +46,19 @@ export class Pace {
     return true;
   }
 }
+
+/** The same for the sky of a headset: how many pixels long the picture is, and in how many frames it is made. Here a
+ *  frame that is late is felt, so it only climbs while all are on time, and is slow to try again what was too much. */
+export const EYES = [[700, 4], [900, 4], [1100, 4], [1250, 3], [1400, 3], [1600, 3], [1800, 3]];
+export class Eyes {
+  level = 3; n = 0; t = 0; good = 0; wait = 4; // s
+  get now() { return EYES[this.level]; }
+  tick(ms, rate = 72) {
+    if (ms > 250) { this.n = this.t = 0; return; }
+    this.n++; this.t += ms;
+    if (this.n < 48) return;
+    const late = (this.t / this.n / 1000) * rate, s = this.t / 1000; this.n = this.t = 0;
+    if (late > 1.12) { if (this.level) this.level--; if (this.good < 12) this.wait = Math.min(120, this.wait * 2); this.good = 0; }
+    else if ((this.good += s) > this.wait && this.level < EYES.length - 1) { this.level++; this.good = 0; }
+  }
+}

@@ -18,18 +18,18 @@ After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-
 | Run, boost | Shift | left stick to its edge | left trigger | press left stick |
 | Change the speed of light | scroll, or [ and ] | slider | right grip and stick | cross left, right |
 | Fly to a thing (space) | 1 to 5, or N | its name | press left stick | Back |
-| Home | H, or the house | house | press right stick | |
+| Home | H, or the house | house | menu: B, or *Menu* on the left wrist | |
 | Frame (lessons) | 1, 2, 3, or N | its name | press left stick | Back |
 | Launch a clock (space) | click or L | clock button | right trigger | A |
 | Watch and ruler | T | watch | left wrist | cross up |
 | Synchronize clocks (at rest) | R | button on the watch | Y | cross down |
 | Mesh and metric | M | net | A | Y |
-| Seen, or measured by rulers (on the ground) | V | eye | B | X |
+| Seen, or measured by rulers (on the ground) | V | eye | press right stick | X |
 | Engines on, off (space) | F | rocket | X | B |
 | Up, down, roll (space) | Space, C, Q, E | | left grip: down; right grip and stick: roll | triggers, bumpers |
 | Stay when asked to go on | K; 1 or 2 answers a question | button | Y | B |
 | Full screen | G | in the options | | |
-| Options, and the mouse back | Esc (or O) | sliders | | Start |
+| Options, and the mouse back | Esc (or O) | sliders | menu | Start |
 
 Each orb extends the light slider and moves it to the new slowest speed. You can go back to a faster speed at any time. The town lies in open country, 100 m and more to walk each way. In space five things
 stand in one sky, from Saturn to a bowling ball, and the engines fly you to each. What you unlock in space
@@ -74,7 +74,7 @@ Approximations:
 - Time in space is sped up, and the clock and orbs are drawn larger than they could be.
 - Infrared and ultraviolet colours are guesses.
 
-In a headset, sit down. The game puts your eyes at standing height, and does so again if you sit down or get up later.
+In a headset, sit down. Point with a controller or a hand, and use the trigger or a pinch to press what the laser is on. The game puts your eyes at standing height, and does so again if you sit down or get up later.
 
 The picture is as fine as your screen allows, and gets coarser only below 24 frames a second. A headset keeps its
 own rate.

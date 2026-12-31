@@ -6,7 +6,7 @@ import { Lens } from './lens.js';
 import { Walk } from './walk.js';
 import { Fly } from './fly.js';
 import { Input, STICK } from './input.js';
-import { Pace } from './pace.js';
+import { Eyes, Pace } from './pace.js';
 import { Sound } from './audio.js';
 import { Headset } from './xr.js';
 import { Panel, chart, length, matrix, race, reading, speed, time, watch } from './hud.js';
@@ -26,7 +26,7 @@ const EYE = 1.65;
 const renderer = new WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
 renderer.xr.enabled = true;
 renderer.info.autoReset = true;
-const lens = new Lens(renderer), pace = new Pace(3), sound = new Sound();
+const lens = new Lens(renderer), pace = new Pace(3), eyes = new Eyes(), sound = new Sound();
 const panels = { race: new Panel($('race').firstChild, race), metric: new Panel($('metric').firstChild, matrix), chart: new Panel($('chart').firstChild, chart), watch: new Panel($('watch').firstChild, watch) };
 const camera = new PerspectiveCamera(66, 1, 0.05, 2500), rig = new Group();
 rig.add(camera);
@@ -45,7 +45,7 @@ const game = window.game = {
   goal: 0, // the thing one is shown the way to
   orbs: 0, zero: { own: 0, far: 0 }, /* when clocks were set */ since: 0, on: null, // s since the last orb, and since the last one of a place
   options: false, fade: 1, dark: 0, // 1: seen, 0: black; and what it goes to
-  renderer, lens, pace, walk, fly, town, space, rig, camera, sound, rel, frames: 0,
+  renderer, lens, pace, eyes, walk, fly, town, space, rig, camera, sound, rel, frames: 0,
 };
 const set = { open: false, see: true, colour: true, beam: true, mesh: false, watch: false, hints: true, sign: '+', shutter: true, dof: true, flare: true, sway: true, assist: true, head: false, steps: false, turn: 1, mouse: 1.6 };
 const KEPT = ['hints', 'sign', 'shutter', 'dof', 'flare', 'sway', 'turn', 'mouse', 'steps', 'head'];
@@ -71,7 +71,8 @@ function say(text, { action = null, hold = 0, hint = false } = {}) {
   if (action?.stay) put($('stay'), action.stay, action.swap ? 1 : 2, 'K');
   asked = action;
   $('say').classList.add('up');
-  headset.say(text, action && `${SAY.xr.go}: ${action.label.toLowerCase()}`, action?.stay && `Press Y: ${action.stay.toLowerCase()}`);
+  const answers = action ? [{ label: action.label, run: () => act('go', true) }, action.stay && { label: action.stay, run: () => act('stay', true) }].filter(Boolean) : [];
+  headset.say(text, action?.swap ? answers.reverse() : answers, !!action?.ask);
   hush = action ? Infinity : performance.now() + (hold || 1900 + text.length * 55);
 }
 function quiet() { $('say').classList.remove('up'); headset.say(''); asked = null; hush = Infinity; }
@@ -342,7 +343,7 @@ function wayOut() {
 function end() {
   quiet(); toMode('end'); input.unlock(); game.dip = 0;
   const rs = (2 * R.G * YOU.M) / game.c ** 2, text = `You are a black hole, ${length(2 * rs)} across. Your ${time(space.own)} were ${time(space.far)} for the rest of the universe. Everything here is real except the speed of light.`;
-  if (headset.session) return say(text, { action: { label: 'Home', run: () => choose(0) } });
+  if (headset.session) return say(text, { action: { label: 'Menu', run: () => headset.toggle(true) } });
   const el = $('end'), roll = $('roll');
   roll.firstElementChild.textContent = text;
   const name = document.createElement('h1'); name.innerHTML = 'Under the <i>c</i>';
@@ -387,6 +388,7 @@ function openOptions(on) {
 }
 function act(what, own = false) {
   if (what === 'home') return goHome();
+  if (what === 'menu') { sound.click(); headset.toggle(); return; }
   if (what === 'options') return openOptions(!game.options);
   if (what === 'freed') { escaped(); return; }
   if (what === 'full') return full();
@@ -511,14 +513,30 @@ function home() {
 }
 function goHome() {
   if (game.mode === 'title' || turning) return;
-  if (headset.session) return choose(0);
+  if (headset.session) return headset.toggle(true);
   quiet(); if (game.options) openOptions(false); sound.click(); cut(title);
 }
-/** In a headset one goes through the list, one by one. */
-function choose(n) {
-  const open = [['Walk', goWalk], ['Fly', goSky], ...LEVELS.map((l, i) => [i ? `Lesson ${i}: ${l.title}` : l.title, () => enter(i), i]).filter(([, , i]) => set.open || path.done.includes(LEVELS[i].id) || !waits(i))], [name, go] = open[n % open.length];
-  quiet(); say(`${name}?`, { action: { label: 'Go', stay: 'Next', run: () => cut(go), no: () => choose(n + 1) } });
-}
+/** The menu of a headset: a page for where to go, and one for options. */
+let page = 'play';
+headset.rows = () => {
+  const go = (f) => () => { headset.toggle(false); quiet(); cut(f); }, does = (what) => () => { headset.toggle(false); act(what); };
+  const tick = (label, k, on = set[k]) => ({ label, tick: 1, on, run: () => { show(k, !set[k]); sound.click(); } });
+  const rows = [{ cols: 3, buttons: [{ label: 'Play', on: page === 'play', run: () => { page = 'play'; } }, { label: 'Options', on: page === 'options', run: () => { page = 'options'; } }, { label: 'Close', run: () => headset.toggle(false) }] }];
+  if (page === 'play') {
+    const n = list().length - 1;
+    if (game.mode !== 'end') rows.push({ slider: { label: 'Speed of light', text: speed(game.aim), v: game.s / n, max: limit() / n, n, set: (v) => tune(v * n) } });
+    if (diagram() && game.step === null) rows.push({ title: 'Point of view' }, { cols: 3, buttons: [...$('frames').children].map((b, i) => ({ label: b.lastChild.textContent, on: i === game.frame, run: does(`to${i}`) })) });
+    if (game.mode === 'fly' && !game.level) rows.push({ title: 'Fly to' }, { cols: 5, size: 34, buttons: [...ways.children].map((b, i) => ({ label: names.children[i].lastChild.textContent, on: i === space.order[0], run: does(`to${i}`) })) });
+    rows.push({ cols: 2, buttons: [{ label: 'Walk around town', run: go(goWalk) }, { label: 'Fly in space', run: go(goSky) }] }, { title: 'Lessons' });
+    rows.push({ cols: 2, size: 36, buttons: LEVELS.map((l, i) => { const w = set.open || path.done.includes(l.id) ? null : waits(i); return { left: 1, label: i ? `${i}  ${l.title}` : l.title, on: game.level === l, off: !!w, note: w ? (w.after ? 'After the one before' : `Find ${orbsMore(w)}`) : '', run: go(() => enter(i)) }; }) });
+  } else {
+    rows.push({ cols: 2, size: 36, buttons: [tick('Mesh and metric', 'mesh'), tick('Delay of light', 'see'), tick('Doppler shift of colours', 'colour'), tick('Doppler shift of brightness', 'beam'), tick('Hints', 'hints'), tick('Engines cancel gravity', 'assist'), tick('Turn in steps of 30°', 'steps'), tick('My head\'s own motion counts', 'head'), tick('All lessons, all of light', 'open'),
+      { label: `Metric signs ${set.sign === '+' ? '+ − − −' : '− + + +'}`, run: () => { show('sign', set.sign === '+' ? '-' : '+'); sound.click(); } }] });
+    rows.push({ slider: { label: 'Volume', text: `${Math.round(sound.volume * 100)}%`, v: sound.volume, set: (v) => { sound.set(v); $('o-volume').value = v; } } }, { slider: { label: 'Turning speed', text: `${set.turn.toFixed(1)}×`, v: (set.turn - 0.4) / 1.6, set: (v) => { show('turn', 0.4 + 1.6 * v); $('o-turn').value = set.turn; } } });
+    rows.push({ cols: 2, buttons: [{ label: 'Set my height again', run: () => { headset.toggle(false); cut(() => { headset.fresh = true; }); } }, { label: 'Leave VR', run: () => headset.session.end() }] });
+  }
+  return rows;
+};
 game.home = goHome;
 $('t-home').onclick = $('o-home').onclick = $('e-home').onclick = goHome;
 $('read').onclick = () => { readTable(game.step === null ? null : ((n) => () => tour(n))(game.step)); };
@@ -526,7 +544,7 @@ $('learn').onclick = readChart;
 $('again').onclick = () => { if ($('again').dataset.sure) { forget(); game.flown = false; game.sky = 0; delete $('again').dataset.sure; $('again').textContent = 'Start over'; if (game.mode === 'title') home(); else goHome(); } else { $('again').dataset.sure = 1; $('again').textContent = 'Forget all orbs and lessons?'; } };
 /** Moving without moving makes many people sick, less so when they sit. */
 function sit() {
-  say('Please sit down. This is more comfortable in a chair.', { action: { label: 'Ready', run: () => cut(() => { headset.fresh = true; say('Left stick to move, right stick to turn.'); }) } });
+  say('Please sit down. This is more comfortable in a chair.', { action: { label: 'Ready', run: () => cut(() => { headset.fresh = true; say('Left stick to move, right stick to turn. Press B for the menu.', { hold: 6000 }); }) } });
 }
 $('vr').onclick = async () => {
   sound.start();
@@ -560,7 +578,7 @@ function resize(force) {
 function quality(vr) {
   const l = pace.now;
   day.uShafts.value = vr ? 0 : l.shafts; day.uFine.value = vr ? 0 : l.fine;
-  space.uniforms.uSteps.value = vr ? 60 : l.steps; space.uniforms.uStride.value = vr ? 0.2 : l.steps > 85 ? 0.15 : 0.19;
+  space.uniforms.uSteps.value = vr ? 64 : l.steps; space.uniforms.uStride.value = vr ? 0.19 : l.steps > 85 ? 0.15 : 0.19;
   lens.taps = Math.max(5, l.taps); lens.bokeh = l.bokeh; lens.samples = l.msaa;
   lens.shutter = set.shutter && l.taps ? 1 : 0; lens.dof = set.dof && l.bokeh > 0;
 }
@@ -573,9 +591,10 @@ function frame(now, xrFrame) {
   if (vr && !headset.read(xrFrame)) return;
   if (vr && !headset.tools.visible) headset.tools.visible = true;
   game.frames++;
-  const dt = Math.min(0.05, Math.max(0.001, ms / 1000)), run = game.options && !vr ? 0 : dt;
+  const dt = Math.min(0.05, Math.max(0.001, ms / 1000)), run = vr ? (headset.menu.visible ? 0 : dt) : game.options ? 0 : dt;
   if (vr && headset.moved(dt)) cut(() => { headset.fresh = true; }); // sat down, or stood up
   if (!vr) { resize(); if (pace.tick(ms)) resize(); }
+  if (vr && game.mode === 'fly') eyes.tick(ms, headset.session.frameRate || 72);
   quality(vr);
   changeOver(dt);
   if (now > hush) quiet();
@@ -857,8 +876,7 @@ function aboard(run, dt, look, vr, was) {
   const to = orb ? see(orb.x, _v) : ending || space.inside ? null : see(STOPS[game.goal].at, _v);
   if (vr) {
     rig.position.copy(headset.seat).negate(); rig.updateMatrixWorld();
-    const [vw, vh] = [headset.view.y - headset.view.x, headset.view.w - headset.view.z], k = 880 / Math.max(vw, vh);
-    space.render(renderer, headset.look, headset.view, Math.round(vw * k), Math.round(vh * k), run);
+    space.renderWide(renderer, headset.look, headset.view, ...eyes.now, run);
     headset.place(state(), dt, to, set.mesh);
     expose(0.9, space.inside ? 1 : 1 / Math.max(here.alpha, 0.1), dt);
     renderer.render(scenes.fly, camera);

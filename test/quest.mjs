@@ -1,21 +1,28 @@
-// Pictures from an emulated Quest 3: node test/quest.mjs (needs `npm run build`)
+// Pictures from an emulated Quest 3, one eye: node test/quest.mjs menu|options|space|grid|planet|words|hole … Needs `npm run build`.
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 import { fileURLToPath } from 'node:url';
-const server = await preview({ root: fileURLToPath(new URL('..', import.meta.url)), preview: { port: 4190 }, logLevel: 'error' });
+const server = await preview({ root: fileURLToPath(new URL('..', import.meta.url)), preview: { port: 4300 + Math.floor(Math.random() * 500) }, logLevel: 'error' });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: 1000, height: 500 } });
-page.on('pageerror', (e) => console.log(e.stack));
+const page = await browser.newPage({ viewport: { width: +(process.env.W ?? 900), height: +(process.env.W ?? 900) } });
+page.on('pageerror', (e) => console.log(e.stack)); page.on('console', (m) => { if (m.type() === 'error') console.log(m.text().slice(0, 900)); });
 await page.addInitScript({ path: fileURLToPath(new URL('../node_modules/iwer/build/iwer.min.js', import.meta.url)) });
-await page.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.stereoEnabled = true; d.position.set(0, 1.62, 0); });
+await page.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.stereoEnabled = false; d.fovy = 1.62; d.position.set(0, 1.2, 0); for (const [k, x] of [['left', -0.22], ['right', 0.22]]) { const c = d.controllers[k]; c.position.set(x, 0.95, -0.42); c.quaternion.set(0.25, 0, 0, 0.968); } });
 await page.goto(server.resolvedUrls.local[0]);
 await page.waitForFunction('window.game?.ready', null, { timeout: 40000 });
+await page.evaluate((n) => { game.eyes.tick = () => {}; Object.defineProperty(game.eyes, 'now', { value: [n, 3] }); }, +(process.env.SIZE ?? 1250));
 const frames = (n) => page.evaluate((k) => new Promise((r) => { const to = game.frames + k, f = () => (game.frames >= to ? r() : setTimeout(f, 8)); f(); }), n);
 await page.click('#vr');
 await page.waitForFunction(() => game.renderer.xr.isPresenting && game.mode === 'walk' && game.dark > 0.9, null, { timeout: 60000 });
-await page.evaluate(() => { game.set('mesh', true); game.c = game.aim = 6; game.orbs = 20; const p = device.controllers.left; p.position.set(-0.12, 1.42, -0.42); p.quaternion.set(0.3, 0, 0, 0.95); });
-await frames(14); console.log(await page.evaluate(() => { const w = game.headset.wrist, n = w.position.clone().set(0, 0, 1).applyQuaternion(w.quaternion); return JSON.stringify({ left: !!game.headset.left, at: w.position.toArray().map((v) => +v.toFixed(2)), faces: n.toArray().map((v) => +v.toFixed(2)), head: game.headset.head.toArray() }); })); await page.screenshot({ path: 'shots/quest-town.png' });
-await page.evaluate(() => { game.set('mesh', false); game.set('open', true); game.goFly(1, 9.6); });
-await frames(4); await page.evaluate(() => game.act('go')); await frames(12); await page.screenshot({ path: 'shots/quest-space.png' });
-await page.evaluate(() => { game.goBarn(); game.dark = 1; game.town.ladder.way = -3; }); await frames(14); await page.screenshot({ path: 'shots/quest-barn.png' });
+await page.evaluate(() => { game.set('open', true); game.headset.words.material.opacity = 1; });
+for (const what of process.argv.slice(2)) {
+  await page.evaluate((w) => {
+    const h = game.headset; h.toggle(false); if (w !== 'words') { game.act('go'); }
+    if (w === 'menu' || w === 'options') { h.toggle(true); if (w === 'options') h.rows()[0].buttons[1].run(); h.drawn = null; }
+    if (['space', 'planet', 'grid', 'far'].includes(w)) { game.set('mesh', w === 'grid'); game.goFly(w === 'planet' ? 1 : 0, w === 'far' ? 0 : w === 'planet' ? 8 : 4); game.dark = 1; }
+    if (w === 'question') { game.enter(1); for (let i = 1; i <= 4; i++) game.tour(i); game.dark = 1; }
+  }, what);
+  await frames(what === 'words' ? 6 : 12); await page.waitForTimeout(what === 'words' ? 300 : 3500);
+  await page.screenshot({ path: `shots/look-quest-${what}.png`, timeout: 60000 }); console.log(what, await page.evaluate(() => `${game.mode} ${game.space.target.width}x${game.space.target.height}`));
+}
 await browser.close(); await server.close(); process.exit();

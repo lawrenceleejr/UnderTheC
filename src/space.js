@@ -17,6 +17,7 @@ import { STOPS, EACH, YOU, BUCHDAHL, SUNWARD, orbAt } from './stops.js';
 const HOLD = 1.6; // L/s²: what the engines can do against gravity. Within a tenth of rs of a horizon it is not enough.
 const N = 3, FAR = 3; // bodies: the two nearest and you, whose field each ray is traced through; and those further off
 
+const FOVEA = 0.5, f4 = (x) => x.toFixed(7); // how coarse the middle of the picture is in a headset, beside an even one
 const TRACE = /* glsl */ `
 precision highp float;
 ${COLOUR}
@@ -32,11 +33,14 @@ uniform vec4 uDial; uniform vec3 uDialV; uniform float uDialRate; uniform vec2 u
 uniform vec3 uEye, uVel, uSun;
 uniform mat3 uTurn; // from the picture to the frame at rest
 uniform vec4 uView; // tangents: left, right, bottom, top
+uniform float uWarp; uniform ivec2 uPart; // for a headset: finest in the middle; and which tiles are drawn now, of how many
+float pix; // rad to a pixel, here
 uniform float uPix, uClock, uGrid, uStride, uAura, uSpin;
 uniform int uSteps;
 uniform vec4 uIn; // beside a hole, or in it: which way is out, and how far from the middle, in rs; 0 elsewhere
 varying vec2 vUv;
 
+#define FOVEA ${f4(FOVEA)}
 const vec3 LUM = vec3(0.30, 0.45, 0.25);
 const float PI = 3.14159265;
 
@@ -68,7 +72,7 @@ vec3 stars(vec3 d, float D, float crowd) {
   vec3 a = abs(d), c = vec3(0.0);
   int face = a.x > a.y && a.x > a.z ? (d.x > 0.0 ? 0 : 1) : a.y > a.z ? (d.y > 0.0 ? 2 : 3) : (d.z > 0.0 ? 4 : 5);
   vec2 q = face < 2 ? d.zy / a.x : face < 4 ? d.xz / a.y : d.xy / a.z;
-  float s = max(uPix * 0.60, 0.0005), far = 1.0 + dot(q, q);
+  float s = max(pix * 0.60, 0.0005), far = 1.0 + dot(q, q);
   vec2 g = (q * 0.5 + 0.5) * 64.0;
   ivec2 i = ivec2(clamp(floor(g), 0.0, 63.0));
   vec4 st = texelFetch(uStars, ivec2(i.x + 64 * face, i.y), 0);
@@ -261,7 +265,14 @@ void plunge(inout vec3 d, float D, inout float T, inout vec3 c) {
 }
 
 void main() {
-  vec3 q = normalize(vec3(mix(uView.x, uView.y, vUv.x), mix(uView.z, uView.w, vUv.y), -1.0));
+  vec3 q; pix = uPix;
+  if (uWarp > 0.5) { // uView: angles
+    ivec2 tile = ivec2(gl_FragCoord.xy) >> 4;
+    if ((tile.x + 2 * tile.y) % uPart.y != uPart.x) discard;
+    vec2 v = vUv * 2.0 - 1.0, a = 0.5 * (uView.xz + uView.yw) + 0.5 * (uView.yw - uView.xz) * v * (FOVEA + (1.0 - FOVEA) * v * v);
+    pix *= FOVEA + 3.0 * (1.0 - FOVEA) * max(v.x * v.x, v.y * v.y);
+    q = normalize(vec3(tan(a), -1.0));
+  } else q = normalize(vec3(mix(uView.x, uView.y, vUv.x), mix(uView.z, uView.w, vUv.y), -1.0));
   // From the ship's frame to that of someone at rest here.
   vec3 e = uTurn * q;
   float g = 1.0 / sqrt(1.0 - dot(uVel, uVel)), p = dot(e, uVel);
@@ -331,7 +342,7 @@ void main() {
           vec3 z = x + s * t;
           vec2 sl = vec2(sheetAt(z.xz + vec2(0.02, 0.0)) - z.y, sheetAt(z.xz + vec2(0.0, 0.02)) - z.y) / 0.02;
           vec3 nn = normalize(vec3(-sl.x, 1.0, -sl.y));
-          float w = (path + t * l) * uPix / max(abs(dot(v, nn)), 0.06) * 0.5;
+          float w = (path + t * l) * pix / max(abs(dot(v, nn)), 0.06) * 0.5;
           vec2 e2 = abs(fract(z.xz * 2.0 - 0.5) - 0.5) / 2.0, w2 = vec2(w) * sqrt(1.0 / (1.0 + sl * sl)) + 1e-5;
           vec2 on = (1.0 - smoothstep(vec2(0.6), vec2(1.9), e2 / w2)) * min(vec2(1.0), 0.10 / w2);
           float S = 0.0; for (int j = 0; j < ${N}; j++) S += uMass[j] / max(length(z.xz - uBody[j].xz), uMass[j]);
@@ -426,6 +437,7 @@ void main() {
 }`;
 const FULL = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
+const CUBE = FOVEA / (1 - FOVEA);
 const triangle = () => { const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); return g; };
 
 export class Space {
@@ -444,13 +456,14 @@ export class Space {
   constructor() {
     this.target = new WebGLRenderTarget(8, 8, { type: HalfFloatType, format: RGBAFormat, depthBuffer: false });
     this.smooth = new WebGLRenderTarget(8, 8, { type: HalfFloatType, format: RGBAFormat, depthBuffer: false });
+    this.spare = new WebGLRenderTarget(8, 8, { type: HalfFloatType, format: RGBAFormat, depthBuffer: false }); // a headset sees one while the next is made
     const vec4s = (n) => ({ value: Array.from({ length: n }, () => new Vector4()) });
     this.uniforms = {
       uSpec: rel.uSpec, uColour: rel.uColour, uBeam: rel.uBeam, uExposure: { value: 1 }, uPost: { value: 1 }, uGrain: day.uGrain,
       uSky: { value: new Matrix3() }, uGlow: { value: 0.34 }, uWay: { value: null }, uStars: { value: null }, uEarth: { value: null }, uNight: { value: null }, uMoon: { value: null }, uCloud: { value: null },
       uBody: vec4s(N + FAR), uMass: { value: new Float32Array(N + FAR) }, uDense: { value: new Float32Array(N + FAR) }, uKind: { value: new Int32Array(N + FAR) }, uRing: { value: -1 }, uOrb: vec4s(2), uDial: { value: new Vector4() }, uDialV: { value: new Vector3() }, uDialRate: { value: 1 }, uDialHand: { value: new Vector2() },
       uEye: { value: new Vector3() }, uVel: { value: new Vector3() }, uSun: { value: new Vector3(0, 1, 0) }, uTurn: { value: new Matrix3() }, uView: { value: new Vector4(-1, 1, -1, 1) },
-      uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uSpin: { value: 0 }, uSteps: { value: 90 }, uIn: { value: new Vector4() },
+      uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uSpin: { value: 0 }, uSteps: { value: 90 }, uWarp: { value: 0 }, uPart: { value: new Vector2(0, 1) }, uIn: { value: new Vector4() },
     };
     this.material = new ShaderMaterial({ uniforms: this.uniforms, vertexShader: FULL, fragmentShader: TRACE, depthTest: false, depthWrite: false });
     const quad = new Mesh(triangle(), this.material);
@@ -463,15 +476,22 @@ export class Space {
 
     // How the picture is put behind the cockpit, by direction, so that it also fits an eye that has turned a little since.
     this.back = {
-      uMap: { value: this.smooth.texture }, uFrom: { value: new Matrix3() }, uView: this.uniforms.uView, uExposure: rel.uExposure, uPost: rel.uPost, uSpec: rel.uSpec, uColour: rel.uColour, uBeam: rel.uBeam, uDim: { value: 1 },
+      uMap: { value: this.smooth.texture }, uFrom: { value: new Matrix3() }, uView: { value: new Vector4(-1, 1, -1, 1) }, uWarp: { value: 0 }, uExposure: rel.uExposure, uPost: rel.uPost, uSpec: rel.uSpec, uColour: rel.uColour, uBeam: rel.uBeam, uDim: { value: 1 },
     };
     this.dome = new Mesh(triangle(), new ShaderMaterial({
       uniforms: this.back, depthWrite: false, depthFunc: 3,
       vertexShader: `varying vec3 vQ; void main() { vec2 q = position.xy;
   vQ = transpose(mat3(viewMatrix)) * vec3((q.x + projectionMatrix[2][0]) / projectionMatrix[0][0], (q.y + projectionMatrix[2][1]) / projectionMatrix[1][1], -1.0);
   gl_Position = vec4(q, 0.99999, 1.0); }`,
-      fragmentShader: `${COLOUR} uniform sampler2D uMap; uniform mat3 uFrom; uniform vec4 uView; uniform float uDim; varying vec3 vQ;
-void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(texture2D(uMap, (t - uView.xz) / (uView.yw - uView.xz)).rgb * uDim); }`,
+      fragmentShader: `${COLOUR} uniform sampler2D uMap; uniform mat3 uFrom; uniform vec4 uView; uniform float uDim, uWarp; varying vec3 vQ;
+void main() {
+  vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z, uv = (t - uView.xz) / (uView.yw - uView.xz);
+  if (uWarp > 0.5) { // from angles back to where the picture has them: the root of a cubic
+    vec2 a = clamp((atan(t) - 0.5 * (uView.xz + uView.yw)) / (0.5 * (uView.yw - uView.xz)), -1.0, 1.0);
+    uv = 0.5 + 0.5 * ${f4(2 * Math.sqrt(CUBE / 3))} * sinh(asinh(a * ${f4((1.5 / CUBE / (1 - FOVEA)) * Math.sqrt(3 / CUBE))}) / 3.0);
+  }
+  gl_FragColor = develop(texture2D(uMap, uv).rgb * uDim);
+}`,
     }));
     this.dome.frustumCulled = false;
     this.dome.renderOrder = 5;
@@ -651,9 +671,9 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
   launch(look) { this.probe.launch(this.x, this.u, look.applyQuaternion(this.turn).toArray(), this.speed); this.probe.scale = this.scale; }
 
   /** Draw what is seen with tangents `view` from an eye turned by `look` in the ship. */
-  render(renderer, look, view, w, h, dt) {
+  /** All that a ray has to know, as it is now. */
+  tell(dt) {
     const U = this.uniforms;
-    this.target.setSize(w, h); this.smooth.setSize(w, h); this.edges.material.uniforms.uPx.value.set(1 / w, 1 / h);
     const zero = this.bodies[0].x, from = (x) => R.add(x, zero, -1); // small numbers, near the nearest
     U.uEye.value.set(...from(this.x));
     const g = Math.sqrt(1 + R.dot(this.u, this.u));
@@ -685,19 +705,44 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
     const grid = deep && deep.R < 1.5 ? 0 : this.grid * Math.min(1, Math.max(0, (12 - this.near) / 3));
     U.uGrid.value += (grid - U.uGrid.value) * Math.min(1, dt * 5);
     if (U.uGrid.value < 0.01 && !grid) U.uGrid.value = 0;
-    _q.copy(this.turn).multiply(look);
-    U.uTurn.value.setFromMatrix4(_m.makeRotationFromQuaternion(_q));
-    U.uView.value.copy(view);
+  }
+  size(w, h) { this.target.setSize(w, h); this.smooth.setSize(w, h); this.edges.material.uniforms.uPx.value.set(1 / w, 1 / h); }
+  /** Rays, and at the end smooth edges. */
+  draw(renderer, last = true) {
+    const [xr, to, clear] = [renderer.xr.enabled, renderer.getRenderTarget(), renderer.autoClear];
+    renderer.xr.enabled = renderer.autoClear = false;
+    renderer.setRenderTarget(this.target); renderer.render(this.scene, this.camera);
+    if (last) { renderer.setRenderTarget(this.smooth); renderer.render(this.edges, this.camera); }
+    renderer.setRenderTarget(to); renderer.xr.enabled = xr; renderer.autoClear = clear;
+  }
+  render(renderer, look, view, w, h, dt) {
+    const U = this.uniforms, B = this.back;
+    this.size(w, h); this.tell(dt);
+    U.uTurn.value.setFromMatrix4(_m.makeRotationFromQuaternion(_q.copy(this.turn).multiply(look)));
+    U.uView.value.copy(view); B.uView.value.copy(view); U.uWarp.value = B.uWarp.value = 0; this.part = 0; this.shown = null;
     U.uPix.value = (view.w - view.z) / h;
-    this.back.uFrom.value.setFromMatrix4(_m.makeRotationFromQuaternion(look)).transpose();
-    const [xr, to] = [renderer.xr.enabled, renderer.getRenderTarget()];
-    renderer.xr.enabled = false;
-    renderer.setRenderTarget(this.target);
-    renderer.render(this.scene, this.camera);
-    renderer.setRenderTarget(this.smooth);
-    renderer.render(this.edges, this.camera);
-    renderer.setRenderTarget(to);
-    renderer.xr.enabled = xr;
+    B.uFrom.value.setFromMatrix4(_m.makeRotationFromQuaternion(look)).transpose(); B.uMap.value = this.smooth.texture;
+    this.draw(renderer);
+  }
+  /** For a headset: one picture, `size` pixels long, in `parts` frames, each of which draws some of its tiles. It is of
+   *  one moment and holds a little more than the eyes see; in every frame it is turned with the head and the ship. */
+  renderWide(renderer, look, view, size, parts, dt) {
+    const U = this.uniforms, B = this.back;
+    this.waits = (this.waits ?? 0) + dt;
+    if (!this.part) {
+      const a = [view.x, view.y, view.z, view.w].map((t, i) => Math.max(-1.35, Math.min(1.35, Math.atan(t) + (i % 2 ? 0.1 : -0.1)))), [w, h] = [a[1] - a[0], a[3] - a[2]], k = size / Math.max(w, h);
+      this.size(Math.round(w * k), Math.round(h * k)); this.tell(this.waits); this.waits = 0; this.parts = parts;
+      // Where the eyes will look when this is seen, if they go on turning as they did.
+      const now = new Quaternion().copy(this.turn).multiply(look), by = (this.last ?? now).clone().invert().premultiply(now), way = 2 * Math.acos(Math.min(1, Math.abs(by.w)));
+      this.next = now.clone(); this.last = now;
+      if (way > 1e-4 && way < 0.5) this.next.premultiply(new Quaternion().slerp(by, Math.min(1.2, 0.12 / way)));
+      U.uTurn.value.setFromMatrix4(_m.makeRotationFromQuaternion(this.next)); U.uView.value.set(...a); U.uWarp.value = 1; U.uPix.value = 1 / k;
+    }
+    U.uPart.value.set(this.part, this.parts);
+    this.part = (this.part + 1) % this.parts;
+    this.draw(renderer, !this.part);
+    if (!this.part) { [this.smooth, this.spare] = [this.spare, this.smooth]; this.shown = this.next; B.uMap.value = this.spare.texture; B.uView.value.copy(U.uView.value); B.uWarp.value = 1; }
+    if (this.shown) B.uFrom.value.setFromMatrix4(_m.makeRotationFromQuaternion(_q.copy(this.shown).invert().multiply(this.turn)));
   }
 }
 const _q = new Quaternion();
