@@ -852,7 +852,7 @@ function aboard(run, dt, look, vr, was) {
     }
     // Then one sees oneself from outside, and only then there is a way out.
     if (space.inside && space.inside.t > 8.5 && game.sunk === true && !game.lit && (set.mesh || vr)) { game.sunk = 2; say(SIGN, { hold: 4500 }); }
-    if (space.inside && space.inside.t > (game.sunk === 2 ? 13.5 : 10.5) && !game.lit /* someone reads the metric */ && !turning && (space.shuttle.done || space.inside.t > 25)) cut(() => { space.leave(); game.sunk = false; say(THREAD, { hold: 9000 }); });
+    if (space.inside && space.inside.t > (game.sunk === 2 ? 13.5 : 10.5) && !game.lit /* someone reads the metric */ && !turning && (space.shuttle.done || space.inside.t > 25)) cut(() => { space.leave(); for (const v of [fly.spin, fly.push, fly.lean, fly.leanV]) v.set(0, 0, 0); game.sunk = false; say(THREAD, { hold: 9000 }); });
     if (space.watch && space.watch.t > 8 && !game.sunk && !turning) { game.sunk = true; say(NEVER, { action: { label: 'Magic Way Out', run: () => cut(wayOut) } }); }
     if (event === 'ground' && game.bump !== true) { sound.thud(); headset.knock(0.8, 80); }
     game.bump = event === 'ground';
@@ -891,7 +891,7 @@ function aboard(run, dt, look, vr, was) {
   }
   if (probe.done && probe.after > 1.5) probe.clear();
   if ($('launch').hidden !== !!(ending || space.lost)) $('launch').hidden = !!(ending || space.lost);
-  fly.shine(); fly.board.visible = vr; fly.plain.visible = !vr; if (space.watch && !vr) fly.cabin.visible = false;
+  fly.shine(); fly.board.visible = vr && !space.watch; fly.plain.visible = !vr; if (space.watch) fly.cabin.visible = false; // only an eye is left
   space.grid = set.mesh ? 1 : 0;
   rel.uBeta.value.set(0, 0, 0); rel.uGamma.value = 1; rel.uSee.value = 1; rel.uMesh.value = 0;
 
@@ -929,7 +929,7 @@ function aboard(run, dt, look, vr, was) {
     });
     space.ship(renderer); picture(scenes.fly, dt, { iris: 0.0026, focus: 400, most: 0.95, glare: 11, turn: space.turn, cabin: 8 });
   }
-  sound.hear({ wind: 0, thrust: run ? fly.thrust ?? 0 : 0, ship: !space.heavy && !ending });
+  sound.hear({ wind: 0, thrust: run && !space.watch ? fly.thrust ?? 0 : 0, ship: !space.heavy && !ending && !space.watch });
 }
 
 /** Without a light meter, in a headset: from what the Doppler shift ahead must do. */
@@ -967,7 +967,7 @@ function state() {
   const h = space.here(), p = space.probe, k = p.scale;
   return {
     inside: space.inside, drag: h.drag, beside: space.near < 10 && !space.dark && `${h.main.name.replace(/^the b/, 'B').replace(/^the /, 'The ')}, ${kg(h.main.M)}`, lit: game.lit, kind: 'fly', plus, c: game.c, ...(space.inside ? { gamma: 1, psi: 1 } : { gamma: h.g, psi: h.psi }), alpha: Math.max(h.alpha, 1e-3), own: space.own - zero.own, far: space.lab - zero.far,
-    fall: space.fall, race: !space.lost && p.seen && { mine: p.mine * k, tau: p.seen.tau * k, full: Math.max(6, p.mine) * k },
+    fall: space.fall, eye: !!space.watch, race: !space.lost && p.seen && { mine: p.mine * k, tau: p.seen.tau * k, full: Math.max(6, p.mine) * k },
   };
 }
 /** Twenty times a second is enough for reading. */
