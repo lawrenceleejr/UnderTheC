@@ -79,8 +79,9 @@ export class Headset {
       const on = (i) => pad.buttons[i]?.value ?? 0, x = dead(pad.axes[2]), y = dead(pad.axes[3]);
       const press = (i, what) => { const k = `${s.handedness}${i}`, now = !!pad.buttons[i]?.pressed; if (now && !this.was[k]) { if (typeof what === 'string') this.act(what); else what(); } this.was[k] = now; };
       if (s.handedness === this.hand && on(0) > 0.5) this.held = true;
+      // The right stick steers the ship; on foot, up and down is for the speed of light.
       if (s.handedness === 'left') { if (this.menu.visible) press(0, () => this.pick('left')); this.move.x += x; this.move.z += y; this.boost ||= on(0) > 0.5; this.move.y -= on(1); press(3, () => { this.clear = !this.clear; this.tick = 1; this.knock(0.3, 20); }); press(4, this.ship ? 'assist' : 'sync'); press(5, 'menu'); }
-      else { if (this.ship) { if (on(1) > 0.5) this.move.roll -= x; else { this.turn.x += x; this.turn.y += y; } } else if (Math.abs(y) > Math.abs(x)) this.light = y; else this.turn.x += x; // in the ship it steers, on foot up and down is for light press(0, () => this.pick('right')); press(3, 'see'); press(4, 'mesh'); press(5, 'menu'); }
+      else { if (this.ship) { if (on(1) > 0.5) this.move.roll -= x; else { this.turn.x += x; this.turn.y += y; } } else if (Math.abs(y) > Math.abs(x)) this.light = y; else this.turn.x += x; press(0, () => this.pick('right')); press(3, 'see'); press(4, 'mesh'); press(5, 'menu'); }
     }
     return true;
   }
@@ -117,7 +118,7 @@ export class Headset {
     return aim;
   }
   /** The speed of light, and the way to the menu. */
-  lever(slider) { const keys = !!this.grips.left; return this.clear ? [{ slider }, { title: 'Click the left stick to show everything again' }] : [{ slider }, ...(keys && !this.ship ? [{ title: 'Right stick, up or down' }] : []), { cols: 1, high: 92, buttons: [{ label: keys ? 'Hit Y for a menu' : 'Menu', run: () => this.act('menu') }] }]; }
+  lever(slider) { const keys = !!this.grips.left; return this.clear ? [{ slider }, { title: 'Click the left stick to show everything again' }, ...(this.ship ? [{ cols: 1, high: 92, buttons: [{ label: keys ? 'Hit Y for a menu' : 'Menu', run: () => this.act('menu') }] }] : [])] : [{ slider }, ...(keys && !this.ship ? [{ title: 'Right stick, up or down' }] : []), { cols: 1, high: 92, buttons: [{ label: keys ? 'Hit Y for a menu' : 'Menu', run: () => this.act('menu') }] }]; }
   /** Lasers, buttons, controllers. */
   show(dt) {
     const aim = this.point(), over = this.on?.zone?.id ?? null, open = this.menu.visible;
@@ -144,7 +145,7 @@ export class Headset {
     const bare = open || this.clear; wrist.visible = !ship && !bare;
     if (this.right) { const { position: p } = this.right; wrist.position.set(p.x, p.y + 0.155, p.z - 0.02); face(wrist, this.head); } // it turns to you, however you hold it
     else { wrist.position.copy(this.head).add(_v.set(0, -0.52, -0.62)); wrist.quaternion.setFromAxisAngle(_v.set(1, 0, 0), -0.75); } // no hand: at the waist
-    for (const [k, x, z, yaw] of [['left', -0.54, -0.83, 0.48], ['mid', 0, -0.965, 0], ['right', 0.54, -0.83, -0.48]]) { const m = dash[k]; m.visible = ship && !open && (!this.clear || k === 'mid'); m.position.copy(this.seat).add(_v.set(x, -0.42, z)); m.rotation.set(-0.38, yaw, 0, 'YXZ'); }
+    for (const [k, x, z, yaw] of [['left', -0.54, -0.83, 0.48], ['mid', 0, -0.965, 0], ['right', 0.54, -0.83, -0.48]]) { const m = dash[k]; m.visible = ship && !open; m.position.copy(this.seat).add(_v.set(x, -0.42, z)); m.rotation.set(-0.38, yaw, 0, 'YXZ'); }
     if (this.tick > 0.12) {
       this.tick = 0;
       const light = this.lamp();
