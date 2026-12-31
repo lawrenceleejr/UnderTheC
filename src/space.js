@@ -1,0 +1,531 @@
+// Curved spacetime, drawn by following light. Every pixel is a ray that starts at the eye, in the
+// ship's frame, goes over to the frame of someone at rest there, and is then traced back through
+// the metric of relativity.js until it meets something. Lensing, rings behind the hole, second
+// images, redshift: nothing is put in, all of it comes out of the metric.
+//
+// It is drawn once per frame into a texture, for both eyes of a headset together: the nearest
+// thing is so far off, beside the distance of the eyes, that they see the same.
+import {
+  BufferAttribute, BufferGeometry, Camera, HalfFloatType, LinearMipmapLinearFilter, Matrix3, Matrix4, Mesh, Quaternion, RGBAFormat, RepeatWrapping, Scene, ShaderMaterial,
+  TextureLoader, Vector3, Vector4, WebGLRenderTarget,
+} from 'three';
+import { rel, sea, COLOUR } from './glsl.js';
+import * as R from './relativity.js';
+import { STOPS, YOU, BUCHDAHL, lapse, orbAt } from './stops.js';
+
+const N = 3; // bodies: the main one, another, and you
+
+const TRACE = /* glsl */ `
+precision highp float;
+${COLOUR}
+uniform sampler2D uGrain, uEarth, uNight, uMoon;
+uniform vec4 uBody[${N}]; // place, isotropic radius of the surface
+uniform float uMass[${N}], uDense[${N}]; // GM/2c²; 2GM/Rc²
+uniform int uKind[${N}];
+uniform vec4 uOrb[2];
+uniform vec3 uEye, uVel, uSun;
+uniform mat3 uTurn; // from the picture to the frame at rest
+uniform vec4 uView; // tangents: left, right, bottom, top
+uniform float uPix, uClock, uGrid, uStride, uAura, uSpin;
+uniform int uSteps;
+varying vec2 vUv;
+
+const vec3 LUM = vec3(0.30, 0.45, 0.25);
+const float PI = 3.14159265;
+
+/** S and its gradient; and how far the nearest body is. */
+vec4 field(vec3 x, out float near) {
+  vec3 g = vec3(0.0); float S = 0.0;
+  near = 1e9;
+  for (int i = 0; i < ${N}; i++) {
+    if (uMass[i] <= 0.0 && uBody[i].w <= 0.0) continue;
+    vec3 d = x - uBody[i].xyz;
+    float r2 = dot(d, d), q = inversesqrt(r2), s = uMass[i] * q;
+    S += s; g -= d * (s * q * q);
+    near = min(near, 1.0 / q - 0.93 * uMass[i]);
+  }
+  return vec4(g, S);
+}
+float index(float S) { return (1.0 + S) * (1.0 + S) * (1.0 + S) / (1.0 - S); }
+vec3 pull(vec4 f) { float n = index(f.w); return f.xyz * (n * n * (3.0 / (1.0 + f.w) + 1.0 / (1.0 - f.w))); }
+
+vec4 grain3(vec3 p, vec3 n) {
+  vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z;
+  return w.x * textureLod(uGrain, p.zy, 0.0) + w.y * textureLod(uGrain, p.xz, 0.0) + w.z * textureLod(uGrain, p.xy, 0.0);
+}
+float hash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+
+/** Stars are black bodies, so a shift by D shows them at the temperature D·T. */
+vec3 stars(vec3 d, float D) {
+  vec3 a = abs(d), c = vec3(0.0);
+  float face = a.x > a.y && a.x > a.z ? (d.x > 0.0 ? 1.0 : 2.0) : a.y > a.z ? (d.y > 0.0 ? 3.0 : 4.0) : (d.z > 0.0 ? 5.0 : 6.0);
+  vec2 q = face < 2.5 ? d.zy / a.x : face < 4.5 ? d.xz / a.y : d.xy / a.z;
+  float s = max(uPix * 0.62, 0.0006);
+  for (int l = 0; l < 2; l++) {
+    float n = l == 0 ? 26.0 : 70.0;
+    vec2 g = q * n, i = floor(g);
+    float h = hash(vec3(i, face + 7.0 * float(l))), k = hash(vec3(i.yx, face + 31.0));
+    if (h > (l == 0 ? 0.55 : 0.62)) continue;
+    vec2 o = vec2(hash(vec3(i, 71.0 + face)), hash(vec3(i, 13.0 + face))) * 0.7 + 0.15;
+    vec2 e = (g - i - o) / n;
+    float r2 = dot(e, e) / (s * s);
+    if (r2 > 30.0) continue;
+    float m = pow(k, 9.0) * (l == 0 ? 5.0 : 0.9) + 0.045;
+    c += thermal(2700.0 + 9000.0 * h * h * 3.3, D) * m * exp(-r2) * 1.2e-6 / (s * s);
+  }
+  return c;
+}
+/** The Milky Way: starlight, and dust before it. */
+vec3 galaxy(vec3 d, float D) {
+  const vec3 P = vec3(0.36, 0.84, -0.41);
+  float h = dot(d, P);
+  vec3 e = normalize(d - P * h);
+  vec4 a = grain3(d * 0.55, d), b = grain3(d * 1.9 + 0.3, d);
+  float core = pow(max(dot(e, normalize(vec3(0.75, -0.10, 0.45))), 0.0), 3.0);
+  float w = h + 0.06 * (a.r - 0.5);
+  float band = exp(-w * w / (0.020 + 0.035 * core));
+  float dust = smoothstep(0.30, 0.72, a.a * 0.55 + b.r * 0.45 + 0.25 * exp(-w * w / 0.003) - 0.1);
+  vec3 c = mix(vec3(0.30, 0.42, 0.75), vec3(1.0, 0.72, 0.46), 0.25 + 0.6 * core) * band * (0.25 + 1.5 * core) * (0.35 + 1.1 * a.g * b.r * 2.0) * mix(1.0, 0.12, dust * smoothstep(0.0, 0.5, band));
+  c += vec3(0.55, 0.12, 0.22) * smoothstep(0.62, 0.95, b.r * a.g * 2.2) * band * 0.4;
+  c = c * 0.045 + vec3(0.0011, 0.0012, 0.0017);
+  return shift(c, vec2(0.9, 0.5) * dot(c, LUM), D);
+}
+vec3 sky(vec3 d, float D) {
+  float s = dot(d, uSun);
+  vec3 c = stars(d, D) + galaxy(d, D);
+  float a = acos(clamp(s, -1.0, 1.0));
+  c += thermal(5800.0, D) * (900.0 * smoothstep(0.0125, 0.0105, a) + 0.0016 / (a * a + 0.0009) + 0.012 * exp(-a * 5.0));
+  return c;
+}
+
+/** Saturn's rings by their distance from its centre, in Saturn's radii: C, B, Cassini, A, and
+ *  beyond them the E ring, much brighter here than it is. */
+vec2 ringAt(float r) {
+  float fine = textureLod(uGrain, vec2(r * 1.7, 0.37), 0.0).r * 0.6 + textureLod(uGrain, vec2(r * 7.3, 0.71), 0.0).g * 0.4;
+  float C = smoothstep(1.24, 1.28, r) * smoothstep(1.53, 1.51, r) * (0.16 + 0.25 * fine);
+  float B = smoothstep(1.52, 1.55, r) * smoothstep(1.955, 1.94, r) * (0.70 + 0.5 * fine);
+  float A = smoothstep(2.02, 2.04, r) * smoothstep(2.275, 2.265, r) * (0.42 + 0.35 * fine) * (1.0 - 0.9 * smoothstep(0.006, 0.003, abs(r - 2.214)));
+  float E = smoothstep(2.5, 3.0, r) * smoothstep(5.2, 3.6, r) * (0.06 + 0.42 * fine * fine);
+  return vec2(clamp(C + B + A + E, 0.0, 0.97), 0.55 + 0.75 * fine);
+}
+
+/** Sunlight on a surface: light bends round a compact body, so more than half of it is in the
+ *  sun (Beloborodov's formula). Seen again from far away the redshift undoes the blueshift. */
+float sunlit(float mu, float u) { return max(u + (1.0 - u) * mu, 0.0) * (1.0 - u); }
+
+/** The light a surface sends along the ray, as it would be far away; D is the shift from there. */
+vec3 surface(int i, vec3 n, vec3 k, float D) {
+  float u = uDense[i];
+  int kind = uKind[i];
+  float mu = dot(n, uSun), a_e = sqrt(max(1.0 - u, 0.0));
+  float s = sin(uSpin), c0 = cos(uSpin);
+  vec3 q = vec3(n.x * c0 + n.z * s, n.y, n.z * c0 - n.x * s);
+  vec2 uv = vec2(atan(q.z, -q.x) / (2.0 * PI) + 0.5, asin(clamp(q.y, -1.0, 1.0)) / PI + 0.5);
+  vec3 c = vec3(0.5), glow = vec3(0.0), m = n;
+  float ir = 0.7, gloss = 0.0;
+  if (kind == 0) {
+    float y = q.y + 0.010 * (textureLod(uGrain, vec2(uv.x * 2.0, q.y * 1.5), 0.0).r - 0.5) * (1.0 - q.y * q.y);
+    float b = textureLod(uGrain, vec2(0.13, y * 0.42), 0.0).r, f = textureLod(uGrain, vec2(0.61, y * 1.3), 0.0).g;
+    float e = textureLod(uGrain, vec2(uv.x * 3.0 + 2.0 * b, y * 4.0), 0.0).g;
+    c = mix(vec3(0.62, 0.44, 0.26), vec3(0.93, 0.80, 0.56), smoothstep(0.25, 0.75, b * 0.7 + f * 0.3)) * (0.93 + 0.14 * e);
+    c = mix(c, vec3(0.40, 0.46, 0.50), 0.55 * smoothstep(0.72, 0.98, abs(q.y)));
+    // The rings throw their shadow on it.
+    float t = -n.y / (abs(uSun.y) < 1e-3 ? 1e-3 : uSun.y);
+    if (t > 0.0) c *= 1.0 - 0.85 * ringAt(length((n + uSun * t).xz)).x;
+  } else if (kind == 1) {
+    c = texture(uEarth, uv, -1.0).rgb; c *= c;
+    float ocean = smoothstep(0.02, 0.09, c.b - c.r) * smoothstep(0.30, 0.1, c.g);
+    vec4 w = grain3(q * 0.42 + vec3(0.0004 * uClock), q), v = grain3(q * 1.6 + 0.5 * w.r, q);
+    float cloud = smoothstep(0.46, 0.80, w.r * 0.62 + v.r * 0.42 + 0.10 * cos(q.y * 9.0)) * 0.85;
+    c = mix(c * 1.35 + vec3(0.004, 0.010, 0.022), vec3(0.82), cloud);
+    gloss = 0.5 * ocean * (1.0 - cloud);
+    vec3 night = texture(uNight, uv, -1.0).rgb;
+    glow = vec3(night.r * night.r * night.r) * 1.6 * smoothstep(0.10, -0.12, u + (1.0 - u) * mu) * (1.0 - cloud);
+  } else if (kind == 2) {
+    c = texture(uMoon, uv, -1.0).rgb; c *= c * 1.1;
+    float h = textureLod(uMoon, uv + vec2(0.0012, 0.0), 0.0).g - textureLod(uMoon, uv - vec2(0.0012, 0.0), 0.0).g;
+    m = normalize(n + 0.55 * h * normalize(vec3(n.z, 0.0, -n.x)));
+  } else if (kind == 3) {
+    vec4 g = grain3(q * 0.7, q), v = grain3(q * 2.6, q);
+    c = vec3(0.115, 0.108, 0.105) * (0.55 + 0.9 * v.g + 0.4 * g.r) + 0.10 * smoothstep(0.72, 0.8, v.g * g.g * 1.6);
+    m = normalize(n + 0.55 * vec3(v.g - 0.5, 0.0, grain3(q * 2.6 + 0.02, q).g - 0.5) + 0.35 * vec3(g.r - 0.5, 0.0, g.a - 0.6));
+  } else if (kind == 4) {
+    vec4 g = grain3(q * 0.33, q), v = grain3(q * 0.9 + 0.4 * g.r, q);
+    c = mix(vec3(0.012, 0.035, 0.16), vec3(0.10, 0.34, 0.62), smoothstep(0.42, 0.75, v.a * 0.6 + g.r * 0.4));
+    c = mix(c, vec3(0.75, 0.62, 0.36), smoothstep(0.80, 0.93, v.a) * 0.6);
+    float o = 9.0;
+    for (int j = 0; j < 3; j++) { vec3 h = normalize(vec3(j == 0 ? -0.16 : j == 1 ? 0.16 : 0.0, j == 2 ? 0.02 : 0.42, 1.0)); o = min(o, acos(clamp(dot(q, h), -1.0, 1.0)) - (j == 2 ? 0.125 : 0.11)); }
+    c *= smoothstep(-0.004, 0.012, o);
+    gloss = 1.0 * smoothstep(0.0, 0.01, o);
+  } else {
+    vec4 v = grain3(q * 1.4, q);
+    c = vec3(0.80, 0.78, 0.74) * (0.75 + 0.4 * v.g);
+    c = mix(c, vec3(0.75, 0.16, 0.04), smoothstep(0.03, 0.02, abs(abs(q.y) - 0.35)));
+  }
+  float lit = sunlit(dot(m, uSun), u);
+  if (kind == 1) lit = mix(lit, smoothstep(-0.12, 1.0, u + (1.0 - u) * mu) * (1.0 - u), 0.35);
+  vec3 L = c * lit * vec3(3.1) + c * 0.012 * (1.0 - u);
+  if (kind == 1) { float rim = pow(1.0 - max(dot(-k, n), 0.0), 3.0); L += vec3(0.10, 0.26, 0.62) * rim * lit * 2.6; }
+  vec3 out_ = shift(L, vec2(ir, 0.4) * dot(L, LUM), D);
+  if (gloss > 0.0) {
+    vec3 r = reflect(k, m);
+    float f = 0.04 + 0.96 * pow(1.0 - max(dot(-k, m), 0.0), 5.0), h = max(dot(r, uSun), 0.0);
+    out_ += thermal(5800.0, D) * gloss * f * (1.0 - u) * (kind == 4 ? 260.0 * smoothstep(0.9991, 0.9998, h) + 30.0 * pow(h, 300.0) + 0.25 : 60.0 * pow(h, 90.0));
+    if (kind == 4) out_ += galaxy(r, D) * f * 5.0;
+  }
+  if (glow.r > 0.0) out_ += thermal(2700.0, D * a_e) * glow; // lamps down there do lose energy on the way up
+  return out_;
+}
+/** Bennu is a spinning top made of boulders. */
+float bumpy(vec3 n) {
+  float s = sin(uSpin), c = cos(uSpin);
+  vec3 q = vec3(n.x * c + n.z * s, n.y, n.z * c - n.x * s);
+  float top = 0.86 + 0.14 * pow(1.0 - abs(q.y), 1.4);
+  vec4 g = grain3(q * 0.35, q), v = grain3(q * 1.5, q);
+  return top * (0.93 + 0.10 * g.r + 0.035 * smoothstep(0.45, 0.75, v.g));
+}
+
+/** The sheet: Flamm's paraboloid, a true picture of how space is stretched in the plane of the
+ *  equator. Distances along it are the distances rulers find. */
+float well(float r, int i) {
+  float m = uMass[i];
+  if (m <= 0.0) return 0.0;
+  float rs = 4.0 * m, edge = 14.0;
+  float R_ = r > m ? r * (1.0 + m / r) * (1.0 + m / r) : rs;
+  float at = max(rs / uDense[i], rs); // its surface
+  float z;
+  if (R_ >= at || uDense[i] >= 0.99) z = 2.0 * sqrt(max(rs * (R_ - rs), 0.0));
+  else { float k = at * at * at / rs, a = at; z = 2.0 * sqrt(max(rs * (at - rs), 0.0)) - sqrt(k) * (sqrt(max(1.0 - R_ * R_ / k, 0.0)) - sqrt(max(1.0 - a * a / k, 0.0))); }
+  return -(2.0 * sqrt(rs * max(edge - rs, 0.0)) - z);
+}
+float sheetAt(vec2 p) { float h = -1.55; for (int i = 0; i < ${N}; i++) h += well(length(p - uBody[i].xz), i); return h; }
+
+void main() {
+  vec3 q = normalize(vec3(mix(uView.x, uView.y, vUv.x), mix(uView.z, uView.w, vUv.y), -1.0));
+  // From the ship's frame to that of someone at rest here.
+  vec3 e = uTurn * q;
+  float g = 1.0 / sqrt(1.0 - dot(uVel, uVel)), p = dot(e, uVel);
+  vec3 d = normalize(e + uVel * (g * g / (g + 1.0) * p - g));
+  float near;
+  vec3 x = uEye;
+  vec4 f = field(x, near);
+  float alpha = (1.0 - f.w) / (1.0 + f.w);
+  float D = g * (1.0 + dot(uVel, d)) / alpha; // all I see from far away is shifted by this, as my clock is slow
+  vec3 k = d * index(f.w), c = vec3(0.0);
+  float T = 1.0, path = 0.0, seen = 1e4, low = 1e9;
+  vec3 lowN = vec3(0.0, 1.0, 0.0);
+  vec3 a = pull(f);
+  float above = uGrid > 0.0 ? x.y - sheetAt(x.xz) : 1.0;
+  bool done = false;
+  for (int i = 0; i < uSteps; i++) {
+    float n = index(f.w), h = uStride * near;
+    if (uGrid > 0.0) h = min(h, max(0.22, 0.55 * abs(above)));
+    vec3 k1 = k + a * (0.5 * h / n), y = x + k1 * (h / n);
+    f = field(y, near);
+    vec3 s = y - x;
+    float l = length(s);
+    vec3 v = s / l;
+    // What does this piece of the ray meet first?
+    float hit = 2.0; int who = -1; vec3 hn = vec3(0.0);
+    for (int j = 0; j < ${N}; j++) {
+      float r = uBody[j].w;
+      if (r <= 0.0) continue;
+      vec3 o = x - uBody[j].xyz;
+      float b = dot(o, v), cc = dot(o, o) - r * r;
+      if (j == 0 && uAura > 0.0) { vec3 at = o + v * clamp(-b, 0.0, l); float z = length(at); if (z - r < low) { low = z - r; lowN = at / z; } }
+      float disc = b * b - cc;
+      if (disc < 0.0) continue;
+      float t = -b - sqrt(disc);
+      if (uKind[j] == 3 && uDense[j] < 0.99) {
+        // Feel along the ray for the surface inside the sphere around it.
+        if (t > l || -b + sqrt(disc) < 0.0) continue;
+        t = max(t, 0.0);
+        bool found = false;
+        for (int w = 0; w < 9; w++) { vec3 z = o + v * t; float zl = length(z), gap = zl - r * bumpy(z / zl); if (gap < 0.004 * r) { found = true; break; } t += gap * 0.75; if (t > l) break; }
+        if (!found) continue;
+      }
+      if (t > -0.002 * r && t <= l && t / l < hit) { hit = max(t, 0.0) / l; who = j; hn = normalize(o + v * max(t, 0.0)); }
+    }
+    // Rings, in the plane y = 0.
+    if (uKind[0] == 0 && (x.y > 0.0) != (y.y > 0.0)) {
+      float t = x.y / (x.y - y.y);
+      if (t < hit) {
+        vec3 z = x + s * t - uBody[0].xyz;
+        float r = length(z.xz), m = uMass[0], R_ = r * (1.0 + m / r) * (1.0 + m / r), rs = 4.0 * m;
+        vec2 ring = R_ < 6.0 ? ringAt(R_) : vec2(0.0);
+        ring.x *= smoothstep(2.85 * rs, 3.15 * rs, R_); // closer in there are no stable orbits
+        if (ring.x > 0.002) {
+          float b = sqrt(min(0.5 * rs / max(R_ - rs, 1e-4), 0.98));
+          vec3 w = vec3(z.z, 0.0, -z.x) / r * b;
+          // The sun's light is shifted when it meets the moving ice, and again when it leaves.
+          float shiftBy = (1.0 + dot(w, uSun)) / (1.0 + dot(w, v));
+          float back = dot(z, uSun), miss = length(z - uSun * back);
+          float dark = back < 0.0 ? smoothstep(0.985, 1.015, miss / max(uBody[0].w, 1e-3) * mix(1.0, 1.25, uDense[0])) : 1.0;
+          float same = (v.y < 0.0) == (uSun.y > 0.0) ? 1.0 : 0.38 * (1.2 - ring.x);
+          float o = ring.x < 0.25 ? 1.0 - pow(1.0 - ring.x, min(1.0 / max(abs(v.y), 0.12), 5.0)) : ring.x;
+          vec3 L = mix(vec3(0.62, 0.50, 0.38), vec3(0.96, 0.86, 0.72), ring.y - 0.45) * (0.03 + 1.55 * dark * same * (0.75 + 0.6 * pow(max(dot(v, uSun), 0.0), 4.0)));
+          c += T * o * shift(L, vec2(0.7, 0.3) * dot(L, LUM), D * shiftBy);
+          T *= 1.0 - o;
+          seen = min(seen, path + t * l);
+        }
+      }
+    }
+    // The sheet.
+    if (uGrid > 0.0) {
+      float now = y.y - sheetAt(y.xz);
+      if ((now > 0.0) != (above > 0.0) && length(y.xz) < 13.5) {
+        float lo = 0.0, hi = 1.0, t = 0.5;
+        for (int w = 0; w < 6; w++) { t = 0.5 * (lo + hi); vec3 z = x + s * t; if ((z.y - sheetAt(z.xz) > 0.0) == (above > 0.0)) lo = t; else hi = t; }
+        if (t < hit) {
+          vec3 z = x + s * t;
+          vec2 sl = vec2(sheetAt(z.xz + vec2(0.02, 0.0)) - z.y, sheetAt(z.xz + vec2(0.0, 0.02)) - z.y) / 0.02;
+          vec3 nn = normalize(vec3(-sl.x, 1.0, -sl.y));
+          float w = (path + t * l) * uPix / max(abs(dot(v, nn)), 0.06) * 0.75;
+          vec2 e2 = abs(fract(z.xz * 2.0 - 0.5) - 0.5) / 2.0, w2 = vec2(w) * sqrt(1.0 / (1.0 + sl * sl)) + 1e-5;
+          vec2 on = (1.0 - smoothstep(vec2(0.6), vec2(1.9), e2 / w2)) * min(vec2(1.0), 0.10 / w2);
+          float S = 0.0; for (int j = 0; j < ${N}; j++) S += uMass[j] / max(length(z.xz - uBody[j].xz), uMass[j]);
+          float rate = clamp((1.0 - S) / (1.0 + S), 0.0, 1.0); // how fast clocks run there
+          vec3 ink = mix(vec3(2.6, 0.30, 0.04), mix(vec3(2.0, 1.15, 0.35), vec3(0.16, 0.62, 0.66), smoothstep(0.55, 0.95, rate)), smoothstep(0.0, 0.55, rate));
+          float o = uGrid * smoothstep(13.5, 8.0, length(z.xz)) * max(max(on.x, on.y) * 0.75, 0.05);
+          c += T * ink * o * 0.8; T *= 1.0 - 0.6 * o;
+        }
+      }
+      above = now;
+    }
+    // Orbs: small glowing clouds, summed exactly along each piece.
+    for (int j = 0; j < 2; j++) {
+      if (uOrb[j].w <= 0.0) continue;
+      vec3 o = uOrb[j].xyz - x;
+      float b = dot(o, v), h2 = max(dot(o, o) - b * b, 0.0) + 0.0016;
+      if (h2 > 2.6) continue;
+      float s0 = -b, s1 = min(hit, 1.0) * l - b, hh = sqrt(h2);
+      float I = (s1 / (s1 * s1 + h2) - s0 / (s0 * s0 + h2) + (atan(s1 / hh) - atan(s0 / hh)) / hh) / (2.0 * h2);
+      c += T * thermal(3000.0, D) * I * 0.0022 * uOrb[j].w;
+    }
+    if (who >= 0) {
+      if (uDense[who] < 0.99) c += T * surface(who, hn, v, D);
+      T = 0.0; seen = min(seen, path + hit * l); done = true;
+      break;
+    }
+    if (f.w > 0.985) { T = 0.0; done = true; break; }
+    path += l;
+    x = y;
+    a = pull(f);
+    k = k1 + a * (0.5 * h / n);
+    // Out in the open: the rest of the bending in one go.
+    bool out_ = length(x) > 8.0;
+    for (int j = 0; j < ${N}; j++) if (uMass[j] > 1e-5 && (dot(x - uBody[j].xyz, k) < 0.0 || length(x - uBody[j].xyz) < 14.0 * uMass[j])) out_ = false;
+    if (out_ && (uGrid <= 0.0 || length(x.xz) > 13.5)) break;
+    if (T < 0.01) break;
+  }
+  if (!done && f.w > 0.55) T = 0.0; // still circling: it will not come out
+  if (T > 0.0) {
+    d = normalize(k);
+    vec3 turn = vec3(0.0);
+    for (int j = 0; j < ${N}; j++) { vec3 o = x - uBody[j].xyz; float r = length(o); float cs = dot(o, d) / r; turn -= 4.0 * uMass[j] * (o - d * dot(o, d)) / (r * r * max(1.0 + cs, 0.05)); }
+    d = normalize(d + turn);
+    c += T * sky(d, D);
+    if (uAura > 0.0) {
+      float lit = smoothstep(-0.25, 0.5, uDense[0] + (1.0 - uDense[0]) * dot(lowN, uSun));
+      vec3 L = vec3(0.16, 0.42, 1.0) * uAura * exp(-max(low, 0.0) / (0.013 * uBody[0].w)) * lit * 1.5 * (1.0 - uDense[0]);
+      c += T * shift(L, vec2(0.0, 0.4), D);
+    }
+  }
+  gl_FragColor = vec4(min(c, vec3(6000.0)), seen);
+}`;
+
+const triangle = () => { const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); return g; };
+
+export class Space {
+  stop = 0;
+  x = [0, 0, 5];
+  u = [0, 0, 0]; // γβ, as someone at rest beside me finds it
+  far = 0; // s, by clocks far away
+  own = 0; // s, by mine
+  fallen = [0, 0, 0]; // 0..1: how far each body has fallen in
+  spin = 0;
+  grid = 0;
+
+  constructor() {
+    this.target = new WebGLRenderTarget(8, 8, { type: HalfFloatType, format: RGBAFormat, depthBuffer: false });
+    const vec4s = (n) => ({ value: Array.from({ length: n }, () => new Vector4()) });
+    this.uniforms = {
+      uSpec: rel.uSpec, uColour: rel.uColour, uBeam: rel.uBeam, uExposure: { value: 1 }, uPost: { value: 1 }, uGrain: sea.uGrain,
+      uEarth: { value: null }, uNight: { value: null }, uMoon: { value: null },
+      uBody: vec4s(N), uMass: { value: new Float32Array(N) }, uDense: { value: new Float32Array(N) }, uKind: { value: new Int32Array(N) }, uOrb: vec4s(2),
+      uEye: { value: new Vector3() }, uVel: { value: new Vector3() }, uSun: { value: new Vector3(0, 1, 0) }, uTurn: { value: new Matrix3() }, uView: { value: new Vector4(-1, 1, -1, 1) },
+      uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uSpin: { value: 0 }, uSteps: { value: 90 },
+    };
+    this.material = new ShaderMaterial({ uniforms: this.uniforms, vertexShader: 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: TRACE, depthTest: false, depthWrite: false });
+    const quad = new Mesh(triangle(), this.material);
+    quad.frustumCulled = false;
+    this.scene = new Scene();
+    this.scene.add(quad);
+    this.camera = new Camera();
+
+    // How the picture is put behind the cockpit, by direction, so that it also fits an eye that has turned a little since.
+    this.back = {
+      uMap: { value: this.target.texture }, uFrom: { value: new Matrix3() }, uView: this.uniforms.uView, uExposure: rel.uExposure, uPost: rel.uPost, uSpec: rel.uSpec, uColour: rel.uColour, uBeam: rel.uBeam, uDim: { value: 1 },
+    };
+    this.dome = new Mesh(triangle(), new ShaderMaterial({
+      uniforms: this.back, depthWrite: false, depthFunc: 3,
+      vertexShader: `varying vec3 vQ; void main() { vec2 q = position.xy;
+  vQ = transpose(mat3(viewMatrix)) * vec3((q.x + projectionMatrix[2][0]) / projectionMatrix[0][0], (q.y + projectionMatrix[2][1]) / projectionMatrix[1][1], -1.0);
+  gl_Position = vec4(q, 0.99999, 1.0); }`,
+      fragmentShader: `${COLOUR} uniform sampler2D uMap; uniform mat3 uFrom; uniform vec4 uView; uniform float uDim; varying vec3 vQ;
+void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(texture2D(uMap, (t - uView.xz) / (uView.yw - uView.xz)).rgb * uDim); }`,
+    }));
+    this.dome.frustumCulled = false;
+    this.dome.renderOrder = 5;
+  }
+
+  async load() {
+    const loader = new TextureLoader();
+    const get = async (url) => { const t = await loader.loadAsync(url); t.wrapS = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.anisotropy = 4; return t; };
+    const [a, b, c] = await Promise.all(['./sky/earth.jpg', './sky/earth-night.jpg', './sky/moon.jpg'].map(get));
+    this.uniforms.uEarth.value = a; this.uniforms.uNight.value = b; this.uniforms.uMoon.value = c;
+  }
+
+  get place() { return STOPS[this.stop]; }
+
+  /** Go to a stop. c is set by the caller. */
+  arrive(i, c) {
+    this.stop = i;
+    const s = this.place;
+    this.x = [...s.from];
+    this.u = [0, 0, 0];
+    this.fallen = [0, 0, 0];
+    this.next = 0;
+    this.spin = 0.6;
+    this.measure(c);
+    this.bodies.forEach((b, k) => { if (b.u > BUCHDAHL) this.fallen[k] = 1; });
+    this.measure(c);
+    // Face the main thing.
+    const to = new Vector3(...s.from).negate().normalize();
+    this.turn = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(new Vector3(), to, new Vector3(0, 1, 0)));
+    return s;
+  }
+
+  /** Masses and radii in the units of the stop, for a speed of light in m/s. */
+  measure(c) {
+    const s = this.place;
+    this.c = c;
+    this.scale = lapse(s);
+    this.speed = (c * this.scale) / s.L; // of light, in L per second of the player
+    const of = (b, k, x) => {
+      const u = (2 * R.G * b.M) / (b.R * c * c);
+      const rs = (u * b.R) / s.L; // Schwarzschild radius, in L
+      const f = this.fallen[k];
+      const surface = Math.max(b.R / s.L, rs * 1.0001) * (1 - f) + rs * 1.0001 * f; // areal
+      const m = rs / 4;
+      return { ...b, x, m, rs, u, dense: Math.min(rs / surface, 0.9999), r: R.isotropic(surface, m), gone: f >= 1 || rs >= surface * 0.9999 };
+    };
+    this.bodies = s.bodies.map((b, k) => of(b, k, b.x));
+    // You are where you are: your eyes at the surface of 68 kg that lie behind and below them.
+    const you = of({ ...YOU, name: 'you', kind: 5 }, 2, null);
+    const back = this.turn ? new Vector3(0, -0.42, 0.91).normalize().applyQuaternion(this.turn).toArray() : [0, 0, 1];
+    you.x = R.add(this.x, back, you.r);
+    this.you = you;
+    this.all = [...this.bodies, you];
+  }
+
+  /** Clock rate, stretch and so on where I am. My own field is counted for what I see and read,
+   *  and left out of what moves me: nobody lifts themselves by their own bootstraps. */
+  here() {
+    const f = R.field(this.x, this.all);
+    const g = Math.sqrt(1 + R.dot(this.u, this.u));
+    const main = this.bodies[0];
+    const r = R.len(R.add(this.x, main.x, -1));
+    return { ...f, g, beta: R.len(this.u) / g, r, areal: R.areal(r, main.m), main };
+  }
+
+  /** dt seconds of the player: the same for the ship, which is their frame. `push`, in L/s², in the frame at rest. */
+  step(dt, push, assist) {
+    const c = this.speed;
+    const a = R.mul(push, 1 / c);
+    if (assist) { // dampers: they hold the ship against gravity and stop what you do not ask for
+      const f = R.field(this.x, this.bodies);
+      const k = 2 / ((1 + f.S) ** 2 * Math.max(f.alpha, 1e-3)) / (1 + f.S) ** 2;
+      const hold = R.mul(f.grad, -k * c);
+      for (let i = 0; i < 3; i++) a[i] += -this.u[i] * 1.7 + hold[i];
+    }
+    const s = R.fly({ x: this.x, u: this.u, t: 0 }, this.bodies, c, dt, a);
+    if (s.x.every(Number.isFinite)) { this.x = s.x; this.u = s.u; }
+    this.far += Math.min(s.t, dt * 1e4) * this.scale;
+    this.own += dt * this.scale;
+    this.spin += (Math.min(s.t, dt * 20)) * 0.02;
+    // Ground.
+    let event = null;
+    for (const b of this.bodies) {
+      const d = R.add(this.x, b.x, -1), r = R.len(d);
+      if (b.gone) { if (r < 1.06 * b.m) event = 'horizon'; continue; }
+      const floor = b.r * 1.10;
+      if (r < floor) {
+        const n = R.mul(d, 1 / r), v = R.dot(this.u, n);
+        this.x = R.add(b.x, n, floor);
+        if (v < 0) this.u = R.add(this.u, n, -v * 1.2);
+        event = 'ground';
+      }
+    }
+    const out = R.len(this.x);
+    if (out > 24) { this.x = R.mul(this.x, 24 / out); const n = R.unit(this.x), v = R.dot(this.u, n); if (v > 0) this.u = R.add(this.u, n, -v); }
+    return event;
+  }
+
+  /** What is too compact to stand falls in. Returns the bodies that begin to. */
+  collapse(dt) {
+    const began = [];
+    this.all.forEach((b, i) => {
+      const k = b === this.you ? 2 : i;
+      if (b.u <= BUCHDAHL || this.fallen[k] >= 1) return;
+      if (this.fallen[k] === 0) began.push(b);
+      this.fallen[k] = Math.min(1, this.fallen[k] + dt / (b === this.you ? 7 : 2.8));
+    });
+    return began;
+  }
+  /** A hole that grows under someone does not swallow them for having picked up an orb. */
+  clear() {
+    for (const b of this.bodies) {
+      const least = Math.max(1.12 * b.r, b.gone || b.u > 0.5 ? 3.2 * b.m : 0), d = R.add(this.x, b.x, -1), r = R.len(d);
+      if (r < least) this.x = R.add(b.x, d, least / r);
+    }
+  }
+
+  orb(k = this.next) { return k < this.place.u.length ? orbAt(this.place, k) : null; }
+
+  /** Draw what is seen with tangents `view` from an eye turned by `look` in the ship. */
+  render(renderer, look, view, w, h, dt) {
+    const U = this.uniforms;
+    this.target.setSize(w, h);
+    U.uEye.value.set(...this.x);
+    const g = Math.sqrt(1 + R.dot(this.u, this.u));
+    U.uVel.value.set(...R.mul(this.u, 1 / g));
+    this.all.forEach((b, i) => {
+      const k = b === this.you ? 2 : i;
+      U.uBody.value[k].set(...b.x, b === this.you ? b.r * 0.985 : b.r * (b.gone ? 1.02 : 1));
+      U.uMass.value[k] = b.m; U.uDense.value[k] = b.dense; U.uKind.value[k] = b.kind;
+    });
+    if (this.bodies.length < 2) { U.uBody.value[1].set(0, 0, 0, 0); U.uMass.value[1] = 0; U.uDense.value[1] = 0; U.uKind.value[1] = -1; }
+    // Very far from the last stop's scale nobody is a sphere behind the eye.
+    if (!this.place.eva) { U.uBody.value[2].w = 0; U.uMass.value[2] = 0; }
+    [0, 1].forEach((k) => { const o = this.orb(this.next + k); if (o) U.uOrb.value[k].set(...o, k ? 0.25 : 1 + 0.25 * Math.sin(U.uClock.value * 3)); else U.uOrb.value[k].w = 0; });
+    U.uSun.value.set(...this.place.sun).normalize();
+    U.uAura.value = this.bodies[0].kind === 1 && !this.bodies[0].gone ? 1 - this.fallen[0] : 0;
+    U.uClock.value += dt; U.uSpin.value = this.spin;
+    U.uGrid.value += (this.grid - U.uGrid.value) * Math.min(1, dt * 5);
+    if (U.uGrid.value < 0.01 && !this.grid) U.uGrid.value = 0;
+    _q.copy(this.turn).multiply(look);
+    U.uTurn.value.setFromMatrix4(_m.makeRotationFromQuaternion(_q));
+    U.uView.value.copy(view);
+    U.uPix.value = (view.w - view.z) / h;
+    this.back.uFrom.value.setFromMatrix4(_m.makeRotationFromQuaternion(look)).transpose();
+    const [xr, to] = [renderer.xr.enabled, renderer.getRenderTarget()];
+    renderer.xr.enabled = false;
+    renderer.setRenderTarget(this.target);
+    renderer.render(this.scene, this.camera);
+    renderer.setRenderTarget(to);
+    renderer.xr.enabled = xr;
+  }
+}
+const _q = new Quaternion();
+const _m = new Matrix4();
