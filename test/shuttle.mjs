@@ -5,7 +5,7 @@ import { preview } from 'vite';
 const qs = process.argv.slice(2).map(Number); if (!qs.length) qs.push(1, 6, 14);
 const server = await preview({ preview: { port: 4960 + Math.floor(Math.random() * 900) }, logLevel: 'error' }), t0 = Date.now(), say = (...x) => console.log(((Date.now() - t0) / 1000).toFixed(1), ...x);
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: +(process.env.DSF ?? 1) });
+const page = await browser.newPage({ ...(process.env.PHONE ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } }), deviceScaleFactor: +(process.env.DSF ?? 1) });
 page.on('pageerror', (e) => say(e.stack)); page.on('console', (m) => { if (m.type() === 'error') say(m.text().slice(0, 1500)); });
 await page.goto(server.resolvedUrls.local[0]); await page.waitForFunction('window.game?.ready', null, { timeout: 60000 }); say('ready');
 await page.evaluate(() => { game.pace.level = 8; game.pace.tick = () => false; game.dark = 1; game.set('open', true); game.goFly(0, 5); game.set('mesh', false); });
@@ -19,7 +19,7 @@ await page.waitForFunction('game.space.shuttle.done', null, { timeout: 30000 }).
 for (const q of qs) {
   const f = await page.evaluate((v) => { const w = game.space.watch; w.lab = v[0]; w.t = v[1] || v[0] / 1.25; game.pace.level = v[2]; game.options = false; return game.frames; }, [q, +(process.env.T ?? 0), +(process.env.LEVEL ?? 5)]);
   if (process.env.FLY) { const [x, y, z, n] = process.env.FLY.split(',').map(Number); await page.evaluate(([x, y, z, n]) => { game.space.watch.free = true; for (let i = 0; i < n; i++) game.space.roam(0.05, { x, y, z }); }, [x, y, z, n]); }
-  await page.waitForFunction((n) => game.frames > n + 2, f); await page.evaluate(() => { game.options = true; document.body.classList.add('bare'); }); const g = await page.evaluate(() => game.frames); await page.waitForFunction((n) => game.frames > n + 5, g);
+  await page.waitForFunction((n) => game.frames > n + 2, f); await page.evaluate((o) => { game.options = o; }, !process.env.CLOCKS); const g = await page.evaluate(() => game.frames); await page.waitForFunction((n) => game.frames > n + 5, g);
   await page.addStyleTag({ content: '#options { opacity: 0 !important }' }); await page.screenshot({ path: `shots/look-ship${process.env.NAME ?? ''}${q}.png` }); say('picture', q);
 }
 await browser.close(); await server.close(); process.exit(0);

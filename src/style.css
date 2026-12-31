@@ -79,6 +79,7 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
 #sync { position: absolute; right: 18px; top: 12px; min-width: 0; min-height: 40px; padding: 0 12px; font-size: 14px; pointer-events: auto; width: 106px; white-space: normal; line-height: 1.15; transition: opacity 0.2s; }
 #sync:disabled { opacity: 0; pointer-events: none; }
 .watching #say { bottom: 206px; }
+@media (min-width: 721px) { #fall { left: auto; right: 24px; top: 84px; } } /* not in front of what falls */
 @media (max-width: 1240px) and (min-width: 721px) and (min-height: 481px) { /* no room beside the text: up, below the slider */
   #metric { bottom: auto; top: 112px; }
   #race, #fall { left: auto; right: 24px; top: 84px; width: min(420px, calc(100% - 460px)); }

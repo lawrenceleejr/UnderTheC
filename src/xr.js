@@ -188,7 +188,7 @@ export class Headset {
     this.chart.position.copy(this.head).add(_v.set(1.02, -0.14, -1.25)); this.chart.rotation.set(-0.10, -0.68, 0, 'YXZ');
     this.race.visible = !!state.race && !bare;
     this.fall.visible = !!state.fall && !bare;
-    for (const [m, y, off] of [[this.race, 0.66, 0], [this.fall, 0.60, 0.52]]) { const a = this.yaw - off; m.position.copy(this.head).add(_v.set(-Math.sin(a) * 1.9, y, -Math.cos(a) * 1.9)); m.rotation.set(0.32, a, 0, 'YXZ'); } // the second not in front of what one watches
+    for (const [m, y, off] of [[this.race, 0.66, 0], [this.fall, 0.62, 0.44]]) { const a = this.yaw - off; m.position.copy(this.head).add(_v.set(-Math.sin(a) * 1.9, y, -Math.cos(a) * 1.9)); m.rotation.set(0.32, a, 0, 'YXZ'); } // the second not in front of what one watches
     words.material.opacity += ((words.want ?? 0) - words.material.opacity) * (1 - Math.exp(-dt * 6));
     words.visible = words.material.opacity > 0.01 && !open && (!this.clear || this.actions?.length > 0); // a question still has to be answered
     // Where the next orb is, if it is out of sight.

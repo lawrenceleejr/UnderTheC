@@ -845,7 +845,8 @@ void main() {
     if (w.free) return;
     const z = still ? 1 : Math.min(1, w.t / 9), s = z * z * (3 - 2 * z), far = (1.4 + 1.5 * s) * b.rs, up = new Vector3(...n), mid = R.isotropic((w.q ** (2 / 3) + (0.5 + 0.2 * s) * (w.tail ** (2 / 3) - w.q ** (2 / 3))) * b.rs, b.m);
     const to = up.clone().multiplyScalar(mid), eye = side.clone().addScaledVector(up, 0.22).normalize().multiplyScalar(far).add(to), over = up.clone().applyAxisAngle(side, -0.5);
-    if (!still) to.addScaledVector(over.clone().cross(side), 0.16 * far); // to the left of the clocks
+    const v = this.uniforms.uView.value;
+    if (!still) if (v.y > v.w) to.addScaledVector(over.clone().cross(side), 0.16 * far); else to.addScaledVector(over, 0.22 * far); // to the left of the clocks, or below them
     this.x = R.add(b.x, eye.toArray()); this.turn.setFromRotationMatrix(_m.lookAt(eye, to, over));
   }
   /** From there on one may fly around it. The eye goes where it is steered, stands still wherever it is, and keeps what

@@ -125,9 +125,9 @@ race.size = [420, 120];
  *  past the time at which I cross the edge; for me it just goes on. The faint line: two clocks that agree. */
 export function fall(g, s) {
   const { text, line } = pens(g), { tick, edge, own, lab, slower, inside } = s.fall, W = 420, [top, low] = [92, 206], most = Math.min(40, Math.max(12, lab * 1.1));
-  const X = (t) => (Math.min(t, most) / most) * (W - 5), Y = (t) => low - (t / (edge + 0.75)) * (low - top), n = slower >= 1e4 ? `10${sup(Math.floor(Math.log10(slower)))}` : slower >= 10 ? Math.round(slower) : slower?.toFixed(1);
+  const X = (t) => (Math.min(t, most) / most) * (W - 5), Y = (t) => low - (t / (edge + 0.75)) * (low - top), n = slower >= 10 ? Math.round(slower) : slower?.toFixed(1);
   text('flat lab frame', 0, 30, `400 17px ${SANS}`, GOLD); text(reading(lab * tick, s.kind), W, 32, `400 36px ${MONO}`, GOLD, 'right');
-  text(inside ? 'you, past the edge' : `you, ${n} times slower`, 0, 70, `400 17px ${SANS}`); text(reading(own * tick, s.kind), W, 72, `400 36px ${MONO}`, INK, 'right');
+  text(inside ? 'you, past the edge' : slower > 9999 ? 'you, almost stopped' : `you, now ${n} times slower`, 0, 70, `400 17px ${SANS}`); text(reading(own * tick, s.kind), W, 72, `400 36px ${MONO}`, INK, 'right');
   const up = Math.min(most, edge + 0.75); line(FAINT, 1, [X(0), Y(0)], [X(up), Y(up)]);
   g.setLineDash([3, 5]); line(DIM, 1, [0, Y(edge)], [W, Y(edge)]); g.setLineDash([]); text('you cross the edge', W, Y(edge) + 16, `400 13px ${SANS}`, DIM, 'right');
   const way = [], to = inside ? most : Math.min(lab, most); for (let i = 0; i <= 80; i++) { const t = (to * i) / 80; way.push([X(t), Y(R.ownFall(FROM) - R.ownFall((1 + R.fallen(FROM, t)) ** 2))]); }

@@ -263,7 +263,11 @@ const tests = {
     await page.evaluate(() => { game.space.inside.t = 6; }); for (let i = 0; i < 4; i++) { await page.keyboard.press('Enter'); await page.frames(2); } assert(await page.evaluate(() => !game.lit));
     const deep = await page.evaluate(() => { game.space.inside.R = 0.02; return game.space.inside.R; }); await page.frames(10); assert(await page.evaluate(() => game.space.inside.R) < deep, 'and it goes on');
     await until(page, () => game.space.watch && /stretches you/.test(document.querySelector('#say p').textContent)); const q = await page.evaluate(() => game.space.watch.gap); await page.frames(6); assert(await page.evaluate(() => game.space.watch.gap) < q, 'seen from outside, one falls'); await until(page, () => game.space.shuttle.visible);
-    await page.waitForSelector('#say.up #go'); assert.equal((await page.textContent('#go')).slice(0, 13), 'Magic Way Out');
+    const f = await page.evaluate(() => game.space.fall); assert(f.lab > f.own && f.own > 0 && f.own < f.edge && f.slower > 1, JSON.stringify(f)); assert(await page.isVisible('#fall'));
+    await page.waitForSelector('#say.up #go', { timeout: 60000 }); assert.equal((await page.textContent('#go')).slice(0, 13), 'Magic Way Out');
+    // One can fly around what falls forever.
+    const was = await page.evaluate(() => [...game.space.x]); await page.keyboard.down('KeyD'); await page.frames(25); await page.keyboard.up('KeyD');
+    assert(await page.evaluate((a) => Math.hypot(...game.space.x.map((v, i) => v - a[i])) > 0.1 * game.space.watch.b.rs && game.space.shuttle.visible, was), 'one can move'); assert(await page.evaluate(() => game.space.fall.own < game.space.fall.edge), 'never past the edge');
     await page.keyboard.press('Enter'); await until(page, () => !game.space.lost && game.dark > 0.9);
     assert(await page.evaluate(() => game.space.place.id === 'moon' && game.space.near > 6 && game.space.bodies[0].gone), 'back outside, with the hole in view');
     return page;
