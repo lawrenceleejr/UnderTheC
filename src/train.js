@@ -161,13 +161,13 @@ export class Train {
   has = { car: true, strikes: false, clocks: false, lamp: false };
   now = train(1e9); at = 0;
 
-  constructor(make, sun, car, carF) {
+  constructor(make, sun, car, carF, pane) {
     const add = (geometry, v, fr, extra = {}, order = 0) => { const m = new Mesh(geometry, make(v, fr, extra, uniforms)); m.frustumCulled = false; m.renderOrder = order; this.group.add(m); return m; };
     const flat = { defines: { FLAT: 1 }, side: DoubleSide, transparent: true, depthFunc: LessDepth }, light = { side: DoubleSide, transparent: true, depthWrite: false, blending: AdditiveBlending };
     const [track, people, clocks] = solids(), pair = (g) => [add(g, SOLID_V(sun), SOLID_F, { side: DoubleSide }), add(g, SOLID_V(sun), DARK, flat, 2)];
     add(track, SOLID_V(sun), SOLID_F, { side: DoubleSide });
     this.people = pair(people); this.clocks = pair(clocks);
-    add(car, CAR_V(sun), carF); add(car, CAR_V(sun), DARK, flat, 2);
+    add(car.body, CAR_V(sun), carF); add(car.panes, CAR_V(sun), carF, pane, 3); add(car.body, CAR_V(sun), DARK, flat, 2);
     const card = new PlaneGeometry(1, 1, 96, 24);
     add(many(card, 'iWhat', [0, -1, 0, 0, 0, 1, 0, 0, 1, -1, 0, 0, 1, 1, 0, 0, 2, -1, 0, 0, 2, 1, 0, 0, 3, 0, 0, 0, 3, 1, 0, 0, 4, 0, 0, 0, 4, 1, 0, 0], 4), GLOW_V, GLOW_F, light, 9);
     add(new SphereGeometry(0.24, 24, 16), LAMP_V, LAMP_F);

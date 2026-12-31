@@ -2,14 +2,14 @@
 // at rest; only then is it seen from mine (glsl.js).
 import { Show } from './ladder.js';
 import { Rockets } from './rockets.js';
+import { trolley } from './trolley.js';
 import { Train } from './train.js';
 import {
-  AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, DepthTexture, DoubleSide, Group, IcosahedronGeometry, InstancedBufferAttribute,
-  InstancedBufferGeometry, LessEqualCompare, LinearFilter, Matrix4, Mesh, OrthographicCamera, Points, RedFormat, Scene, ShaderMaterial, SphereGeometry, TorusGeometry, UnsignedIntType,
+  AdditiveBlending, CustomBlending, OneFactor, SrcAlphaFactor, ZeroFactor, BufferAttribute, BufferGeometry, DepthTexture, DoubleSide, Group, IcosahedronGeometry, InstancedBufferAttribute,
+  InstancedBufferGeometry, LessEqualCompare, LinearFilter, Matrix4, Mesh, OrthographicCamera, Points, RedFormat, Scene, ShaderMaterial, SphereGeometry, UnsignedIntType,
   Vector2, Vector3, WebGLRenderTarget,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { day, rel, REL, COLOUR, DAY, PLACE } from './glsl.js';
 import * as S from './daylight.js';
 
@@ -221,7 +221,7 @@ void main() {
 }`, { side: DoubleSide }, paths);
 const TRAM_V = /* glsl */ `
 ${MOVING}
-attribute vec4 aCol; // colour; above 1 it is glass, below 0 a lamp
+attribute vec4 aCol; // colour; and 0 paint, 0.3 metal, 1 glass, -0.35 indoors, -0.65 a soft light, -1 the headlight
 varying vec3 vN, vC, vL;
 varying float vE;
 void main() {
@@ -235,20 +235,38 @@ varying float vE;
 void main() {
   vec3 p = eyeAt() + vR, n = normalize(vN), d = normalize(vR), c = vC;
   float t = eyeTime() - length(vR) / uC;
-  if (vE < -0.5) { gl_FragColor = develop(thermal(2900.0, dopplerOf(d) * vOwn) * 900.0); return; }
+  if (vE < -0.8) { gl_FragColor = develop(thermal(2900.0, dopplerOf(d) * vOwn) * 900.0); return; }
+  if (vE < -0.5) { gl_FragColor = finish(c * 3.2, vec2(1.4, 0.05) * c.r); return; }
+  if (vE < -0.2) { // indoors: a warm lamp every two metres, daylight from all sides, and the sun where a window lets it in
+    float k = (abs(fract(vL.x / 2.04) - 0.5) * 2.04); // m along to the nearest lamp
+    vec3 q = vec3(k, 2.5 - vL.y, vL.z); float l = dot(q, q) + 0.12;
+    vec2 w = vL.xy + SUN.xy * ((sign(SUN.z) * 1.05 - vL.z) / SUN.z); // where the way to the sun passes the wall
+    float open = step(1.6, w.y) * step(w.y, 2.42) * step(abs(w.x), 2.97) * step(abs(fract(w.x / 1.02) - 0.5), 0.41) * step(0.012, abs(w.y - 2.12));
+    vec3 e = ambient(n) * 0.30 + ambient(vec3(0.0, 0.2, sign(n.z + 1e-4))) * 0.22 + vec3(1.0, 0.62, 0.30) * 0.42 * (0.35 + 0.65 * max(-n.y * 0.0 + dot(n, normalize(vec3(0.0, 2.5 - vL.y, -vL.z))), 0.0)) / l + KEY * max(dot(n, SUN), 0.0) * open * shadow(p);
+    gl_FragColor = finish(c * e, vec2(0.7, 0.1) * dot(e, LUM)); return;
+  }
+  bool metal = vE > 0.15 && vE < 0.5, paint = abs(vE) < 0.1;
   // Marks along the skirt, a metre apart by the tram's own rulers.
-  if (vE < 0.5 && abs(vL.y - 0.78) < 0.07 && abs(vL.z) > 1.0) c = mix(c, vec3(0.93, 0.86, 0.68), smoothstep(0.032, 0.024, abs(fract(vL.x + 0.5) - 0.5)));
-  if (vE < 0.5 && abs(vL.z) > 1.0) c = mix(c, vec3(0.80, 0.58, 0.20), smoothstep(0.022, 0.014, min(abs(vL.y - 0.90), abs(vL.y - 1.52))));
-  float up = smoothstep(0.0, 1.0, vL.y);
-  vec3 e = ambient(n) * (0.4 + 0.6 * up) + KEY * max(dot(n, SUN), 0.0) * shadow(p + n * 0.05) + echo(p, n, t);
-  vec3 r = reflect(d, n);
-  float glass = step(0.5, vE), f = (glass > 0.5 ? 0.09 : 0.05) + 0.9 * pow(1.0 - max(dot(-d, n), 0.0), 5.0);
-  vec3 L = c * e + f * (mirror(r) + KEY * 12.0 * pow(max(dot(r, SUN), 0.0), 220.0) * shadow(p + n * 0.05));
-  vec2 x = vec2(0.7, 0.2) * dot(e, LUM) * (1.0 - 0.8 * glass);
-  if (glass > 0.5) { vec3 g = vec3(1.0, 0.62, 0.30) * (0.30 + 0.9 * smoothstep(1.7, 2.5, vL.y)); L += g; x += vec2(1.4, 0.05) * g.r; }
+  if (paint && abs(vL.y - 0.78) < 0.07 && abs(vL.z) > 1.0) c = mix(c, vec3(0.93, 0.86, 0.68), smoothstep(0.032, 0.024, abs(fract(vL.x + 0.5) - 0.5)));
+  if (paint && abs(vL.z) > 1.0 && vL.y < 1.45) { // a gold line, and a thin one inside it
+    vec2 b = vec2(3.06 - abs(vL.x), min(vL.y - 0.90, 1.40 - vL.y)); float m = min(b.x, b.y);
+    if (abs(vL.x) < 3.19) c = mix(c, vec3(0.80, 0.55, 0.17), max(smoothstep(0.010, 0.006, abs(m)), smoothstep(0.005, 0.002, abs(m - 0.030))));
+  }
+  float up = smoothstep(0.0, 1.0, vL.y), under = 0.35 + 0.65 * smoothstep(0.30, 0.75, vL.y);
+  vec3 e = ambient(n) * (0.25 + 0.75 * up) * under + KEY * max(dot(n, SUN), 0.0) * shadow(p + n * 0.05) * (vL.y < 0.62 && abs(vL.z) < 0.9 ? 0.25 : 1.0) + echo(p, n, t);
+  vec3 r = reflect(d, n); float side = pow(1.0 - max(dot(-d, n), 0.0), 5.0), sun = max(dot(r, SUN), 0.0) * 1.0;
+  if (vE > 0.5) { // a pane: what it mirrors, and through it what is behind
+    float f = 0.06 + 0.9 * side; vec3 L = f * (mirror(r) + KEY * 40.0 * pow(sun, 900.0) * shadow(p + n * 0.05));
+    gl_FragColor = vec4(finish(L, vec2(0.7, 0.2) * dot(L, LUM)).rgb, (1.0 - f) * 0.90); return;
+  }
+  vec3 f = metal ? c + (1.0 - c) * side * 0.6 : vec3(0.045 + 0.75 * side);
+  vec3 gloss = metal ? KEY * 5.0 * pow(sun, 60.0) : KEY * 14.0 * pow(sun, 260.0);
+  vec3 L = c * e * (metal ? 0.35 : 1.0) + f * (mirror(r) * under * (metal ? 0.8 : 1.0) + gloss * shadow(p + n * 0.05));
+  vec2 x = vec2(0.7, 0.2) * dot(e, LUM);
   gl_FragColor = finish(L, x);
 }`;
-const TRAM = make(TRAM_V, TRAM_F, {}, paths);
+const PANE = { transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: SrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor }; // over what is behind it
+const TRAM = make(TRAM_V, TRAM_F, {}, paths), PANES = make(TRAM_V, TRAM_F, PANE, paths);
 
 /* ---------- clocks: all of them agree, in the world's frame ---------- */
 const DIAL = make(/* glsl */ `
@@ -401,39 +419,6 @@ function bird() {
   body.deleteAttribute('uv');
   return mergeGeometries([wings, body]);
 }
-/** The tram on which one rides away from the clock, as in Bern in 1905. Ten metres, at rest. */
-function tram() {
-  const parts = [];
-  const add = (g, c, e, x, y, z) => {
-    g = g.index ? g.toNonIndexed() : g;
-    g.deleteAttribute('uv');
-    g.translate(x, y, z);
-    g.setAttribute('aCol', new BufferAttribute(Float32Array.from({ length: g.attributes.position.count * 4 }, (_, i) => [...c, e][i % 4]), 4));
-    parts.push(g);
-  };
-  const [RED, CREAM, BRASS, IRON, GLASS] = [[0.42, 0.022, 0.018], [0.78, 0.66, 0.44], [0.60, 0.40, 0.15], [0.045, 0.045, 0.05], [0.012, 0.014, 0.016]];
-  // Built in pieces of one metre, so that there are enough corners to bend.
-  for (let i = 0; i < 10; i++) {
-    const x = i - 4.5, end = i === 0 || i === 9;
-    add(new BoxGeometry(1, 0.98, end ? 1.9 : 2.2, 2, 2, 3), RED, 0, x, 1.02, 0);
-    add(new BoxGeometry(1, 1.06, end ? 1.86 : 2.16, 2, 2, 3), CREAM, 0, x, 2.04, 0);
-    for (const s of [-1, 1]) add(new RoundedBoxGeometry(0.80, 0.80, 0.05, 2, 0.02), GLASS, 1, x, 2.04, s * (end ? 0.935 : 1.085));
-    add(new BoxGeometry(1, 0.16, 2.36 - 0.3 * end, 2, 1, 3), CREAM, 0, x, 2.65, 0);
-    add(new BoxGeometry(1, 0.16, 1.5, 2, 1, 2), RED, 0, x, 2.81, 0);
-  }
-  for (const s of [-1, 1]) {
-    for (const z of [-0.60, 0, 0.60]) add(new RoundedBoxGeometry(0.05, 0.86, 0.52, 2, 0.02), GLASS, 1, s * 5.0, 2.04, z);
-    add(new SphereGeometry(0.13, 16, 10), [1, 1, 1], -1, s * 5.05, 1.12, 0);
-    add(new TorusGeometry(0.15, 0.035, 8, 24).rotateY(Math.PI / 2), BRASS, 0, s * 5.05, 1.12, 0);
-    add(new BoxGeometry(0.14, 0.12, 2.1, 1, 1, 3), BRASS, 0, s * 5.08, 0.60, 0);
-    for (const x of [-3.1, -1.9, 1.9, 3.1]) add(new CylinderGeometry(0.36, 0.36, 0.10, 24).rotateX(Math.PI / 2), IRON, 0, x, 0.36, s * 0.74);
-    for (const x of [-2.5, 2.5]) add(new BoxGeometry(2.2, 0.24, 0.10, 4, 1, 1), IRON, 0, x, 0.44, s * 0.84);
-  }
-  for (const s of [-1, 1]) add(new CylinderGeometry(0.02, 0.02, 1.5, 6, 3).rotateZ(s * 0.72), IRON, 0, s * 0.45, 3.35, 0);
-  add(new CylinderGeometry(0.025, 0.025, 1.3, 6).rotateX(Math.PI / 2), IRON, 0, 0, 3.92, 0);
-  add(new ConeGeometry(0.10, 0.12, 14), BRASS, 0, 4.2, 2.98, 0);
-  return mergeGeometries(parts);
-}
 
 async function unpack(url, progress) {
   const res = await fetch(url);
@@ -515,9 +500,9 @@ export class Piazza {
     const [fa, fp] = [[], []];
     for (let k = 1; k < PATHS; k++) for (let i = 0; i < [0, 22, 34, 16][k]; i++) { fa.push(span(-6, 6), span(-1.5, 1.5), span(-5, 5), rnd()); fp.push(k); }
     add(instanced(bird(), { iBird: [fa, 4], iPath: [fp, 1] }, fp.length), BIRD);
-    const car = tram(), sun = `vec3(${S.SUN.map((x) => x.toFixed(5))})`;
-    add(car, TRAM);
-    this.train = new Train(make, sun, car, TRAM_F);
+    const car = trolley(), sun = `vec3(${S.SUN.map((x) => x.toFixed(5))})`;
+    add(car.body, TRAM); add(car.panes, PANES, 3);
+    this.train = new Train(make, sun, car, TRAM_F, PANE);
     this.group.add(this.train.group);
     this.ladder = new Show(make, `vec3(${S.SUN.map((x) => x.toFixed(5))})`);
     this.group.add(this.ladder.group);
