@@ -17,9 +17,9 @@ After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-
 | Look, steer | mouse | right stick | head; right stick left, right turns | right stick |
 | Run, boost | Shift | left stick to its edge | left trigger | press left stick |
 | Change the speed of light | scroll, or [ and ] | slider | right stick up, down; slider at the left hand | cross left, right |
-| Fly to a thing (space) | 1 to 5, or N | its name | press left stick | Back |
+| Fly to a thing (space) | 1 to 5, or N | its name | menu | Back |
 | Home | H, or the house | house | menu: Y | |
-| Frame (chapters) | 1, 2, 3, or N | its name | press left stick | Back |
+| Frame (chapters) | 1, 2, 3, or N | its name | menu | Back |
 | Launch a clock (space) | click or L | clock button | right trigger | A |
 | Watch and ruler | T | watch | right hand; dashboard of the ship | cross up |
 | Synchronize clocks (at rest) | R | button on the watch | X on the ground, or the menu | cross down |
@@ -29,6 +29,7 @@ After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-
 | Up, down, roll (space) | Space, C, Q, E | | left grip: down; right grip and stick: roll, pitch | triggers, bumpers |
 | Stay when asked to go on | K; 1 or 2 answers a question | button | button | B |
 | Full screen | G | in the options | | |
+| Clear view | U | | press left stick | |
 | Options, and the mouse back | Esc (or O) | sliders | menu | Start |
 
 Each orb extends the light slider and moves it to the new slowest speed. You can go back to a faster speed at any time. The town lies in open country, 100 m and more to walk each way. In space five things

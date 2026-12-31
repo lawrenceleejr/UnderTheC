@@ -21,6 +21,8 @@ for (const what of process.argv.slice(2)) {
     if (w === 'title') game.goWalk();
     if (w === 'menu' || w === 'options') { h.toggle(true); if (w === 'options') h.rows()[0].buttons[1].run(); h.drawn = null; }
     if (['space', 'planet', 'grid', 'far'].includes(w)) { game.level = null; game.set('mesh', w === 'grid'); game.goFly(w === 'planet' ? 1 : 0, w === 'far' ? 0 : w === 'planet' ? 8 : 4); game.dark = 1; }
+    h.clear = w.startsWith('clear');
+    if (w === 'clearspace') { game.level = null; game.goFly(1, 8); game.dark = 1; }
     if (w === 'dash') { game.set('mesh', true); game.level = null; game.goFly(1, 8); game.dark = 1; device.controllers.left.position.set(-0.3, 0.6, -0.2); device.controllers.right.position.set(0.3, 0.6, -0.2); }
     if (w === 'question') { game.enter(1); for (let i = 1; i <= 4; i++) game.tour(i); game.dark = 1; }
   }, what);
