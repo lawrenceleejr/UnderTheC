@@ -96,8 +96,9 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
 body.drag #gl { cursor: grab; } body.drag #gl:active { cursor: grabbing; }
 body.held #gl { cursor: none; }
 kbd { display: none; font: 400 12px/1 'IBM Plex Mono', monospace; color: #ddd5cc; } .keys kbd { display: block; } .keys #sync kbd { display: inline; }
-.keys .icon { height: 62px; align-content: center; gap: 5px; } #count { position: relative; }
-.keys #k-light { position: absolute; right: 0; top: 10px; }
+.icon { text-decoration: none; } #say.swap .row { flex-direction: row-reverse; } #say b { font: 400 14px 'IBM Plex Mono', monospace; color: #ffc46b; margin-right: 9px; }
+.keys .icon { height: 62px; align-content: center; gap: 5px; }
+.keys #k-light { position: absolute; right: 8px; top: -17px; }
 #esc { display: none; position: absolute; right: 8px; top: 66px; font-size: 14px; white-space: nowrap; text-shadow: 0 0 4px rgba(8, 6, 4, 0.9), 0 0 12px rgba(8, 6, 4, 0.8); }
 .held #esc { display: block; animation: settle 9s forwards; }
 @keyframes settle { 85% { opacity: 1; } to { opacity: 0; } }

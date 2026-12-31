@@ -63,8 +63,12 @@ function say(text, { action = null, hold = 0, hint = false } = {}) {
   $('say').firstElementChild.textContent = text;
   $('go').hidden = !action;
   $('stay').hidden = !action?.stay;
-  if (action) $('go').textContent = hands() === 'keys' ? `${action.label}  ↵` : action.label;
-  if (action?.stay) $('stay').textContent = hands() === 'keys' ? `${action.stay}  K` : action.stay;
+  // A question is answered with 1 or 2, and which of them is right is up to chance.
+  const keys = hands() === 'keys', put = (el, label, no, key) => { el.textContent = keys && !action.ask ? `${label}  ${key}` : label; if (keys && action.ask) { const b = document.createElement('b'); b.textContent = no; el.prepend(b); } };
+  if (action?.ask) action.swap = Math.random() < 0.5;
+  $('say').classList.toggle('swap', !!action?.swap);
+  if (action) put($('go'), action.label, action.swap ? 2 : 1, '↵');
+  if (action?.stay) put($('stay'), action.stay, action.swap ? 1 : 2, 'K');
   asked = action;
   $('say').classList.add('up');
   headset.say(text, action && `${SAY.xr.go}: ${action.label.toLowerCase()}`, action?.stay && `Press Y: ${action.stay.toLowerCase()}`);
@@ -261,7 +265,7 @@ function tour(n) {
   PREPARE[l.mode](s);
   const go = (right) => () => { if (s.ask) game.guess = right; if (l.steps[n + 1]) pass(n + 1); else done(); };
   const no = () => { if (s.ask) go(false)(); else if (s.table) readTable(() => tour(n)); else pass(0); };
-  say(s.text ?? (game.guess ? s.yes : s.no), { action: { label: s.go, stay: s.stay, run: go(true), no: s.stay && no } });
+  say(s.text ?? (game.guess ? s.yes : s.no), { action: { ask: s.ask, label: s.go, stay: s.stay, run: go(true), no: s.stay && no } });
 }
 /** From one step to another; through the dark, if the frame changes. */
 function pass(n) { if ((game.level.steps[n].frame ?? 0) === game.frame || game.level.mode === 'fly') tour(n); else cut(() => tour(n), 0.6); }
@@ -274,7 +278,7 @@ function done() {
   const n = i + 1, w = n < LEVELS.length && waits(n);
   if (n >= LEVELS.length) return say(l.slider, { hold: 6000 });
   if (w && path.done.includes(LEVELS[n].id)) return;
-  say(w ? `Next is “${LEVELS[n].title}”. For that you need light slower: ${orbsMore(w)}.` : `“${LEVELS[n].title}” is open.`, { action: { label: w ? 'Find them' : 'Go on', stay: 'Stay here', run: () => cut(w ? (w.sky ? () => goSky() : goWalk) : () => enter(n)), no: () => say(l.slider, { hint: true }) } });
+  say(w ? `Next is “${LEVELS[n].title}”. For that you need light slower: ${orbsMore(w)}.` : 'Go on to the next lesson, or stay here.', { action: { label: w ? 'Find them' : 'Go on', stay: 'Stay here', run: () => cut(w ? (w.sky ? () => goSky() : goWalk) : () => enter(n)), no: () => say(l.slider, { hint: true }) } });
 }
 const orbsMore = (w) => `${w.orbs} more ${w.orbs === 1 ? 'orb' : 'orbs'} from ${w.sky ? 'space' : 'the town'}`;
 /** Free to look around: all frames, the slider, one's own feet. */
@@ -300,7 +304,7 @@ const nearest = () => Math.max(0, space.left.findIndex((l) => l.some(Boolean)));
 function opens(sky) {
   const i = nextLevel(), l = LEVELS[i];
   if (i < 0 || !!l.sky !== sky || l.need !== (sky ? path.sky : path.town).length) return null;
-  return { action: { label: 'Go', stay: 'Later', run: () => cut(() => enter(i)) }, text: `Light is slow enough now for level ${i}: ${l.title}.` };
+  return { action: { label: 'Go', stay: 'Later', run: () => cut(() => enter(i)) }, text: `Light is slow enough now for lesson ${i}: ${l.title}.` };
 }
 /** From where to where the ladder runs. In its own frame the slams are apart in time, and one waits for both. */
 function reach() {
@@ -389,6 +393,8 @@ function act(what, own = false) {
   if (what === 'how') { if (!$('learn').hidden && !$('chart').hidden) readChart(); else if (!$('read').hidden && !$('metric').hidden) $('read').click(); return; }
   if (what === 'click') what = game.level && game.step !== null && asked && !asked.stay ? 'go' : 'launch'; // held, a click goes on where there is only one way
   if (asked?.stay && ((what === 'sync' && headset.session) || (what === 'assist' && hands() === 'pad'))) what = 'stay';
+  if (asked?.ask && (what === 'to0' || what === 'to1')) { what = (what === 'to0') !== asked.swap ? 'go' : 'stay'; own = true; }
+  if (asked?.ask && !own && hands() === 'keys' && (what === 'go' || what === 'stay')) return; // that would give it away
   if (what === 'stay') { if (asked?.stay) { const { no } = asked; quiet(); sound.click(); if (no) no(); else say('The options take you further, any time.'); } return; }
   if (what === 'go' && asked) { const a = asked; quiet(); sound.click(); a.run(); return; }
   if (game.mode === 'title') return;
@@ -439,8 +445,8 @@ $('fly').onclick = () => begin(goSky);
   b.onclick = () => { act(`to${i}`); b.blur(); };
   $('frames').append(b);
 });
-$('go').onclick = () => { act('go'); input.lock(); };
-$('stay').onclick = () => { act('stay'); input.lock(); };
+$('go').onclick = () => { act('go', true); input.lock(); };
+$('stay').onclick = () => { act('stay', true); input.lock(); };
 $('close').onclick = () => openOptions(false);
 $('t-options').onclick = $('setup').onclick = () => openOptions(!game.options);
 $('t-watch').onclick = () => act('watch');
@@ -510,7 +516,7 @@ function goHome() {
 }
 /** In a headset one goes through the list, one by one. */
 function choose(n) {
-  const open = [['Walk', goWalk], ['Fly', goSky], ...LEVELS.map((l, i) => [i ? `Level ${i}: ${l.title}` : l.title, () => enter(i), i]).filter(([, , i]) => set.open || path.done.includes(LEVELS[i].id) || !waits(i))], [name, go] = open[n % open.length];
+  const open = [['Walk', goWalk], ['Fly', goSky], ...LEVELS.map((l, i) => [i ? `Lesson ${i}: ${l.title}` : l.title, () => enter(i), i]).filter(([, , i]) => set.open || path.done.includes(LEVELS[i].id) || !waits(i))], [name, go] = open[n % open.length];
   quiet(); say(`${name}?`, { action: { label: 'Go', stay: 'Next', run: () => cut(go), no: () => choose(n + 1) } });
 }
 game.home = goHome;

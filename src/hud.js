@@ -188,6 +188,7 @@ function rails(g, s) {
     if (on('train')) band((s_, T) => [t.b * T + (s_ * half) / t.g, T], 'rgba(255,122,98,0.22)', RED);
   }
   // Someone who stands, the train, and light, each as one line; so far it has come, and there it will go.
+  if (on('beam')) { for (const d of [-1, 1]) line(INK, 1.4, at(0, 0), at(d * 60, 60)); text('light', w - 26, 40, `400 13px ${SANS}`, INK, 'right'); }
   if (on('cone')) { g.fillStyle = 'rgba(245,238,230,0.13)'; g.beginPath(); g.moveTo(...at(0, 0)); g.lineTo(...at(-60, 60)); g.lineTo(...at(60, 60)); g.fill(); for (const d of [-1, 1]) line(INK, 1.4, at(0, 0), at(d * 60, 60)); text('light cone', w / 2, 16, `400 13px ${SANS}`, INK, 'center'); }
   for (const [n, v, colour] of [['still', 0, GOLD], ['moving', t.b, RED]]) if (on(n)) { const T = Math.max(-far, Math.min(far, c * late)); g.globalAlpha = 0.4; line(colour, 1.6, at(v * T, T), at(v * far, far)); g.globalAlpha = 1; line(colour, 2.4, at(-v * far, -far), at(v * T, T)); dot(at(v * T, T), 5, colour); }
   if (on('light')) e.hit.forEach(([X, T], i) => line('rgba(245,238,230,0.75)', 1.1, at(X, T), at(X + (i ? -1 : 1) * 16, T + 16)));
