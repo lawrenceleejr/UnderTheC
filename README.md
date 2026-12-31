@@ -16,18 +16,18 @@ After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-
 | Move | W A S D | left stick | left stick | left stick |
 | Look, steer | mouse | right stick | head; right stick turns | right stick |
 | Run, boost | Shift | left stick to its edge | left trigger | press left stick |
-| Change the speed of light | scroll, or [ and ] | slider | right grip and stick | cross left, right |
+| Change the speed of light | scroll, or [ and ] | slider | slider in the menu, or right grip and stick | cross left, right |
 | Fly to a thing (space) | 1 to 5, or N | its name | press left stick | Back |
-| Home | H, or the house | house | menu: B, or *Menu* on the left wrist | |
+| Home | H, or the house | house | menu: Y | |
 | Frame (lessons) | 1, 2, 3, or N | its name | press left stick | Back |
 | Launch a clock (space) | click or L | clock button | right trigger | A |
-| Watch and ruler | T | watch | left wrist | cross up |
-| Synchronize clocks (at rest) | R | button on the watch | Y | cross down |
+| Watch and ruler | T | watch | right hand; dashboard of the ship | cross up |
+| Synchronize clocks (at rest) | R | button on the watch | X on the ground, or the menu | cross down |
 | Mesh and metric | M | net | A | Y |
 | Seen, or measured by rulers (on the ground) | V | eye | press right stick | X |
 | Engines on, off (space) | F | rocket | X | B |
 | Up, down, roll (space) | Space, C, Q, E | | left grip: down; right grip and stick: roll | triggers, bumpers |
-| Stay when asked to go on | K; 1 or 2 answers a question | button | Y | B |
+| Stay when asked to go on | K; 1 or 2 answers a question | button | button | B |
 | Full screen | G | in the options | | |
 | Options, and the mouse back | Esc (or O) | sliders | menu | Start |
 
@@ -74,7 +74,7 @@ Approximations:
 - Time in space is sped up, and the clock and orbs are drawn larger than they could be.
 - Infrared and ultraviolet colours are guesses.
 
-In a headset, sit down. Point with a controller or a hand, and use the trigger or a pinch to press what the laser is on. The game puts your eyes at standing height, and does so again if you sit down or get up later.
+In a headset, sit down. Point with a controller or a hand, and use the trigger or a pinch to press what the laser is on. Y opens the menu. The local metric is always at your right hand, and on the dashboard of the ship. The game puts your eyes at standing height, and does so again if you sit down or get up later.
 
 The picture is as fine as your screen allows, and gets coarser only below 24 frames a second. A headset keeps its
 own rate.

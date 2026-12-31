@@ -18,6 +18,7 @@ await page.evaluate(() => { game.set('open', true); game.headset.words.material.
 for (const what of process.argv.slice(2)) {
   await page.evaluate((w) => {
     const h = game.headset; h.toggle(false); if (w !== 'words') { game.act('go'); }
+    if (w === 'title') game.goWalk();
     if (w === 'menu' || w === 'options') { h.toggle(true); if (w === 'options') h.rows()[0].buttons[1].run(); h.drawn = null; }
     if (['space', 'planet', 'grid', 'far'].includes(w)) { game.level = null; game.set('mesh', w === 'grid'); game.goFly(w === 'planet' ? 1 : 0, w === 'far' ? 0 : w === 'planet' ? 8 : 4); game.dark = 1; }
     if (w === 'question') { game.enter(1); for (let i = 1; i <= 4; i++) game.tour(i); game.dark = 1; }

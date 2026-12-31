@@ -388,13 +388,13 @@ function openOptions(on) {
 }
 function act(what, own = false) {
   if (what === 'home') return goHome();
-  if (what === 'menu') { sound.click(); headset.toggle(); return; }
+  if (what === 'menu') { sound.click(); headset.toggle(); if (!headset.menu.visible) shut(); return; }
   if (what === 'options') return openOptions(!game.options);
   if (what === 'freed') { escaped(); return; }
   if (what === 'full') return full();
   if (what === 'how') { if (!$('learn').hidden && !$('chart').hidden) readChart(); else if (!$('read').hidden && !$('metric').hidden) $('read').click(); return; }
   if (what === 'click') what = game.level && game.step !== null && asked && !asked.stay ? 'go' : 'launch'; // held, a click goes on where there is only one way
-  if (asked?.stay && ((what === 'sync' && headset.session) || (what === 'assist' && hands() === 'pad'))) what = 'stay';
+  if (asked?.stay && what === 'assist' && hands() === 'pad') what = 'stay';
   if (asked?.ask && (what === 'to0' || what === 'to1')) { what = (what === 'to0') !== asked.swap ? 'go' : 'stay'; own = true; }
   if (asked?.ask && !own && hands() === 'keys' && (what === 'go' || what === 'stay')) return; // that would give it away
   if (what === 'stay') { if (asked?.stay) { const { no } = asked; quiet(); sound.click(); if (no) no(); else say('You can go to space from the home screen at any time.'); } return; }
@@ -517,24 +517,28 @@ function goHome() {
   quiet(); if (game.options) openOptions(false); sound.click(); cut(title);
 }
 /** The menu of a headset: a page for where to go, and one for options. */
-let page = 'play';
+let page = 'play', told = null;
+/** The first time it closes: how to move, and how to open it again. */
+const shut = () => { headset.toggle(false); if (told !== headset.session && !asked) { told = headset.session; say('Left stick to move, right stick to turn. Hit Y for a menu.', { hold: 9000 }); } };
+headset.lamp = () => { const n = list().length - 1; return { label: 'Speed of light', text: speed(game.aim), v: game.s / n, max: limit() / n, n, set: (v) => tune(v * n) }; };
 headset.rows = () => {
   const go = (f) => () => { headset.toggle(false); quiet(); cut(f); }, does = (what) => () => { headset.toggle(false); act(what); };
   const tick = (label, k, on = set[k]) => ({ label, tick: 1, on, run: () => { show(k, !set[k]); sound.click(); } });
-  const rows = [{ cols: 3, buttons: [{ label: 'Play', on: page === 'play', run: () => { page = 'play'; } }, { label: 'Options', on: page === 'options', run: () => { page = 'options'; } }, { label: 'Close', run: () => headset.toggle(false) }] }];
+  const rows = [{ cols: 3, buttons: [{ label: 'Home', on: page === 'play', run: () => { page = 'play'; } }, { label: 'Options', on: page === 'options', run: () => { page = 'options'; } }, { label: 'Close', run: shut }] }];
   if (page === 'play') {
-    const n = list().length - 1;
-    if (game.mode !== 'end') rows.push({ slider: { label: 'Speed of light', text: speed(game.aim), v: game.s / n, max: limit() / n, n, set: (v) => tune(v * n) } });
+    if (game.mode !== 'end') rows.push({ slider: headset.lamp() });
     if (diagram() && game.step === null) rows.push({ title: 'Point of view' }, { cols: 3, buttons: [...$('frames').children].map((b, i) => ({ label: b.lastChild.textContent, on: i === game.frame, run: does(`to${i}`) })) });
     if (game.mode === 'fly' && !game.level) rows.push({ title: 'Fly to' }, { cols: 5, size: 34, buttons: [...ways.children].map((b, i) => ({ label: names.children[i].lastChild.textContent, on: i === space.order[0], run: does(`to${i}`) })) });
     rows.push({ cols: 2, buttons: [{ label: 'Walk around town', run: go(goWalk) }, { label: 'Fly in space', run: go(goSky) }] }, { title: 'Lessons' });
     rows.push({ cols: 2, size: 36, buttons: LEVELS.map((l, i) => { const w = set.open || path.done.includes(l.id) ? null : waits(i); return { left: 1, label: i ? `${i}  ${l.title}` : l.title, on: game.level === l, off: !!w, note: w ? (w.after ? 'After the one before' : `Find ${orbsMore(w)}`) : '', run: go(() => enter(i)) }; }) });
+    rows.push({ cols: 2, size: 36, buttons: [{ label: 'Synchronize clocks', run: does('sync') }, { label: 'Leave VR', run: () => headset.session.end() }] });
   } else {
-    rows.push({ cols: 2, size: 36, buttons: [tick('Mesh and metric', 'mesh'), tick('Delay of light', 'see'), tick('Doppler shift of colours', 'colour'), tick('Doppler shift of brightness', 'beam'), tick('Hints', 'hints'), tick('Engines cancel gravity', 'assist'), tick('Turn in steps of 30°', 'steps'), tick('My head\'s own motion counts', 'head'), tick('All lessons, all of light', 'open'),
+    rows.push({ cols: 2, size: 36, buttons: [tick('Mesh', 'mesh'), tick('Delay of light', 'see'), tick('Doppler shift of colours', 'colour'), tick('Doppler shift of brightness', 'beam'), tick('Hints', 'hints'), tick('Engines cancel gravity', 'assist'), tick('Turn in steps of 30°', 'steps'), tick('My head\'s own motion counts', 'head'), tick('All lessons, all of light', 'open'),
       { label: `Metric signs ${set.sign === '+' ? '+ − − −' : '− + + +'}`, run: () => { show('sign', set.sign === '+' ? '-' : '+'); sound.click(); } }] });
     rows.push({ slider: { label: 'Volume', text: `${Math.round(sound.volume * 100)}%`, v: sound.volume, set: (v) => { sound.set(v); $('o-volume').value = v; } } }, { slider: { label: 'Turning speed', text: `${set.turn.toFixed(1)}×`, v: (set.turn - 0.4) / 1.6, set: (v) => { show('turn', 0.4 + 1.6 * v); $('o-turn').value = set.turn; } } });
     rows.push({ cols: 2, buttons: [{ label: 'Set my height again', run: () => { headset.toggle(false); cut(() => { headset.fresh = true; }); } }, { label: 'Leave VR', run: () => headset.session.end() }] });
   }
+  rows.push({ title: 'Hit Y to open or close this menu.' });
   return rows;
 };
 game.home = goHome;
@@ -544,7 +548,7 @@ $('learn').onclick = readChart;
 $('again').onclick = () => { if ($('again').dataset.sure) { forget(); game.flown = false; game.sky = 0; delete $('again').dataset.sure; $('again').textContent = 'Start over'; if (game.mode === 'title') home(); else goHome(); } else { $('again').dataset.sure = 1; $('again').textContent = 'Forget all orbs and lessons?'; } };
 /** Moving without moving makes many people sick, less so when they sit. */
 function sit() {
-  say('Please sit down. This is more comfortable in a chair.', { action: { label: 'Ready', run: () => cut(() => { headset.fresh = true; say('Left stick to move, right stick to turn. Press B for the menu.', { hold: 6000 }); }) } });
+  say('Please sit down. This is more comfortable in a chair.', { action: { label: 'Ready', run: () => cut(() => { headset.fresh = true; headset.toggle(true); }) } });
 }
 $('vr').onclick = async () => {
   sound.start();
@@ -705,7 +709,7 @@ function stage(dt, vr, { x, y, z, d, b, g, turn = 0 }) {
   walk.tell(head, game.c);
   hear(head, dt);
   sound.hear({ wind: 0.12 + 0.5 * walk.beta.length(), thrust: thrust(), ship: game.mode === 'bell' });
-  if (vr) { headset.place(state(), dt, null, set.mesh); expose(0.78, g, dt); renderer.render(scenes.walk, camera); }
+  if (vr) { headset.place(state(), dt, null); expose(0.78, g, dt); renderer.render(scenes.walk, camera); }
   else { mark(null); picture(scenes.walk, dt, { iris: 0.0085, focus: d, most: 3 }); }
 }
 /** The engines of Bell's ships, as loud as they are here. */
@@ -809,7 +813,7 @@ function onFoot(run, dt, look, vr) {
     } else if (d < best) { best = d; near = o; }
   });
   const to = near && _v.set(...R.seen([near.x.x - head.x, near.x.y - head.y, near.x.z - head.z], walk.beta.toArray())).normalize();
-  if (vr) { const aim = to && game.since > 6 ? to.clone().applyAxisAngle(UP, -rig.rotation.y) : null; headset.place(state(), dt, aim, set.mesh); } else mark(game.since > 5 && to ? _d.copy(to).applyQuaternion(_q.copy(camera.quaternion).invert()) : null, false);
+  if (vr) { const aim = to && game.since > 6 ? to.clone().applyAxisAngle(UP, -rig.rotation.y) : null; headset.place(state(), dt, aim); } else mark(game.since > 5 && to ? _d.copy(to).applyQuaternion(_q.copy(camera.quaternion).invert()) : null, false);
 
   sound.hear({ wind: Math.min(1, walk.w.length() / 9), thrust: thrust(), ship: game.mode === 'bell' });
   if (vr) {
@@ -878,7 +882,7 @@ function aboard(run, dt, look, vr, was) {
   if (vr) {
     rig.position.copy(headset.seat).negate(); rig.updateMatrixWorld();
     space.renderWide(renderer, headset.look, headset.view, ...eyes.now, run);
-    headset.place(state(), dt, to, set.mesh);
+    headset.place(state(), dt, to);
     expose(0.9, space.inside ? 1 : 1 / Math.max(here.alpha, 0.1), dt);
     renderer.render(scenes.fly, camera);
   } else {

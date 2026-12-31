@@ -5,7 +5,7 @@ const [size, ...names] = process.argv.slice(2);
 const view = { desktop: { viewport: { width: 1000, height: 600 } }, phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, wide: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true } }[size];
 const server = await preview({ preview: { port: 4300 + Math.floor(Math.random() * 500) }, logLevel: 'error' });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage(view);
+const page = await browser.newPage({ deviceScaleFactor: +(process.env.DSF ?? 1), ...view });
 page.on('console', (m) => { if (m.type() === 'error') console.log(m.text().slice(0, 700)); }); page.on('pageerror', (e) => console.log(e.stack));
 await page.goto(server.resolvedUrls.local[0]);
 await page.waitForFunction('window.game?.ready || document.getElementById("error").textContent', null, { timeout: 60000 });

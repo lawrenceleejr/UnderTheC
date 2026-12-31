@@ -18,20 +18,21 @@ export class Headset {
 
   constructor(renderer, act) {
     this.renderer = renderer; this.act = act;
-    this.wrist = plane(0.30, 0.165, 1380, 760);
+    this.wrist = plane(0.30, 0.2, 1380, 920); // readings, at the right hand
+    this.dash = { left: plane(0.46, 0.166, 1380, 498), mid: plane(0.44, 0.166, 1000, 377), right: plane(0.46, 0.166, 1380, 498) }; // and in the ship
     this.race = plane(1.15, 0.38, 1380, 456);
     this.chart = plane(0.62, 0.56, 1000, 903);
     this.words = plane(1.5, 0.64, 1500, 640);
-    this.menu = plane(1.32, 1.144, 1500, 1300); this.menu.visible = false; this.menu.renderOrder = 42;
-    this.tab = plane(0.13, 0.042, 420, 136); // on the wrist: opens the menu
+    this.menu = plane(1.28, 1.246, 1500, 1460); this.menu.visible = false; this.menu.renderOrder = 42;
+    this.tab = plane(0.17, 0.05, 680, 200); // at the left hand: opens the menu
     this.ray = new Mesh(new CylinderGeometry(0.0014, 0.0022, 1, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.5), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.8, depthTest: false, toneMapped: false })); this.ray.renderOrder = 43;
     this.dot = new Mesh(new SphereGeometry(0.008, 16, 12), new MeshBasicMaterial({ color: 0xffffff, depthTest: false, toneMapped: false, transparent: true })); this.dot.renderOrder = 44;
-    this.hands = { left: controller('Y  Clocks', 'X  Engines'), right: controller('B  Menu', 'A  Mesh') };
+    this.hands = { left: controller('Y  Menu', 'X  Engines'), right: controller('B  Menu', 'A  Mesh') };
     this.words.material.opacity = 0;
     this.pointer = new Mesh(new ConeGeometry(0.018, 0.07, 4), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.85, depthTest: false }));
     this.pointer.geometry.rotateX(-Math.PI / 2);
     this.pointer.renderOrder = 41;
-    this.tools.add(this.wrist, this.words, this.race, this.chart, this.pointer, this.menu, this.tab, this.ray, this.dot, this.hands.left, this.hands.right, this.hands.left.label, this.hands.right.label);
+    this.tools.add(this.wrist, this.words, this.race, this.chart, this.pointer, this.menu, this.tab, this.ray, this.dot, this.hands.left, this.hands.right, this.hands.left.label, this.hands.right.label, ...Object.values(this.dash));
   }
 
   async supported() { try { return !!(await navigator.xr?.isSessionSupported('immersive-vr')); } catch { return false; } }
@@ -62,12 +63,13 @@ export class Headset {
     const v = [0, 0, 0, 0];
     for (const { projectionMatrix: m } of pose.views) [(m[8] - 1) / m[0], (m[8] + 1) / m[0], (m[9] - 1) / m[5], (m[9] + 1) / m[5]].forEach((t, i) => { v[i] = i % 2 ? Math.max(v[i], t) : Math.min(v[i], t); });
     this.view.set(...v.map((t) => t * 1.04));
-    this.move = { x: 0, y: 0, z: this.pinch ? -1 : 0, roll: 0 }; this.turn = { x: 0, y: 0 }; this.boost = false; this.light = 0; this.left = null;
+    this.move = { x: 0, y: 0, z: this.pinch ? -1 : 0, roll: 0 }; this.turn = { x: 0, y: 0 }; this.boost = false; this.light = 0; this.left = this.right = null;
     this.grips = {}; this.aims = {}; this.held = false;
     const dead = (x = 0) => (Math.abs(x) < 0.15 ? 0 : (x - Math.sign(x) * 0.15) / 0.85);
     for (const s of this.session.inputSources) {
       const grip = s.gripSpace && frame.getPose(s.gripSpace, space);
       if (s.handedness === 'left' && grip) this.left = grip.transform;
+      if (s.handedness === 'right' && grip) this.right = grip.transform;
       if (grip && !s.hand) this.grips[s.handedness] = grip.transform;
       const aim = s.targetRaySpace && frame.getPose(s.targetRaySpace, space);
       if (aim) { const { position: a, orientation: b } = aim.transform; this.aims[s.handedness] = [new Vector3(a.x, a.y, a.z), new Vector3(0, 0, -1).applyQuaternion(_q.set(b.x, b.y, b.z, b.w))]; }
@@ -76,7 +78,7 @@ export class Headset {
       const on = (i) => pad.buttons[i]?.value ?? 0, x = dead(pad.axes[2]), y = dead(pad.axes[3]);
       const press = (i, what) => { const k = `${s.handedness}${i}`, now = !!pad.buttons[i]?.pressed; if (now && !this.was[k]) { if (typeof what === 'string') this.act(what); else what(); } this.was[k] = now; };
       if (s.handedness === this.hand && on(0) > 0.5) this.held = true;
-      if (s.handedness === 'left') { if (this.menu.visible) press(0, () => this.pick('left')); this.move.x += x; this.move.z += y; this.boost ||= on(0) > 0.5; this.move.y -= on(1); press(3, 'next'); press(4, 'assist'); press(5, 'sync'); }
+      if (s.handedness === 'left') { if (this.menu.visible) press(0, () => this.pick('left')); this.move.x += x; this.move.z += y; this.boost ||= on(0) > 0.5; this.move.y -= on(1); press(3, 'next'); press(4, this.ship ? 'assist' : 'sync'); press(5, 'menu'); }
       else { if (on(1) > 0.5) { this.move.roll -= x; this.light = y; } else { this.turn.x += x; this.turn.y += y; } press(0, () => this.pick('right')); press(3, 'see'); press(4, 'mesh'); press(5, 'menu'); }
     }
     return true;
@@ -110,45 +112,58 @@ export class Headset {
   /** Follows the laser. */
   point() {
     const aim = this.aims[this.hand] ?? this.aims.right ?? this.aims.left; this.on = null; if (!aim) return;
-    for (const m of this.menu.visible ? [this.menu] : [this.words, this.tab]) { if (!m.zones.length) continue; const h = meets(m, ...aim); if (h && (!this.on || h.d < this.on.d)) this.on = h; }
+    for (const m of this.menu.visible ? [this.menu] : [this.words, this.tab, ...(this.ship ? [this.dash.mid] : [])]) { if (!m.zones.length) continue; const h = meets(m, ...aim); if (h && (!this.on || h.d < this.on.d)) this.on = h; }
     return aim;
   }
   /** Lasers, buttons, controllers. */
   show(dt) {
     const aim = this.point(), over = this.on?.zone?.id ?? null, open = this.menu.visible; this.up += dt;
-    if (open && this.held && this.on?.zone?.drag) { this.on.zone.drag(this.on.u); this.drawn = null; }
-    if (over !== this.over) { this.over = over; this.drawn = null; if (over) this.knock(0.12, 10); if (this.text) write(this.words, this.text, this.actions, over); this.tabbed = false; }
+    if (this.held && this.on?.zone?.drag) { this.on.zone.drag(this.on.u); this.drawn = null; this.tick = 1; }
+    if (over !== this.over) { this.over = over; this.drawn = null; if (over) this.knock(0.12, 10); if (this.text) write(this.words, this.text, this.actions, over); this.tabbed = false; this.tick = 1; }
     this.since = (this.since ?? 0) + dt;
     if (open && (this.drawn === null || this.since > 0.5)) { this.drawn = 1; this.since = 0; menu(this.menu, this.rows(), over); }
-    if (!this.tabbed) { this.tabbed = true; menu(this.tab, [], null); const { g, canvas } = this.tab; g.clearRect(0, 0, canvas.width, canvas.height); g.fillStyle = over === 'tab' ? 'rgba(120,88,40,0.92)' : 'rgba(16,13,12,0.80)'; g.beginPath(); g.roundRect(4, 4, 412, 128, 40); g.fill(); g.fillStyle = '#f5eee6'; g.font = '400 62px Inter, sans-serif'; g.textAlign = 'center'; g.fillText('Menu', 210, 90); this.tab.zones = [{ id: 'tab', x: 0, y: 0, w: 420, h: 136, run: () => this.toggle(true) }]; }
-    this.tab.visible = !open && !!this.left; if (this.tab.visible) { this.tab.position.copy(this.wrist.position).add(_v.set(0, 0.113, 0)); this.tab.quaternion.copy(this.wrist.quaternion); }
+    if (!this.tabbed) {
+      const { g, canvas: { width: w, height: h } } = this.tab, hot = over === 'tab'; this.tabbed = true;
+      g.clearRect(0, 0, w, h); g.beginPath(); g.roundRect(5, 5, w - 10, h - 10, 50); g.fillStyle = hot ? 'rgba(120,88,40,0.95)' : 'rgba(16,13,12,0.88)'; g.fill(); g.lineWidth = 6; g.strokeStyle = '#ffc46b'; g.stroke();
+      g.fillStyle = '#f5eee6'; g.font = '400 74px Inter, sans-serif'; g.textAlign = 'center'; g.fillText(this.grips.left ? 'Hit Y for a menu' : 'Menu', w / 2, 126); this.tab.map.needsUpdate = true;
+      this.tab.zones = [{ id: 'tab', x: 0, y: 0, w, h, run: () => this.act('menu') }];
+    }
+    if (!!this.grips.left !== this.keyed) { this.keyed = !!this.grips.left; this.tabbed = false; }
+    this.tab.visible = !open && !!this.left; if (this.tab.visible) { const { position: p } = this.left; this.tab.position.set(p.x, p.y + 0.10, p.z - 0.02); face(this.tab, this.head); }
     const lit = !!aim && (open || !!this.on);
     this.ray.visible = lit; this.dot.visible = lit && !!this.on;
     if (lit) { this.ray.position.copy(aim[0]); this.ray.quaternion.setFromUnitVectors(_v.set(0, 0, -1), aim[1]); this.ray.scale.set(1, 1, this.on?.d ?? 2.5); if (this.on) this.dot.position.copy(aim[0]).addScaledVector(aim[1], this.on.d); }
-    for (const k of ['left', 'right']) { const h = this.hands[k], t = this.grips[k]; h.visible = !!t; if (!t) { h.label.visible = false; continue; } h.position.copy(t.position); h.quaternion.copy(t.orientation); h.label.visible = open || this.up < 40; h.label.position.copy(h.position).add(_v.set(0, k === 'left' ? -0.115 : 0.085, -0.03)); face(h.label, this.head); }
+    for (const k of ['left', 'right']) { const h = this.hands[k], t = this.grips[k]; h.visible = !!t; if (!t) { h.label.visible = false; continue; } h.position.copy(t.position); h.quaternion.copy(t.orientation); h.label.visible = true; h.label.position.copy(h.position).add(_v.set(0, -0.115, -0.03)); face(h.label, this.head); }
+    if (this.named !== this.ship) { this.named = this.ship; this.hands.left.write('Y  Menu', this.ship ? 'X  Engines' : 'X  Set clocks'); }
   }
 
   /** The tools live in the frame of the floor one stands on, as the head does. */
-  place(state, dt, aim, mesh) {
+  place(state, dt, aim) {
     this.show(dt);
-    const { wrist, words, pointer } = this;
+    const { wrist, words, pointer, dash, menu: { visible: open } } = this;
     this.tick = (this.tick ?? 0) + dt;
-    if (this.left) {
-      const { position: p } = this.left;
-      wrist.position.set(p.x, p.y + 0.12, p.z);
-      wrist.quaternion.setFromRotationMatrix(_m.lookAt(this.head, wrist.position, _v.set(0, 1, 0))); // it turns to you, however you hold it
-    } else { // no controller: at the waist
-      wrist.position.copy(this.head).add(_v.set(0, -0.52, -0.62)); wrist.quaternion.setFromAxisAngle(_v.set(1, 0, 0), -0.75);
-    }
+    // On foot the readings are at your right hand, in the ship on its dashboard.
+    const ship = this.ship = state.kind === 'fly';
+    wrist.visible = !ship && !open;
+    if (this.right) { const { position: p } = this.right; wrist.position.set(p.x, p.y + 0.155, p.z - 0.02); face(wrist, this.head); } // it turns to you, however you hold it
+    else { wrist.position.copy(this.head).add(_v.set(0, -0.52, -0.62)); wrist.quaternion.setFromAxisAngle(_v.set(1, 0, 0), -0.75); } // no hand: at the waist
+    for (const [k, x, z, yaw] of [['left', -0.47, -0.86, 0.42], ['mid', 0, -0.965, 0], ['right', 0.47, -0.86, -0.42]]) { const m = dash[k]; m.visible = ship && !open; m.position.copy(this.seat).add(_v.set(x, -0.405, z)); m.rotation.set(-0.38, yaw, 0, 'YXZ'); }
     if (this.tick > 0.12) {
       this.tick = 0;
-      back(wrist, mesh ? wrist.canvas.height : 460);
-      paint(wrist.g, watch, state, 3, 60, 40, false);
-      if (mesh) paint(wrist.g, matrix, state, 3, 60, 460, false);
+      const light = this.lamp();
+      if (ship) {
+        const { left, mid, right } = dash;
+        back(left, 498); paint(left.g, watch, state, 3, 60, 62, false); left.map.needsUpdate = true;
+        back(right, 498); paint(right.g, matrix, state, 3.7, 80, 90, false); right.map.needsUpdate = true;
+        menu(mid, [{ slider: light }, { cols: 1, high: 92, buttons: [{ label: 'Hit Y for a menu', run: () => this.act('menu') }] }], this.over);
+      } else {
+        const { g } = wrist;
+        back(wrist, 920); g.font = '400 40px Inter, sans-serif'; g.textAlign = 'left'; g.fillStyle = '#ffc46b'; g.fillText('speed of light', 60, 84); g.textAlign = 'right'; g.font = '400 54px "IBM Plex Mono", monospace'; g.fillText(light.text, 1320, 88);
+        paint(g, watch, state, 3, 60, 150, false); paint(g, matrix, state, 3.4, 60, 585, false); wrist.map.needsUpdate = true;
+      }
       if (state.race) { back(this.race, 456); paint(this.race.g, race, state, 3, 60, 48, false); }
       if (state.chart) { back(this.chart, 903); paint(this.chart.g, chart, state, 2.9, 65, 56, false); this.chart.map.needsUpdate = true; }
       this.race.map.needsUpdate = !!state.race;
-      wrist.map.needsUpdate = true;
     }
     // Words follow the head, but late, and stay level.
     _v.set(0, 0, -1).applyQuaternion(this.look); _v.y = 0;
@@ -156,7 +171,7 @@ export class Headset {
     this.yaw ??= yaw;
     let d = yaw - this.yaw; d -= Math.round(d / 6.2831853) * 6.2831853;
     this.yaw += d * (1 - Math.exp(-dt * (Math.abs(d) > 0.5 ? 3 : 0.6)));
-    words.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.6, -0.56, -Math.cos(this.yaw) * 1.6));
+    words.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.6, ship ? -0.47 : -0.56, -Math.cos(this.yaw) * 1.6));
     words.rotation.set(-0.22, this.yaw, 0, 'YXZ');
     this.chart.visible = !!state.chart && !this.menu.visible; // low, to the right of the barn
     this.chart.position.copy(this.head).add(_v.set(0.80, -0.66, -1.40)); this.chart.rotation.set(-0.35, -0.55, 0, 'YXZ');
@@ -179,7 +194,9 @@ function controller(...names) {
   const c = new Group(), [dark, pale] = [0x1d1a19, 0x8f867c].map((color) => new MeshBasicMaterial({ color, toneMapped: false })), put = (g, m, x, y, z) => { const p = new Mesh(g, m); p.position.set(x, y, z); p.frustumCulled = false; c.add(p); return p; };
   put(new CapsuleGeometry(0.0165, 0.075, 6, 16).rotateX(1.25), dark, 0, -0.004, 0.02); put(new CylinderGeometry(0.026, 0.024, 0.016, 24), dark, 0, 0.014, -0.026); put(new TorusGeometry(0.026, 0.0016, 8, 28).rotateX(Math.PI / 2), pale, 0, 0.022, -0.026);
   put(new CylinderGeometry(0.0075, 0.009, 0.012, 16), pale, 0, 0.028, -0.032); for (const x of [-0.011, 0.009]) put(new CylinderGeometry(0.0048, 0.0048, 0.005, 14), pale, x, 0.023, -0.012 - x * 0.3);
-  const label = c.label = plane(0.10, 0.052, 400, 208), { g } = label; g.fillStyle = 'rgba(16,13,12,0.72)'; g.beginPath(); g.roundRect(0, 0, 400, 208, 36); g.fill(); g.fillStyle = '#f5eee6'; g.font = '400 58px Inter, sans-serif'; names.forEach((t, i) => g.fillText(t, 44, 84 + 78 * i)); label.map.needsUpdate = true;
+  const label = c.label = plane(0.10, 0.052, 400, 208), { g } = label;
+  c.write = (...rows) => { g.clearRect(0, 0, 400, 208); g.fillStyle = 'rgba(16,13,12,0.72)'; g.beginPath(); g.roundRect(0, 0, 400, 208, 36); g.fill(); g.fillStyle = '#f5eee6'; g.font = '400 54px Inter, sans-serif'; rows.forEach((t, i) => g.fillText(t, 36, 84 + 78 * i, 345)); label.map.needsUpdate = true; };
+  c.write(...names);
   return c;
 }
 const _v = new Vector3(), _q = new Quaternion();
