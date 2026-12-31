@@ -14,6 +14,7 @@ import * as R from './relativity.js';
 import { Probe, SIZE } from './probe.js';
 import { STOPS, EACH, YOU, BUCHDAHL, SUNWARD, orbAt } from './stops.js';
 
+const HOLD = 1.6; // L/s²: what the engines can do against gravity. Within a tenth of rs of a horizon it is not enough.
 const N = 3, FAR = 3; // bodies: the two nearest and you, whose field each ray is traced through; and those further off
 
 const TRACE = /* glsl */ `
@@ -572,8 +573,12 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
     if (assist) { // dampers: they hold the ship against gravity and stop what you do not ask for
       const f = R.field(this.x, this.felt);
       const k = 2 / ((1 + f.S) ** 2 * Math.max(f.alpha, 1e-3)) / (1 + f.S) ** 2;
-      const hold = R.mul(f.grad, -k * c);
+      const need = R.len(f.grad) * k * c, hold = R.mul(f.grad, -k * c * Math.min(1, HOLD / c / Math.max(need, 1e-9)));
       for (let i = 0; i < 3; i++) a[i] += -this.u[i] * 1.7 + hold[i];
+    }
+    for (const b of this.bodies) if (b.gone) { // over the horizon within this step?
+      const d = R.add(this.x, b.x, -1), r = R.len(d), v = (c * R.dot(this.u, d)) / r / (1 + b.m / r) ** 2;
+      if (r + 1.5 * Math.min(0, v) * dt < 1.06 * b.m) { this.x = R.add(b.x, d, Math.min(1, (1.06 * b.m) / r)); this.cross(b); return 'horizon'; }
     }
     const s = R.fly({ x: this.x, u: this.u, t: 0 }, this.felt, c, dt, a);
     if (s.x.every(Number.isFinite)) { this.x = s.x; this.u = s.u; }

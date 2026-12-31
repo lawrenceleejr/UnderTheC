@@ -14,7 +14,7 @@ const shot = async (n) => { await page.evaluate(() => { game.options = true; });
 await until(() => game.space.bodies[0].gone);
 // Two points just outside, on the way there: the ship's own ray tracer, and then the exact view.
 for (const [n, r] of [['a', 1.2], ['b', 0.36], ['c', 0.28]]) { await page.evaluate((q) => { const s = game.space, b = s.bodies[0], d = s.x.map((v, i) => v - b.x[i]), l = Math.hypot(...d); s.x = b.x.map((v, i) => v + (d[i] * q) / l); s.u = d.map((v) => (-0.6 * v) / l); }, r); await shot(n); }
-await page.evaluate(() => { const s = game.space, b = s.bodies[0]; s.x = b.x.map((v, i) => v + (s.x[i] - v) * 0.9); });
+await page.evaluate(() => { const s = game.space, b = s.bodies[0]; s.x = b.x.map((v, i) => v + (s.x[i] - v) * 0.95); });
 await until(() => game.space.inside); await shot('d');
 for (const [n, R] of [['e', 0.6], ['f', 0.25], ['g', 0.05]]) { await page.evaluate((q) => { game.space.inside.R = q; game.space.inside.t = q < 0.5 ? 5 : 1; }, R); await frames(2); await page.waitForTimeout(n === 'f' ? 700 : 0); await shot(n); }
 await browser.close(); await server.close(); process.exit(0);

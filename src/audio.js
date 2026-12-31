@@ -101,7 +101,7 @@ export class Sound {
     s.connect(f).connect(g).connect(side).connect(this.mix); side.connect(new GainNode(ctx, { gain: wet })).connect(this.wet);
     s.start(t, Math.random() * 2); s.stop(t + time);
   }
-  step(fast) { this.burst(0.10 + 0.08 * fast, between(500, 800), 160, 0.10, { wet: 0.12 }); this.burst(0.03, between(2500, 3800), 1500, 0.05, { type: 'bandpass' }); }
+  step(fast) { this.burst(0.07 + 0.04 * fast, between(260, 380), 110, 0.10, { wet: 0.06 }); }
   /** A heavy door of boards, slammed: the blow, the crack of the wood, the frame that takes it, and the rattle after. */
   slam(loud = 1, pan = 0) {
     if (!this.ctx) return;
@@ -133,7 +133,7 @@ export class Sound {
   hear({ wind = 0, thrust = 0, ship = false }) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, to = (p, v, k = 0.15) => p.setTargetAtTime(v, t, k);
-    to(this.air.g, 0.012 + 0.10 * wind * wind); to(this.air.f, 320 + 900 * wind);
+    to(this.air.g, 0.002 + 0.018 * wind * wind); to(this.air.f, 240 + 260 * wind); // a breath of air: more of it is only a hiss
     to(this.engine.g, ship ? 0.05 + 0.50 * thrust : 0); to(this.engine.f, 75 + 190 * thrust);
     this.hum.forEach((h, i) => { to(h.g, ship ? [0.030, 0.014][i] * (1 + 1.4 * thrust) : 0); to(h.o.frequency, [41, 82.6][i] * (1 + 0.22 * thrust), 0.4); });
   }
