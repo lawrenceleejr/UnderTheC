@@ -391,6 +391,7 @@ const tests = {
     const page = await open(small), held = () => !!document.pointerLockElement, shown = () => !document.getElementById('grab').hidden;
     assert(await page.isHidden('#t-home')); // there is no way home from home
     await page.click('#walk'); await until(page, held); await page.waitForSelector('#esc'); assert(await page.isHidden('#grab'));
+    await page.waitForTimeout(600); // sooner than after 400 ms it counts as a browser that took it back, not as you
     await page.evaluate(() => document.exitPointerLock()); // as a browser does at Esc
     await until(page, () => game.options); assert(await page.isVisible('#o-home')); assert(await page.isHidden('#grab'));
     await page.waitForTimeout(400); await page.keyboard.press('Escape'); await until(page, () => !game.options);
