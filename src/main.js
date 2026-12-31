@@ -131,6 +131,7 @@ function next() {
 function sail(i) {
   if (game.mode !== 'fly' || turning) return;
   game.goal = i; fly.course = i; sound.click(); if (!asked) quiet();
+  if (headset.session) say(`To ${STOPS[i].body.name}.`, { hold: 2600 });
 }
 
 function goWalk() {
