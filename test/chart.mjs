@@ -1,4 +1,4 @@
-// Pictures of the diagrams: node test/chart.mjs 1 4 6 (lessons). Needs `npm run build`.
+// Pictures of the diagrams: node test/chart.mjs 1 4 6 (chapters). Needs `npm run build`.
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 const server = await preview({ preview: { port: 4893 + +process.argv[2] }, logLevel: 'error' });

@@ -359,7 +359,7 @@ const tests = {
     assert.match(await page.textContent('#say p'), /4 more orbs/); // the next one waits for them
     await page.keyboard.press('Enter'); await until(page, () => game.mode === 'walk' && game.dark > 0.9);
     for (let i = 0; i < 4; i++) { await page.evaluate((k) => { const o = game.town.orbs[k]; game.walk.x.set(o.x.x, 0, o.x.z); }, i); await until(page, (k) => game.orbs === k, i + 1); }
-    assert.equal(await page.evaluate(() => game.s), 4); assert.match(await page.textContent('#say p'), /lesson 1/);
+    assert.equal(await page.evaluate(() => game.s), 4); assert.match(await page.textContent('#say p'), /chapter 1/);
     await page.keyboard.press('Enter'); await until(page, () => game.mode === 'lab' && game.dark > 0.9); await go(page, 1);
     await page.keyboard.press('KeyK'); await page.keyboard.press('KeyH'); await until(page, () => game.mode === 'title' && game.dark > 0.9);
     list = await rows(); assert.deepEqual(list.slice(0, 4), [[false, '✓'], [false, '✓'], [false, '3 more orbs'], [true, '']]);

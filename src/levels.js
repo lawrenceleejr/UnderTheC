@@ -80,7 +80,7 @@ export const LEVELS = [
     ],
   },
   {
-    id: 'hole', title: 'Black holes', mode: 'fly', need: 9, sky: true, stop: 2, slider: 'That was the last lesson. There may still be orbs to find.', steps: [
+    id: 'hole', title: 'Black holes', mode: 'fly', need: 9, sky: true, stop: 2, slider: 'That was the last chapter. There may still be orbs to find.', steps: [
       { s: 3, text: 'To escape the Moon you need 2.4 km/s. What happens when light is slower than that?', go: 'It cannot escape', stay: 'It escapes late', ask: true },
       { s: 5, yes: 'Right. The Moon also cannot hold itself up any more, so it collapses.', no: 'It never escapes. The Moon also cannot hold itself up any more, so it collapses.', go: 'What do I see?' },
       { text: 'You see its shadow, which is 2.6 times as wide as the hole. Any light that comes closer than that falls in.', go: 'Throw a clock in' },

@@ -5,7 +5,7 @@ import { chart, matrix, paint, race, watch } from './hud.js';
 import { face, meets, menu, sheet as plane, words as write } from './sheet.js';
 
 /** A dark sheet to write on. */
-function back({ g, canvas }, h) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, canvas.width, canvas.height); g.fillStyle = 'rgba(14,12,11,0.68)'; g.beginPath(); g.roundRect(0, 0, canvas.width, h, 40); g.fill(); }
+function back({ g, canvas }, h) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, canvas.width, canvas.height); g.fillStyle = 'rgba(14,12,11,0.84)'; g.beginPath(); g.roundRect(0, 0, canvas.width, h, 40); g.fill(); }
 
 export class Headset {
   session = null;
@@ -19,7 +19,7 @@ export class Headset {
   constructor(renderer, act) {
     this.renderer = renderer; this.act = act;
     this.wrist = plane(0.30, 0.2, 1380, 920); // readings, at the right hand
-    this.dash = { left: plane(0.46, 0.166, 1380, 498), mid: plane(0.42, 0.160, 1000, 380), right: plane(0.46, 0.166, 1380, 498) }; // and in the ship
+    this.dash = { left: plane(0.56, 0.202, 1380, 498), mid: plane(0.50, 0.190, 1000, 380), right: plane(0.56, 0.202, 1380, 498) }; // and in the ship
     this.race = plane(1.15, 0.38, 1380, 456);
     this.chart = plane(0.62, 0.56, 1000, 903);
     this.words = plane(1.5, 0.64, 1500, 640);
@@ -27,7 +27,7 @@ export class Headset {
     this.tab = plane(0.30, 0.114, 1000, 380); // at the left hand: the speed of light, and the menu
     this.ray = new Mesh(new CylinderGeometry(0.0014, 0.0022, 1, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.5), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.8, depthTest: false, toneMapped: false })); this.ray.renderOrder = 43;
     this.dot = new Mesh(new SphereGeometry(0.008, 16, 12), new MeshBasicMaterial({ color: 0xffffff, depthTest: false, toneMapped: false, transparent: true })); this.dot.renderOrder = 44;
-    this.hands = { left: controller('Y  Menu', 'X  Engines'), right: controller('A  Mesh', 'Stick  Turn, light') };
+    this.hands = { left: controller('Y  Menu', 'X  Engines'), right: controller('A  Mesh', 'Stick  Light') };
     this.words.material.opacity = 0;
     this.pointer = new Mesh(new ConeGeometry(0.018, 0.07, 4), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.85, depthTest: false }));
     this.pointer.geometry.rotateX(-Math.PI / 2);
@@ -142,7 +142,7 @@ export class Headset {
     wrist.visible = !ship && !open;
     if (this.right) { const { position: p } = this.right; wrist.position.set(p.x, p.y + 0.155, p.z - 0.02); face(wrist, this.head); } // it turns to you, however you hold it
     else { wrist.position.copy(this.head).add(_v.set(0, -0.52, -0.62)); wrist.quaternion.setFromAxisAngle(_v.set(1, 0, 0), -0.75); } // no hand: at the waist
-    for (const [k, x, z, yaw] of [['left', -0.47, -0.86, 0.42], ['mid', 0, -0.965, 0], ['right', 0.47, -0.86, -0.42]]) { const m = dash[k]; m.visible = ship && !open; m.position.copy(this.seat).add(_v.set(x, -0.405, z)); m.rotation.set(-0.38, yaw, 0, 'YXZ'); }
+    for (const [k, x, z, yaw] of [['left', -0.54, -0.83, 0.48], ['mid', 0, -0.965, 0], ['right', 0.54, -0.83, -0.48]]) { const m = dash[k]; m.visible = ship && !open; m.position.copy(this.seat).add(_v.set(x, -0.42, z)); m.rotation.set(-0.38, yaw, 0, 'YXZ'); }
     if (this.tick > 0.12) {
       this.tick = 0;
       const light = this.lamp();

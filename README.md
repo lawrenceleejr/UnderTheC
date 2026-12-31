@@ -5,7 +5,7 @@
 A first-person game in the browser in which every orb you pick up makes light slower. It runs on a
 computer, on a phone and in a Meta Quest. Walk through special relativity, fly through general
 relativity, and keep going until your own 150 lb collapse into a black hole.
-Nine lessons go from Einstein's train to black holes. Orbs unlock them.
+Nine chapters go from Einstein's train to black holes. Orbs unlock them.
 
 After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-light/) by the MIT Game Lab.
 
@@ -19,7 +19,7 @@ After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-
 | Change the speed of light | scroll, or [ and ] | slider | right stick up, down; slider at the left hand | cross left, right |
 | Fly to a thing (space) | 1 to 5, or N | its name | press left stick | Back |
 | Home | H, or the house | house | menu: Y | |
-| Frame (lessons) | 1, 2, 3, or N | its name | press left stick | Back |
+| Frame (chapters) | 1, 2, 3, or N | its name | press left stick | Back |
 | Launch a clock (space) | click or L | clock button | right trigger | A |
 | Watch and ruler | T | watch | right hand; dashboard of the ship | cross up |
 | Synchronize clocks (at rest) | R | button on the watch | X on the ground, or the menu | cross down |
@@ -35,11 +35,11 @@ Each orb extends the light slider and moves it to the new slowest speed. You can
 stand in one sky, from Saturn to a bowling ball, and the engines fly you to each. What you unlock in space
 stays until the end of the game.
 
-From the home screen you can walk or fly freely, or play the lessons. They unlock in order, and each one needs a number
-of orbs found while walking or flying. Your progress is saved in the browser. *All lessons, all of light* in the options
+From the home screen you can walk or fly freely, or play the chapters. They unlock in order, and each one needs a number
+of orbs found while walking or flying. Your progress is saved in the browser. *All chapters, all of light* in the options
 unlocks everything.
 
-| | Lesson | Orbs | Topic |
+| | Chapter | Orbs | Topic |
 |---|---|---|---|
 | | Reading a diagram | | axes, standing still, moving, light and its cone |
 | 1 | Einstein's train | 4 | lightning at both ends, and what "at the same time" means |
@@ -52,7 +52,7 @@ unlocks everything.
 | 8 | Lensing | 7 in space | Saturn's rings from behind, and rings of stars |
 | 9 | Black holes | 9 in space | the Moon falls in |
 
-After each lesson you can keep playing with the slider and the frames. The ? on the diagram and on the metric explains how to read them.
+After each chapter you can keep playing with the slider and the frames. The ? on the diagram and on the metric explains how to read them.
 
 U hides everything but the picture. The signs of the metric are (+ − − −); (− + + +) is in the options.
 
@@ -103,7 +103,7 @@ live link.
 | `src/walk.js`, `src/fly.js`, `src/input.js`, `src/xr.js` | feet, ship, hands, headset |
 | `src/sheet.js` | the menu and the buttons of a headset |
 | `src/pace.js` | how fine the picture can be on this machine |
-| `src/levels.js` | the lessons: their words, their order, what is kept |
+| `src/levels.js` | the chapters: their words, their order, what is kept |
 | `src/trolley.js` | the trolley, built from code |
 | `src/lab.js`, `src/train.js`; `src/barn.js`, `src/ladder.js`; `src/bell.js`, `src/rockets.js` | what they are played with |
 | `src/hud.js`, `src/notes.js` | what one reads |
