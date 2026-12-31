@@ -211,7 +211,7 @@ const drum = (x, z, a, l) => {
 };
 for (const [x, z, a, l] of [[-8.6, 21, 0.6, 1.4], [-9.8, 18.4, 1.9, 1.1], [8.8, 27, 2.6, 1.5], [9.9, 11.4, 0.3, 1.3], [9.4, 0.6, 1.2, 1.6], [11.2, 1.8, 2.2, 0.9], [-8.9, -15, 1.4, 1.4], [3.4, 15.5, 1.1, 1.2]]) drum(x, z, a, l);
 block(1.0, 0.62, 3.6, { mat: MAT.stone, color: shaded(TRAV), ir: 0.75, erode: 0.04, place: then(tilt(0.13, 0.22), turn(0.5, 1, [9.2, 0.2, 17.5])) }, { cell: 0.6 });
-block(1.0, 0.62, 2.6, { mat: MAT.stone, color: shaded(TRAV), ir: 0.75, erode: 0.04, place: then(tilt(-0.2, -0.1), turn(-0.7, 1, [-9.4, 0.15, 5.2])) }, { cell: 0.6 });
+block(1.0, 0.62, 2.6, { mat: MAT.stone, color: shaded(TRAV), ir: 0.75, erode: 0.04, place: then(tilt(-0.2, -0.1), turn(-0.7, 1, [-10.2, 0.15, 10.6])) }, { cell: 0.6 });
 // Rails for the tram.
 for (const e of [-0.72, 0.72]) part(...sheet(170, 3, (u, v) => { const x = (u - 0.5) * 170, [dz, y] = [[-0.05, 0.16], [-0.035, 0.275], [0.035, 0.275], [0.05, 0.16]][Math.round(v * 3)]; return [x, y, TRACK + e + dz]; }), { mat: MAT.bronze, color: [0.42, 0.40, 0.38], ir: 0.6, open: true });
 // The tram goes into a shed at either end, out of sight.
@@ -455,3 +455,5 @@ export function mesh() {
   if (process.env.COUNT) console.table(Object.entries(tally).sort((a, b) => b[1] - a[1]).slice(0, 24));
   return { position: new Float32Array(P), normal: new Float32Array(N), color: new Float32Array(C), material: new Uint8Array(M), index: new Uint32Array(I) };
 }
+// Nothing may lie on the rails, from one shed to the other, up to the height of the tram.
+for (let i = 0; i < P.length; i += 3) if (abs(P[i]) < 59 && abs(P[i + 2] - TRACK) < 1.25 && P[i + 1] > 0.36 && P[i + 1] < 4.1) throw new Error(`something is on the rails at ${P.slice(i, i + 3).map((v) => v.toFixed(1))}`);
