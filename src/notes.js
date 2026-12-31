@@ -32,6 +32,13 @@ export const FLY_NOTES = {
   24: ['', 'All this is done by 150 pounds. One more.'],
   25: ['', 'You are falling into yourself. Make light faster, or stay.'],
 };
+/** At the barn: for each frame one can choose, and when the ladder stays too long. */
+export const BARN_NOTES = [
+  'The ladder is 14 m long, the barn 12. Both doors slam at once, with the ladder inside.',
+  'Now the barn is the short one. One door slams, and later the other.',
+  'Walk along the barn, and the two slams drift apart.',
+];
+export const LONG = 'Light is too fast for this. The ladder stays too long, and the doors wait.';
 export const HOLE = 'You crossed the horizon. Here you are again.';
 export const SYNC = { done: 'Clocks synchronized in the lab frame.', not: 'Stand still to synchronize clocks.' };
 export const SAY = {

@@ -44,6 +44,15 @@ const act = {
   land: async () => { await page.waitForFunction(() => game.space.probe.done, null, { polling: 10, timeout: 70000 }); await frames(3); },
   all: async () => { await page.evaluate(() => { game.set('watch', true); game.set('mesh', true); game.act('launch'); }); await frames(12); },
   ...Object.fromEntries([['edge1', 3.6, 6, 62], ['edge2', -1.2, -96, 30], ['edge3', 0.0, 20, 125], ['edge4', 1.0, 84, -80], ['edge5', 2.6, 47, 74], ['edge6', -0.75, 128, 40]].map(([n, yaw, x, z]) => [n, async () => { await page.evaluate(([yaw, x, z]) => { game.dark = 1; if (game.mode !== 'walk') game.goWalk(); game.set('watch', false); game.set("open", true); game.tune(8.2, true); game.walk.w.set(0, 0, 0); game.walk.x.set(x, game.town.ground(x, z), z); game.walk.yaw = yaw; game.walk.pitch = 0; }, [yaw, x, z]); await frames(8); }])),
+  // The barn: [frame, light, where the ladder is, seen by light].
+  ...Object.fromEntries(Object.entries({ barn: [0, 9, 0.3], barn0: [0, 9, -8], barn1: [1, 9, 0.3], barnA: [1, 9, 'A'], barnB: [1, 9, 'B'], barnlong: [0, 5, 0.3], barnsee: [0, 9, 'S', 1], barnyou: [2, 9, 0.3] }).map(([n, [f, s, at, see = 0]]) => [n, async () => {
+    await page.evaluate(([f, s, see]) => { game.dark = 1; game.goBarn(); game.dark = 1; game.frames; game.act(`to${f}`); game.tune(s, true); game.set('see', !!see); }, [f, s, see]);
+    await page.waitForFunction((f) => game.frame === f && game.dark > 0.95, f, { polling: 10 });
+    await page.evaluate(([at]) => { const S = game.town.show, L = S.now; S.way = at === 'A' ? -10 * L.g * L.b * 6 / game.c + 0.3 : at === 'B' ? 10 * L.g * L.b * 6 / game.c + 0.3 : at === 'S' ? 0.3 + L.v * 17 / game.c : at; }, [at]);
+    await frames(2);
+  }])),
+  station: async () => { await page.evaluate(() => { game.dark = 1; game.goWalk(); game.walk.x.set(40, 0.3, 9.4); game.walk.yaw = -1.45; game.walk.pitch = 0.12; }); await frames(6); },
+  station2: async () => { await page.evaluate(() => { game.dark = 1; game.goWalk(); game.walk.x.set(2, 0.3, 8); game.walk.yaw = 1.55; game.walk.pitch = 0.05; }); await frames(6); },
   done: async () => { await page.evaluate(() => { game.dark = 1; game.goWalk(); game.town.orbs.forEach((o) => { o.left = false; }); game.town.orbs[1].left = true; game.orbs = 23; const o = game.town.orbs[1]; game.walk.x.x = o.x.x; game.walk.x.z = o.x.z; }); await page.waitForSelector('#go'); await frames(10); },
   options: async () => { await page.evaluate(() => { game.act('options'); }); await page.waitForTimeout(700); },
 };

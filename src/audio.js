@@ -93,15 +93,25 @@ export class Sound {
     const o = this.note(t, r - 24, 0.22, { attack: 0.02, release: 2.6, wet: 0.5 }); // and light, slowing down
     o.frequency.setValueAtTime(hz(r - 12), t); o.frequency.exponentialRampToValueAtTime(hz(r - 31), t + 1.6);
   }
-  burst(loud, f0, f1, time, { Q = 1, type = 'lowpass', wet = 0.2 } = {}) {
+  burst(loud, f0, f1, time, { Q = 1, type = 'lowpass', wet = 0.2, after = 0, pan = 0 } = {}) {
     if (!this.ctx) return;
-    const { ctx } = this, t = ctx.currentTime, s = new AudioBufferSourceNode(ctx, { buffer: this.noise }), f = new BiquadFilterNode(ctx, { type, frequency: f0, Q }), g = new GainNode(ctx, { gain: 0 });
+    const { ctx } = this, t = ctx.currentTime + after, side = new StereoPannerNode(ctx, { pan }), s = new AudioBufferSourceNode(ctx, { buffer: this.noise }), f = new BiquadFilterNode(ctx, { type, frequency: f0, Q }), g = new GainNode(ctx, { gain: 0 });
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + Math.min(0.02, time / 4)); g.gain.exponentialRampToValueAtTime(1e-4, t + time);
     f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + time);
-    s.connect(f).connect(g).connect(this.mix); g.connect(new GainNode(ctx, { gain: wet })).connect(this.wet);
+    s.connect(f).connect(g).connect(side).connect(this.mix); side.connect(new GainNode(ctx, { gain: wet })).connect(this.wet);
     s.start(t, Math.random() * 2); s.stop(t + time);
   }
   step(fast) { this.burst(0.10 + 0.08 * fast, between(500, 800), 160, 0.10, { wet: 0.12 }); this.burst(0.03, between(2500, 3800), 1500, 0.05, { type: 'bandpass' }); }
+  /** A heavy door of boards, slammed: the blow, the crack of the wood, the frame that takes it, and the rattle after. */
+  slam(loud = 1, pan = 0) {
+    if (!this.ctx) return;
+    const o = this.note(this.ctx.currentTime, 38, 0.95 * loud, { attack: 0.003, release: 0.34, pan, wet: 0.35 }), t = this.ctx.currentTime;
+    o.frequency.setValueAtTime(152, t); o.frequency.exponentialRampToValueAtTime(43, t + 0.16);
+    this.burst(1.5 * loud, 1500, 90, 0.26, { wet: 0.5, pan });
+    this.burst(0.8 * loud, 3800, 900, 0.05, { type: 'bandpass', Q: 0.8, wet: 0.4, pan });
+    this.burst(0.7 * loud, 420, 300, 0.13, { type: 'bandpass', Q: 5, wet: 0.5, pan });
+    [0.075, 0.135, 0.185, 0.225].forEach((after, i) => this.burst(0.42 * loud * 0.6 ** i, between(1100, 1700), 380, 0.06, { type: 'bandpass', Q: 2.5, wet: 0.3, after, pan }));
+  }
   launch() { this.burst(0.22, 2400, 300, 0.45, { type: 'bandpass', wet: 0.5 }); }
   thud() { this.burst(0.5, 160, 45, 0.5); }
   click() { if (this.ctx) this.note(this.ctx.currentTime, 84, 0.03, { release: 0.15 }); }

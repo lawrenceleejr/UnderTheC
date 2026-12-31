@@ -1,5 +1,6 @@
 // The piazza: everything one walks through. All of it is lit in the frame in which it is
 // at rest; only then is it seen from mine (glsl.js).
+import { Show } from './ladder.js';
 import {
   AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, DepthTexture, DoubleSide, Group, IcosahedronGeometry, InstancedBufferAttribute,
   InstancedBufferGeometry, LessEqualCompare, LinearFilter, Matrix4, Mesh, OrthographicCamera, Points, RedFormat, Scene, ShaderMaterial, SphereGeometry, TorusGeometry, UnsignedIntType,
@@ -27,7 +28,7 @@ vec4 finish(vec3 c, vec2 x) { return finish(c, x, vec4(0.0)); }
 vec3 ambient(vec3 n) { return mix(vec3(0.34, 0.27, 0.17), vec3(0.40, 0.47, 0.62), 0.5 + 0.5 * n.y); }
 vec3 mirror(vec3 r) { return r.y > 0.0 ? heaven(r) : mix(heaven(vec3(r.x, 0.0, r.z)), vec3(0.32, 0.25, 0.15), smoothstep(0.0, -0.12, r.y)); }
 `;
-const make = (vertex, fragment, extra = {}, uniforms = {}) => new ShaderMaterial({ uniforms: { ...day, ...uniforms }, vertexShader: VERT + vertex, fragmentShader: FRAG + fragment, ...extra });
+export const make = (vertex, fragment, extra = {}, uniforms = {}) => new ShaderMaterial({ uniforms: { ...day, ...uniforms }, vertexShader: VERT + vertex, fragmentShader: FRAG + fragment, ...extra });
 
 /* ---------- all that stands still ---------- */
 const STATIC = make(/* glsl */ `
@@ -99,6 +100,13 @@ void main() {
   } else if (vMat == 7) { // oranges
     m = bump(n, relief(p, n, 5.0, vec2(0.0, 0.0012)) * near);
     gloss = 0.8; thin = 0.1;
+  } else if (vMat == 8) { // boards
+    float u = abs(n.z) > abs(n.x) ? p.x : p.z, v = abs(n.y) > 0.6 ? p.z : p.y;
+    if (abs(n.y) > 0.6) u = p.x;
+    vec4 g = texture2D(uGrain, vec2(u * 2.2, v * 0.13)), w = texture2D(uGrain, vec2(u * 7.0, v * 0.7));
+    c *= (0.70 + 0.5 * g.r) * (0.75 + 0.45 * w.b);
+    c *= 1.0 - 0.6 * smoothstep(0.44, 0.48, abs(fract(u / 0.19) - 0.5)) * near;
+    gloss = 0.10;
   } else { // cloth
     c *= 0.90 + 0.10 * sin(p.y * 240.0) * near + 0.12 * (tri(p, n, 0.8).g - 0.5);
     thin = 0.55;
@@ -265,7 +273,7 @@ void main() {
   float r = length(vQ), e = fwidth(r) + 1e-4;
   if (r > 1.0) discard;
   vec3 eye = eyeAt(), p = eye + vR;
-  float t = eyeTime() - length(vR) / uC; // when this light left the clock
+  float t = when(vR); // when this light left the clock
   float now = t + uDay + (t < uZero.x ? uZero.y : 0.0); // the time of day; all were set at one instant of the town; the news of it comes with the light
   float a = atan(vQ.x, vQ.y) / TAU;
   float k = abs(fract(a * 12.0 + 0.5) - 0.5) / 12.0 * TAU * r;
@@ -505,6 +513,8 @@ export class Piazza {
     for (let k = 1; k < PATHS; k++) for (let i = 0; i < [0, 22, 34, 16][k]; i++) { fa.push(span(-6, 6), span(-1.5, 1.5), span(-5, 5), rnd()); fp.push(k); }
     add(instanced(bird(), { iBird: [fa, 4], iPath: [fp, 1] }, fp.length), BIRD);
     add(tram(), TRAM);
+    this.show = new Show(make, `vec3(${S.SUN.map((x) => x.toFixed(5))})`);
+    this.group.add(this.show.group);
 
     const cs = info.clocks;
     const dial = new BufferGeometry();
@@ -574,6 +584,7 @@ export class Piazza {
   /** Move on by dt seconds of the world. */
   update(dt, c) {
     this.time += dt;
+    this.show?.update(dt, c, this.time);
     this.lines?.forEach((l, i) => {
       const b = l.w / Math.sqrt(c * c + l.w * l.w); // the same push, whatever light does
       this.way[i] = ((this.way[i] + b * c * dt + l.L / 2) % l.L) - l.L / 2;

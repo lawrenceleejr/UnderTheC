@@ -1,6 +1,7 @@
 // What one can read. After Tufte: no frames, no grids, and nothing twice. White is mine, gold is the
 // town's or far away. The same drawings serve the page and the wrist of someone in a headset.
 import { C0 } from './relativity.js';
+import { BARN, LADDER, seenBy } from './barn.js';
 
 const [INK, DIM, FAINT, GOLD, TEAL] = ['#f5eee6', '#b3aaa0', 'rgba(245,238,230,0.34)', '#ffc46b', '#6fd6cf'];
 const TAU = 2 * Math.PI;
@@ -104,6 +105,37 @@ export function race(g, s) {
   });
 }
 race.size = [420, 120];
+
+/** Space across, time (as ct) upwards, in my frame, along the line through the barn: the barn and the ladder as
+ *  bands, a slam as a dot, and the moment I have got to. To me what is at rest stands upright. */
+export function chart(g, s) {
+  const { text, line } = pens(g), { c, b, x, late, hold, fits, lad, see, away } = s.chart, [w, h] = [300, 232], k = w / 44; // px to a metre
+  const spot = (X, T) => [w / 2 + k * X, h / 2 - k * T], at = (X, T) => spot(...seenBy(b, X, T)), far = 90, half = BARN.long / 2;
+  const own = (lad.b - b) / (1 - lad.b * b), [barn, ladder] = [BARN.long * Math.sqrt(1 - b * b), LADDER.long * Math.sqrt(1 - own * own)];
+  const band = (edge, fill, stroke) => { // `edge`: where an end is, at ct
+    const p = [edge(-1, -far), edge(-1, far), edge(1, far), edge(1, -far)].map(([X, T]) => at(X, T));
+    g.fillStyle = fill; g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.fill();
+    line(stroke, 1.4, p[0], p[1]); line(stroke, 1.4, p[2], p[3]);
+  };
+  g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip();
+  band((e, T) => [e * half, T], 'rgba(255,196,107,0.20)', GOLD);
+  band((e, T) => [lad.b * T + (e * LADDER.long) / 2 / lad.g, T], 'rgba(111,214,207,0.22)', TEAL);
+  if (fits) for (const e of [-1, 1]) line(GOLD, 6, at(e * half, 0), at(e * half, Math.max(c * hold, 0.25)));
+  if (c < 200) { // now: a level line; or, for the eye, what light has brought by now
+    const [mx, mt] = seenBy(b, x, c * late), p = [];
+    for (let X = -22; X <= 22; X += 1) p.push(spot(X, mt - see * Math.hypot(X - mx, away)));
+    line(INK, 1.2, ...p);
+  }
+  if (fits) for (const e of [-1, 1]) { g.fillStyle = INK; g.beginPath(); g.arc(...at(e * half, 0), 4.4, 0, TAU); g.fill(); }
+  g.restore();
+  const F = `400 14px ${SANS}`, y = h + 24;
+  text(`barn ${length(barn)}`, 0, y, F, GOLD); text(`ladder ${length(ladder)}`, w, y, F, TEAL, 'right');
+  const [u, v] = [at(-half, 0), at(half, 0)], apart = Math.abs(seenBy(b, half, 0)[1] - seenBy(b, -half, 0)[1]) / c;
+  if (fits) {
+    text(apart < 0.05 ? 'both slam' : `${apart.toFixed(1)} s apart`, w - 2, Math.min(h - 4, Math.max(14, Math.min(u[1], v[1]) - 12)), F, INK, 'right');
+  }
+}
+chart.size = [300, 262];
 
 /** One of these on the page. */
 export class Panel {

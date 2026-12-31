@@ -1,6 +1,7 @@
 // Gathers the bounced light for every corner of the world and packs both into one file.
 //   node scripts/bake.mjs [--if-missing] [--rays 256]
 // Sun, sky and the lamps of the arcade, and two bounces of all of them.
+import { BARN } from '../src/barn.js';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
 import { existsSync, writeFileSync, readFileSync } from 'node:fs';
@@ -17,7 +18,7 @@ const OUT = here('../public/world.bin.gz');
 if (isMainThread) {
   const t0 = Date.now();
   // Bake again only when something that matters has changed.
-  const stamp = createHash('sha1').update(['./world.mjs', './bake.mjs', '../src/daylight.js'].map((f) => readFileSync(here(f))).join()).digest('hex').slice(0, 12);
+  const stamp = createHash('sha1').update(['./world.mjs', './bake.mjs', '../src/daylight.js'].map((f) => readFileSync(here(f))).join() + JSON.stringify(BARN)).digest('hex').slice(0, 12);
   const mark = here('../public/world.json');
   if (process.argv.includes('--if-missing') && existsSync(OUT) && existsSync(mark) && JSON.parse(readFileSync(mark)).stamp === stamp) process.exit(0);
   const world = await import('./world.mjs');

@@ -111,6 +111,8 @@ vec3 boost(vec3 r) {
   float p = dot(r, uBeta), k = uGamma / (uGamma + 1.0);
   return r + uBeta * mix(-k * p, uGamma * k * p + uGamma * length(r), uSee);
 }
+/** The time, by the world's clocks, at which I find a thing at r: when its light left, or at this instant of mine. */
+float when(vec3 r) { return eyeTime() + mix(dot(r, uBeta), -length(r), uSee) / uC; }
 /** From what I see back to the world. */
 vec3 unboost(vec3 q) {
   float p = dot(q, uBeta), k = uGamma * uGamma / (uGamma + 1.0);
@@ -292,6 +294,7 @@ void placeMoving(vec3 X, vec3 b) {
   float l = (-pb + sqrt(pb * pb + a * dot(p, p))) / a;
   vec3 r = p - b * l;
   vOwn = sqrt(a) / (1.0 + dot(r, b) / l);
+  r = p + b * mix(dot(p, uBeta) / (1.0 - dot(b, uBeta)), -l, uSee); // or where it is at this instant of mine
   put(r);
 }
 `;

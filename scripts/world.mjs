@@ -1,5 +1,7 @@
 // The piazza, built from formulas. Every part is subdivided to edges of about half a
 // metre or less: a Lorentz transform bends straight lines, and light is kept at the corners.
+import { BARN } from '../src/barn.js';
+
 let seed = 20;
 export const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const span = (a, b) => a + (b - a) * rnd();
@@ -20,7 +22,7 @@ export function noise(x, y = 0, z = 0) { // value noise, −1..1
 }
 const fbm = (x, y, z, n = 4) => { let s = 0, a = 0.5; for (let i = 0; i < n; i++) { s += a * noise(x, y, z); x *= 2.03; y *= 2.03; z *= 2.03; a *= 0.5; } return s; };
 
-export const MAT = { field: 0, stone: 1, rock: 2, leaf: 3, bronze: 4, cloth: 5, lamp: 6, fruit: 7 };
+export const MAT = { field: 0, stone: 1, rock: 2, leaf: 3, bronze: 4, cloth: 5, lamp: 6, fruit: 7, wood: 8 };
 export const TRACK = 6; // z of the tram line, which runs along x
 const TRAV = [0.60, 0.52, 0.41];
 const BRONZE = [0.58, 0.35, 0.14];
@@ -132,7 +134,12 @@ const shaded = (c, amount = 0.12, f = 0.8) => { const t = 1 + amount * (2 * rnd(
 export const PLAZA = [0, -42], PLAZA_R = 15, AVENUE = { x: 5, from: 34, to: -28 };
 const paved = (x, z) => min(max(abs(x) - AVENUE.x, z - AVENUE.from, AVENUE.to - z), hypot(x - PLAZA[0], z - PLAZA[1]) - PLAZA_R); // distance to the paving
 const arcadeAt = (x, z) => abs(hypot(x - PLAZA[0], z - PLAZA[1]) - 20.4) - 2.6;
+const lane = (x, z) => step(BARN.z - 24, BARN.z - 9, z) * (1 - step(BARN.z + 30, BARN.z + 50, z)) * (1 - step(62, 88, abs(x))); // level ground for the ladder
 export function ground(x, z) {
+  const l = lane(x, z);
+  return l > 0 ? wild(x, z) * (1 - l) + (BARN.y - 0.04) * l : wild(x, z);
+}
+function wild(x, z) {
   const d = paved(x, z);
   const line = abs(x) > 82 ? 99 : abs(z - TRACK) + 60 * step(76, 82, abs(x)); // the valley of the tram ends behind its sheds
   const far = step(2, 26, min(d, arcadeAt(x, z) + 6)) * step(2.2, 9, line);
@@ -325,6 +332,17 @@ for (const [x, z] of [[-3.9, 26], [3.9, 18], [-3.9, 10], [3.9, 2], [-3.9, -6], [
   }
   part(...sheet(24, 2, (u, v) => { const t = u * 2 * PI; return [0.47 * cos(t), 2.7 + 0.47 * sin(t), (v - 0.5) * 0.12]; }, true), { mat: MAT.bronze, color: BRONZE, ir: 0.7, place: turn(0, 1, [x, 0, z]) });
 }
+// And one above either end of the tram line, over the mouth of the shed: 120 m apart, and set alike.
+for (const s of [-1, 1]) {
+  const [x, y] = [60.4, 7.3], o = { mat: MAT.stone, color: shaded([0.60, 0.50, 0.38], 0.05), ir: 0.75, erode: 0.015 };
+  block(0.7, 3.0, 3.5, { ...o, place: turn(0, 1, [s * x, 5.68, TRACK]) }, { bevel: 0.05, cell: 0.5 });
+  block(1.0, 0.24, 3.9, { ...o, place: turn(0, 1, [s * x, 8.66, TRACK]) }, { bevel: 0.05, cell: 0.5 });
+  for (const f of [-1, 1]) {
+    const a = (f * s * PI) / 2; // f = −1 looks at the town
+    ring(1.30, 0.09, then((p) => [p[0], p[1] + y, p[2] + 0.38], turn(a, 1, [s * x, 0, TRACK])), 48, 7);
+    CLOCKS.push({ x: [s * x + f * s * 0.37, y, TRACK], a, r: 1.26 });
+  }
+}
 // An armillary sphere, the old model of the heavens, in the middle of the plaza.
 lathe([[2.3, 0.2], [2.3, 0.62], [2.2, 0.68], [1.75, 0.68], [1.7, 1.05], [1.6, 1.1], [0.6, 1.1], [0.5, 1.25], [0.34, 1.6], [0.3, 1.95], [0.45, 2.05], [0, 2.1]], 48, { mat: MAT.stone, color: shaded(TRAV, 0.05), ir: 0.75, erode: 0.015, place: turn(0, 1, [PLAZA[0], 0, PLAZA[1]]) });
 for (const [R, ax, az, r] of [[2.3, 0, 0, 0.085], [2.2, PI / 2 - 0.41, 0, 0.075], [2.22, 0.2, 1.1, 0.06], [2.1, PI / 2, 0.41, 0.06], [1.2, 1.1, 0.7, 0.045]]) ring(R, r, then(tilt(ax, az), turn(0.5, 1, [PLAZA[0], 4.4, PLAZA[1]])), 72, 8);
@@ -381,11 +399,11 @@ for (const [x, y, z] of LAMPS) {
 
 // Open country: a few groups of trees, and stones, with much room between them.
 {
-  const clear = (x, z) => [[58, 88], [-104, -64], [92, -98]].every((c) => hypot(x - c[0], z - c[1]) > 22);
-  const wild = (from, to) => { for (;;) { const [a, r] = [rnd() * 2 * PI, span(from, to)], [x, z] = [r * sin(a), r * cos(a) - 10]; if (clear(x, z) && (abs(z - TRACK) > 9 || abs(x) > 100)) return [x, z]; } };
-  for (let i = 0; i < 30; i++) { const [x, z] = wild(66, 205), n = 1 + Math.floor(rnd() * 3.4); for (let k = 0; k < n; k++) cypress(x + k * span(2, 4), z + span(-3, 3) * k, span(7, 13), [14, 16]); }
+  const clear = (x, z) => [[86, 62], [-104, -64], [92, -98]].every((c) => hypot(x - c[0], z - c[1]) > 22) && (z < BARN.z - 27 || z > BARN.z + 48 || abs(x) > 88);
+  const spot = (from, to) => { for (;;) { const [a, r] = [rnd() * 2 * PI, span(from, to)], [x, z] = [r * sin(a), r * cos(a) - 10]; if (clear(x, z) && (abs(z - TRACK) > 9 || abs(x) > 100)) return [x, z]; } };
+  for (let i = 0; i < 30; i++) { const [x, z] = spot(66, 205), n = 1 + Math.floor(rnd() * 3.4); for (let k = 0; k < n; k++) cypress(x + k * span(2, 4), z + span(-3, 3) * k, span(7, 13), [14, 16]); }
   // Three large clocks, 100 m away and more: you see them late, and catch up with them as you go there.
-  for (const [x, z] of [[58, 88], [-104, -64], [92, -98]]) {
+  for (const [x, z] of [[86, 62], [-104, -64], [92, -98]]) {
     const g = ground(x, z), to = Math.atan2(-x, -10 - z);
     lathe([[0.24, -0.2], [0.24, 0.12], [0.13, 0.2], [0.06, 0.5], [0.05, 1.1], [0.05, 1.7], [0.075, 1.78], [0.05, 1.86], [0.05, 2.02]], 12, { mat: MAT.bronze, color: BRONZE, ir: 0.7, place: turn(to, 2.6, [x, g, z]) });
     for (const f of [to, to + PI]) {
@@ -394,7 +412,43 @@ for (const [x, y, z] of LAMPS) {
     }
     POSTS.push([x, z, 0.62]);
   }
-  for (let i = 0; i < 34; i++) { const [x, z] = wild(62, 190); rock(x, z, span(0.4, 1.5), span(0.6, 1)); }
+  for (let i = 0; i < 34; i++) { const [x, z] = spot(62, 190); rock(x, z, span(0.4, 1.5), span(0.6, 1)); }
+}
+
+/* ---------- the barn: open towards the sun, so that one sees what happens inside ---------- */
+{
+  const { x: X, z: Z, y: Y, long: L, wide: B, eave: E, ridge: T, door: D, tall: H } = BARN;
+  const at = (x, y, z) => (p) => [X + x + p[0], Y + y + p[1], Z + z + p[2]];
+  const RED = { mat: MAT.wood, color: shaded([0.37, 0.040, 0.028], 0.10), ir: 0.75 }, WHITE = { mat: MAT.wood, color: shaded([0.70, 0.67, 0.61], 0.05), ir: 0.75 }, OAK = { mat: MAT.wood, color: shaded([0.33, 0.21, 0.115], 0.12), ir: 0.75 };
+  const top = (z) => E + (T - E) * (1 - abs(z) / (B / 2));
+  block(L + 0.3, 0.10, B + 0.3, { ...OAK, place: at(0, -0.10, 0) }, { bevel: 0.02, cell: 0.7 });
+  block(L, E, 0.12, { ...RED, place: at(0, 0, -B / 2) }, { bevel: 0.015, cell: 0.5 });
+  for (const s of [-1, 1]) {
+    // Either end: boards up to the roof, and a doorway.
+    const wall = (from, to, low) => block(0.12, 1, to - from, { ...RED, place: (p) => { const z = p[2] + (from + to) / 2; return [X + s * L / 2 + p[0], Y + low + (top(z) - low) * clamp(p[1]), Z + z]; } }, { bevel: 0.012, cell: 0.3 });
+    wall(-B / 2, -D, 0); wall(D, B / 2, 0); wall(-D, 0, H); wall(0, D, H);
+    for (const e of [-1, 1]) block(0.20, H, 0.13, { ...WHITE, place: at(s * L / 2, 0, e * (D + 0.065)) }, { bevel: 0.015, cell: 0.6 });
+    block(0.20, 0.14, 2 * D + 0.40, { ...WHITE, place: at(s * L / 2, H, 0) }, { bevel: 0.015, cell: 0.4 });
+    // Its clock, on the corner towards you.
+    const c = [X + s * (L / 2 - 0.05), Y + E + 0.62, Z + B / 2 + 0.16];
+    block(0.16, 1.2, 0.16, { ...OAK, place: at(s * (L / 2 - 0.05), E, B / 2) }, { bevel: 0.02, cell: 0.5 });
+    ring(0.52, 0.055, (p) => [c[0] + p[0], c[1] + p[1], c[2] + p[2]], 40, 7);
+    CLOCKS.push({ x: [c[0], c[1], c[2] - 0.01], a: 0, r: 0.5 });
+  }
+  for (const x of [-L / 2 + 0.05, -2, 2, L / 2 - 0.05]) block(0.18, E, 0.18, { ...OAK, place: at(x, 0, B / 2) }, { bevel: 0.02, cell: 0.5 });
+  for (const z of [-B / 2 + 0.12, B / 2]) block(L + 0.2, 0.20, 0.16, { ...OAK, place: at(0, E - 0.1, z) }, { bevel: 0.02, cell: 0.6 });
+  // The roof: closed at the back, rafters and battens in front, and the sun comes through.
+  const rise = Math.atan2(T - E, B / 2), len = hypot(T - E, B / 2) + 0.45;
+  const roof = (s, from, to, w, h, o, x, cell) => block(w, h, to - from, { ...o, place: (p) => { const t = p[2] + (from + to) / 2; return [X + x + p[0], Y + T + 0.03 - t * sin(rise) + p[1] * cos(rise), Z + s * (t * cos(rise) + p[1] * sin(rise))]; } }, { bevel: 0.012, cell });
+  roof(-1, 0, len, L + 0.8, 0.09, { ...OAK, color: shaded([0.17, 0.155, 0.145], 0.1) }, 0, 0.6);
+  for (let i = 0; i <= 8; i++) roof(1, 0, len, 0.10, 0.14, OAK, (i / 8 - 0.5) * (L - 0.1), 0.5);
+  for (const t of [0.05, 1.1, 2.15, len - 0.1]) roof(1, t - 0.05, t + 0.05, L + 0.4, 0.20, OAK, 0, 0.6);
+  // Hay.
+  for (const [x, y, z, a] of [[-4.6, 0, -1.8, 0.05], [-3.4, 0, -1.85, -0.04], [-4.1, 0.5, -1.82, 0.1], [4.4, 0, -1.8, 0.0], [2.2, 0, -1.86, 0.03]])
+    block(1.1, 0.5, 0.55, { mat: MAT.rock, color: shaded([0.60, 0.42, 0.13], 0.15), ir: 0.8, erode: 0.03, place: turn(a, 1, [X + x, Y + y, Z + z]) }, { bevel: 0.05, cell: 0.2 });
+  for (let x = -L / 2; x <= L / 2 + 0.01; x += 0.5) POSTS.push([X + x, Z - B / 2, 0.25]);
+  for (const s of [-1, 1]) { for (let z = D + 0.25; z < B / 2 + 0.2; z += 0.4) for (const e of [-1, 1]) POSTS.push([X + s * L / 2, Z + e * z, 0.2]); }
+  for (const x of [-2, 2]) POSTS.push([X + x, Z + B / 2, 0.1]);
 }
 
 export function mesh() {

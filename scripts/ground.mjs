@@ -1,5 +1,6 @@
 // Where one can walk: how high the ground is, and how much room there is around a body, measured on
 // the finished world. node scripts/ground.mjs [--if-missing]
+import { BARN } from '../src/barn.js';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +8,7 @@ import { BufferAttribute, BufferGeometry, DoubleSide, Ray, Vector3 } from 'three
 import { MeshBVH } from 'three-mesh-bvh';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url)), OUT = here('../public/ground.json');
-const stamp = createHash('sha1').update(['./world.mjs', './ground.mjs'].map((f) => readFileSync(here(f))).join()).digest('hex').slice(0, 12);
+const stamp = createHash('sha1').update(['./world.mjs', './ground.mjs'].map((f) => readFileSync(here(f))).join() + JSON.stringify(BARN)).digest('hex').slice(0, 12);
 if (process.argv.includes('--if-missing') && existsSync(OUT) && JSON.parse(readFileSync(OUT)).stamp === stamp) process.exit(0);
 const t0 = Date.now(), world = await import('./world.mjs'), m = world.mesh();
 const geometry = new BufferGeometry();

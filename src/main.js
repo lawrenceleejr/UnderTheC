@@ -1,5 +1,5 @@
 // The game: which place one is in, what happens there, and a frame of it.
-import { PerspectiveCamera, Group, Quaternion, Scene, Vector3, Vector4, WebGLRenderer } from 'three';
+import { PerspectiveCamera, Group, Quaternion, Scene, Vector2, Vector3, Vector4, WebGLRenderer } from 'three';
 import { Piazza } from './piazza.js';
 import { Space } from './space.js';
 import { Lens } from './lens.js';
@@ -9,11 +9,12 @@ import { Input, STICK } from './input.js';
 import { Pace } from './pace.js';
 import { Sound } from './audio.js';
 import { Headset } from './xr.js';
-import { Panel, length, matrix, race, reading, speed, time, watch } from './hud.js';
+import { Panel, chart, length, matrix, race, reading, speed, time, watch } from './hud.js';
 import { rel, day } from './glsl.js';
 import * as R from './relativity.js';
 import { STOPS, SPACE_LIGHT, WALK, WALK_LIGHT, YOU, lightAt } from './stops.js';
-import { WALK_NOTES, FLY_NOTES, HOLE, SAY, SYNC } from './notes.js';
+import { BARN, BARN_LIGHT, LADDER, ladder } from './barn.js';
+import { BARN_NOTES, LONG, WALK_NOTES, FLY_NOTES, HOLE, SAY, SYNC } from './notes.js';
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -23,7 +24,7 @@ const renderer = new WebGLRenderer({ canvas: $('gl'), antialias: true, powerPref
 renderer.xr.enabled = true;
 renderer.info.autoReset = true;
 const lens = new Lens(renderer), pace = new Pace(3), sound = new Sound();
-const panels = { race: new Panel($('race').firstChild, race), metric: new Panel($('metric').firstChild, matrix), watch: new Panel($('watch').firstChild, watch) };
+const panels = { race: new Panel($('race').firstChild, race), metric: new Panel($('metric').firstChild, matrix), chart: new Panel($('chart').firstChild, chart), watch: new Panel($('watch').firstChild, watch) };
 const camera = new PerspectiveCamera(66, 1, 0.05, 2500), rig = new Group();
 rig.add(camera);
 const [town, space] = [new Piazza(), new Space()];
@@ -33,7 +34,8 @@ scenes.walk.add(town.group);
 scenes.fly.add(space.dome, fly.cabin);
 
 const game = window.game = {
-  mode: 'title', // title, walk, fly, end
+  mode: 'title', // title, walk, fly, barn, end
+  frame: 0, dip: 1, jolt: 0, // at the barn: at rest is 0 the barn, 1 the ladder, 2 me; and the blow of a door
   c: R.C0, aim: R.C0, // light now, and where it is going
   s: 0, got: 0, // the slider of light, and how much of it is unlocked: in orbs
   goal: 0, // the thing one is shown the way to
@@ -79,28 +81,34 @@ function changeOver(dt) {
   lens.cut();
 }
 function toMode(mode) {
-  game.mode = mode;
+  // What rulers find is what the puzzle of the barn is about; the eye can still be switched on there.
+  if (mode === 'barn') { game.saw ??= set.see; show('see', false); } else if (game.saw !== undefined) { show('see', game.saw); delete game.saw; }
+  game.mode = mode; game.dip = 1; town.show.whole = false;
   document.body.classList.toggle('title', mode === 'title');
   for (const id of ['tools', 'count']) $(id).hidden = mode === 'title' || mode === 'end';
   $('launch').hidden = !(touch && mode === 'fly');
   if (mode === 'end') $('tools').hidden = false;
-  scenes[mode === 'walk' || mode === 'title' ? 'walk' : 'fly'].add(rig);
-  $('t-assist').hidden = mode !== 'fly'; $('t-see').hidden = mode !== 'walk';
-  input.active = mode === 'walk' || mode === 'fly';
+  scenes[mode === 'fly' || mode === 'end' ? 'fly' : 'walk'].add(rig);
+  $('t-assist').hidden = mode !== 'fly'; $('t-see').hidden = !onGround();
+  input.active = onGround() || mode === 'fly';
+  town.orbMesh.visible = town.haloMesh.visible = mode !== 'barn';
+  $('frames').hidden = mode !== 'barn';
   $('ways').hidden = $('names').hidden = mode !== 'fly';
   count();
 }
+/** On foot, or beside the barn. */
+const onGround = () => game.mode === 'walk' || game.mode === 'barn';
 /* ---------- the slider of light ---------- */
 const slider = $('light').lastElementChild;
-const list = () => (game.mode === 'fly' || game.mode === 'end' ? SPACE_LIGHT : WALK_LIGHT);
-const limit = () => (set.open ? list().length - 1 : game.got);
+const list = () => (game.mode === 'fly' || game.mode === 'end' ? SPACE_LIGHT : game.mode === 'barn' ? BARN_LIGHT : WALK_LIGHT);
+const limit = () => (set.open || game.mode === 'barn' ? list().length - 1 : game.got);
 /** Orbs only unlock. Where one has pulled the slider back it stays; at its end it goes along. */
 function count() {
   const got = game.mode === 'fly' ? space.got : game.orbs, along = game.s >= limit() - 0.02;
   game.got = got;
   const n = list().length - 1, el = $('light');
-  slider.max = n; el.style.setProperty('--n', n); el.style.setProperty('--k', limit()); el.title = `${got} of ${n} orbs`;
-  tune(along && !set.open ? got : game.s);
+  slider.max = n; el.style.setProperty('--n', n); el.style.setProperty('--k', limit()); el.title = game.mode === 'barn' ? '' : `${got} of ${n} orbs`;
+  tune(along && !set.open && game.mode !== 'barn' ? got : game.s);
   if (game.mode === 'fly') [...$('ways').children].forEach((b, i) => b.lastElementChild.style.setProperty('--left', space.left[i].filter(Boolean).length));
 }
 function tune(s, now = false) {
@@ -139,8 +147,43 @@ function goWalk() {
   toMode('walk');
   town.reset(); town.time = 0; walk.start(); game.orbs = 0; game.since = 0;
   game.got = game.s = 0; count(); tune(game.s, true); game.zero = { own: 0, far: 0 }; rel.uZero.value.set(0, 0);
-  headset.fresh = true; rig.rotation.set(0, 0, 0);
+  headset.fresh = true; headset.placed = null; rig.rotation.set(0, 0, 0);
   say(WALK_NOTES[0], { hint: true });
+}
+/** To the barn, with light at 6 m/s: slow enough that the ladder fits. */
+function goBarn() {
+  quiet();
+  toMode('barn');
+  town.time = 0; walk.start(); game.zero = { own: 0, far: 0 }; rel.uZero.value.set(0, 0); game.since = 0;
+  tune(9, true); game.long = false;
+  settle(0);
+}
+/** Whose frame one is in: 0 the barn's, 1 the ladder's, 2 one's own. */
+function settle(i) {
+  const { show: s } = town;
+  if (i === 2) {
+    const x = Math.max(-14, Math.min(14, game.frame === 1 ? camera.position.x : BARN.x));
+    walk.x.set(x, town.ground(x, BARN.z + 10), BARN.z + 10); walk.yaw = walk.pitch = 0; headset.placed = null;
+  }
+  walk.w.set(0, 0, 0); walk.beta.set(0, 0, 0); walk.gamma = 1; walk.trail = [];
+  gaze.set(0, 0); headset.fresh = true; rig.rotation.set(0, 0, 0);
+  game.frame = i; s.whole = i === 1; reach();
+  s.way = s.from; s.told = [false, false]; game.dip = 1;
+  [...$('frames').children].forEach((b, k) => b.setAttribute('aria-checked', k === i));
+  lens.cut();
+  say(BARN_NOTES[i], { hint: true });
+}
+/** How far to step back, to have all of it in view. */
+function stand() {
+  const l = ladder(game.c), half = game.frame === 1 ? Math.min(20, l.g * (BARN.long / 2) + 1.5) : 9.4;
+  return headset.session ? 11 : Math.max(11, Math.min(33, half / (Math.tan((camera.fov * Math.PI) / 360) * camera.aspect)));
+}
+/** From where to where the ladder runs. In its own frame the slams are apart in time, and one waits for both. */
+function reach() {
+  const { show: s } = town, l = ladder(game.c), d = stand();
+  if (game.mode !== 'barn' || game.frame !== 1) { s.from = -18; s.to = 18 + (see * l.v * Math.min(20, Math.abs(camera.position.z - BARN.z))) / game.c; return; }
+  const x = (l.g * BARN.long) / 2, t = (l.b * x) / game.c, late = (see * Math.hypot(x, d)) / game.c, mid = (see * d) / game.c; // s of the ladder's own
+  s.from = Math.max(-84, LADDER.w * Math.min(-1.6 + mid, late - t - 1.3)); s.to = Math.min(84, LADDER.w * Math.max(1.6 + mid, late + t + 1.4));
 }
 /** To thing i, all at once. What one has found in space stays found until the end of the game. */
 function goFly(i, s = game.flown ? game.sky ?? 0 : 0) {
@@ -196,17 +239,22 @@ function act(what) {
     space.launch(new Vector3(0, 0, -1).applyQuaternion(headset.session ? headset.look : camera.quaternion)); game.told = false;
     sound.launch(); headset.knock(0.6, 50); navigator.vibrate?.(12);
   }
+  if (game.mode === 'barn' && (what === 'next' || what.startsWith('to'))) {
+    const i = what === 'next' ? (game.frame + 1) % 3 : +what[2];
+    if (i < 3 && i !== game.frame && !turning) { sound.click(); cut(() => settle(i), 0.6); }
+    return;
+  }
   if (what.startsWith('to')) return sail(+what[2]);
   if (what === 'next') return sail(game.mode === 'fly' && fly.course === null && next() !== space.order[0] ? next() : ((fly.course ?? space.order[0]) + 1) % STOPS.length);
   if (what === 'watch') { show('watch', !set.watch); sound.click(); }
   if (what === 'sync') {
     if (!still()) return say(SYNC.not);
-    const t = game.mode === 'walk' ? { own: walk.own, far: town.time } : { own: space.own, far: space.far };
-    if (game.mode === 'walk') rel.uZero.value.set(t.far, ahead());
+    const t = onGround() ? { own: walk.own, far: town.time } : { own: space.own, far: space.far };
+    if (onGround()) rel.uZero.value.set(t.far, ahead());
     game.zero = t; sound.click(); say(SYNC.done, { hold: 2600 });
   }
   if (what === 'mesh') { show('mesh', !set.mesh); sound.click(); }
-  if (what === 'see' && game.mode === 'walk') { show('see', !set.see); sound.click(); say(set.see ? 'What light shows.' : 'What rulers find.', { hold: 2600 }); }
+  if (what === 'see' && onGround()) { show('see', !set.see); sound.click(); say(set.see ? 'What light shows.' : 'What rulers find.', { hold: 2600 }); }
   if (what === 'assist' && game.mode === 'fly') { show('assist', !set.assist); sound.click(); say(set.assist ? 'The engines hold you.' : 'Engines off. You fall.', { hold: 2600 }); }
   if (what === 'hud') document.body.classList.toggle('bare');
 }
@@ -215,16 +263,24 @@ const ahead = () => town.time - game.zero.far - (walk.own - game.zero.own);
 /** s since midnight, by the clock of this computer. As I am at rest with it, this is my own time. */
 const today = () => { const d = new Date(); return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds() + d.getMilliseconds() / 1000; };
 /** At rest in the frame of the town, or of the things in space. */
-const still = () => (game.mode === 'walk' ? walk.w.length() < 0.06 : R.len(space.u) * space.speed < 0.08);
+const still = () => (onGround() ? walk.w.length() < 0.06 : R.len(space.u) * space.speed < 0.08);
 const input = new Input($('gl'), act);
 const headset = new Headset(renderer, act);
-game.input = input; game.headset = headset; game.act = act; game.set = show; game.cut = cut; game.goFly = goFly; game.goWalk = goWalk; game.tune = tune;
+game.input = input; game.headset = headset; game.act = act; game.set = show; game.cut = cut; game.goFly = goFly; game.goWalk = goWalk; game.goBarn = goBarn; game.tune = tune;
 rig.add(headset.tools);
 headset.tools.visible = false;
 
 const begin = (go) => { sound.start(); sound.click(); if (!headset.session) input.lock(); cut(go); };
 $('walk').onclick = () => begin(goWalk);
 $('fly').onclick = () => begin(() => goFly(0));
+$('barn').onclick = () => begin(goBarn);
+['Barn', 'Ladder', 'You'].forEach((name, i) => {
+  const b = document.createElement('button');
+  b.innerHTML = `${touch ? '' : `<small>${i + 1}</small>`}${name}`; b.title = ['The barn is at rest', 'The ladder is at rest', 'You walk'][i];
+  b.setAttribute('role', 'radio');
+  b.onclick = () => { act(`to${i}`); b.blur(); };
+  $('frames').append(b);
+});
 $('go').onclick = () => { act('go'); if (input.active) input.lock(); };
 $('stay').onclick = () => { act('stay'); if (input.active) input.lock(); };
 $('close').onclick = () => openOptions(false);
@@ -241,7 +297,7 @@ for (const k of Object.keys(set)) { const box = $(`o-${k}`); if (box?.type === '
 $('o-sign').onchange = (e) => show('sign', e.target.value);
 $('o-turn').value = set.turn; $('o-turn').oninput = (e) => show('turn', +e.target.value);
 $('o-volume').value = sound.volume; $('o-volume').oninput = (e) => { sound.start(); sound.set(+e.target.value); };
-[['The town', goWalk], ...STOPS.map((s, i) => [s.title, () => goFly(i)])].forEach(([name, go]) => {
+[['The town', goWalk], ['The barn', goBarn], ...STOPS.map((s, i) => [s.title, () => goFly(i)])].forEach(([name, go]) => {
   const b = document.createElement('button');
   b.textContent = name;
   b.onclick = () => { quiet(); openOptions(false); begin(go); };
@@ -250,7 +306,7 @@ $('o-volume').value = sound.volume; $('o-volume').oninput = (e) => { sound.start
 $('vr').onclick = async () => {
   sound.start();
   try {
-    await headset.start(() => { headset.tools.visible = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); lens.cut(); resize(true); if (game.mode === 'walk' || game.mode === 'fly') openOptions(true); });
+    await headset.start(() => { headset.tools.visible = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); lens.cut(); resize(true); if (input.active) openOptions(true); });
     headset.tools.visible = true;
     if (game.options) openOptions(false);
     if (game.mode === 'title') cut(goWalk);
@@ -319,7 +375,7 @@ function frame(now, xrFrame) {
   if (space.got || game.mode === 'fly') game.sky = game.mode === 'fly' ? game.s : game.sky;
   look.x *= set.turn; look.y *= set.turn;
   if (vr) { Object.assign(input.move, headset.move); input.boost = headset.boost; }
-  const f = game.mode === 'walk' ? onFoot : game.mode === 'title' ? opening : aboard;
+  const f = game.mode === 'walk' ? onFoot : game.mode === 'barn' ? beside : game.mode === 'title' ? opening : aboard;
   f(run, dt, look, vr, was);
 }
 
@@ -333,6 +389,59 @@ function opening(run, dt) {
   walk.tell(camera.position, game.c);
   picture(scenes.walk, dt, { iris: 0.011, focus: 0, most: 3 });
   sound.hear({ wind: 0.1 });
+}
+
+/** At the barn: with it, with the ladder, or on one's own feet. */
+function beside(run, dt, look, vr) {
+  const { show: s } = town;
+  reach();
+  if (game.long !== (game.long = !s.now.fits) && game.long) say(LONG, { hint: true });
+  if (game.frame === 2) return onFoot(run, dt, look, vr);
+  const l = ladder(game.c), mine = game.frame === 1 ? l.g : 1, d = stand();
+  if (vr) { const spin = set.smooth ? headset.turn.x * 1.9 * dt : step(headset.turn.x) * Math.PI / 6; rig.rotation.y -= spin; }
+  if (run) { gaze.x -= look.x; gaze.y = Math.max(-1.2, Math.min(1.2, gaze.y - look.y)); }
+  walk.own += run; walk.w.set(0, 0, 0);
+  town.update(run * mine, game.c); // clocks that fly past me run slow; but one after the other they are ahead
+  town.tidy(town.time, game.c);
+  if (s.turned) { s.turned = false; lens.cut(); }
+  walk.gamma = mine; walk.beta.set(game.frame === 1 ? l.b : 0, 0, 0);
+  // Along with the ladder the picture goes dark while it is taken back to the start.
+  game.dip = game.frame === 1 ? Math.min(1, Math.max(0, Math.min(s.way - s.from, s.to - s.way) / LADDER.w / 0.35)) : 1;
+  const x = BARN.x + (game.frame === 1 ? s.way : 0), z = BARN.z + d;
+  let head;
+  if (vr) {
+    _h.copy(headset.seat).applyAxisAngle(UP, rig.rotation.y);
+    rig.position.set(x - _h.x, BARN.y + 0.1, z - _h.z); rig.updateMatrixWorld();
+    head = _h.copy(headset.head).applyMatrix4(rig.matrixWorld);
+  } else {
+    const k = calm.matches || !set.sway ? 0 : 1, t = walk.own;
+    camera.position.set(x, Math.max(BARN.y + 2.0, town.ground(x, z) + 1.3) + 0.004 * k * Math.sin(1.5 * t), z);
+    camera.rotation.set(0.028 + gaze.y, gaze.x + 0.004 * k * Math.sin(0.4 * t), 0, 'YXZ');
+    head = camera.position;
+  }
+  walk.x.set(head.x, head.y - EYE, head.z);
+  walk.tell(head, game.c);
+  hearDoors(head, dt);
+  sound.hear({ wind: 0.12 + 0.5 * walk.beta.length() });
+  if (vr) { headset.place(state(), dt, null, set.mesh); expose(0.78, mine, dt); renderer.render(scenes.walk, camera); }
+  else { mark(null); picture(scenes.walk, dt, { iris: 0.0085, focus: d, most: 3 }); }
+}
+/** A slam reaches me: one hears it, feels it, and the camera takes the blow. */
+function hearDoors(head, dt) {
+  const { show: s } = town;
+  for (const e of s.news(head, walk.beta, game.c, town.time, set.see)) {
+    const loud = Math.min(1.2, 13 / Math.max(6, e.far)) ** 1.4;
+    if (loud < 0.04) continue;
+    const yaw = headset.session ? rig.rotation.y : camera.rotation.y;
+    sound.slam(loud, Math.max(-0.9, Math.min(0.9, (e.x * Math.cos(yaw) - e.z * Math.sin(yaw)) / e.far)));
+    game.jolt = Math.min(1.3, game.jolt + loud); game.slams = (game.slams ?? 0) + 1; (game.heard ??= []).push([e.end, walk.own]);
+    if (loud > 0.4) { headset.knock(loud, 90); navigator.vibrate?.(25); }
+  }
+  game.jolt *= Math.exp(-dt * 9);
+  if (!headset.session && set.sway && !calm.matches && game.jolt > 0.01) {
+    const t = performance.now() / 1000;
+    camera.position.y += 0.030 * game.jolt * Math.sin(t * 71); camera.rotation.x += 0.0045 * game.jolt * Math.sin(t * 83); camera.rotation.z += 0.004 * game.jolt * Math.sin(t * 59);
+  }
 }
 
 function onFoot(run, dt, look, vr) {
@@ -382,11 +491,13 @@ function onFoot(run, dt, look, vr) {
   }
   walk.tell(head, game.c);
   town.tidy(town.time, game.c);
+  if (game.mode === 'walk') reach();
+  hearDoors(head, dt);
 
   // Orbs.
   let near = null, best = 1e9;
   town.orbs.forEach((o, i) => {
-    if (!o.left) return;
+    if (!o.left || game.mode !== 'walk') return;
     const d = Math.hypot(o.x.x - walk.x.x, o.x.z - walk.x.z);
     if (d < 1.15 && run) {
       town.take(i); town.flash(o.x, town.time);
@@ -491,9 +602,10 @@ function aboard(run, dt, look, vr, was) {
 
 /** Without a light meter, in a headset: from what the Doppler shift ahead must do. */
 let ev = 1;
-function expose(key, D, dt) { ev += (key * Math.max(D, 0.3) ** -1.7 - ev) * (1 - Math.exp(-dt * 2.5)); rel.uExposure.value = ev * game.dark * game.dark; }
+function expose(key, D, dt) { const dark = game.dark * game.dip; ev += (key * Math.max(D, 0.3) ** -1.7 - ev) * (1 - Math.exp(-dt * 2.5)); rel.uExposure.value = ev * dark * dark; }
 function picture(scene, dt, { iris, focus, most, glare = 3, turn = null, cabin = 0 }) {
-  Object.assign(lens, { iris, focus, most, glare, fade: game.dark * game.dark * (3 - 2 * game.dark) });
+  const dark = game.dark * game.dip;
+  Object.assign(lens, { iris, focus, most, glare, fade: dark * dark * (3 - 2 * dark) });
   camera.updateMatrixWorld();
   lens.render(scene, camera, dt, { turn, cabin });
 }
@@ -515,7 +627,8 @@ function mark(q, ring, id = 'mark') {
 /** What the instruments show. */
 function state() {
   const plus = set.sign === '+', { zero } = game;
-  if (game.mode === 'walk') return { kind: 'walk', plus, c: game.c, gamma: walk.gamma, alpha: 1, psi: 1, own: today(), far: today() + ahead() };
+  const at = rel.uHead.value, { show: s } = town;
+  if (onGround()) return { chart: game.mode === 'barn' && { c: game.c, b: walk.beta.x, x: at.x - BARN.x, late: town.time - s.at, hold: s.now.hold, fits: s.now.fits, lad: s.now, see, away: Math.hypot(at.z - BARN.z, at.y - BARN.y - 1.2) }, kind: 'walk', plus, c: game.c, gamma: walk.gamma, alpha: 1, psi: 1, own: today(), far: today() + ahead() };
   const h = space.here(), p = space.probe, k = p.scale;
   return {
     kind: 'fly', plus, c: game.c, gamma: h.g, alpha: Math.max(h.alpha, 1e-3), psi: h.psi, own: space.own - zero.own, far: space.far - zero.far,
@@ -524,8 +637,8 @@ function state() {
 }
 /** Twenty times a second is enough for reading. */
 function read() {
-  const s = game.mode === 'walk' || game.mode === 'fly' ? state() : null;
-  const on = { race: !!s?.race, metric: !!s && set.mesh, watch: !!s && set.watch };
+  const s = input.active ? state() : null;
+  const on = { chart: !!s?.chart, race: !!s?.race, metric: !!s && set.mesh, watch: !!s && set.watch };
   for (const k in on) { if ($(k).hidden === on[k]) $(k).hidden = !on[k]; if (on[k]) panels[k].draw(s); }
   if (s) { const t = speed(game.c), el = $('count').firstElementChild; if (el.textContent !== t) el.textContent = t; }
   if (game.mode === 'fly') [...ways.children].forEach((b, i) => { b.classList.toggle('here', space.near < 10 && i === space.order[0]); b.classList.toggle('goal', i === fly.course); });
@@ -533,11 +646,11 @@ function read() {
 }
 game.state = state;
 
-const [_v, _d, _h, UP, _q, _e, _view] = [new Vector3(), new Vector3(), new Vector3(), new Vector3(0, 1, 0), new Quaternion(), new Quaternion(), new Vector4()];
+const [_v, _d, _h, UP, _q, _e, _view] = [new Vector3(), new Vector3(), new Vector3(), new Vector3(0, 1, 0), new Quaternion(), new Quaternion(), new Vector4()], gaze = new Vector2();
 
 /* ---------- two sticks on glass ---------- */
 function thumbs() {
-  const on = touch && input.active && !game.options && !headset.session;
+  const on = touch && input.active && !game.options && !headset.session && !(game.mode === 'barn' && game.frame < 2);
   ['left', 'right'].forEach((id, k) => {
     const el = $(id), s = input.sticks[k], [x, y] = s ? [s.x, s.y] : input.home(k);
     el.hidden = !on;

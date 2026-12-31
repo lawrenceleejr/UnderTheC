@@ -37,10 +37,12 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
 #light input { position: absolute; inset: 0; width: 100%; height: 100%; background: none; pointer-events: auto; }
 #light input::-webkit-slider-thumb { width: 20px; height: 20px; background: #ffc46b; box-shadow: 0 0 0 3px rgba(10, 8, 7, 0.45); }
 #light input::-moz-range-thumb { width: 20px; height: 20px; background: #ffc46b; box-shadow: 0 0 0 3px rgba(10, 8, 7, 0.45); }
-#ways { display: flex; gap: 18px; }
-#ways button { font-size: 14px; min-height: 40px; padding: 4px 0; text-decoration: none; pointer-events: auto; text-shadow: inherit; color: #ddd5cc; white-space: nowrap; }
-#ways small { font: 400 11px 'IBM Plex Mono', monospace; margin-right: 5px; color: #ffc46b; }
+#ways, #frames { display: flex; gap: 18px; }
+#ways button, #frames button { font-size: 14px; min-height: 40px; padding: 4px 0; text-decoration: none; pointer-events: auto; text-shadow: inherit; color: #ddd5cc; white-space: nowrap; }
+#ways small, #frames small { font: 400 11px 'IBM Plex Mono', monospace; margin-right: 5px; color: #ffc46b; }
 #ways span { display: block; height: 5px; width: calc(var(--left) * 6px); background: #ffc46b; -webkit-mask: radial-gradient(circle at 2px 2.5px, #000 1.4px, transparent 1.9px) 0 0 / 6px 5px; mask: radial-gradient(circle at 2px 2.5px, #000 1.4px, transparent 1.9px) 0 0 / 6px 5px; }
+#frames { gap: 22px; } #frames button { border-bottom: 2px solid transparent; min-width: 40px; }
+#frames button[aria-checked='true'] { color: #fff; font-weight: 600; border-color: #ffc46b; }
 #ways button.here { color: #fff; font-weight: 600; } #ways button.goal { color: #ffc46b; }
 #names p { position: fixed; left: 0; top: 0; font-size: 14px; line-height: 1; color: #f5eee6; text-shadow: 0 0 4px rgba(8, 6, 4, 0.9), 0 0 12px rgba(8, 6, 4, 0.8); pointer-events: none; white-space: nowrap; }
 #names p.goal { color: #ffc46b; }
@@ -51,6 +53,7 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
 #panels > * { position: fixed; z-index: 1; }
 #race { top: max(20px, env(safe-area-inset-top)); left: calc(50% - 210px); width: 420px; }
 #metric { left: var(--edge); bottom: 24px; width: 362px; }
+#chart { right: 24px; bottom: 24px; width: 316px; padding: 12px 18px; }
 #watch { left: calc(50% - 228px); bottom: 24px; width: 456px; }
 #sync { position: absolute; right: 18px; top: 12px; min-width: 0; min-height: 40px; padding: 0 12px; font-size: 14px; pointer-events: auto; width: 106px; white-space: normal; line-height: 1.15; transition: opacity 0.2s; }
 #sync:disabled { opacity: 0; pointer-events: none; }
@@ -82,15 +85,15 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
 
 @media (max-width: 720px), (max-height: 480px) {
   #say, .watching #say { font-size: 17px; bottom: 262px; }
-  #light { --w: min(calc(100vw - 32px), 380px); height: 44px; } #light i { top: 19px; } #ways { gap: 16px; } #ways small { display: none; }
+  #light { --w: min(calc(100vw - 32px), 380px); height: 44px; } #light i { top: 19px; } #ways { gap: 16px; } #ways small, #frames small { display: none; } #frames { gap: 26px; }
   #panels { position: fixed; z-index: 1; left: 16px; right: 16px; top: calc(max(12px, env(safe-area-inset-top)) + 122px); display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
   #panels > * { position: relative; inset: auto; width: 100%; max-width: 400px; padding: 10px 14px; }
-  #panels #metric { width: 290px; } #panels #race { max-width: 300px; }
+  #panels #metric { width: 290px; } #panels #race { max-width: 300px; } #panels #chart { width: 250px; }
   #sync { right: 12px; top: 8px; width: 96px; font-size: 13px; }
 }
 @media (max-height: 480px) {
   #say, .watching #say { bottom: 18px; width: calc(100% - 400px); min-width: 300px; left: 50%; right: auto; transform: translateX(-50%); font-size: 15px; }
-  #panels { width: 330px; right: auto; gap: 8px; } #panels #metric { width: 210px; } #panels #race { width: 230px; }
+  #panels { width: 330px; right: auto; gap: 8px; } #panels #metric { width: 210px; } #panels #race { width: 230px; } #panels #chart { width: 226px; }
   #panels #watch { position: fixed; left: calc(50% - 165px); bottom: 14px; width: 330px; } .watching #say { bottom: 146px; }
   #launch { bottom: 172px; } #light { --w: 300px; height: 38px; } #light i { top: 16px; }
   #card { bottom: 16px; width: min(620px, calc(100% - 48px)); } #card p { margin-top: 8px; } h1 { font-size: 40px; }

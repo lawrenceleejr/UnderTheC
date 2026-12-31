@@ -1,7 +1,7 @@
 // In a headset: both hands, the instruments on the left wrist, and words that keep in front of you.
 // No blur, no flares, no swaying of the head in here: one's own eyes and neck do that.
 import { CanvasTexture, ConeGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3, Vector4 } from 'three';
-import { matrix, paint, race, watch } from './hud.js';
+import { chart, matrix, paint, race, watch } from './hud.js';
 
 const plane = (w, h, px, py) => {
   const canvas = document.createElement('canvas');
@@ -29,12 +29,13 @@ export class Headset {
     this.renderer = renderer; this.act = act;
     this.wrist = plane(0.30, 0.165, 1380, 760);
     this.race = plane(1.15, 0.38, 1380, 456);
+    this.chart = plane(0.62, 0.56, 1000, 903);
     this.words = plane(1.5, 0.42, 1500, 420);
     this.words.material.opacity = 0;
     this.pointer = new Mesh(new ConeGeometry(0.018, 0.07, 4), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.85, depthTest: false }));
     this.pointer.geometry.rotateX(-Math.PI / 2);
     this.pointer.renderOrder = 41;
-    this.tools.add(this.wrist, this.words, this.race, this.pointer);
+    this.tools.add(this.wrist, this.words, this.race, this.chart, this.pointer);
   }
 
   async supported() { try { return !!(await navigator.xr?.isSessionSupported('immersive-vr')); } catch { return false; } }
@@ -111,6 +112,7 @@ export class Headset {
       paint(wrist.g, watch, state, 3, 60, 40, false);
       if (mesh) paint(wrist.g, matrix, state, 3, 60, 460, false);
       if (state.race) { back(this.race, 456); paint(this.race.g, race, state, 3, 60, 48, false); }
+      if (state.chart) { back(this.chart, 903); paint(this.chart.g, chart, state, 2.9, 65, 56, false); this.chart.map.needsUpdate = true; }
       this.race.map.needsUpdate = !!state.race;
       wrist.map.needsUpdate = true;
     }
@@ -122,6 +124,8 @@ export class Headset {
     this.yaw += d * (1 - Math.exp(-dt * (Math.abs(d) > 0.5 ? 3 : 0.6)));
     words.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.9, -0.50, -Math.cos(this.yaw) * 1.9));
     words.rotation.set(-0.22, this.yaw, 0, 'YXZ');
+    this.chart.visible = !!state.chart; // low, to the right of the barn
+    this.chart.position.copy(this.head).add(_v.set(0.95, -0.62, -1.35)); this.chart.rotation.set(-0.35, -0.55, 0, 'YXZ');
     this.race.visible = !!state.race;
     this.race.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.9, 0.66, -Math.cos(this.yaw) * 1.9)); this.race.rotation.set(0.32, this.yaw, 0, 'YXZ');
     words.material.opacity += ((words.want ?? 0) - words.material.opacity) * (1 - Math.exp(-dt * 6));
