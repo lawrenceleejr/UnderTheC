@@ -296,6 +296,27 @@ const tests = {
     return page;
   },
 
+  async 'Bell’s thread: the question, and the way through it'() {
+    const page = await open(small);
+    await page.click('#bell');
+    await until(page, () => game.mode === 'bell' && game.dark > 0.9 && game.step === 0);
+    const says = () => page.textContent('#say p');
+    await page.keyboard.press('Enter'); assert.match(await says(), /break\?/); assert(!(await page.isVisible('#chart')), 'nothing is given away');
+    await page.keyboard.press('KeyK'); assert.match(await says(), /CERN/); // no, it holds
+    assert(await page.evaluate(() => game.town.rockets.run && !game.town.rockets.told));
+    await until(page, () => game.tears > 0); // it tears, when γ is 1.4
+    assert(await page.evaluate(() => { const r = game.town.rockets; return Math.hypot(1, game.town.time - r.at, 0) > 1 && Math.abs((game.town.time - r.at) * 1 / game.c - Math.sqrt(1.4 ** 2 - 1)) < 0.05; }), 'at the right moment');
+    for (const n of [3, 4, 5, 6]) { await page.keyboard.press('Enter'); await until(page, (k) => game.step === k && game.dark > 0.9, n); }
+    const ship = await page.evaluate(async () => { const r = game.town.rockets; r.rear = 14; await new Promise((d) => setTimeout(d, 400)); return { frame: game.frame, g: game.walk.gamma, want: Math.hypot(1, r.rear / 16) }; });
+    assert.equal(ship.frame, 1); assert(Math.abs(ship.g - ship.want) < 0.02, `γ ${ship.g}, not ${ship.want}`);
+    await page.keyboard.press('Enter'); await until(page, () => game.step === 7 && game.frame === 0 && game.dark > 0.9);
+    await page.keyboard.press('Enter'); await until(page, () => game.step === null); assert(await page.isVisible('#frames'));
+    await page.keyboard.press('Digit3'); await until(page, () => game.frame === 2 && game.dark > 0.9); await page.frames(3);
+    await page.evaluate(() => game.goBarn()); await page.frames(3);
+    assert(await page.evaluate(() => !game.town.rockets.group.visible && game.town.ladder.group.visible)); assert.equal(await page.textContent('#frames button'), '1Barn');
+    return page;
+  },
+
   async 'a headset'() {
     const page = await open({ viewport: { width: 640, height: 360 } }, async (p) => {
       await p.addInitScript({ path: IWER });

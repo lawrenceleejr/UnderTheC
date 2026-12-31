@@ -14,7 +14,7 @@ import { rel, day } from './glsl.js';
 import * as R from './relativity.js';
 import { STOPS, SPACE_LIGHT, WALK, WALK_LIGHT, YOU, lightAt } from './stops.js';
 import { BARN, BARN_LIGHT, LADDER, ladder, slam } from './barn.js';
-import { BELL, BELL_LIGHT, TOUR, last, measure } from './bell.js';
+import { BELL, BELL_LIGHT, FRONT, REAR, TOUR, along, last as wayEnd, measure } from './bell.js';
 import { BARN_NOTES, BELL_NOTES, LONG, WALK_NOTES, FLY_NOTES, HOLE, SAY, SYNC } from './notes.js';
 
 const $ = (id) => document.getElementById(id);
@@ -181,8 +181,8 @@ function settle(i) {
 }
 /** How far to step back, to have all of it in view. */
 function stand() {
-  const l = ladder(game.c), half = game.mode === 'bell' ? (game.frame === 1 ? 10 : 11.6) : game.frame === 1 ? Math.min(20, l.g * (BARN.long / 2) + 1.5) : 11;
-  return headset.session ? 11 : Math.max(touch ? 14 : 12, Math.min(33, half / (Math.tan((camera.fov * Math.PI) / 360) * camera.aspect)));
+  const l = ladder(game.c), half = game.mode === 'bell' ? (game.frame === 1 ? 8.4 : 6) : game.frame === 1 ? Math.min(20, l.g * (BARN.long / 2) + 1.5) : 11;
+  return headset.session ? 11 : Math.max(game.mode === 'bell' ? 9.5 : touch ? 14 : 12, Math.min(33, half / (Math.tan((camera.fov * Math.PI) / 360) * camera.aspect)));
 }
 /** Two ships and a thread, with light at 4 m/s, and first of all the question. */
 function goBell() {
@@ -217,7 +217,7 @@ function tour(n) {
 function pass(n) { if ((TOUR[n].frame ?? 0) === game.frame) tour(n); else cut(() => tour(n), 0.6); }
 function explore() {
   const { rockets: k } = town;
-  game.step = null; $('frames').hidden = false; k.loose = true;
+  quiet(); game.step = null; $('frames').hidden = false; k.loose = true;
   if (!k.run) { k.run = true; k.reset(town.time, game.c); }
   say(BELL_NOTES.free, { hint: true });
 }
@@ -457,13 +457,17 @@ function astern(run, dt, look, vr) {
   const { rockets: k } = town, c = game.c, d = stand();
   if (!k.run) k.reset(town.time, c);
   const ct = c * (town.time - k.at), far = see * Math.hypot(camera.position.z - BELL.z, game.frame === 2 ? camera.position.x - BELL.x : 0);
-  const [done, since] = game.frame === 1 ? [last(c) - k.rear, k.rear + 0.9 * c] : [last(c) + far - ct, ct + 0.9 * c]; // m of light until the end, and from the beginning
+  const [done, since] = game.frame === 1 ? [wayEnd(c) - k.rear, k.rear + 0.9 * c] : [wayEnd(c) + far - ct, ct + 0.9 * c]; // m of light until the end, and from the beginning
   if (k.run && done <= 0) { k.reset(town.time, c); lens.cut(); }
   game.dip = k.run ? Math.min(1, Math.max(0, Math.min(done, since + 0.02) / c / 0.35)) : 1;
   k.set(c);
   if (game.frame === 2) return onFoot(run, dt, look, vr);
   turnHead(run, dt, look, vr);
-  if (game.frame === 0) { walk.own += run; town.update(run, c); return stage(dt, vr, { x: BELL.x, y: BARN.y, z: BELL.z + d, d, b: 0, g: 1 }); }
+  if (game.frame === 0) { // one stands there, and turns one's head after them
+    walk.own += run; town.update(run, c);
+    const mid = along(Math.min(wayEnd(c), ct - far), (REAR + FRONT) / 2, 0, c);
+    return stage(dt, vr, { x: BELL.x, y: BARN.y, z: BELL.z + d, d: Math.hypot(d, mid), b: 0, g: 1, turn: -Math.atan2(mid, d) });
+  }
   // For the rear ship "now" is another instant everywhere: also where the camera is, somewhat ahead of it.
   const was = k.aboard(c); k.rear += run * was.g * c; walk.own += run;
   const p = k.aboard(c), m = measure(p.b, p.x, k.rear, c), ahead_ = Math.min(m.apart / 2, 6.6);
@@ -475,7 +479,7 @@ function turnHead(run, dt, look, vr) {
   if (run) { gaze.x -= look.x; gaze.y = Math.max(-1.2, Math.min(1.2, gaze.y - look.y)); }
 }
 /** A picture from a place that moves along x with b, and from which one can look around. */
-function stage(dt, vr, { x, y, z, d, b, g }) {
+function stage(dt, vr, { x, y, z, d, b, g, turn = 0 }) {
   walk.w.set(0, 0, 0); walk.gamma = g; walk.beta.set(b, 0, 0);
   town.tidy(town.time, game.c);
   let head;
@@ -486,7 +490,7 @@ function stage(dt, vr, { x, y, z, d, b, g }) {
   } else {
     const k = calm.matches || !set.sway ? 0 : 1, t = walk.own;
     camera.position.set(x, Math.max(y + 2.0, town.ground(x, z) + 1.3) + 0.004 * k * Math.sin(1.5 * t), z);
-    camera.rotation.set((touch ? -0.02 : -0.06) + gaze.y, gaze.x + 0.004 * k * Math.sin(0.4 * t), 0, 'YXZ');
+    camera.rotation.set((touch ? -0.02 : -0.06) + gaze.y, gaze.x + turn + 0.004 * k * Math.sin(0.4 * t), 0, 'YXZ');
     head = camera.position;
   }
   walk.x.set(head.x, head.y - EYE, head.z);
@@ -708,7 +712,7 @@ function mark(q, ring, id = 'mark') {
 function state() {
   const plus = set.sign === '+', { zero } = game;
   const at = rel.uHead.value, { ladder: s, rockets: r } = town;
-  const bell = game.mode === 'bell' && { bell: true, c: game.c, b: walk.beta.x, x: at.x - BELL.x, ct: game.c * (town.time - r.at), see, away: Math.hypot(at.z - BELL.z, at.y - BELL.y), loose: r.loose, mine: game.frame > 0 };
+  const bell = game.mode === 'bell' && !(game.step < 2 && game.step !== null) /* it gives the answer away */ && { bell: true, c: game.c, b: walk.beta.x, x: at.x - BELL.x, ct: game.c * (town.time - r.at), see, away: Math.hypot(at.z - BELL.z, at.y - BELL.y), loose: r.loose, mine: game.frame > 0 };
   if (onGround()) return { chart: bell || game.mode === 'barn' && { c: game.c, b: walk.beta.x, x: at.x - BARN.x, late: town.time - s.at, fits: s.now.fits, lad: s.now, see, away: Math.hypot(at.z - BARN.z, at.y - BARN.y - 1.2) }, kind: 'walk', plus, c: game.c, gamma: walk.gamma, alpha: 1, psi: 1, own: today(), far: today() + ahead() };
   const h = space.here(), p = space.probe, k = p.scale;
   return {

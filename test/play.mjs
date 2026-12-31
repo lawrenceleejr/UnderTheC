@@ -52,6 +52,13 @@ const act = {
     if (at === 'X') { await page.waitForFunction(() => Math.abs(game.town.ladder.way) < 1.5, null, { polling: 5 }); await page.evaluate(() => { const S = game.town.ladder; game.town.update(-S.way / S.now.v, game.c); S.update = () => {}; game.input.active = true; game.town.update = () => {}; }); }
     await frames(2);
   }])),
+  // Bell's thread: [step of the walk, or free, frame, c, share of the way].
+  ...Object.fromEntries(Object.entries({ bell0: [0, 0, 8, 0], bell1: [1, 0, 8, 0], bell2: [2, 0, 8, 0.72], bell4: [4, 0, 8, 0.5], bell5: [5, 0, 8, 0.57], bell6: [6, 1, 8, 0.75], bellyou: [null, 2, 8, 0.6], bellfast: [null, 0, 5, 0.8], bellsee: [6, 1, 8, 0.6, 1] }).map(([n, [step, f, s, k, see = 0]]) => [n, async () => {
+    await page.evaluate(([step, f, s, see]) => { game.dark = 1; game.goBell(); game.guess = false; game.tune(s, true); if (step === null) { game.explore(); game.act(`to${f}`); } else { if (f) { game.tour(5); game.act('go'); } else game.tour(step); } game.set('see', !!see); }, [step, f, s, see]);
+    await page.waitForFunction((f) => game.frame === f && game.dark > 0.95, f, { polling: 10 });
+    await page.evaluate(([k, f]) => { const r = game.town.rockets, end = Math.sqrt((game.c ** 2 + 14.4) ** 2 - game.c ** 4) * k; if (!k) return; r.rear = end; if (f !== 1) r.at = game.town.time - end / game.c; }, [k, f]);
+    await frames(2);
+  }])),
   station: async () => { await page.evaluate(() => { game.dark = 1; game.goWalk(); game.walk.x.set(40, 0.3, 9.4); game.walk.yaw = -1.45; game.walk.pitch = 0.12; }); await frames(6); },
   station2: async () => { await page.evaluate(() => { game.dark = 1; game.goWalk(); game.walk.x.set(2, 0.3, 8); game.walk.yaw = 1.55; game.walk.pitch = 0.05; }); await frames(6); },
   done: async () => { await page.evaluate(() => { game.dark = 1; game.goWalk(); game.town.orbs.forEach((o) => { o.left = false; }); game.town.orbs[1].left = true; game.orbs = 23; const o = game.town.orbs[1]; game.walk.x.x = o.x.x; game.walk.x.z = o.x.z; }); await page.waitForSelector('#go'); await frames(10); },

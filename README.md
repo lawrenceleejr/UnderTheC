@@ -5,7 +5,7 @@
 A first-person game in the browser in which every orb you pick up makes light slower. It runs on a
 computer, on a phone and in a Meta Quest. Walk through special relativity, fly through general
 relativity, and end as a black hole: at 150 lb, you are the last thing whose gravity matters.
-Or stand by the barn, and see a ladder of 14 m fit into 12.
+Or stand by the barn and see a ladder of 14 m fit into 12, or find out what becomes of Bell's thread.
 
 After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-light/) by the MIT Game Lab.
 
@@ -18,12 +18,12 @@ After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-
 | Run, boost | Shift | left stick to its edge | left trigger | press left stick |
 | Change the speed of light | wheel, or [ and ] | slider | right grip and stick | cross left, right |
 | Fly to a thing (space) | 1 to 5, or N | its name | press left stick | Back |
-| At rest: barn, ladder or you (barn) | 1, 2, 3, or N | its name | press left stick | Back |
+| Whose frame (barn, Bell) | 1, 2, 3, or N | its name | press left stick | Back |
 | Launch a clock (space) | click or L | clock button | right trigger | A |
 | Watch and ruler | T | watch | left wrist | cross up |
 | Synchronize clocks (at rest) | R | button on the watch | Y | cross down |
 | Mesh and metric | M | net | A | Y |
-| Seen, or measured by rulers (town, barn) | V | eye | B | X |
+| Seen, or measured by rulers (town, barn, Bell) | V | eye | B | X |
 | Engines on, off (space) | F | rocket | X | B |
 | Up, down, roll (space) | Space, C, Q, E | | left grip: down; right grip and stick: roll | triggers, bumpers |
 | Stay when asked to go on | K | button | Y | B |
@@ -40,6 +40,11 @@ event: the doors are shut for one instant and spring open again. In the barn's f
 they slam at once, in the ladder's one after the other, and on your own feet it depends on how you walk. The
 diagram has space across and time upwards in the frame you are in; the white line is now. This mode begins
 with what rulers find, V shows what light brings.
+
+**Bell's thread.** Two ships at rest, a thread stretched between them; on one signal both start and speed up
+alike. Does the thread break? The question is from J. S. Bell's *How to teach special relativity* (after Dewan
+and Beran), and the game walks you through the answer, on the ground and aboard the rear ship. Then the slider
+and the frames are yours. The ships feel 1 m/s², and the thread tears when it is stretched to 1.4 times its length.
 
 H hides everything but the picture. The signs of the metric are (+ − − −); (− + + +) is in the options.
 

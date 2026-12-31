@@ -41,6 +41,6 @@ export const TOUR = [
   { run: true, text: 'Both ships do the same thing at the same time. So they stay 6 m apart.', go: 'And the thread?' },
   { run: true, loose: true, text: 'What moves is shorter. The lower thread is tied at one end only: that is how long a thread wants to be.', go: 'So?' },
   { run: true, loose: true, text: 'The upper one is held at both ends. It cannot get shorter, so it is stretched, until it tears.', go: 'And from the ship?' },
-  { run: true, loose: true, frame: 1, text: 'Aboard the rear ship nothing shrinks. But there the front ship started first, and gets away.', go: 'Who is right?' },
+  { run: true, loose: true, frame: 1, text: 'Aboard the rear ship the loose thread keeps its length. But the front ship started first, and gets away.', go: 'Who is right?' },
   { run: true, loose: true, text: 'Both. They tell it differently, and agree that it breaks.', go: 'Explore', stay: 'Again' },
 ];

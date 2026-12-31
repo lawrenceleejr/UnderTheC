@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import * as R from '../src/relativity.js';
 import { Probe, delay, fall } from '../src/probe.js';
 import { BARN, BARN_LIGHT, DOOR, LADDER, ladder, seenBy, slam } from '../src/barn.js';
+import { BELL, BELL_LIGHT, FRONT, REAR, along, last, meets, measure, pace as speedUp, tear } from '../src/bell.js';
 import { table, planck, cie, SUN, WIDTH, TEMP } from '../src/spectrum.js';
 
 const near = (a, b, tol, what = '') => assert.ok(Math.abs(a - b) <= tol, `${what} ${a} is not within ${tol} of ${b}`);
@@ -179,4 +180,18 @@ test('one after the other for the ladder, at once for the barn', () => {
   assert.ok(b < a, 'the far door is first'); near((a - b) / c, (l.g * l.v * BARN.long) / c ** 2, 1e-9);
   assert.ok(xb > LADDER.long / 2 && xa < -LADDER.long / 2, 'neither end is at a door when it slams');
   assert.deepEqual(seenBy(0, 6, 0), [6, 0]);
+});
+
+test('Bell: the ships keep their distance, the loose thread does not, and the tied one tears', () => {
+  for (const c of [3, 4, 5, 8]) for (const k of [0.2, 0.5, 1]) {
+    const ct = last(c) * k, { b, g } = speedUp(ct, c), ground = measure(0, 0, ct, c), ship = measure(b, along(ct, REAR, 0, c), ct, c);
+    near(ground.apart, BELL.apart, 1e-9, 'apart'); assert.ok(ground.loose < BELL.apart && ground.loose > BELL.apart / g - 1e-9);
+    near(ship.loose, BELL.apart, 1e-6, 'aboard it keeps its length'); assert.ok(ship.apart > BELL.apart * g - 1e-6, 'and the front ship gets away');
+    // Speed by the world line itself, and the felt acceleration a = d(γv)/dt.
+    const h = 1e-4, v = (along(ct + h, REAR, 0, c) - along(ct - h, REAR, 0, c)) / (2 * h);
+    near(v, b, 1e-6); near(g * b * c, (BELL.a * ct) / c, 1e-9);
+    const e = meets(b, 0, ct, (t) => along(t, FRONT, 0, c)); near(e.ct - ct, b * e.x, 1e-6, 'at one instant of mine');
+  }
+  near(speedUp(tear(4), 4).g, BELL.tears, 1e-9); assert.equal(tear(8), Infinity); assert.equal(tear(BELL_LIGHT[0]), Infinity);
+  near(along(3 * BELL_LIGHT[0], REAR, 0, BELL_LIGHT[0]) - REAR, 4.5, 1e-3, 'at² / 2 for real light');
 });
