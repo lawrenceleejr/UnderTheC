@@ -239,6 +239,23 @@ const tests = {
     return page;
   },
 
+  async 'into a hole, and the magic way out'() {
+    const page = await open(small);
+    await page.evaluate(() => { game.dark = 1; game.set('open', true); game.goFly(2, 15); });
+    await until(page, () => game.space.bodies[0].gone && game.dark > 0.9);
+    // By hand: straight ahead, faster and faster.
+    await page.keyboard.down('KeyW'); await page.keyboard.down('ShiftLeft');
+    await until(page, () => game.space.inside); await page.keyboard.up('KeyW'); await page.keyboard.up('ShiftLeft');
+    const [a, light] = await page.evaluate(() => [game.space.inside.R, game.c]); assert(a <= 1.001 && a > 0.9, `at ${a}`);
+    await page.evaluate(() => { game.set('mesh', true); game.tune(3); }); await page.frames(5);
+    assert(await page.evaluate((c) => game.space.bodies[0].gone && Math.abs(game.aim / c - 1) < 0.01, light), 'light cannot be changed in there');
+    await page.waitForSelector('#say.up #go'); assert.match(await page.textContent('#say p'), /no way out/); assert.equal((await page.textContent('#go')).slice(0, 13), 'Magic Way Out');
+    assert(await page.evaluate(() => game.space.inside.R < 0.6));
+    await page.keyboard.press('Enter'); await until(page, () => !game.space.inside && game.dark > 0.9);
+    assert(await page.evaluate(() => game.space.place.id === 'moon' && game.space.near > 6 && game.space.bodies[0].gone), 'back outside, with the hole in view');
+    return page;
+  },
+
   async 'the end: you'() {
     const page = await open(small);
     await page.evaluate(() => { game.dark = 1; game.set('open', true); game.goFly(4, 24); }); await page.frames(2);

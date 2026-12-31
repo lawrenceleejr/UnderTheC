@@ -51,7 +51,7 @@ export const HOLE = 'You are inside. There is no way out: every path leads to th
 export const BACK = 'Nobody has ever done that.';
 export const SYNC = { done: 'Clocks synchronized in the lab frame.', not: 'Stand still to synchronize clocks.' };
 export const SAY = {
-  keys: { light: 'Turn the wheel, or press [ and ],', next: 'Press its number', launch: 'Click', watch: 'Press T', assist: 'Press F', mesh: 'Press M', see: 'Press V', run: 'Hold Shift to run', go: 'Press Enter' },
+  keys: { light: 'Scroll, or press [ and ],', next: 'Press its number', launch: 'Click', watch: 'Press T', assist: 'Press F', mesh: 'Press M', see: 'Press V', run: 'Hold Shift to run', go: 'Press Enter' },
   touch: { light: 'Slide along the gold dots', next: 'Tap it, or its name', launch: 'Tap the clock', watch: 'Tap the watch', assist: 'Tap the rocket', mesh: 'Tap the net', see: 'Tap the eye', run: 'Push the left stick to its edge to run', go: 'Tap' },
   pad: { light: 'Press left and right on the cross', next: 'Press Back', launch: 'Press A', watch: 'Press up on the cross', assist: 'Press B', mesh: 'Press Y', see: 'Press X', run: 'Press the left stick to run', go: 'Press A' },
   xr: { light: 'Hold the right grip and push its stick', next: 'Press the left stick', launch: 'Pull the right trigger', watch: 'Look at your left wrist', assist: 'Press X', mesh: 'Press A', see: 'Press B', run: 'Hold the left trigger to run', go: 'Pull the right trigger' },

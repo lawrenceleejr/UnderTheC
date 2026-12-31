@@ -16,7 +16,7 @@ After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-
 | Move | W A S D | left stick | left stick | left stick |
 | Look, steer | mouse | right stick | head; right stick turns | right stick |
 | Run, boost | Shift | left stick to its edge | left trigger | press left stick |
-| Change the speed of light | wheel, or [ and ] | slider | right grip and stick | cross left, right |
+| Change the speed of light | scroll, or [ and ] | slider | right grip and stick | cross left, right |
 | Fly to a thing (space) | 1 to 5, or N | its name | press left stick | Back |
 | Home | Backspace, or the house | house | press right stick | |
 | Whose frame (levels) | 1, 2, 3, or N | its name | press left stick | Back |
