@@ -89,7 +89,7 @@ export class Fly {
     }
     const w = Math.min(8, 0.2 + left, 1.2 * c); // proper velocity, L/s
     const a = R.add(R.mul(R.add(R.mul(dir, w), space.u, -c), 2.5), space.u, 1.7 * c), l = R.len(a);
-    return l > 6 ? R.mul(a, 6 / l) : a;
+    return l > 14 ? R.mul(a, 14 / l) : a;
   }
 
   /** `look`: rad to turn; `move`: −1..1 along the ship's own axes. `face`: whether it may turn you to where it goes. */

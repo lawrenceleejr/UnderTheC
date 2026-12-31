@@ -15,6 +15,8 @@ After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-
 | Move | W A S D | left stick | left stick | left stick |
 | Look, steer | mouse | right stick | head; right stick turns | right stick |
 | Run, boost | Shift | left stick to its edge | left trigger | press left stick |
+| Change the speed of light | wheel, or [ and ] | slider | right grip and stick | cross left, right |
+| Fly to a thing (space) | 1 to 5, or N | its name | press left stick | Back |
 | Launch a clock (space) | click or L | clock button | right trigger | A |
 | Watch and ruler | T | watch | left wrist | cross up |
 | Synchronize clocks (at rest) | R | button on the watch | Y | cross down |
@@ -24,6 +26,11 @@ After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-
 | Up, down, roll (space) | Space, C, Q, E | | left grip: down; right grip and stick: roll | triggers, bumpers |
 | Stay when asked to go on | K | button | Y | B |
 | Options | O or Esc | sliders | | Start |
+
+**Orbs unlock the slider of light.** Leave it at its end and light slows down with each orb; pull it back
+and it stays there. The town lies in open country, 100 m and more to walk each way. In space five things
+stand in one sky, from Saturn to a bowling ball, and the engines fly you to each. What you unlock in space
+stays until the end of the game.
 
 H hides everything but the picture. The signs of the metric are (+ − − −); (− + + +) is in the options.
 
@@ -45,9 +52,14 @@ H hides everything but the picture. The signs of the metric are (+ − − −);
 - The curvature that the town's own gravity would have if light were that slow.
 - With two bodies at once the metric is right to first post-Newtonian order only. For one body it is Schwarzschild's.
 - Your own field is that of a ball of water, and it does not move you.
-- The launched clock and the orbs are drawn much larger than they could be. In space, time is sped up by
-  about 500 to 1600.
+- Space is a map: only GM/Rc² matters to the metric, so everything is magnified to one size and put side by
+  side. The distances between things are not real, and each pulls you only when you are near it. The three
+  furthest bend light to first order.
+- The launched clock and the orbs are drawn much larger than they could be. In space, time is sped up.
 - The infrared and ultraviolet colours of things are guesses.
+
+The picture is as fine as your screen allows, and gets coarser only below 24 frames a second. A headset keeps its
+own rate.
 
 ## Working on it
 
@@ -56,6 +68,7 @@ npm ci
 npm run dev        # http://localhost:5173
 npm test           # the physics against textbook results
 npm run build      # bakes the light of the town once (minutes), then builds dist/
+npm run icons      # traces the icon: a galaxy behind a black hole (needs ImageMagick)
 npm run test:page  # plays the built game in a browser
 ```
 

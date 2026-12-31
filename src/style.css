@@ -39,7 +39,7 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
 #light input::-moz-range-thumb { width: 20px; height: 20px; background: #ffc46b; box-shadow: 0 0 0 3px rgba(10, 8, 7, 0.45); }
 #ways { display: flex; gap: 18px; }
 #ways button { font-size: 14px; min-height: 40px; padding: 4px 0; text-decoration: none; pointer-events: auto; text-shadow: inherit; color: #ddd5cc; white-space: nowrap; }
-#ways small { font: 400 11px 'IBM Plex Mono', monospace; margin-right: 5px; opacity: 0.7; }
+#ways small { font: 400 11px 'IBM Plex Mono', monospace; margin-right: 5px; color: #ffc46b; }
 #ways span { display: block; height: 5px; width: calc(var(--left) * 6px); background: #ffc46b; -webkit-mask: radial-gradient(circle at 2px 2.5px, #000 1.4px, transparent 1.9px) 0 0 / 6px 5px; mask: radial-gradient(circle at 2px 2.5px, #000 1.4px, transparent 1.9px) 0 0 / 6px 5px; }
 #ways button.here { color: #fff; font-weight: 600; } #ways button.goal { color: #ffc46b; }
 #names p { position: fixed; left: 0; top: 0; font-size: 14px; line-height: 1; color: #f5eee6; text-shadow: 0 0 4px rgba(8, 6, 4, 0.9), 0 0 12px rgba(8, 6, 4, 0.8); pointer-events: none; white-space: nowrap; }

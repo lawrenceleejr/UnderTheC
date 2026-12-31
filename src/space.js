@@ -508,6 +508,9 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
     this.you = you;
     this.heavy = you.u > 1e-4; // whether your own field counts
     this.all = [...this.bodies, you];
+    // What pulls: only what one is near. Between things the map is not to scale, and each has its own time.
+    this.felt = this.bodies.map((b, k) => { const t = Math.min(1, Math.max(0, (13 - away[this.order[k]]) / 4)); return { ...b, m: b.m * t * t * (3 - 2 * t) }; });
+    this.feltAll = [...this.felt, you];
     // Time runs so that light crosses a thing that is about to fall in within a second of yours.
     // From one thing to the next this goes over smoothly, and so does the unit of length.
     let [w, speed, unit] = [0, 0, 0];
@@ -531,7 +534,7 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
   /** Clock rate, stretch and so on where I am. My own field is counted for what I see and read,
    *  and left out of what moves me: nobody lifts themselves by their own bootstraps. */
   here() {
-    const f = R.field(this.x, this.all);
+    const f = R.field(this.x, this.feltAll);
     const g = Math.sqrt(1 + R.dot(this.u, this.u));
     return { ...f, g, beta: R.len(this.u) / g, main: this.bodies[0] };
   }
@@ -541,16 +544,16 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
     const c = this.speed;
     const a = R.mul(push, 1 / c);
     if (assist) { // dampers: they hold the ship against gravity and stop what you do not ask for
-      const f = R.field(this.x, this.bodies);
+      const f = R.field(this.x, this.felt);
       const k = 2 / ((1 + f.S) ** 2 * Math.max(f.alpha, 1e-3)) / (1 + f.S) ** 2;
       const hold = R.mul(f.grad, -k * c);
       for (let i = 0; i < 3; i++) a[i] += -this.u[i] * 1.7 + hold[i];
     }
-    const s = R.fly({ x: this.x, u: this.u, t: 0 }, this.bodies, c, dt, a);
+    const s = R.fly({ x: this.x, u: this.u, t: 0 }, this.felt, c, dt, a);
     if (s.x.every(Number.isFinite)) { this.x = s.x; this.u = s.u; }
     // My own field does not move me, but my clock is as deep in it as in any other.
-    const far = Math.min(this.heavy ? (dt * Math.sqrt(1 + R.dot(this.u, this.u))) / Math.max(R.field(this.x, this.all).alpha, 1e-4) : s.t, dt * 1e4);
-    this.probe.step(far, dt, this.heavy ? this.all : this.bodies, c, this.x);
+    const far = Math.min(this.heavy ? (dt * Math.sqrt(1 + R.dot(this.u, this.u))) / Math.max(R.field(this.x, this.feltAll).alpha, 1e-4) : s.t, dt * 1e4);
+    this.probe.step(far, dt, this.heavy ? this.feltAll : this.felt, c, this.x);
     this.far += far * this.scale;
     this.own += dt * this.scale;
     this.spin += (Math.min(s.t, dt * 20)) * 0.02;
