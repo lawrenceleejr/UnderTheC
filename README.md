@@ -103,7 +103,7 @@ live link.
 | `src/walk.js`, `src/fly.js`, `src/input.js`, `src/xr.js` | feet, ship, hands, headset |
 | `src/sheet.js` | the menu and the buttons of a headset |
 | `src/pace.js` | how fine the picture can be on this machine |
-| `src/levels.js` | the levels: their words, their order, what is kept |
+| `src/levels.js` | the lessons: their words, their order, what is kept |
 | `src/trolley.js` | the trolley, built from code |
 | `src/lab.js`, `src/train.js`; `src/barn.js`, `src/ladder.js`; `src/bell.js`, `src/rockets.js` | what they are played with |
 | `src/hud.js`, `src/notes.js` | what one reads |
@@ -111,7 +111,7 @@ live link.
 
 ## Credits
 
-Made by [Lawrence Lee](https://cern.ch/larry) (UTK), with [Claude](https://claude.com/claude-code). Earth, Moon and star maps: NASA. Rendering: [three.js](https://threejs.org). Type: Inter and IBM Plex Mono.
+Made by [Lawrence Lee](https://cern.ch/larry) (Professor of Physics & Astronomy, UTK), with [Claude](https://claude.com/claude-code). Earth, Moon and star maps: NASA. Rendering: [three.js](https://threejs.org). Type: Inter and IBM Plex Mono.
 
 The NSF logo (`public/logos/nsf.png`) is the official file from [nsf.gov](https://www.nsf.gov/policies/brand), only made
 smaller. It must not be altered, and is there only to acknowledge NSF's support.
