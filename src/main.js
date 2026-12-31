@@ -135,10 +135,11 @@ for (const t of ['pointerup', 'pointercancel', 'change']) slider.addEventListene
 /* ---------- the way ---------- */
 const [ways, names] = [$('ways'), $('names')];
 STOPS.forEach((s, i) => {
-  const b = document.createElement('button'), p = document.createElement('p'), name = s.title.replace('The Moon', 'Moon').replace('Asteroid ', '').replace('A bowling ball', 'Ball');
+  const b = document.createElement('button'), p = document.createElement('button'), name = s.title.replace('The Moon', 'Moon').replace('Asteroid ', '').replace('A bowling ball', 'Ball');
   b.innerHTML = `${touch ? '' : `<small>${i + 1}</small>`}${name}<span></span>`; b.title = `Fly to ${s.body.name}`;
   b.onclick = () => { act(`to${i}`); b.blur(); };
-  p.textContent = name; p.hidden = true;
+  p.innerHTML = `${touch ? '' : `<small>${i + 1}</small>`}${name}`; p.title = b.title; p.tabIndex = -1; p.hidden = true; // the thing itself, and its name under it
+  p.onclick = () => { act(`to${i}`); p.blur(); };
   ways.append(b); names.append(p);
 });
 /** Where to go next: whatever still has orbs, from here on. */
@@ -597,7 +598,7 @@ function stage(dt, vr, { x, y, z, d, b, g, turn = 0 }) {
   } else {
     const k = calm.matches || !set.sway ? 0 : 1, t = walk.own;
     camera.position.set(x, Math.max(y + 2.0, town.ground(x, z) + 1.3) + 5.5 * game.lift + 0.004 * k * Math.sin(1.5 * t), z);
-    camera.rotation.set((!touch ? -0.06 : game.mode === 'bell' && camera.aspect < 1 ? -0.15 : -0.02) - 0.36 * game.lift + gaze.y, gaze.x + turn + 0.004 * k * Math.sin(0.4 * t), 0, 'YXZ');
+    camera.rotation.set((!touch ? -0.06 : game.mode !== 'barn' && camera.aspect < 1 ? -0.15 : -0.02) - 0.36 * game.lift + gaze.y, gaze.x + turn + 0.004 * k * Math.sin(0.4 * t), 0, 'YXZ');
     head = camera.position;
   }
   walk.x.set(head.x, head.y - EYE, head.z);

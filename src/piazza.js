@@ -10,7 +10,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { day, REL, COLOUR, DAY, PLACE } from './glsl.js';
+import { day, rel, REL, COLOUR, DAY, PLACE } from './glsl.js';
 import * as S from './daylight.js';
 
 const VERT = `${REL}${PLACE}`;
