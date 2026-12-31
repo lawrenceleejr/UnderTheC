@@ -126,7 +126,7 @@ body.title #tools > :not(#t-full) { display: none; }
 
 @media (max-width: 720px), (max-height: 480px) {
   #say, .watching #say { font-size: 17px; bottom: 262px; }
-  #options { top: calc(max(10px, env(safe-area-inset-top)) + 82px); }
+  body #options { top: calc(max(10px, env(safe-area-inset-top)) + 82px); }
   #light { --w: min(calc(100vw - 32px), 380px); height: 44px; } #light i { top: 19px; } #ways { gap: 16px; } #ways small, #frames small { display: none; } #frames { gap: 26px; }
   #panels { position: fixed; z-index: 1; left: 16px; right: 16px; top: calc(max(12px, env(safe-area-inset-top)) + 122px); display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
   #panels > * { position: relative; inset: auto; width: 100%; max-width: 400px; padding: 10px 14px; }
