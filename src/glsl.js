@@ -45,8 +45,14 @@ function grain() {
     return Math.min(1, Math.sqrt(best) / 9);
   };
   const [broad, fine, vein] = [sum(4, 5), sum(32, 3), sum(5, 4, true)];
-  const data = new Uint8Array(N * N * 4);
+  const data = new Uint8Array(N * N * 4), slope = new Uint8Array(N * N * 4);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) data.set([broad(x, y) * 255, fine(x, y) * 255, pit(x, y) * 255, vein(x, y) * 255], (y * N + x) * 4);
+  // How steep the fine grain and the pits are, per texel: for relief without steps.
+  const at = (x, y, k) => data[(((y + N) % N) * N + ((x + N) % N)) * 4 + k] / 255;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) slope.set([1, 2].flatMap((k) => [at(x + 1, y, k) - at(x - 1, y, k), at(x, y + 1, k) - at(x, y - 1, k)]).map((d) => Math.max(0, Math.min(255, 128 + d * 255))), (y * N + x) * 4);
+  return [data, slope].map((d) => tile(d, N));
+}
+function tile(data, N) {
   const t = new DataTexture(data, N, N);
   t.wrapS = t.wrapT = RepeatWrapping;
   t.magFilter = LinearFilter;
@@ -57,6 +63,7 @@ function grain() {
   return t;
 }
 
+const [GRAIN, SLOPE] = grain();
 export const FLASHES = 4;
 /** Shared by reference: set once, and every material sees it. */
 export const rel = {
@@ -77,7 +84,8 @@ export const day = {
   ...rel,
   uShadow: { value: null },
   uToSun: { value: new Matrix4() },
-  uGrain: { value: grain() },
+  uGrain: { value: GRAIN },
+  uSlope: { value: SLOPE },
   uFlash: { value: Array.from({ length: FLASHES }, () => new Vector4(0, 0, 0, -1e9)) },
   uShafts: { value: 8 }, // samples of the light in the air
   uFine: { value: 1 }, // 0 sheds the costly half of the surfaces
@@ -157,7 +165,7 @@ vec4 develop(vec3 c) {
 
 export const DAY = /* glsl */ `
 uniform sampler2DShadow uShadow;
-uniform sampler2D uGrain;
+uniform sampler2D uGrain, uSlope;
 uniform mat4 uToSun;
 uniform vec4 uFlash[${FLASHES}];
 uniform int uShafts;
@@ -254,11 +262,18 @@ vec3 metric(vec3 c, vec3 p, vec3 n, float back) {
   float b = s < 0.5 ? 0.0 : (1.0 - smoothstep(1.0, 2.4, abs(fract(s - 0.5) - 0.5) / v)) * min(1.0, 0.3 / v);
   return mix(mix(c, vec3(0.05, 1.10, 1.00), 0.65 * a * uMesh), vec3(6.0, 2.9, 0.5), b * uMesh);
 }
-vec3 rough(vec3 n, vec3 p, float h) {
-  vec3 a = dFdx(p), b = dFdy(p), r1 = cross(b, n), r2 = cross(n, a);
-  float k = dot(a, r1);
-  return normalize(abs(k) * n - sign(k) * (dFdx(h) * r1 + dFdy(h) * r2) + 1e-9 * n);
+/** The gradient of a relief: h.x metres of fine grain and h.y of pits, in tiles of 1/s metres. */
+vec3 relief(vec3 p, vec3 n, float s, vec2 h) {
+  vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z;
+  h *= 128.0 * s;
+  vec4 a = vec4(0.0), b = a, c = a;
+  if (w.x > 0.1) a = (texture2D(uSlope, p.zy * s) - 0.502) * w.x;
+  if (w.y > 0.1) b = (texture2D(uSlope, p.xz * s) - 0.502) * w.y;
+  if (w.z > 0.1) c = (texture2D(uSlope, p.xy * s) - 0.502) * w.z;
+  vec3 f = vec3(b.x + c.x, a.y + c.y, a.x + b.y), t = vec3(b.z + c.z, a.w + c.w, a.z + b.w);
+  return f * h.x + t * h.y;
 }
+vec3 bump(vec3 n, vec3 g) { return normalize(n - g + n * dot(g, n)); }
 `;
 
 /** Vertex: put a point of the world on the screen. `b` is its own velocity over c. */

@@ -23,10 +23,21 @@ window.draw = (o) => {
   s.render(r, look, new Vector4(-t * w / h, t * w / h, -t, t), w, h, 0);
   rel.uExposure.value = o.exposure ?? 1; rel.uPost.value = 0;
   const cam = new PerspectiveCamera(o.fov ?? 62, w / h); cam.quaternion.copy(look); cam.updateMatrixWorld();
-  const sc = new Scene(); sc.add(s.dome); r.setRenderTarget(null); r.render(sc, cam);
+  const sc = new Scene(); sc.add(s.dome); if (o.lens) shoot(sc, cam, o, { turn: s.turn }); else { r.setRenderTarget(null); r.render(sc, cam); }
   const px = new Float32Array(4); return s.here();
 };
 import { Piazza } from '/src/piazza.js';
+import { Lens } from '/src/lens.js';
+const lens = new Lens(r); lens.setSize(w, h); window.lens = lens;
+const shoot = (scene, cam, o, opts) => {
+  lens.meters.forEach((m) => { r.setRenderTarget(m); r.setClearColor(0, 0); r.clear(); });
+  lens.was = null; Object.assign(lens, o.lens ?? {});
+  if (o.was) { const p = cam.position.clone(), q = cam.quaternion.clone(), b = rel.uBeta.value.clone(), g = rel.uGamma.value;
+    if (o.was.b !== undefined) { rel.uBeta.value.normalize().multiplyScalar(o.was.b); rel.uGamma.value = 1 / Math.sqrt(1 - o.was.b ** 2); }
+    if (o.was.dz) cam.translateZ(o.was.dz); if (o.was.yaw) cam.rotateY(o.was.yaw); cam.updateMatrixWorld(); lens.render(scene, cam, 1 / 60, opts);
+    cam.position.copy(p); cam.quaternion.copy(q); cam.updateMatrixWorld(); rel.uBeta.value.copy(b); rel.uGamma.value = g; }
+  lens.render(scene, cam, 1 / 60, opts);
+};
 let town;
 window.walk = async (o) => {
   if (!town) { town = new Piazza(); await town.load(() => {}); town.prepare(r, false); town.scene = new Scene(); town.scene.add(town.group); }
@@ -40,7 +51,7 @@ window.walk = async (o) => {
   rel.uMesh.value = o.mesh ?? 0; rel.uSee.value = o.see ?? 1;
   if (o.flash) town.flash(cam.position.clone().addScaledVector(f, 1), town.time - o.flash);
   rel.uExposure.value = o.exposure ?? 0.5; rel.uPost.value = 0;
-  r.setRenderTarget(null); r.render(town.scene, cam);
+  if (o.lens) shoot(town.scene, cam, o); else { r.setRenderTarget(null); r.render(town.scene, cam); }
   return r.info.render;
 };
 window.ready = true;
