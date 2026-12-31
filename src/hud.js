@@ -114,13 +114,32 @@ export function race(g, s) {
 }
 race.size = [420, 120];
 
-/** Space across, time (as ct) upwards, in my frame, along the line through the barn: the barn and the ladder as
+/** What light and motion do in any of the diagrams. Time goes upwards in seconds, not in metres of light: `kt` is
+ *  px to a metre of ct, so that the lines of light lean further the faster it is. While its speed changes one sees
+ *  the light cone of the event in the middle; and while one walks, the hyperbola on which each event is moved. */
+function guides(g, { spot, cone = 0, hyper = 0 }, events, w) {
+  const { text, line } = pens(g), was = g.globalAlpha;
+  if (cone > 0.01) {
+    g.globalAlpha = Math.min(1, cone); g.fillStyle = 'rgba(245,238,230,0.13)';
+    for (const up of [-1, 1]) { g.beginPath(); g.moveTo(...spot(0, 0)); g.lineTo(...spot(-90, 90 * up)); g.lineTo(...spot(90, 90 * up)); g.fill(); }
+    for (const d of [-1, 1]) line(INK, 1.4, spot(-90 * d, -90), spot(90 * d, 90));
+    text('light', w / 2, 14, `400 13px ${SANS}`, INK, 'center');
+  }
+  if (hyper > 0.01) for (const [u, v] of events) {
+    const far = u * u - v * v, p = [];
+    for (let i = -40; i <= 40; i++) { const q = 24 * Math.sinh(i / 14); p.push(far >= 0 ? spot(Math.sign(u || 1) * Math.sqrt(far + q * q), q) : spot(q, Math.sign(v) * Math.sqrt(q * q - far))); }
+    g.globalAlpha = 0.6 * hyper; g.setLineDash([2, 4]); line(INK, 1.3, ...p); g.setLineDash([]);
+  }
+  g.globalAlpha = was;
+}
+
+/** Space across, time upwards, in my frame, along the line through the barn: the barn and the ladder as
  *  bands, a slam as a dot, and the moment I have got to. To me what is at rest stands upright. */
 export function chart(g, s) {
   if (s.chart.bell) return ships(g, s);
   if (s.chart.lab) return rails(g, s);
-  const { text, line } = pens(g), { c, b, x, late, fits, lad, see, away } = s.chart, [w, h] = [300, 232], k = w / 44; // px to a metre
-  const spot = (X, T) => [w / 2 + k * X, h / 2 - k * T], at = (X, T) => spot(...seenBy(b, X, T)), far = 90, half = BARN.long / 2;
+  const { text, line } = pens(g), { c, b, x, late, fits, lad, see, away } = s.chart, [w, h] = [300, 232], k = w / 44, kt = (k * 6) / c; // px to a metre, and to a metre of ct
+  const spot = (X, T) => [w / 2 + k * X, h / 2 - kt * T], at = (X, T) => spot(...seenBy(b, X, T)), far = Math.max(90, 12 * c), half = BARN.long / 2;
   const own = (lad.b - b) / (1 - lad.b * b), [barn, ladder] = [BARN.long * Math.sqrt(1 - b * b), LADDER.long * Math.sqrt(1 - own * own)];
   const band = (edge, fill, stroke) => { // `edge`: where an end is, at ct
     const p = [edge(-1, -far), edge(-1, far), edge(1, far), edge(1, -far)].map(([X, T]) => at(X, T));
@@ -130,11 +149,12 @@ export function chart(g, s) {
   g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip();
   band((e, T) => [e * half, T], 'rgba(255,122,98,0.22)', RED);
   band((e, T) => [lad.b * T + (e * LADDER.long) / 2 / lad.g, T], 'rgba(111,214,207,0.22)', TEAL);
-  if (c < 200) { // now: a level line; or, for the eye, what light has brought by now
+  { // now: a level line; or, for the eye, what light has brought by now
     const [mx, mt] = seenBy(b, x, c * late), p = [];
     for (let X = -22; X <= 22; X += 1) p.push(spot(X, mt - see * Math.hypot(X - mx, away)));
     line(INK, 1.2, ...p);
   }
+  guides(g, { ...s.chart, spot }, fits ? [seenBy(b, -half, 0), seenBy(b, half, 0)] : [], w);
   if (fits) for (const e of [-1, 1]) { g.fillStyle = INK; g.beginPath(); g.arc(...at(e * half, 0), 4.4, 0, TAU); g.fill(); }
   g.restore();
   const F = `400 14px ${SANS}`, y = h + 24;
@@ -147,11 +167,11 @@ export function chart(g, s) {
 chart.size = [300, 262];
 /** The same for Bell's ships: their paths, the thread that is tied to both, and the length a loose one has. */
 function ships(g, s) {
-  const { text, line } = pens(g), { c, b, x, ct, see, away, loose, mine } = s.chart, [w, h] = [300, 232], k = w / (mine ? 36 : 29);
+  const { text, line } = pens(g), { c, b, x, ct, see, away, loose, mine } = s.chart, [w, h] = [300, 232], k = w / (mine ? 36 : 29), kt = (k * 4) / c;
   // In the frame of the start all of it stands still on the paper. Else I am in the middle, and my frame is that of this moment.
   const [ox, ot, px, py] = mine ? [x, ct, w / 2, h / 2] : [0, last(c) / 2, w / 2, h / 2 + 4], o = seenBy(b, ox, ot);
-  const at = (X, T) => { const [u, v] = seenBy(b, X, T); return [px + k * (u - o[0]), py - k * (v - o[1])]; };
-  const end = tear(c), top = last(c) * 1.6, path = (from, q, rigid, to = top, start = -26) => { const p = []; for (let i = 0; i <= 90; i++) { const T = start + ((to - start) * i) / 90; p.push(at(along(T, from, q, c, rigid), T)); } return p; };
+  const at = (X, T) => { const [u, v] = seenBy(b, X, T); return [px + k * (u - o[0]), py - kt * (v - o[1])]; };
+  const end = tear(c), top = last(c) * 1.6, path = (from, q, rigid, to = top, start = -6.5 * c) => { const p = []; for (let i = 0; i <= 90; i++) { const T = start + ((to - start) * i) / 90; p.push(at(along(T, from, q, c, rigid), T)); } return p; };
   const fill = (p, q, colour) => { g.fillStyle = colour; g.beginPath(); p.concat(q.slice().reverse()).forEach((r, i) => (i ? g.lineTo(...r) : g.moveTo(...r))); g.fill(); };
   g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip();
   const most = Math.min(end, top);
@@ -162,16 +182,18 @@ function ships(g, s) {
     line(TEAL, 1.2, at(along(end, REAR, 0, c), end), at(along(end, FRONT, 0, c), end));
     g.fillStyle = INK; g.beginPath(); g.arc(...at(along(end, REAR, BELL.apart / 2, c), end), 4.4, 0, TAU); g.fill();
   }
-  if (c < 200) { const [mx, mt] = seenBy(b, x, ct), p = []; for (let X = -20; X <= 20; X += 1) p.push([px + k * (mx + X - o[0]), py - k * (mt - see * Math.hypot(X, away) - o[1])]); line(INK, 1.2, ...p); }
+  { const [mx, mt] = seenBy(b, x, ct), p = []; for (let X = -20; X <= 20; X += 1) p.push([px + k * (mx + X - o[0]), py - kt * (mt - see * Math.hypot(X, away) - o[1])]); line(INK, 1.2, ...p); }
+  const from = ([X, T]) => seenBy(b, X - ox, T - ot), [cx, cy] = mine ? [px, py] : at(0, 0);
+  guides(g, { ...s.chart, spot: (u, v) => [cx + k * u, cy - kt * v] }, [[REAR, 0], [FRONT, 0], ...(end < top ? [[along(end, REAR, BELL.apart / 2, c), end]] : [])].map(from), w);
   g.restore();
   const F = `400 14px ${SANS}`, y = h + 24, m = measure(b, x, ct, c);
   text(`rockets ${length(m.apart)} apart`, 0, y, F, GOLD); text(`thread ${length(m.loose)}`, w, y, F, TEAL, 'right');
 }
 
-/** The railway: platform gold, train red, light at 45°, and what happens on them. */
+/** The railway: platform gold, train red, and what happens on them. */
 function rails(g, s) {
-  const { text, line } = pens(g), { c, b, x, late, see, away, show, ticks } = s.chart, [w, h] = [300, 232], k = w / 34, on = (n) => show.includes(n);
-  const t = train(c), half = LAB.long / 2, at = (X, T) => { const [u, v] = seenBy(b, X, T); return [w / 2 + k * u, h / 2 - k * v]; }, far = 90;
+  const { text, line } = pens(g), { c, b, x, late, see, away, show, ticks } = s.chart, [w, h] = [300, 232], k = w / 34, kt = (k * 7.5) / c, on = (n) => show.includes(n);
+  const t = train(c), half = LAB.long / 2, at = (X, T) => { const [u, v] = seenBy(b, X, T); return [w / 2 + k * u, h / 2 - kt * v]; }, far = Math.max(90, 10 * c);
   const band = (edge, fill, stroke) => {
     const p = [edge(-1, -far), edge(-1, far), edge(1, far), edge(1, -far)].map(([X, T]) => at(X, T));
     g.fillStyle = fill; g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.fill();
@@ -182,7 +204,7 @@ function rails(g, s) {
   g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip();
   if (clocks) { // here only the clocks count
     line(GOLD, 1.8, at(LAB.clock, -far), at(LAB.clock, far)); line(RED, 1.8, at(-t.b * far, -far), at(t.b * far, far));
-    for (let i = -20; i <= 20; i++) { const T = LAB.h * i; dot(at(LAB.clock, T), 2.6, GOLD); dot(at(t.b * t.g * T, t.g * T), 2.6, RED); }
+    if (kt * LAB.h > 3) for (let i = -60; i <= 60; i++) { const T = LAB.h * i; dot(at(LAB.clock, T), 2.6, GOLD); dot(at(t.b * t.g * T, t.g * T), 2.6, RED); }
   } else {
     if (on('platform')) band((s_, T) => [s_ * half, T], 'rgba(255,196,107,0.20)', GOLD);
     if (on('train')) band((s_, T) => [t.b * T + (s_ * half) / t.g, T], 'rgba(255,122,98,0.22)', RED);
@@ -194,8 +216,8 @@ function rails(g, s) {
   if (on('light')) e.hit.forEach(([X, T], i) => line('rgba(245,238,230,0.75)', 1.1, at(X, T), at(X + (i ? -1 : 1) * 16, T + 16)));
   if (on('crests')) for (let i = -14; i <= 14; i++) { const T = LAB.crest * t.g * i, X = t.b * T; for (const d of [-1, 1]) line('rgba(255,196,107,0.5)', 1, at(X, T), at(X + d * 60, T + 60)); }
   if (on('ends')) for (const i of [-1, 1]) line(INK, 3, at(i * half, b * i * half), at(i * half, b * i * half + 0.01)), dot(at(i * half, b * i * half), 3.4);
-  if (on('now') && c < 200) { const [mx, mt] = seenBy(b, x, c * late), p = []; for (let X = -20; X <= 20; X += 1) p.push([w / 2 + k * X, h / 2 - k * (mt - see * Math.hypot(X - mx, away))]); line(INK, 1.2, ...p); }
-  if (on('now') && c >= 200) { const y = h / 2 - k * 8 * late; line(INK, 1.2, [0, y], [w, y]); }
+  if (on('now')) { const [mx, mt] = seenBy(b, x, c * late), p = []; for (let X = -20; X <= 20; X += 1) p.push([w / 2 + k * X, h / 2 - kt * (mt - see * Math.hypot(X - mx, away))]); line(INK, 1.2, ...p); }
+  guides(g, { ...s.chart, cone: on('cone') || on('beam') ? 0 : s.chart.cone, spot: (u, v) => [w / 2 + k * u, h / 2 - kt * v] }, on('dots') ? e.hit.map(([X, T]) => seenBy(b, X, T)) : [], w);
   if (on('dots')) { e.hit.forEach(([X, T]) => dot(at(X, T))); }
   if (on('light') && on('dots')) { dot(at(0, e.stands[0]), 3.4, GOLD); for (const T of e.rides) dot(at(t.b * T, T), 3.4, RED); }
   g.restore();

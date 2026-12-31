@@ -115,7 +115,7 @@ const onGround = () => game.mode === 'walk' || diagram();
 /** Where there is a paradox to look at, a diagram of it, and all light speeds from the start. */
 const diagram = () => game.mode === 'barn' || game.mode === 'bell' || game.mode === 'lab';
 /* ---------- the slider of light ---------- */
-const slider = $('light').lastElementChild;
+const slider = $('light').querySelector('input');
 const list = () => (game.mode === 'fly' && game.level ? near[game.level.stop] : game.mode === 'fly' || game.mode === 'end' ? SPACE_LIGHT : game.mode === 'barn' || game.mode === 'lab' ? BARN_LIGHT : game.mode === 'bell' ? BELL_LIGHT : WALK_LIGHT);
 const near = STOPS.map((_, i) => SPACE_LIGHT.slice(i * 5, i * 5 + 6)); // in a level: from too fast for the thing to too slow
 const all = () => set.open || diagram() || !!game.level;
@@ -582,6 +582,9 @@ function frame(now, xrFrame) {
   // Light slows down smoothly, by factors.
   const was = game.c, left = Math.log(game.aim / game.c);
   game.c = Math.abs(left) < 1e-4 ? game.aim : game.c * Math.exp(left * (1 - Math.exp(-run * 5)));
+  // In a diagram: the light cone, as long as light changes and a little longer; and the way of the events, as long as one walks.
+  game.cone = Math.abs(left) > 2e-3 && !turning && game.dark > 0.9 ? 2.6 : Math.max(0, (game.cone ?? 0) - dt);
+  game.hyper = Math.max(0, Math.min(1, (game.hyper ?? 0) + (diagram() && game.frame === 2 && Math.abs(walk.beta.x) > 0.02 ? dt * 4 : -dt * 0.8)));
   mesh += ((set.mesh ? 1 : 0) - mesh) * (1 - Math.exp(-dt * 6)); rel.uMesh.value = mesh < 0.004 ? 0 : mesh;
   see += ((set.see ? 1 : 0) - see) * (1 - Math.exp(-dt * 5)); rel.uSee.value = Math.abs(see - (set.see ? 1 : 0)) < 0.002 ? (set.see ? 1 : 0) : see;
   // Rulers know nothing of the shift: with them things keep their own colours.
@@ -909,7 +912,8 @@ function state() {
   const at = rel.uHead.value, { ladder: s, rockets: r } = town;
   const bell = game.mode === 'bell' && !(game.step < 2 && game.step !== null) /* it gives the answer away */ && { bell: true, c: game.c, b: walk.beta.x, x: at.x - BELL.x, ct: game.c * (town.time - r.at), see, away: Math.hypot(at.z - BELL.z, at.y - BELL.y), loose: r.loose, mine: game.frame > 0 };
   const lab = game.mode === 'lab' && { lab: true, c: game.c, b: walk.beta.x, x: at.x - LAB.x, late: town.time - town.train.at, see, away: Math.hypot(at.z - LAB.z, at.y - LAB.y - 1.5), show: game.show, ticks: town.train.ticks };
-  if (onGround()) return { lit: game.lit, chart: lab || bell || game.mode === 'barn' && { c: game.c, b: walk.beta.x, x: at.x - BARN.x, late: town.time - s.at, fits: s.now.fits, lad: s.now, see, away: Math.hypot(at.z - BARN.z, at.y - BARN.y - 1.2) }, kind: 'walk', plus, c: game.c, gamma: walk.gamma, alpha: 1, psi: 1, own: today(), far: today() + ahead() };
+  const guide = { cone: game.cone, hyper: game.hyper };
+  if (onGround()) return { lit: game.lit, chart: lab && { ...lab, ...guide } || bell && { ...bell, ...guide } || game.mode === 'barn' && { ...guide, c: game.c, b: walk.beta.x, x: at.x - BARN.x, late: town.time - s.at, fits: s.now.fits, lad: s.now, see, away: Math.hypot(at.z - BARN.z, at.y - BARN.y - 1.2) }, kind: 'walk', plus, c: game.c, gamma: walk.gamma, alpha: 1, psi: 1, own: today(), far: today() + ahead() };
   const h = space.here(), p = space.probe, k = p.scale;
   return {
     inside: space.inside, lit: game.lit, kind: 'fly', plus, c: game.c, gamma: h.g, alpha: Math.max(h.alpha, 1e-3), psi: h.psi, own: space.own - zero.own, far: space.far - zero.far,

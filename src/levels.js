@@ -13,7 +13,7 @@ export const LEVELS = [
       { frame: 0, has: { people: true }, show: ['axes', 'still', 'moving'], text: 'The train moves. Its line leans over: the faster, the more.', go: 'And light?' },
       { frame: 0, has: { people: true }, show: ['axes', 'still', 'moving', 'beam'], text: 'Light leans the most: nothing is faster. And it leans the same for everyone, however they move.', go: 'Go on' },
       { frame: 0, has: { people: true }, show: ['axes', 'still', 'moving', 'cone'], text: 'All that can be reached from here lies between the lines of light. That is the light cone.', go: 'Go on' },
-      { frame: 0, has: { people: true }, show: ['axes', 'still', 'moving', 'cone'], text: 'In this game magic orbs change the speed of light.', go: 'Got it', stay: 'Again' },
+      { frame: 0, has: { people: true }, show: ['axes', 'still', 'moving', 'cone'], text: 'In this game magic orbs change the speed of light. {light} and see its lines lean more, or less.', go: 'Got it', stay: 'Again' },
     ],
   },
   {
@@ -57,7 +57,7 @@ export const LEVELS = [
     id: 'doppler', title: 'The Doppler shift', mode: 'lab', need: 17, slider: 'The slower light is, the further the colours run.', steps: [
       { s: 3, frame: 0, see: true, has: { lamp: true }, show: ['platform', 'train', 'now'], text: 'The lamp on the roof is yellow. Watch it come, and go.', go: 'Why does it change?' },
       { frame: 0, see: false, rise: true, has: { lamp: true }, show: ['platform', 'train', 'crests', 'now'], text: 'Each ring is a crest of its light. The train runs after those ahead, so there they are close together: blue. Behind they are far apart: red.', go: 'And in the diagram?' },
-      { frame: 0, see: false, rise: true, has: { lamp: true }, show: ['platform', 'train', 'crests', 'now'], text: 'All crests lean at 45°. Count those that come to the platform: first many, then few.', go: 'And right beside it?' },
+      { frame: 0, see: false, rise: true, has: { lamp: true }, show: ['platform', 'train', 'crests', 'now'], text: 'All crests lean alike. Count those that come to the platform: first many, then few.', go: 'And right beside it?' },
       { frame: 0, see: true, s: 6, has: { lamp: true }, show: ['platform', 'train', 'crests', 'now'], text: 'There sound would not change. Light is still a little redder, as the lamp’s time runs slow.', go: 'Explore', stay: 'Again' },
     ],
   },

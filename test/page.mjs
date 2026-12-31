@@ -355,6 +355,7 @@ const tests = {
     let list = await rows(); assert.equal(list.length, 10); assert(!list[0][0] && list[1][0] && list[9][0], 'only the first is open');
     await page.click('#levels li:first-child button'); await until(page, () => game.mode === 'lab' && game.dark > 0.9 && game.step === 0);
     await go(page, 0);
+    assert(await page.evaluate(() => { const i = document.querySelector('#light input'); i.value = 4; i.dispatchEvent(new Event('input')); return game.s === 4; }), 'the slider works');
     assert.match(await page.textContent('#say p'), /4 more orbs/); // the next one waits for them
     await page.keyboard.press('Enter'); await until(page, () => game.mode === 'walk' && game.dark > 0.9);
     for (let i = 0; i < 4; i++) { await page.evaluate((k) => { const o = game.town.orbs[k]; game.walk.x.set(o.x.x, 0, o.x.z); }, i); await until(page, (k) => game.orbs === k, i + 1); }

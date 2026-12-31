@@ -42,7 +42,7 @@ orbs found are kept in your browser. *All levels, all of light* in the options o
 
 | | Level | Orbs | What it is about |
 |---|---|---|---|
-| | Reading a diagram | | space across, time upwards, light at 45° |
+| | Reading a diagram | | axes, standing still, moving, light and its cone |
 | 1 | Einstein's train | 4 | lightning at both ends, and what "at the same time" means |
 | 2 | Length contraction | 7 | the train against the platform, and the platform against the train |
 | 3 | Time dilation | 10 | two clocks made of light |
