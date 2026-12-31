@@ -1,0 +1,129 @@
+// The physics against results one can look up. Run with `npm test`.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as R from '../src/relativity.js';
+import { table, planck, cie, SUN, WIDTH, TEMP } from '../src/spectrum.js';
+
+const near = (a, b, tol, what = '') => assert.ok(Math.abs(a - b) <= tol, `${what} ${a} is not within ${tol} of ${b}`);
+const RAD = Math.PI / 180;
+
+test('apparent places: null, invertible, aberrated by the textbook formula', () => {
+  const beta = [0, 0, -0.8];
+  const g = R.gammaOf(beta);
+  for (const th of [0, 20, 70, 90, 140, 180]) {
+    const r = [9 * Math.sin(th * RAD), 0, -9 * Math.cos(th * RAD)];
+    const q = R.seen(r, beta);
+    // The event is null in both frames, so |q| = c|t'| = γ(|r| + β·r).
+    near(R.len(q), g * (9 + R.dot(beta, r)), 1e-9);
+    near(-q[2] / R.len(q), (Math.cos(th * RAD) + 0.8) / (1 + 0.8 * Math.cos(th * RAD)), 1e-9, 'aberration');
+    near(R.len(R.add(R.unseen(q, beta), r, -1)), 0, 1e-9, 'there and back');
+    near(R.len(q) / 9, R.doppler(R.unit(r), beta), 1e-9, 'distance grows by D');
+  }
+});
+
+test('Doppler: along, against and across', () => {
+  near(R.doppler([1, 0, 0], [0.6, 0, 0]), 2, 1e-12);
+  near(R.doppler([-1, 0, 0], [0.6, 0, 0]), 0.5, 1e-12);
+  near(R.doppler([0, 1, 0], [0.6, 0, 0]), 1.25, 1e-12);
+});
+
+test('rulers at rest with me: lengths along the motion shrink by γ, across it not', () => {
+  const q = R.measured([5, 3, 0], [0.6, 0, 0]);
+  near(q[0], 4, 1e-12); near(q[1], 3, 1e-12);
+});
+
+test('a moving source is seen where it was', () => {
+  const b = [0.5, 0, 0];
+  const p = [3, 4, 0];
+  const r = R.late(p, b);
+  near(R.len(R.add(R.add(r, b, R.len(r)), p, -1)), 0, 1e-12);
+});
+
+test('effort never adds up to the speed of light', () => {
+  near(R.len(R.betaOf([0, 0, 1e6], 1)), 1, 1e-9);
+  assert.ok(R.len(R.betaOf([0, 0, 1e3], 1)) < 1);
+  near(R.len(R.betaOf([0, 0, 3], 4)), 0.6, 1e-12);
+});
+
+test('colour: at rest nothing changes', () => {
+  const m = table().row(1);
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) near(m[j][i], i === j ? 1 : 0, 1e-9);
+  for (const c of [m[3], m[4]]) assert.ok(Math.max(...c.map(Math.abs)) < 0.02, 'infrared and ultraviolet are invisible at rest');
+});
+
+test('colour: a shifted black body is a black body at D·T', () => {
+  const { row, data } = table();
+  for (const D of [0.6, 0.8, 1.3, 2, 3]) {
+    const white = [0, 1, 2].map((i) => row(D).reduce((s, c) => s + c[i], 0));
+    const x = ((Math.log2(D * SUN) - TEMP[0]) / (TEMP[1] - TEMP[0])) * (WIDTH - 1);
+    const at = (i, f = x % 1) => data[(6 * WIDTH + Math.floor(x)) * 4 + i] * (1 - f) + data[(6 * WIDTH + Math.ceil(x)) * 4 + i] * f;
+    for (let i = 0; i < 3; i++) near(white[i] / at(i), 1, 0.01, `D=${D}`);
+  }
+  // And its brightness, straight from Planck's law through the eye's middle curve.
+  let [a, b] = [0, 0];
+  for (let l = 380; l < 780; l++) { a += planck(l, 2 * SUN) * cie(l)[1]; b += planck(l, SUN) * cie(l)[1]; }
+  const w = [0, 1, 2].map((i) => row(2).reduce((s, c) => s + c[i], 0));
+  near((0.2126 * w[0] + 0.7152 * w[1] + 0.0722 * w[2]) / (a / b), 1, 0.06);
+});
+
+/* ---------- gravity; M = GM/c² = 1, so m = 1/2 and the horizon is at R = 2 ---------- */
+const hole = [{ x: [0, 0, 0], m: 0.5 }];
+
+test('isotropic coordinates are Schwarzschild in other clothes', () => {
+  for (const RR of [2.5, 6, 40]) {
+    const r = R.isotropic(RR, 0.5);
+    near(R.areal(r, 0.5), RR, 1e-9);
+    near(R.field([r, 0, 0], hole).alpha, Math.sqrt(1 - 2 / RR), 1e-9, 'clock rate');
+  }
+});
+
+/** The deflection as an integral over u = 1/R. */
+function exact(b) {
+  let lo = 0, hi = 1 / 3;
+  const f = (u) => 1 / b ** 2 - u * u + 2 * u ** 3;
+  for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (f(m) > 0) lo = m; else hi = m; }
+  let s = 0;
+  const n = 20000;
+  for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; s += (2 * lo * t) / Math.sqrt(Math.max(f(lo * (1 - t * t)), 1e-300)) / n; }
+  return 2 * s - Math.PI;
+}
+const bend = (b, o) => {
+  const far = 4000;
+  const d = R.ray([-far, b, 0], [1, 0, 0], hole, { far, steps: 1e5, ...o });
+  if (!d) return null;
+  return Math.atan2(-d[1], d[0]);
+};
+
+test('light bends by the exact amount', () => {
+  for (const b of [6, 8, 15, 50]) near(bend(b, { stride: 0.03 }) / exact(b), 1, 0.01, `b=${b}`);
+  near(exact(1000), 4 / 1000, 2e-5, 'Einstein, 1915');
+});
+
+test('light is caught below b = √27 M', () => {
+  assert.equal(bend(5.15), null);
+  assert.notEqual(bend(5.25), null);
+});
+
+test('a circular orbit closes, and keeps its energy', () => {
+  const RR = 12;
+  const r = R.isotropic(RR, 0.5);
+  const v = R.orbital(RR, 2);
+  let s = { x: [r, 0, 0], u: [0, 0, v / Math.sqrt(1 - v * v)], t: 0 };
+  const energy = () => R.field(s.x, hole).alpha * Math.sqrt(1 + R.dot(s.u, s.u));
+  const e0 = energy();
+  const T = 2 * Math.PI * Math.sqrt(RR ** 3); // Kepler's third law holds exactly in t
+  while (s.t < T) s = R.fly(s, hole, 1, 0.05);
+  near(R.len(s.x), r, 0.01);
+  near(Math.atan2(s.x[2], s.x[0]), 0, 0.02, 'back where it began');
+  near(energy() / e0, 1, 1e-6);
+});
+
+test('to hover, one has to push; falling clocks and far clocks part', () => {
+  const r = R.isotropic(6, 0.5);
+  // Proper acceleration of a hovering ship: (M/R²)/√(1 − 2M/R).
+  const a = 1 / 36 / Math.sqrt(1 - 2 / 6);
+  let s = { x: [r, 0, 0], u: [0, 0, 0], t: 0 };
+  s = R.fly(s, hole, 1, 1, [a, 0, 0]);
+  near(R.len(s.u), 0, 2e-3);
+  near(1 / s.t, Math.sqrt(1 - 2 / 6), 1e-3, 'my second is longer out there');
+});

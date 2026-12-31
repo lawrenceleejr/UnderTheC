@@ -1,0 +1,142 @@
+// The physics, on its own: no three.js, no page. Vectors are arrays of three numbers.
+// The shaders (glsl.js, space.js) say the same things in GLSL; test/physics.test.mjs
+// holds both this file and the picture against textbook results.
+
+export const C0 = 299792458; // m/s
+export const G = 6.6743e-11; // m³ kg⁻¹ s⁻²
+
+export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const add = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
+export const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+export const len = (a) => Math.sqrt(dot(a, a));
+export const unit = (a) => mul(a, 1 / (len(a) || 1));
+
+/* ---------- flat spacetime ---------- */
+
+export const gammaOf = (beta) => 1 / Math.sqrt(Math.max(1 - dot(beta, beta), 1e-12));
+
+/** v/c from the proper velocity w = γv. It never reaches 1, however hard you push. */
+export const betaOf = (w, c) => { const b = mul(w, 1 / c); return mul(b, 1 / Math.sqrt(1 + dot(b, b))); };
+
+/** Where light from `r` (world frame, relative to the eye) seems to come from, in the
+ *  frame that moves with `beta`: the Lorentz transform of the event (-|r|/c, r). */
+export function seen(r, beta) {
+  const g = gammaOf(beta);
+  return add(r, beta, (g * g / (g + 1)) * dot(r, beta) + g * len(r));
+}
+
+/** The way back: from an apparent place to the world. */
+export function unseen(q, beta) {
+  const g = gammaOf(beta);
+  return add(q, beta, (g * g / (g + 1)) * dot(q, beta) - g * len(q));
+}
+
+/** What rulers at rest with me find at one instant of mine: only the length contraction. */
+export function measured(r, beta) {
+  const g = gammaOf(beta);
+  return add(r, beta, (-g / (g + 1)) * dot(r, beta));
+}
+
+/** Frequency I see over frequency sent out, for light that comes from direction d (world frame). */
+export const doppler = (d, beta) => gammaOf(beta) * (1 + dot(beta, d));
+
+/** Place, relative to the eye, where something that moves with b·c was when it sent the light seen now. */
+export function late(p, b) {
+  const pb = dot(p, b);
+  const a = 1 - dot(b, b);
+  const l = (-pb + Math.sqrt(pb * pb + a * dot(p, p))) / a;
+  return add(p, b, -l);
+}
+
+/* ---------- curved spacetime ----------
+
+   Bodies at rest, in isotropic coordinates:
+
+     ds² = −α² c² dt² + ψ⁴ (dx² + dy² + dz²),   ψ = 1 + S,   α = (1 − S)/(1 + S),
+     S = Σ GMᵢ / (2 c² rᵢ)
+
+   For one body this is the Schwarzschild metric exactly. For several, ψ is the exact
+   Brill–Lindquist geometry of space, and α the matching choice that is right to first
+   post-Newtonian order. The horizon is where S = 1.
+
+   `bodies`: [{ x: [3], m }], m = GM/(2c²) in the unit of length of x. */
+
+export function field(x, bodies) {
+  let S = 0;
+  const g = [0, 0, 0];
+  for (const b of bodies) {
+    const d = add(x, b.x, -1);
+    const r = Math.max(len(d), 1e-9);
+    const s = b.m / r;
+    S += s;
+    for (let i = 0; i < 3; i++) g[i] -= (s / (r * r)) * d[i];
+  }
+  return { S, grad: g, psi: 1 + S, alpha: (1 - S) / (1 + S) };
+}
+
+/** Schwarzschild's (areal) radius R ↔ isotropic r, for m = GM/(2c²). */
+export const areal = (r, m) => r * (1 + m / r) ** 2;
+export const isotropic = (R, m) => (R <= 8 * m * 0.5 ? m : 0.5 * (R - 2 * m + Math.sqrt(R * (R - 4 * m))));
+
+/** One step of the ship, `dtau` of its own time. `s`: { x, u, t }, u = γβ as an observer at
+ *  rest there measures it. `push`: thrust, in c per unit of time. `c` in units of x per unit
+ *  of time. Without thrust it is a geodesic, from H = α √(1 + p²/ψ⁴). */
+export function fly(s, bodies, c, dtau, push = [0, 0, 0]) {
+  const psi2 = (S) => (1 + S) * (1 + S);
+  const f0 = field(s.x, bodies);
+  let state = [...s.x, ...mul(s.u, psi2(f0.S)), s.t];
+  const rate = (q) => {
+    const x = [q[0], q[1], q[2]];
+    const p = [q[3], q[4], q[5]];
+    const { S, grad, alpha } = field(x, bodies);
+    const psi = 1 + S;
+    const a = Math.max(alpha, 1e-5);
+    const p2 = dot(p, p);
+    const E = Math.sqrt(1 + p2 / psi ** 4);
+    const dx = mul(p, c / psi ** 4); // dx/dτ = (E/α) · c α p / (ψ⁴ E)
+    const k = (c * E / a) * ((2 * E) / (psi * psi) + (2 * a * p2) / (psi ** 5 * E));
+    const dp = add(mul(grad, k), push, psi * psi);
+    return [...dx, ...dp, E / a];
+  };
+  const mix = (q, d, h) => q.map((v, i) => v + d[i] * h);
+  // Shorter steps where the field changes fast.
+  let near = Infinity;
+  for (const b of bodies) near = Math.min(near, len(add(s.x, b.x, -1)));
+  const speed = c * len(s.u) + c * Math.sqrt(Math.min(f0.S * 2, 4)) + 1e-9;
+  const n = Math.min(64, Math.max(1, Math.ceil((dtau * speed) / (0.04 * near))));
+  const h = dtau / n;
+  for (let i = 0; i < n; i++) {
+    const k1 = rate(state);
+    const k2 = rate(mix(state, k1, h / 2));
+    const k3 = rate(mix(state, k2, h / 2));
+    const k4 = rate(mix(state, k3, h));
+    state = state.map((v, j) => v + (h / 6) * (k1[j] + 2 * k2[j] + 2 * k3[j] + k4[j]));
+  }
+  const x = state.slice(0, 3);
+  return { x, u: mul(state.slice(3, 6), 1 / psi2(field(x, bodies).S)), t: state[6] };
+}
+
+/** A ray of light, traced as in the shader: x' = k, k' = n ∇n, with n = ψ²/α.
+ *  Returns its direction far away, or null if it ends at the horizon. */
+export function ray(x, d, bodies, { stride = 0.12, steps = 4000, far = 400 } = {}) {
+  let f = field(x, bodies);
+  const index = (S) => (1 + S) ** 3 / (1 - S);
+  const pull = (g) => { const n = index(g.S); return mul(g.grad, n * n * (3 / (1 + g.S) + 1 / (1 - g.S))); };
+  let k = mul(unit(d), index(f.S));
+  for (let i = 0; i < steps; i++) {
+    if (f.S > 0.97) return null;
+    let near = Infinity;
+    for (const b of bodies) near = Math.min(near, len(add(x, b.x, -1)) - 0.93 * b.m);
+    const h = (stride * near) / index(f.S);
+    k = add(k, pull(f), h / 2);
+    x = add(x, k, h);
+    f = field(x, bodies);
+    if (f.S >= 1) return null;
+    k = add(k, pull(f), h / 2);
+    if (len(x) > far && dot(x, k) > 0) break;
+  }
+  return unit(k);
+}
+
+/** Speed, over c, of a circular orbit at areal radius R, as measured by someone at rest there. */
+export const orbital = (R, rs) => Math.sqrt(Math.min(0.5 * rs / Math.max(R - rs, 1e-6), 0.9999));
