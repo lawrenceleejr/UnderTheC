@@ -11,7 +11,7 @@ page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU
 page.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 600)));
 await page.goto(server.resolvedUrls.local[0]);
 await page.waitForFunction('window.game?.ready', null, { timeout: 40000 });
-await page.evaluate(() => { game.pace.level = 3; game.pace.tick = () => false; });
+await page.evaluate((l) => { game.pace.level = l; game.pace.tick = () => false; }, +(process.env.LEVEL ?? 3));
 const frames = (n) => page.evaluate((n) => new Promise((r) => { const from = game.frames; const k = () => (game.frames >= from + n ? r() : setTimeout(k, 15)); k(); }), n);
 const shot = async (n) => { await page.screenshot({ path: `shots/${kind}-${n}.png` }); console.log(n); };
 const cdp = kind === 'desktop' ? null : await page.context().newCDPSession(page);
@@ -29,6 +29,12 @@ const act = {
   fly: async () => { await page.evaluate(() => { game.dark = 1; game.set('mesh', false); game.goFly(0); game.space.next = 5; game.c = game.aim = 57e3; }); await frames(14); },
   sheet: async () => { await page.evaluate(() => { game.dark = 1; game.set('mesh', true); game.goFly(1); game.space.next = 4; game.c = game.aim = 16.3e3; }); await frames(14); },
   you: async () => { await page.evaluate(() => { game.dark = 1; game.set('mesh', false); game.goFly(4); game.space.next = 6; game.c = game.aim = 2.36e-4; }); await frames(14); },
+  plaza: async () => { await page.evaluate(() => { game.dark = 1; game.set('mesh', false); game.goWalk(); game.orbs = 9; game.c = game.aim = 30; game.walk.x.set(-1, 0.3, -27); game.walk.yaw = 0.25; game.walk.pitch = 0.08; game.quiet?.(); }); await frames(8); },
+  sun: async () => { await page.evaluate(() => { game.dark = 1; game.goWalk(); game.orbs = 12; game.c = game.aim = 14; game.walk.x.set(2.4, 0.3, 11); game.walk.yaw = 1.75; game.walk.pitch = 0.2; }); await frames(8); },
+  moon: async () => { await page.evaluate(() => { game.dark = 1; game.set('mesh', false); game.goFly(2); game.space.next = 5; game.c = game.aim = 3.3e3; }); await frames(10); },
+  bennu: async () => { await page.evaluate(() => { game.dark = 1; game.goFly(3); game.space.next = 2; game.c = game.aim = 0.7; game.space.x = [-1, 0.6, 3.6]; }); await frames(10); },
+  late: async () => { await page.evaluate(() => { game.dark = 1; game.goFly(4); game.space.next = 8; game.c = game.aim = 2.11e-4; }); await frames(10); },
+  last: async () => { await page.evaluate(() => { game.dark = 1; game.goFly(4); game.space.next = 9; game.finish = 0; game.c = game.aim = 1.96e-4; }); await page.waitForFunction(() => game.space.fallen[2] > 0.5, null, { timeout: 60000, polling: 50 }); },
   options: async () => { await page.evaluate(() => { game.act('options'); }); await page.waitForTimeout(700); },
 };
 for (const n of names.length ? names : Object.keys(act)) { await act[n](); await shot(n); }

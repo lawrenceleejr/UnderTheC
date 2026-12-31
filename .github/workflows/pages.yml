@@ -1,0 +1,56 @@
+# Tests the physics, bakes the light of the town, builds the page and puts it on GitHub Pages.
+name: Pages
+on:
+  push:
+    branches: [main, claude/determined-tesla-pqpvb9]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
+      - run: npm test
+      - uses: actions/cache@v4
+        with:
+          path: |
+            public/world.bin.gz
+            public/world.json
+          key: world-${{ hashFiles('scripts/*.mjs', 'src/daylight.js') }}
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4
+  # Plays the game in a browser. A slow machine can fail this, so it does not hold up the page.
+  play:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - uses: actions/download-artifact@v4
+        with: { name: github-pages }
+      - run: mkdir dist && tar -xf artifact.tar -C dist && npm run test:page

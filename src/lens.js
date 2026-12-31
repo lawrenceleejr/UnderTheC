@@ -96,17 +96,17 @@ const BOKEH = `${HEAD} uniform float uAspect; uniform int uTaps; void main() {
 }`;
 
 /** Only what blinds the film flares; and a lamp that comes at you does. */
-const BRIGHT = `${HEAD} uniform sampler2D uMeter; uniform float uAspect; void main() {
+const BRIGHT = `${HEAD} uniform sampler2D uMeter; uniform float uAspect, uFrom; void main() {
   float e = texture2D(uMeter, vec2(0.5)).r; vec3 s = vec3(0.0);
   // Through six blades: every light becomes a hexagon.
   for (int j = -4; j <= 4; j++) for (int i = -4; i <= 4; i++) {
     vec2 q = vec2(float(i) + 0.5 * float(j), 0.8660254 * float(j)) / 4.0;
     if (abs(i + j) > 4) continue;
     vec3 c = texture2D(uTex, vUv + q * 0.045 * vec2(1.0 / uAspect, 1.0)).rgb * e;
-    s += c * smoothstep(3.0, 14.0, lum(c));
+    s += c * smoothstep(uFrom, uFrom * 4.5, lum(c));
   }
   gl_FragColor = vec4(min(s / 61.0, vec3(30.0)), 1.0); }`;
-const STREAK = `${HEAD} uniform sampler2D uMeter; uniform float uAspect; void main() {
+const STREAK = `${HEAD} uniform sampler2D uMeter; uniform float uAspect, uFrom; void main() {
   float e = texture2D(uMeter, vec2(0.5)).r; vec3 s = vec3(0.0);
   float j = noise(gl_FragCoord.xy);
   for (int k = 0; k < 3; k++) {
@@ -114,7 +114,7 @@ const STREAK = `${HEAD} uniform sampler2D uMeter; uniform float uAspect; void ma
     for (int i = -20; i <= 20; i++) {
       float x = (float(i) + (i < 0 ? -j : j)) / 20.0;
       vec3 c = texture2D(uTex, vUv + d * x * abs(x) * 0.36).rgb * e;
-      s += c * smoothstep(3.0, 14.0, lum(c)) * exp(-6.0 * abs(x)) * mix(vec3(1.0), vec3(1.25, 0.95, 0.80), abs(x));
+      s += c * smoothstep(uFrom, uFrom * 4.5, lum(c)) * exp(-6.0 * abs(x)) * mix(vec3(1.0), vec3(1.25, 0.95, 0.80), abs(x));
     }
   }
   gl_FragColor = vec4(min(s / 26.0, vec3(30.0)), 1.0); }`;
@@ -172,6 +172,7 @@ export class Lens {
   flare = 1;
   bloom = 0.075;
   shutter = 1;
+  glare = 3; // how much brighter than white a thing must be to flare
 
   constructor(renderer) {
     this.renderer = renderer;
@@ -182,8 +183,8 @@ export class Lens {
     this.meters.forEach((m) => m.setSize(1, 1));
     this.chain = Array.from({ length: this.levels }, () => ({ down: target(), up: target() }));
     const depth = { uDepth: { value: this.sharp.depthTexture }, uNearFar: { value: new Vector2(0.05, 2500) }, uTan: { value: new Vector2(1, 1) } };
-    const aspect = { value: 1 }, meter = { value: null };
-    this.shared = { ...depth, aspect, meter };
+    const aspect = { value: 1 }, meter = { value: null }, glare = { value: 3 };
+    this.shared = { ...depth, aspect, meter, glare };
     const pass = (fragmentShader, uniforms = {}) => new ShaderMaterial({
       uniforms: { uTex: { value: null }, uPx: { value: new Vector2() }, ...uniforms }, fragmentShader, depthTest: false, depthWrite: false,
       vertexShader: 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
@@ -195,7 +196,7 @@ export class Lens {
       shutter: pass(SHUTTER, { ...depth, uToWorld: v(new Matrix3()), uToView: v(new Matrix3()), uThen: v(new Matrix3()), uBetaNow: v(new Vector3()), uBetaWas: v(new Vector3()), uEyeNow: v(new Vector3()), uEyeWas: v(new Vector3()), uGammas: v(new Vector2(1, 1)), uOpen: v(0.5), uWalk: v(1), uCabin: v(0), uTaps: v(9) }),
       nearby: pass(NEARBY, { ...depth, uMeter: meter, uIris: v(0.01) }),
       bokeh: pass(BOKEH, { uAspect: aspect, uTaps: v(40) }),
-      bright: pass(BRIGHT, { uMeter: meter, uAspect: aspect }), streak: pass(STREAK, { uMeter: meter, uAspect: aspect }), ghosts: pass(GHOSTS, { uAspect: aspect }),
+      bright: pass(BRIGHT, { uMeter: meter, uAspect: aspect, uFrom: glare }), streak: pass(STREAK, { uMeter: meter, uAspect: aspect, uFrom: glare }), ghosts: pass(GHOSTS, { uAspect: aspect }),
       print: pass(PRINT, { uMeter: meter, uAspect: aspect, uSpec: rel.uSpec, uColour: v(1), uBeam: v(1), uExposure: v(1), uPost: v(0), uSoft: v(this.soft.texture), uGlow: v(this.chain[0].up.texture), uGhost: v(this.ghost.texture), uStreak: v(this.streak.texture), uGrainTex: day.uGrain, uFlare: v(1), uBloom: v(0.08), uTime: v(0), uFade: v(1), uDof: v(1) }),
     };
     this.quad = new Mesh(triangle);
@@ -274,6 +275,7 @@ export class Lens {
       this.run('nearby', this.near, picture, { uIris: this.iris });
       this.run('bokeh', this.soft, this.near.texture, { uTaps: this.bokeh });
     }
+    this.shared.glare.value = this.glare;
     if (this.flare > 0) {
       this.run('bright', this.bright, this.chain[1].down.texture);
       this.run('streak', this.streak, this.chain[1].down.texture);

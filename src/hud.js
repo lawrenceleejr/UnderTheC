@@ -29,19 +29,17 @@ export function length(m) {
 
 const MARKS = { walk: [[1.4, 'walk'], [30, 'car'], [343, 'sound'], [7800, 'orbit']], fly: [[1.4, 'walk'], [343, 'sound'], [7800, 'orbit']], you: [[1e-3, 'snail'], [1.4, 'walk'], [343, 'sound'], [7800, 'orbit']] };
 
-/** One line of coefficients: ds² where I stand. */
+const sup = (e) => String(e).replace(/[-0-9]/g, (k) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[k] ?? '⁻');
+/** Three figures, and no exponent as long as that is short. */
+const figure = (x) => { const e = Math.floor(Math.log10(x)); return e >= 5 || e < -3 ? `${(x / 10 ** e).toFixed(2)}·10${sup(e)}` : digits(x); };
+/** The metric g of ds² = g dx dx, for t in seconds and x, y, z in metres: 4 × 4 numbers, as they are written. */
 export function metric(s) {
-  const f = (x) => { // three figures, and no exponent as long as that is short
-    if (x === 0) return '0';
-    const e = Math.floor(Math.log10(x));
-    return e >= 5 || e < -3 ? `${(x / 10 ** e).toFixed(2)}·10${String(e).replace(/[-0-9]/g, (k) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[k] ?? '⁻')}` : digits(x);
-  };
-  const a2c2 = s.alpha ** 2 * s.c ** 2, p4 = s.psi ** 4;
-  return `ds² = −${f(a2c2)} dt² + ${p4 < 1.0005 ? '' : `${digits(p4, 4)} (`}dx² + dy² + dz²${p4 < 1.0005 ? '' : ')'}`;
+  const time = `−${figure(s.alpha ** 2 * s.c ** 2)}`, space = s.psi ** 4 < 1.0005 ? '1' : digits(s.psi ** 4, 4);
+  return [0, 1, 2, 3].map((i) => [0, 1, 2, 3].map((j) => (i !== j ? '0' : i ? space : time)));
 }
 
 /** In px of the page. */
-export const SIZE = [340, 244];
+export const SIZE = [340, 268];
 export function instruments(g, s) {
   const [W] = SIZE;
   g.clearRect(0, 0, ...SIZE);
@@ -62,19 +60,23 @@ export function instruments(g, s) {
   if (mine !== 'at rest' && s.v > 10 ** lo) { g.fillStyle = INK; g.beginPath(); g.arc(X(s.v), y, 3, 0, 7); g.fill(); }
 
   // Clocks.
-  text('your clock', 0, 105, `400 12px ${SANS}`, DIM); text(time(s.own), 166, 105, `400 13px ${MONO}`, INK, 'right');
-  text(s.kind === 'walk' ? 'the town’s' : 'far away', 0, 124, `400 12px ${SANS}`, DIM); text(time(s.far), 166, 124, `400 13px ${MONO}`, INK, 'right');
+  text('your clock', 0, 101, `400 12px ${SANS}`, DIM); text(time(s.own), 166, 101, `400 13px ${MONO}`, INK, 'right');
+  text(s.kind === 'walk' ? 'the town’s' : 'far away', 0, 119, `400 12px ${SANS}`, DIM); text(time(s.far), 166, 119, `400 13px ${MONO}`, INK, 'right');
   const rate = s.gamma / s.alpha;
-  text('one of your seconds is', 0, 150, `400 12px ${SANS}`, DIM);
-  text(`${rate > 99 ? Math.round(rate) : rate.toFixed(rate < 1.0095 ? 4 : 2)} ${s.kind === 'walk' ? 'of theirs' : 'there'}`, 0, 167, `400 13px ${MONO}`);
-  if (s.lapse > 2) text(`time sped up ${Math.round(s.lapse)} ×`, 0, 186, `400 11px ${SANS}`, DIM);
+  text(s.kind === 'walk' ? '1 s of yours, there' : '1 s of yours, far off', 0, 137, `400 12px ${SANS}`, DIM);
+  text(`${rate > 99 ? Math.round(rate) : rate.toFixed(rate < 1.0095 ? 4 : 2)} s`, 184, 137, `400 13px ${MONO}`, INK, 'right');
+  if (s.lapse > 2) text(`all sped up ${Math.round(s.lapse)} ×`, 0, 155, `400 11px ${SANS}`, DIM);
 
-  // The metric where I am.
-  text(metric(s), 0, 216, `400 ${s.psi > 1.0002 ? 12 : 13}px ${MONO}`, TEAL);
-  text(s.kind === 'walk' ? 'metric here, in the town’s metres and seconds' : 'metric here, in m and s of someone far away', 0, 234, `400 11px ${SANS}`, DIM);
+  // The metric where I am, as a matrix. What is not zero stands out.
+  const rows = metric(s), columns = [128, 188, 248, 308], top = 194;
+  text('metric', 0, top + 10, `400 12px ${SANS}`, DIM); text('g', 0, top + 32, `400 20px ${MONO}`, TEAL); text('μν', 13, top + 37, `400 12px ${SANS}`, TEAL);
+  ['t', 'x', 'y', 'z'].forEach((n, i) => { text(n, columns[i], top - 14, `400 11px ${SANS}`, DIM, 'right'); });
+  rows.forEach((r, i) => r.forEach((v, j) => text(v, columns[j], top + 4 + i * 18, `400 13px ${MONO}`, v === '0' ? FAINT : TEAL, 'right')));
+  for (const [x, k] of [[42, 1], [318, -1]]) line(TEAL, 1.2, [x + 5 * k, top - 10], [x, top - 10], [x, top + 64], [x + 5 * k, top + 64]);
+  text(s.kind === 'walk' ? 'here, for t in s and x, y, z in m of the town' : 'here, for t in s and x, y, z in m of someone far away', 340, SIZE[1] - 1, `400 10px ${SANS}`, DIM, 'right');
 
-  g.save(); g.translate(right, 88);
-  (s.kind === 'walk' ? cone : well)(g, s, W - right, 100, text, line);
+  g.save(); g.translate(right, 86);
+  (s.kind === 'walk' ? cone : well)(g, s, W - right, 72, text, line);
   g.restore();
 }
 

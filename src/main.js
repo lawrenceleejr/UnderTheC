@@ -383,7 +383,7 @@ function aboard(run, dt, look, vr, was) {
     const t = Math.tan((camera.fov * Math.PI) / 360);
     space.render(renderer, camera.quaternion, _view.set(-t * camera.aspect, t * camera.aspect, -t, t), Math.round(lens.w * l.trace), Math.round(lens.h * l.trace), run);
     mark(to ? _d.copy(to).applyQuaternion(_q.copy(camera.quaternion).invert()) : null, true);
-    picture(scenes.fly, dt, { iris: 0.0026, focus: 400, most: 0.95, turn: space.turn, cabin: 8 });
+    picture(scenes.fly, dt, { iris: 0.0026, focus: 400, most: 0.95, glare: 11, turn: space.turn, cabin: 8 });
     if (!$('hud').hidden) hud.draw(state(), dt);
   }
   sound.hear({ wind: 0, thrust: run ? fly.thrust ?? 0 : 0, ship: !stop.eva && !ending });
@@ -392,8 +392,8 @@ function aboard(run, dt, look, vr, was) {
 /** Without a light meter, in a headset: from what the Doppler shift ahead must do. */
 let ev = 1;
 function expose(key, D, dt) { ev += (key * Math.max(D, 0.3) ** -1.7 - ev) * (1 - Math.exp(-dt * 2.5)); rel.uExposure.value = ev * game.dark * game.dark; }
-function picture(scene, dt, { iris, focus, most, turn = null, cabin = 0 }) {
-  Object.assign(lens, { iris, focus, most, fade: game.dark * game.dark * (3 - 2 * game.dark) });
+function picture(scene, dt, { iris, focus, most, glare = 3, turn = null, cabin = 0 }) {
+  Object.assign(lens, { iris, focus, most, glare, fade: game.dark * game.dark * (3 - 2 * game.dark) });
   camera.updateMatrixWorld();
   lens.render(scene, camera, dt, { turn, cabin });
 }
