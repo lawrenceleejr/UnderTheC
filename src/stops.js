@@ -57,3 +57,7 @@ export function orbAt(stop, k) {
   const r = R + 0.5 * Math.sin(k * 2.1);
   return [r * Math.sin(a), h * Math.sin(k * 1.7 + 0.8) + 0.35, r * Math.cos(a)];
 }
+
+/* ---------- on foot ---------- */
+export const WALK = { orbs: 24, first: 110, last: 3.6 }; // m/s, after the first orb and after the last
+export const footSpeed = (k) => (k <= 0 ? C0 : WALK.first * (WALK.last / WALK.first) ** ((k - 1) / (WALK.orbs - 1)));

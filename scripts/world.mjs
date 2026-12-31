@@ -20,7 +20,7 @@ export function noise(x, y = 0, z = 0) { // value noise, −1..1
 }
 const fbm = (x, y, z, n = 4) => { let s = 0, a = 0.5; for (let i = 0; i < n; i++) { s += a * noise(x, y, z); x *= 2.03; y *= 2.03; z *= 2.03; a *= 0.5; } return s; };
 
-export const MAT = { field: 0, stone: 1, rock: 2, leaf: 3, bronze: 4, cloth: 5, lamp: 6 };
+export const MAT = { field: 0, stone: 1, rock: 2, leaf: 3, bronze: 4, cloth: 5, lamp: 6, fruit: 7 };
 export const TRACK = 6; // z of the tram line, which runs along x
 const TRAV = [0.60, 0.52, 0.41];
 const BRONZE = [0.58, 0.35, 0.14];
@@ -361,7 +361,7 @@ function orange(x, z, y, s) {
   part(...sheet(22, 13, (u, v) => { const [a, b] = [u * 2 * PI, (v - 0.5) * PI], d = [cos(b) * cos(a), sin(b), cos(b) * sin(a)], r = R(d); return [r * d[0], 1.78 + r * 0.95 * d[1], r * d[2]]; }, true), { mat: MAT.leaf, color: shaded([0.055, 0.13, 0.025], 0.15), ir: 0.95, place });
   for (let i = 0; i < 15; i++) {
     const d = unit([span(-1, 1), span(-0.75, 0.6), span(-1, 1)]), r = R(d) + 0.01, c = [r * d[0], 1.76 + r * 0.95 * d[1], r * d[2]];
-    part(...sheet(8, 5, (u, v) => { const [a, b] = [u * 2 * PI, (v - 0.5) * PI]; return [c[0] + 0.062 * cos(b) * cos(a), c[1] + 0.06 * sin(b), c[2] + 0.062 * cos(b) * sin(a)]; }, true), { mat: MAT.cloth, color: [0.95, 0.30, 0.012], ir: 0.95, place });
+    part(...sheet(8, 5, (u, v) => { const [a, b] = [u * 2 * PI, (v - 0.5) * PI]; return [c[0] + 0.062 * cos(b) * cos(a), c[1] + 0.06 * sin(b), c[2] + 0.062 * cos(b) * sin(a)]; }, true), { mat: MAT.fruit, color: [0.95, 0.30, 0.012], ir: 0.95, place });
   }
 }
 for (const [x, z] of [[-3.7, 30.5], [3.7, 30.5], [3.8, 22.5], [-3.8, 14.8], [3.8, 9.6], [-3.8, 1.6], [3.8, -6], [-3.8, -10], [-3.8, -18], [3.8, -20]]) orange(x, z, 0.24, span(0.92, 1.08));

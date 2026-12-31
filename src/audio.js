@@ -1,0 +1,122 @@
+// All sound is made here as it plays; there is nothing to download. The music is a slow round of
+// major ninths, as in MAIA. As light slows down it is played lower and darker.
+const ROOTS = [2, 10, 5, 1, 8, 4, 11, 7]; // D B♭ F D♭ A♭ E B G
+const BAR = 16;
+const hz = (n) => 440 * 2 ** ((n - 69) / 12);
+const between = (a, b) => a + (b - a) * Math.random();
+const KEY = 'under-the-c-sound';
+
+export class Sound {
+  volume = 0.6;
+  constructor() {
+    try { this.volume = JSON.parse(localStorage.getItem(KEY)) ?? 0.6; } catch { /* private window */ }
+    document.addEventListener('visibilitychange', () => { if (this.ctx) document.hidden ? this.ctx.suspend() : this.ctx.resume(); });
+  }
+  set(v) {
+    this.volume = v;
+    try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private window */ }
+    this.out?.gain.setTargetAtTime(v * v * 1.3, this.ctx.currentTime, 0.05);
+  }
+
+  /** From a touch: browsers ask for one. */
+  start() {
+    if (this.ctx) { this.ctx.resume(); return; }
+    if (!window.AudioContext) return;
+    const ctx = this.ctx = new AudioContext({ latencyHint: 'interactive' });
+    this.out = new GainNode(ctx, { gain: this.volume ** 2 * 1.3 });
+    const cut = new BiquadFilterNode(ctx, { type: 'highpass', frequency: 38 });
+    cut.connect(this.out).connect(new DynamicsCompressorNode(ctx, { threshold: -8, ratio: 8, attack: 0.004 })).connect(ctx.destination);
+    this.mix = cut;
+    const n = ctx.sampleRate * 4, hall = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: ctx.sampleRate });
+    for (let c = 0; c < 2; c++) {
+      const d = hall.getChannelData(c);
+      let low = 0;
+      for (let i = 0; i < n; i++) { const t = i / n; low += (Math.random() * 2 - 1 - low) * (0.45 * (1 - t) ** 2 + 0.03); d[i] = low * Math.exp(-5.5 * t) * Math.min(1, i / 900); }
+    }
+    this.wet = new GainNode(ctx, { gain: 0.9 });
+    this.wet.connect(new ConvolverNode(ctx, { buffer: hall })).connect(this.mix);
+    this.noise = new AudioBuffer({ length: ctx.sampleRate * 3, sampleRate: ctx.sampleRate });
+    const d = this.noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    this.dark = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 2400, Q: 0.4 });
+    this.dark.connect(this.mix); this.dark.connect(this.wet);
+    // Two voices that never stop: the air, and the engine.
+    this.air = this.loop('bandpass', 420, 0.7);
+    this.engine = this.loop('lowpass', 110, 2.5);
+    this.hum = [41, 82.6].map((f, i) => { const o = new OscillatorNode(ctx, { type: i ? 'sine' : 'triangle', frequency: f }), g = new GainNode(ctx, { gain: 0 }); o.connect(g).connect(this.mix); o.start(); return { o, g: g.gain }; });
+    this.next = ctx.currentTime + 0.2;
+    this.bar = 0;
+    this.timer = setInterval(() => this.compose(), 1000);
+    this.compose();
+  }
+  loop(type, frequency, Q) {
+    const s = new AudioBufferSourceNode(this.ctx, { buffer: this.noise, loop: true }), f = new BiquadFilterNode(this.ctx, { type, frequency, Q }), g = new GainNode(this.ctx, { gain: 0 });
+    s.connect(f).connect(g).connect(this.mix);
+    s.start();
+    return { f: f.frequency, g: g.gain };
+  }
+
+  /** `slow`: 0 real light … 1 as slow as it gets. */
+  set mood(slow) { this.dark?.frequency.setTargetAtTime(2600 - 1900 * slow, this.ctx.currentTime, 1.5); this.low = slow; }
+  compose() {
+    const { ctx } = this;
+    if (ctx.state !== 'running') return;
+    if (this.next < ctx.currentTime) this.next = ctx.currentTime + 0.1;
+    while (this.next < ctx.currentTime + 3) { this.chord(this.next); this.next += BAR; }
+  }
+  chord(t) {
+    const root = ROOTS[this.bar++ % ROOTS.length] - ((this.low ?? 0) > 0.75 ? 5 : 0);
+    [[root + 36 > 44 ? root + 24 : root + 36, 0.12, 0], [root + 48, 0.05, -0.2], [root + 52, 0.045, 0.5], [root + 55, 0.05, -0.55], [root + 59, 0.035, 0.3], [root + 62, 0.04, -0.3]].forEach(([n, loud, pan]) => {
+      for (const s of [-4, 4]) this.note(t + between(0, 1.4), n, loud * 0.55, { attack: 5, hold: 7, release: 6, detune: s, pan, to: this.dark });
+    });
+    for (let s = t + between(5, 8); s < t + BAR; s += between(1.6, 4.5)) this.bell(s, root + [64, 67, 71, 74, 79][Math.floor(Math.random() * 5)] + 12, between(0.008, 0.024));
+  }
+  note(t, n, loud, { attack = 0.01, hold = 0, release = 1, detune = 0, pan = 0, to = this.mix, type = 'sine', wet = 0 } = {}) {
+    const { ctx } = this, g = new GainNode(ctx, { gain: 0 }), p = new StereoPannerNode(ctx, { pan }), o = new OscillatorNode(ctx, { type, frequency: hz(n), detune });
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + attack); g.gain.setTargetAtTime(0, t + attack + hold, release / 4);
+    o.connect(g).connect(p).connect(to);
+    if (wet) p.connect(new GainNode(ctx, { gain: wet })).connect(this.wet);
+    o.start(t); o.stop(t + attack + hold + release * 2);
+    return o;
+  }
+  bell(t, n, loud) {
+    const o = this.note(t, n, loud, { attack: 0.02, release: 4, pan: between(-0.7, 0.7), wet: 1.6 });
+    this.note(t, n + 19.02, loud * 0.18, { attack: 0.01, release: 1.2, wet: 1 });
+    return o;
+  }
+
+  /** An orb: a ninth that rises, lower with each one. `k` of `n`. */
+  orb(k, n) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime + 0.01, r = 74 - Math.round((k / n) * 17);
+    [0, 7, 11, 14, 16].forEach((d, i) => this.bell(t + i * 0.075, r + d, 0.09 - i * 0.011));
+    const o = this.note(t, r - 24, 0.22, { attack: 0.02, release: 2.6, wet: 0.5 }); // and light, slowing down
+    o.frequency.setValueAtTime(hz(r - 12), t); o.frequency.exponentialRampToValueAtTime(hz(r - 31), t + 1.6);
+  }
+  burst(loud, f0, f1, time, { Q = 1, type = 'lowpass', wet = 0.2 } = {}) {
+    if (!this.ctx) return;
+    const { ctx } = this, t = ctx.currentTime, s = new AudioBufferSourceNode(ctx, { buffer: this.noise }), f = new BiquadFilterNode(ctx, { type, frequency: f0, Q }), g = new GainNode(ctx, { gain: 0 });
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + Math.min(0.02, time / 4)); g.gain.exponentialRampToValueAtTime(1e-4, t + time);
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + time);
+    s.connect(f).connect(g).connect(this.mix); g.connect(new GainNode(ctx, { gain: wet })).connect(this.wet);
+    s.start(t, Math.random() * 2); s.stop(t + time);
+  }
+  step(fast) { this.burst(0.10 + 0.08 * fast, between(500, 800), 160, 0.10, { wet: 0.12 }); this.burst(0.03, between(2500, 3800), 1500, 0.05, { type: 'bandpass' }); }
+  thud() { this.burst(0.5, 160, 45, 0.5); }
+  click() { if (this.ctx) this.note(this.ctx.currentTime, 84, 0.03, { release: 0.15 }); }
+  /** Something falls in on itself. */
+  collapse(time, mine) {
+    if (!this.ctx) return;
+    this.burst(mine ? 0.8 : 0.55, 60, mine ? 900 : 400, time, { Q: 3, wet: 0.8 });
+    const t = this.ctx.currentTime, o = this.note(t, 45, 0.30, { attack: time * 0.7, release: 3, wet: 0.8 });
+    o.frequency.setValueAtTime(hz(57), t); o.frequency.exponentialRampToValueAtTime(hz(21), t + time);
+  }
+  /** Every frame. */
+  hear({ wind = 0, thrust = 0, ship = false }) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, to = (p, v, k = 0.15) => p.setTargetAtTime(v, t, k);
+    to(this.air.g, 0.012 + 0.10 * wind * wind); to(this.air.f, 320 + 900 * wind);
+    to(this.engine.g, ship ? 0.05 + 0.50 * thrust : 0); to(this.engine.f, 75 + 190 * thrust);
+    this.hum.forEach((h, i) => { to(h.g, ship ? [0.030, 0.014][i] * (1 + 1.4 * thrust) : 0); to(h.o.frequency, [41, 82.6][i] * (1 + 0.22 * thrust), 0.4); });
+  }
+}

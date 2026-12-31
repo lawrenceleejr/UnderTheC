@@ -1,0 +1,115 @@
+// In the ship: how it steers, and the cockpit around you. The cockpit is at rest with you; only
+// the light that falls into it has gone through your motion and through gravity.
+import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Group, Mesh, Quaternion, ShaderMaterial, TubeGeometry, Vector3 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { rel, COLOUR } from './glsl.js';
+import * as R from './relativity.js';
+
+const THRUST = 1.25; // L/s²
+
+const METAL = new ShaderMaterial({
+  uniforms: { ...rel, uSun: { value: new Vector3() }, uSunD: { value: 1 }, uSunOn: { value: 1 }, uPlanet: { value: new Vector3() }, uGlow: { value: new Vector3() }, uThrust: { value: 0 }, uOut: { value: 0 } },
+  vertexShader: 'attribute vec4 aCol; varying vec3 vN, vP; varying vec4 vC; void main() { vN = normal; vP = position; vC = aCol; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `${COLOUR}
+uniform vec3 uSun, uPlanet, uGlow; uniform float uSunD, uSunOn, uThrust; varying vec3 vN, vP; varying vec4 vC;
+float ggx(float h, float a) { float d = h * h * (a - 1.0) + 1.0; return a / (3.14159 * d * d); }
+void main() {
+  if (vC.a > 0.5) { gl_FragColor = develop(vC.rgb * (0.5 + 2.2 * uThrust * step(0.85, vC.a))); return; }
+  vec3 n = normalize(vN), v = normalize(cameraPosition - vP);
+  if (dot(n, v) < 0.0) n = -n;
+  float grain = 0.94 + 0.06 * sin(vP.x * 900.0) * sin(vP.x * 311.0);
+  vec3 sun = thermal(5800.0, uSunD) * uSunOn;
+  float k = max(dot(n, uSun), 0.0), h = max(dot(n, normalize(uSun + v)), 0.0), f = 0.55 + 0.45 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+  vec3 c = vC.rgb;
+  vec3 L = c * sun * k * 0.55 * grain + c * f * sun * ggx(h, 0.10) * k * 0.55;
+  float p = max(0.5 + 0.5 * dot(n, uPlanet), 0.0), q = pow(max(dot(reflect(-v, n), uPlanet), 0.0), 6.0);
+  L += c * uGlow * (p * p + 1.6 * q * f);
+  L += c * vec3(0.004, 0.005, 0.009) * (1.2 + n.y) + c * vec3(0.030, 0.014, 0.004) * max(-n.y * 0.5 + 0.5, 0.0) * smoothstep(0.3, -0.5, vP.y); // starlight, and the glow of the dials
+  gl_FragColor = develop(L);
+}`,
+});
+
+const paint = (g, c, e = 0) => { if (g.index) g = g.toNonIndexed(); g.deleteAttribute('uv'); g.setAttribute('aCol', new BufferAttribute(Float32Array.from({ length: g.attributes.position.count * 4 }, (_, i) => [...c, e][i % 4]), 4)); return g; };
+function surface(nu, nv, f) {
+  const [p, idx] = [[], []];
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) p.push(...f(i / nu, j / nv));
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i; idx.push(a, a + 1, a + nu + 1, a + 1, a + nu + 2, a + nu + 1); }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+const bar = (points, r) => new TubeGeometry(new CatmullRomCurve3(points.map((p) => new Vector3(...p))), 40, r, 14);
+
+function cockpit() {
+  const [HULL, FRAME, DARK] = [[0.34, 0.345, 0.36], [0.42, 0.42, 0.43], [0.035, 0.036, 0.040]];
+  const squared = (a, n) => [Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** n, Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** n];
+  const dash = (r) => surface(64, 40, (s, t) => { const u = s * 2 - 1, [a, b] = squared(t * 2 * Math.PI, 0.45); return [1.30 * u, -0.575 + 0.075 * u * u + 0.085 * b * r, -0.98 + 0.50 * u * u + 0.16 * a * r]; });
+  const parts = [
+    paint(dash(1), DARK),
+    paint(bar([[-0.92, -0.52, -0.62], [-0.86, 0.05, -0.72], [-0.62, 0.52, -0.62], [-0.45, 0.80, -0.15], [-0.40, 0.86, 0.5]], 0.021), FRAME),
+    paint(bar([[0.92, -0.52, -0.62], [0.86, 0.05, -0.72], [0.62, 0.52, -0.62], [0.45, 0.80, -0.15], [0.40, 0.86, 0.5]], 0.021), FRAME),
+    paint(bar([[-0.64, 0.50, -0.63], [-0.32, 0.585, -0.74], [0, 0.61, -0.78], [0.32, 0.585, -0.74], [0.64, 0.50, -0.63]], 0.017), FRAME),
+    // The nose, which one steers by.
+    paint(surface(48, 40, (s, t) => { const a = s * 2 * Math.PI, k = Math.sqrt(1 - t * t * 0.985), z = -1.3 - 3.4 * t; return [0.70 * k * Math.cos(a), -1.02 + 0.10 * t + 0.27 * k * Math.sin(a), z]; }), HULL),
+    paint(bar([[-0.92, -0.462, -0.66], [-0.5, -0.468, -0.93], [0, -0.470, -1.02], [0.5, -0.468, -0.93], [0.92, -0.462, -0.66]].map(([x, y, z]) => [x, y - 0.012, z + 0.04]), 0.0022), [0.95, 0.42, 0.10], 0.9),
+  ];
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) parts.push(paint(bar([[s * (0.18 + i * 0.09), -0.489, -0.93 + 0.03 * i], [s * (0.22 + i * 0.09), -0.489, -0.92 + 0.03 * i]], 0.0022), i === 1 ? [0.10, 0.55, 0.55] : [0.6, 0.45, 0.25], 0.7));
+  const m = new Mesh(mergeGeometries(parts), METAL);
+  m.frustumCulled = false;
+  return m;
+}
+
+export class Fly {
+  spin = new Vector3(); // rad/s
+  push = new Vector3();
+  lean = new Vector3(); leanV = new Vector3(); // the head against the seat
+  assist = true;
+  cabin = new Group();
+
+  constructor(space) { this.space = space; this.cabin.add(cockpit()); }
+
+  /** `look`: rad to turn; `move`: −1..1 along the ship's own axes. */
+  step(dt, look, move, boost) {
+    const { space, spin } = this;
+    const eva = space.place.eva;
+    spin.y += -look.x * 5.5; spin.x += -look.y * 5.5; spin.z += move.roll * dt * 5;
+    const most = 2.4;
+    spin.clampLength(0, most);
+    const a = spin.length() * dt;
+    if (a > 1e-7) space.turn.multiply(_q.setFromAxisAngle(_v.copy(spin).normalize(), a)).normalize();
+    spin.multiplyScalar(Math.exp(-dt * (this.assist ? 5.5 : 3.5)));
+    const force = THRUST * (boost ? 2.2 : 1) * (eva ? 0.8 : 1);
+    _v.set(move.x * 0.7, move.y * 0.7, move.z).multiplyScalar(force);
+    this.push.lerp(_v, 1 - Math.exp(-dt * 9));
+    const e = space.step(dt, _w.copy(this.push).applyQuaternion(space.turn).toArray(), this.assist);
+    // The head lags behind the ship.
+    const want = _w.set(-this.push.x * 0.010 + spin.y * 0.010, -this.push.y * 0.010 - spin.x * 0.008, -this.push.z * 0.020);
+    this.leanV.addScaledVector(want.sub(this.lean), dt * 60).multiplyScalar(Math.exp(-dt * 11));
+    this.lean.addScaledVector(this.leanV, dt);
+    this.thrust = Math.min(1, this.push.length() / (THRUST * 2.2));
+    return e;
+  }
+
+  /** The light in the cockpit. */
+  shine() {
+    const { space } = this, u = METAL.uniforms, here = space.here();
+    this.cabin.visible = !space.place.eva;
+    if (!this.cabin.visible) return;
+    const b = R.mul(space.u, 1 / here.g), sun = R.unit(space.place.sun);
+    _q.copy(space.turn).invert();
+    u.uSun.value.set(...R.unit(R.seen(sun, b))).applyQuaternion(_q);
+    u.uSunD.value = R.doppler(sun, b) / Math.max(here.alpha, 0.02);
+    const main = here.main, to = R.mul(R.add(main.x, space.x, -1), 1), r = R.len(to);
+    const away = Math.acos(Math.max(-1, Math.min(1, R.dot(R.unit(to), sun)))), size = Math.asin(Math.min(1, Math.max(main.r, 2.6 * main.rs) / r));
+    u.uSunOn.value = Math.min(1, Math.max(0, (away - size) / 0.06 + 0.5));
+    u.uPlanet.value.set(...R.unit(R.seen(to, b))).applyQuaternion(_q);
+    const lit = main.gone ? 0 : 0.35 * (size / 1.57) ** 2 * (0.5 - 0.5 * Math.cos(away)) * (1 - main.dense * 0.6) * 3;
+    u.uGlow.value.set(...[[1, 0.82, 0.58], [0.45, 0.65, 1], [0.8, 0.8, 0.8], [0.3, 0.28, 0.27], [0.2, 0.4, 0.9], [1, 1, 1]][main.kind]).multiplyScalar(lit);
+    u.uThrust.value = this.thrust ?? 0;
+  }
+}
+const _q = new Quaternion();
+const _v = new Vector3();
+const _w = new Vector3();

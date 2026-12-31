@@ -2,10 +2,10 @@
 // an hour before sunset, after rain.
 const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
 export const SUN = unit([-0.78, 0.42, 0.44]); // towards the sun: long shadows across the avenue
-export const KEY = [4.7, 3.35, 1.95]; // what a white surface that faces the sun gives back
+export const KEY = [5.4, 3.75, 2.05]; // what a white surface that faces the sun gives back
 export const SIGMA = [0.0034, 0.0042, 0.0058]; // haze, per metre
-export const ZENITH = [0.115, 0.235, 0.52];
-export const HORIZON = [0.62, 0.60, 0.60];
+export const ZENITH = [0.105, 0.265, 0.66];
+export const HORIZON = [0.74, 0.66, 0.60];
 export const EARTH = [0.20, 0.155, 0.095]; // what comes up from fields that are not there
 export const LAMP = [3.4, 1.55, 0.50]; // a lamp in the arcade, at one metre
 export const HALF = 128; // m, what ±1 stands for in the packed positions

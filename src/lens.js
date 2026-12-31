@@ -28,7 +28,7 @@ const UP = `${HEAD} uniform sampler2D uLow; uniform float uMix; void main() { ve
   gl_FragColor = vec4(mix(texture2D(uTex, vUv).rgb, s / 16.0, uMix), 1.0); }`;
 
 /** Exposure and focus: one pixel that remembers. */
-const METER = `${HEAD}${DEPTH} uniform sampler2D uWas; uniform float uDt, uKey, uFar, uFocus; void main() {
+const METER = `${HEAD}${DEPTH} uniform sampler2D uWas; uniform float uDt, uKey, uFar, uFocus, uMost; void main() {
   float s = 0.0, w = 0.0;
   for (int j = 0; j < 9; j++) for (int i = 0; i < 16; i++) {
     vec2 q = (vec2(i, j) + 0.5) / vec2(16.0, 9.0), e = q - vec2(0.5, 0.46);
@@ -37,7 +37,7 @@ const METER = `${HEAD}${DEPTH} uniform sampler2D uWas; uniform float uDt, uKey, 
   }
   float avg = exp2(s / w);
   // It goes only part of the way: the night stays dark, and the light ahead stays blinding.
-  float want = clamp(uKey * pow(0.33 / avg, 0.62), 0.02, 3.0);
+  float want = clamp(uKey * pow(0.33 / avg, 0.62), 0.02, uMost);
   float z = 0.0, n = 0.0;
   for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) { z += 1.0 / min(zAt(vec2(0.5, 0.47) + vec2(i, j) * vec2(0.016, 0.028)), uFar); n += 1.0; }
   float focus = uFocus > 0.0 ? 1.0 / uFocus : z / n;
@@ -111,13 +111,13 @@ const STREAK = `${HEAD} uniform sampler2D uMeter; uniform float uAspect; void ma
   float j = noise(gl_FragCoord.xy);
   for (int k = 0; k < 3; k++) {
     float a = 0.32 + float(k) * 1.0471976; vec2 d = vec2(cos(a) / uAspect, sin(a));
-    for (int i = -14; i <= 14; i++) {
-      float x = (float(i) + (i < 0 ? -j : j)) / 14.0;
+    for (int i = -20; i <= 20; i++) {
+      float x = (float(i) + (i < 0 ? -j : j)) / 20.0;
       vec3 c = texture2D(uTex, vUv + d * x * abs(x) * 0.36).rgb * e;
       s += c * smoothstep(3.0, 14.0, lum(c)) * exp(-6.0 * abs(x)) * mix(vec3(1.0), vec3(1.25, 0.95, 0.80), abs(x));
     }
   }
-  gl_FragColor = vec4(min(s / 40.0, vec3(30.0)), 1.0); }`;
+  gl_FragColor = vec4(min(s / 26.0, vec3(30.0)), 1.0); }`;
 /** Light that goes back and forth between the elements before it reaches the film. */
 const GHOSTS = `${HEAD} uniform float uAspect; 
 vec3 at(vec2 p, float spread) { vec2 e = p - 0.5; return vec3(texture2D(uTex, 0.5 + e * (1.0 + spread)).r, texture2D(uTex, p).g, texture2D(uTex, 0.5 + e * (1.0 - spread)).b) * smoothstep(0.75, 0.35, max(abs(e.x), abs(e.y))); }
@@ -133,7 +133,7 @@ void main() {
   vec2 a = e * vec2(uAspect, 1.0); float r = length(a); vec2 u = a / max(r, 1e-4) / vec2(uAspect, 1.0);
   vec3 ring = vec3(texture2D(uTex, vUv - u * 0.43).r, texture2D(uTex, vUv - u * 0.41).g, texture2D(uTex, vUv - u * 0.39).b);
   s += ring * vec3(0.18, 0.15, 0.20) * smoothstep(0.10, 0.45, r);
-  gl_FragColor = vec4(s, 1.0); }`;
+  gl_FragColor = vec4(s * 0.55, 1.0); }`;
 const PRINT = `${COLOUR} ${HEAD.replace('precision highp float;', '')}
 uniform sampler2D uSoft, uGlow, uGhost, uStreak, uMeter, uGrainTex; uniform float uFlare, uBloom, uAspect, uTime, uFade, uEye, uDof;
 void main() {
@@ -166,7 +166,8 @@ export class Lens {
   iris = 0.010; // the circle of confusion, in heights of the picture, at infinity with the focus at one metre
   focus = 0; // m; 0: whatever is ahead
   far = 60;
-  key = 0.8;
+  key = 1.05;
+  most = 3; // exposure, at the most: space is dark
   fade = 1;
   flare = 1;
   bloom = 0.075;
@@ -190,7 +191,7 @@ export class Lens {
     const v = (value) => ({ value });
     this.pass = {
       down: pass(DOWN), up: pass(UP, { uLow: v(null), uMix: v(0.6) }),
-      meter: pass(METER, { ...depth, uWas: v(null), uDt: v(0), uKey: v(1), uFar: v(60), uFocus: v(0) }),
+      meter: pass(METER, { ...depth, uWas: v(null), uDt: v(0), uKey: v(1), uFar: v(60), uFocus: v(0), uMost: v(3) }),
       shutter: pass(SHUTTER, { ...depth, uToWorld: v(new Matrix3()), uToView: v(new Matrix3()), uThen: v(new Matrix3()), uBetaNow: v(new Vector3()), uBetaWas: v(new Vector3()), uEyeNow: v(new Vector3()), uEyeWas: v(new Vector3()), uGammas: v(new Vector2(1, 1)), uOpen: v(0.5), uWalk: v(1), uCabin: v(0), uTaps: v(9) }),
       nearby: pass(NEARBY, { ...depth, uMeter: meter, uIris: v(0.01) }),
       bokeh: pass(BOKEH, { uAspect: aspect, uTaps: v(40) }),
@@ -266,7 +267,7 @@ export class Lens {
     }
     // Light and distance.
     const [old, next] = this.meters;
-    this.run('meter', next, this.chain[Math.min(3, this.levels - 1)].down.texture, { uWas: old.texture, uDt: dt, uKey: this.key, uFar: this.far, uFocus: this.focus });
+    this.run('meter', next, this.chain[Math.min(3, this.levels - 1)].down.texture, { uWas: old.texture, uDt: dt, uKey: this.key, uFar: this.far, uFocus: this.focus, uMost: this.most });
     this.meters.reverse();
     meter.value = next.texture;
     if (this.dof) {

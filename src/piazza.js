@@ -54,7 +54,7 @@ void main() {
   float dist = length(vR), t = eyeTime() - dist / uC;
   vec3 view = vR / dist, c = vC, gi = vGi.rgb;
   float metal = 0.0, thin = 0.0, gloss = 0.0, near = 1.0 - smoothstep(9.0, 28.0, dist);
-  if (vMat == 6) { gl_FragColor = develop(thermal(2700.0, dopplerOf(view)) * 46.0); return; }
+  if (vMat == 6) { gl_FragColor = develop(thermal(2700.0, dopplerOf(view)) * 700.0); return; }
   if (vMat == 0) { // a field at the end of summer, and gravel along the rails
     vec4 a = texture2D(uGrain, p.xz * 0.031), b = texture2D(uGrain, p.xz * 0.47), e = texture2D(uGrain, p.xz * 2.7);
     c = mix(c, vec3(0.42, 0.30, 0.095), smoothstep(0.35, 0.70, a.r * 0.7 + b.r * 0.3));
@@ -80,11 +80,11 @@ void main() {
     m = bump(n, near * (relief(p, n, 0.16, vec2(0.12, 0.05)) + relief(p, n, 0.9, vec2(0.02, 0.0))));
     c *= 0.55 + 0.9 * b.g;
   } else if (vMat == 3) { // leaves: a rough skin that the light gets into
-    vec4 b = tri(p, n, 1.1), e = tri(p, n, 3.4);
-    float h = b.g * 0.55 + e.b * 0.45;
-    m = bump(n, (relief(p, n, 1.1, vec2(0.05, 0.03)) + relief(p, n, 3.4, vec2(0.0, 0.035))) * (1.0 - smoothstep(20.0, 60.0, dist)));
-    c *= 0.35 + 1.35 * h * h * 1.6;
-    c += vec3(0.05, 0.055, 0.0) * smoothstep(0.55, 0.8, e.g);
+    vec4 b = tri(p, n, 0.9), e = tri(p, n, 1.9);
+    float leaf = 1.0 - e.b, h = b.g * 0.45 + leaf * 0.55; // every pit, turned inside out, is a leaf
+    m = bump(n, (relief(p, n, 0.9, vec2(0.05, 0.0)) - relief(p, n, 1.9, vec2(0.0, 0.050))) * (1.0 - smoothstep(20.0, 60.0, dist)));
+    c *= 0.30 + 1.9 * h * h * (0.7 + 0.6 * b.g);
+    c += vec3(0.05, 0.055, 0.0) * smoothstep(0.55, 0.8, b.g) * leaf;
     gi *= 0.55 + 0.75 * h;
     thin = 0.35;
   } else if (vMat == 4) { // bronze: bright where it is touched, green where it is not
@@ -93,6 +93,9 @@ void main() {
     m = bump(n, relief(p, n, 2.1, vec2(0.0025, 0.0)) * near);
     c = mix(c, vec3(0.13, 0.33, 0.27) * (0.6 + 0.7 * b.g), green * 0.8);
     metal = 1.0 - green * 0.9;
+  } else if (vMat == 7) { // oranges
+    m = bump(n, relief(p, n, 5.0, vec2(0.0, 0.0012)) * near);
+    gloss = 0.8; thin = 0.1;
   } else { // cloth
     c *= 0.90 + 0.10 * sin(p.y * 240.0) * near + 0.12 * (tri(p, n, 0.8).g - 0.5);
     thin = 0.55;
@@ -220,7 +223,7 @@ varying float vE;
 void main() {
   vec3 p = eyeAt() + vR, n = normalize(vN), d = normalize(vR), c = vC;
   float t = eyeTime() - length(vR) / uC;
-  if (vE < -0.5) { gl_FragColor = develop(thermal(2900.0, dopplerOf(d) * vOwn) * 60.0); return; }
+  if (vE < -0.5) { gl_FragColor = develop(thermal(2900.0, dopplerOf(d) * vOwn) * 900.0); return; }
   // Marks along the skirt, a metre apart by the tram's own rulers.
   if (vE < 0.5 && abs(vL.y - 0.78) < 0.07 && abs(vL.z) > 1.0) c = mix(c, vec3(0.93, 0.86, 0.68), smoothstep(0.032, 0.024, abs(fract(vL.x + 0.5) - 0.5)));
   if (vE < 0.5 && abs(vL.z) > 1.0) c = mix(c, vec3(0.80, 0.58, 0.20), smoothstep(0.022, 0.014, min(abs(vL.y - 0.90), abs(vL.y - 1.52))));
@@ -295,7 +298,7 @@ void main() {
   float swirl = texture2D(uGrain, n.xy * 0.35 + vec2(0.03, 0.05) * vT).r * texture2D(uGrain, n.zy * 0.5 - vec2(0.04, 0.02) * vT).g;
   float T = 2300.0 + 700.0 * k + 900.0 * swirl;
   float len = length(vR);
-  vec3 c = thermal(T, dopplerOf(d)) * (9.0 * k * k + 2.0 + 12.0 * swirl * swirl);
+  vec3 c = thermal(T, dopplerOf(d)) * (420.0 * k * k + 90.0 + 700.0 * swirl * swirl);
   gl_FragColor = develop(c * exp(-0.004 * len));
 }`);
 const HALO = make(/* glsl */ `${BOB}
@@ -314,7 +317,7 @@ void main() {
   if (r > 1.0) discard;
   float len = length(vR), D = dopplerOf(vR / len);
   float g = (0.020 / (0.012 + r) - 0.0198) * (1.0 + 0.10 * sin(2.0 * vT));
-  vec3 c = thermal(3000.0, D) * g * 7.0 * exp(-0.004 * len);
+  vec3 c = thermal(3000.0, D) * g * (uPost > 0.5 ? 60.0 : 9.0) * exp(-0.004 * len);
   gl_FragColor = vec4(uPost > 0.5 ? c : tone(c * uExposure), 1.0);
 }`, { transparent: true, depthWrite: false, blending: AdditiveBlending });
 
