@@ -519,7 +519,7 @@ function goHome() {
 /** The menu of a headset: a page for where to go, and one for options. */
 let page = 'play', told = null;
 /** The first time it closes: how to move, and how to open it again. */
-const shut = () => { headset.toggle(false); if (told !== headset.session && !asked) { told = headset.session; say('Left stick to move, right stick to turn. Hit Y for a menu.', { hold: 9000 }); } };
+const shut = () => { headset.toggle(false); if (told !== headset.session && !asked) { told = headset.session; say('Left stick to move, right stick to turn. Push it up or down to change the speed of light. Hit Y for a menu.', { hold: 9000 }); } };
 headset.lamp = () => { const n = list().length - 1; return { label: 'Speed of light', text: speed(game.aim), v: game.s / n, max: limit() / n, n, set: (v) => tune(v * n) }; };
 headset.rows = () => {
   const go = (f) => () => { headset.toggle(false); quiet(); cut(f); }, does = (what) => () => { headset.toggle(false); act(what); };

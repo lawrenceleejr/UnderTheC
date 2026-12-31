@@ -19,15 +19,15 @@ export class Headset {
   constructor(renderer, act) {
     this.renderer = renderer; this.act = act;
     this.wrist = plane(0.30, 0.2, 1380, 920); // readings, at the right hand
-    this.dash = { left: plane(0.46, 0.166, 1380, 498), mid: plane(0.44, 0.166, 1000, 377), right: plane(0.46, 0.166, 1380, 498) }; // and in the ship
+    this.dash = { left: plane(0.46, 0.166, 1380, 498), mid: plane(0.42, 0.160, 1000, 380), right: plane(0.46, 0.166, 1380, 498) }; // and in the ship
     this.race = plane(1.15, 0.38, 1380, 456);
     this.chart = plane(0.62, 0.56, 1000, 903);
     this.words = plane(1.5, 0.64, 1500, 640);
     this.menu = plane(1.28, 1.246, 1500, 1460); this.menu.visible = false; this.menu.renderOrder = 42;
-    this.tab = plane(0.17, 0.05, 680, 200); // at the left hand: opens the menu
+    this.tab = plane(0.30, 0.114, 1000, 380); // at the left hand: the speed of light, and the menu
     this.ray = new Mesh(new CylinderGeometry(0.0014, 0.0022, 1, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.5), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.8, depthTest: false, toneMapped: false })); this.ray.renderOrder = 43;
     this.dot = new Mesh(new SphereGeometry(0.008, 16, 12), new MeshBasicMaterial({ color: 0xffffff, depthTest: false, toneMapped: false, transparent: true })); this.dot.renderOrder = 44;
-    this.hands = { left: controller('Y  Menu', 'X  Engines'), right: controller('B  Menu', 'A  Mesh') };
+    this.hands = { left: controller('Y  Menu', 'X  Engines'), right: controller('A  Mesh', 'Stick  Turn, light') };
     this.words.material.opacity = 0;
     this.pointer = new Mesh(new ConeGeometry(0.018, 0.07, 4), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.85, depthTest: false }));
     this.pointer.geometry.rotateX(-Math.PI / 2);
@@ -79,7 +79,7 @@ export class Headset {
       const press = (i, what) => { const k = `${s.handedness}${i}`, now = !!pad.buttons[i]?.pressed; if (now && !this.was[k]) { if (typeof what === 'string') this.act(what); else what(); } this.was[k] = now; };
       if (s.handedness === this.hand && on(0) > 0.5) this.held = true;
       if (s.handedness === 'left') { if (this.menu.visible) press(0, () => this.pick('left')); this.move.x += x; this.move.z += y; this.boost ||= on(0) > 0.5; this.move.y -= on(1); press(3, 'next'); press(4, this.ship ? 'assist' : 'sync'); press(5, 'menu'); }
-      else { if (on(1) > 0.5) { this.move.roll -= x; this.light = y; } else { this.turn.x += x; this.turn.y += y; } press(0, () => this.pick('right')); press(3, 'see'); press(4, 'mesh'); press(5, 'menu'); }
+      else { if (on(1) > 0.5) { this.move.roll -= x; this.turn.y += y; } else if (Math.abs(y) > Math.abs(x)) this.light = y; else this.turn.x += x; press(0, () => this.pick('right')); press(3, 'see'); press(4, 'mesh'); press(5, 'menu'); }
     }
     return true;
   }
@@ -115,21 +115,16 @@ export class Headset {
     for (const m of this.menu.visible ? [this.menu] : [this.words, this.tab, ...(this.ship ? [this.dash.mid] : [])]) { if (!m.zones.length) continue; const h = meets(m, ...aim); if (h && (!this.on || h.d < this.on.d)) this.on = h; }
     return aim;
   }
+  /** The speed of light, and the way to the menu. */
+  lever(slider) { const keys = !!this.grips.left; return [{ slider }, ...(keys ? [{ title: 'Right stick, up or down' }] : []), { cols: 1, high: 92, buttons: [{ label: keys ? 'Hit Y for a menu' : 'Menu', run: () => this.act('menu') }] }]; }
   /** Lasers, buttons, controllers. */
   show(dt) {
     const aim = this.point(), over = this.on?.zone?.id ?? null, open = this.menu.visible; this.up += dt;
     if (this.held && this.on?.zone?.drag) { this.on.zone.drag(this.on.u); this.drawn = null; this.tick = 1; }
-    if (over !== this.over) { this.over = over; this.drawn = null; if (over) this.knock(0.12, 10); if (this.text) write(this.words, this.text, this.actions, over); this.tabbed = false; this.tick = 1; }
+    if (over !== this.over) { this.over = over; this.drawn = null; if (over) this.knock(0.12, 10); if (this.text) write(this.words, this.text, this.actions, over); this.tick = 1; }
     this.since = (this.since ?? 0) + dt;
     if (open && (this.drawn === null || this.since > 0.5)) { this.drawn = 1; this.since = 0; menu(this.menu, this.rows(), over); }
-    if (!this.tabbed) {
-      const { g, canvas: { width: w, height: h } } = this.tab, hot = over === 'tab'; this.tabbed = true;
-      g.clearRect(0, 0, w, h); g.beginPath(); g.roundRect(5, 5, w - 10, h - 10, 50); g.fillStyle = hot ? 'rgba(120,88,40,0.95)' : 'rgba(16,13,12,0.88)'; g.fill(); g.lineWidth = 6; g.strokeStyle = '#ffc46b'; g.stroke();
-      g.fillStyle = '#f5eee6'; g.font = '400 74px Inter, sans-serif'; g.textAlign = 'center'; g.fillText(this.grips.left ? 'Hit Y for a menu' : 'Menu', w / 2, 126); this.tab.map.needsUpdate = true;
-      this.tab.zones = [{ id: 'tab', x: 0, y: 0, w, h, run: () => this.act('menu') }];
-    }
-    if (!!this.grips.left !== this.keyed) { this.keyed = !!this.grips.left; this.tabbed = false; }
-    this.tab.visible = !open && !!this.left; if (this.tab.visible) { const { position: p } = this.left; this.tab.position.set(p.x, p.y + 0.10, p.z - 0.02); face(this.tab, this.head); }
+    this.tab.visible = !open && !!this.left; if (this.tab.visible) { const { position: p } = this.left; this.tab.position.set(p.x, p.y + 0.125, p.z - 0.02); face(this.tab, this.head); }
     const lit = !!aim && (open || !!this.on);
     this.ray.visible = lit; this.dot.visible = lit && !!this.on;
     if (lit) { this.ray.position.copy(aim[0]); this.ray.quaternion.setFromUnitVectors(_v.set(0, 0, -1), aim[1]); this.ray.scale.set(1, 1, this.on?.d ?? 2.5); if (this.on) this.dot.position.copy(aim[0]).addScaledVector(aim[1], this.on.d); }
@@ -151,11 +146,12 @@ export class Headset {
     if (this.tick > 0.12) {
       this.tick = 0;
       const light = this.lamp();
+      if (this.tab.visible) menu(this.tab, this.lever(light), this.over);
       if (ship) {
         const { left, mid, right } = dash;
         back(left, 498); paint(left.g, watch, state, 3, 60, 62, false); left.map.needsUpdate = true;
         back(right, 498); paint(right.g, matrix, state, 3.7, 80, 90, false); right.map.needsUpdate = true;
-        menu(mid, [{ slider: light }, { cols: 1, high: 92, buttons: [{ label: 'Hit Y for a menu', run: () => this.act('menu') }] }], this.over);
+        menu(mid, this.lever(light), this.over);
       } else {
         const { g } = wrist;
         back(wrist, 920); g.font = '400 40px Inter, sans-serif'; g.textAlign = 'left'; g.fillStyle = '#ffc46b'; g.fillText('speed of light', 60, 84); g.textAlign = 'right'; g.font = '400 54px "IBM Plex Mono", monospace'; g.fillText(light.text, 1320, 88);

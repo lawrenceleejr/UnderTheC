@@ -14,10 +14,10 @@ await page.evaluate((n) => { game.eyes.tick = () => {}; Object.defineProperty(ga
 const frames = (n) => page.evaluate((k) => new Promise((r) => { const to = game.frames + k, f = () => (game.frames >= to ? r() : setTimeout(f, 8)); f(); }), n);
 await page.click('#vr');
 await page.waitForFunction(() => game.renderer.xr.isPresenting && game.mode === 'walk' && game.dark > 0.9, null, { timeout: 60000 });
-await page.evaluate(() => { game.set('open', true); game.headset.words.material.opacity = 1; });
+await page.evaluate(() => { game.set('open', true); game.act('go'); }); await page.waitForFunction(() => game.headset.menu.visible && game.dark > 0.9, null, { timeout: 60000 }); await page.evaluate(() => { game.act('menu'); });
 for (const what of process.argv.slice(2)) {
   await page.evaluate((w) => {
-    const h = game.headset; h.toggle(false); if (w !== 'words') { game.act('go'); }
+    const h = game.headset; h.toggle(false); 
     if (w === 'title') game.goWalk();
     if (w === 'menu' || w === 'options') { h.toggle(true); if (w === 'options') h.rows()[0].buttons[1].run(); h.drawn = null; }
     if (['space', 'planet', 'grid', 'far'].includes(w)) { game.level = null; game.set('mesh', w === 'grid'); game.goFly(w === 'planet' ? 1 : 0, w === 'far' ? 0 : w === 'planet' ? 8 : 4); game.dark = 1; }
