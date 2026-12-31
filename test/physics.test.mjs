@@ -195,3 +195,23 @@ test('Bell: the ships keep their distance, the loose thread does not, and the ti
   near(speedUp(tear(4), 4).g, BELL.tears, 1e-9); assert.equal(tear(8), Infinity); assert.equal(tear(BELL_LIGHT[0]), Infinity);
   near(along(3 * BELL_LIGHT[0], REAR, 0, BELL_LIGHT[0]) - REAR, 4.5, 1e-3, 'at² / 2 for real light');
 });
+
+test('falling into a hole: the view of plunge() is that of the rays, and goes on over the horizon', () => {
+  const m = 0.25, hole = [{ x: [0, 0, 0], m }], n = R.unit([0.3, 0.5, 0.8]);
+  let seen = 0;
+  for (const at of [1.3, 1.1]) for (let k = 0; k < 24; k++) { // outside, someone at rest there sees the same, but for their motion
+    const v = Math.sqrt(1 / at), r = R.isotropic(at, m), d = R.unit([Math.sin(k * 2.4), Math.cos(k * 1.7), Math.sin(k * 0.9 + 1)]);
+    const p = R.plunge(at, n, d, 200), beta = R.mul(n, -v), g = 1 / Math.sqrt(1 - v * v), e = R.dot(d, beta);
+    const rest = R.unit(R.add(d, beta, (g * g / (g + 1)) * e - g)), far = R.ray(R.mul(n, r), rest, hole, { stride: 0.01, steps: 60000, far: 4000 });
+    assert.equal(!p, !far, `at ${at}, ${d}`);
+    if (!p) continue;
+    seen++; assert(R.dot(p.d, R.unit(far.d ?? far)) > 0.9999, `at ${at}: ${p.d} and ${far.d ?? far}`);
+    const D = g * (1 + R.dot(beta, rest)) / Math.sqrt(1 - 1 / at); near(p.D, D, 1e-9);
+  }
+  assert(seen > 12);
+  const side = R.unit(R.add([1, 0, 0], n, -n[0])), look = R.unit(R.add(n, side, 0.7)), a = R.plunge(1.0001, n, look), b = R.plunge(0.9999, n, look);
+  assert(R.dot(a.d, b.d) > 0.999999); near(a.D, b.D, 1e-3); // nothing happens at the horizon
+  // Deep inside, the dark in front takes half of the sky, and the rest is drawn together to a ring.
+  const edge = (at) => { let lo = 0, hi = Math.PI; for (let i = 0; i < 40; i++) { const t = (lo + hi) / 2; if (R.plunge(at, n, R.add(R.mul(n, Math.cos(t)), side, Math.sin(t)))) lo = t; else hi = t; } return (lo * 180) / Math.PI; };
+  assert(edge(1) > 130 && edge(0.01) < 100 && edge(0.01) > 90, `${edge(1)} ${edge(0.01)}`);
+});

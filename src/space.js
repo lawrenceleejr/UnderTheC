@@ -33,6 +33,7 @@ uniform mat3 uTurn; // from the picture to the frame at rest
 uniform vec4 uView; // tangents: left, right, bottom, top
 uniform float uPix, uClock, uGrid, uStride, uAura, uSpin;
 uniform int uSteps;
+uniform vec4 uIn; // beside a hole, or in it: which way is out, and how far from the middle, in rs; 0 elsewhere
 varying vec2 vUv;
 
 const vec3 LUM = vec3(0.30, 0.45, 0.25);
@@ -237,6 +238,27 @@ float well(float r, int i) {
 }
 float sheetAt(vec2 p) { float h = -1.55; for (int i = 0; i < ${N}; i++) h += well(length(p - uBody[i].xz), i); return h; }
 
+/** The view of someone who falls in: plunge() of relativity.js, with the rings on the way. */
+void plunge(inout vec3 d, float D, inout float T, inout vec3 c) {
+  float v = inversesqrt(uIn.w), away = dot(d, uIn.xyz), E = 1.0 + v * away;
+  vec3 t = d - uIn.xyz * away; float s = length(t), b = uIn.w * s / max(E, 1e-6);
+  if (away <= -min(v, 1.0 / v) || b >= 2.59807) { T = 0.0; return; }
+  t /= max(s, 1e-6);
+  float phi = 0.0, m4 = 4.0 * uMass[0], ya = uIn.y; // height over the plane of the rings
+  for (int k = 0; k < 2; k++) for (int i = 0; i < 24; i++) {
+    float to = k == 0 ? 1.0 / uIn.w : 0.0, j = k == 0 ? float(23 - i) : float(i), q = (j + 0.5) / 24.0, u = 2.0 / 3.0 + (to - 2.0 / 3.0) * q * q;
+    float P = sqrt(max(1.0 - b * b * u * u * (1.0 - u), 1e-6));
+    phi += abs(to - 2.0 / 3.0) * 2.0 * q * b / P / 24.0;
+    vec3 er = uIn.xyz * cos(phi) + t * sin(phi);
+    if (uRing == 0 && k == 1 && ya * er.y < 0.0) {
+      float R_ = m4 / u;
+      if (R_ < 6.0) { vec4 ring = rings(er * 0.5 * (R_ - 0.5 * m4 + sqrt(R_ * max(R_ - m4, 0.0))), normalize(er * P + (t * cos(phi) - uIn.xyz * sin(phi)) * b * u), 0, D / E); c += T * ring.rgb; T *= 1.0 - ring.a; }
+    }
+    ya = er.y;
+  }
+  d = uIn.xyz * cos(phi) + t * sin(phi);
+}
+
 void main() {
   vec3 q = normalize(vec3(mix(uView.x, uView.y, vUv.x), mix(uView.z, uView.w, vUv.y), -1.0));
   // From the ship's frame to that of someone at rest here.
@@ -254,7 +276,9 @@ void main() {
   vec3 a = pull(f);
   float above = uGrid > 0.0 ? x.y - sheetAt(x.xz) : 1.0;
   bool done = false;
-  for (int i = 0; i < uSteps; i++) {
+  bool deep = uIn.w > 0.0;
+  if (deep) { D = g * (1.0 + dot(uVel, d)); float E = 1.0 + inversesqrt(uIn.w) * dot(d, uIn.xyz); plunge(d, D, T, c); D /= max(E, 1e-6); }
+  for (int i = 0; i < (deep ? 0 : uSteps); i++) {
     float n = index(f.w), h = uStride * near * (1.0 - 0.7 * f.w);
     if (uGrid > 0.0) h = min(h, max(0.22, 0.55 * abs(above)));
     vec3 k1 = k + a * (0.5 * h / n), y = x + k1 * (h / n);
@@ -349,11 +373,11 @@ void main() {
     if (out_ && (uGrid <= 0.0 || length(x.xz) > 13.5)) break;
     if (T < 0.01) break;
   }
-  if (!done && f.w > 0.55) T = 0.0; // still circling: it will not come out
+  if (!deep && !done && f.w > 0.55) T = 0.0; // still circling: it will not come out
   if (T > 0.0) {
-    d = normalize(k);
+    if (!deep) d = normalize(k);
     vec3 turn = vec3(0.0);
-    for (int j = 0; j < ${N}; j++) { vec3 o = x - uBody[j].xyz; float r = length(o); float cs = dot(o, d) / r; turn -= 4.0 * uMass[j] * (o - d * dot(o, d)) / (r * r * max(1.0 + cs, 0.05)); }
+    if (!deep) for (int j = 0; j < ${N}; j++) { vec3 o = x - uBody[j].xyz; float r = length(o); float cs = dot(o, d) / r; turn -= 4.0 * uMass[j] * (o - d * dot(o, d)) / (r * r * max(1.0 + cs, 0.05)); }
     d = normalize(d + turn);
     // Those further off: as large as they look from afar, and with their bending all at once.
     int who = -1; float ft = 1e9; turn = vec3(0.0);
@@ -413,6 +437,7 @@ export class Space {
   order = [0, 1, 2, 3, 4]; // the nearest first
   spin = 0;
   probe = new Probe();
+  inside = null; // the hole one has fallen into
   grid = 0;
 
   constructor() {
@@ -424,7 +449,7 @@ export class Space {
       uSky: { value: new Matrix3() }, uGlow: { value: 0.34 }, uWay: { value: null }, uStars: { value: null }, uEarth: { value: null }, uNight: { value: null }, uMoon: { value: null }, uCloud: { value: null },
       uBody: vec4s(N + FAR), uMass: { value: new Float32Array(N + FAR) }, uDense: { value: new Float32Array(N + FAR) }, uKind: { value: new Int32Array(N + FAR) }, uRing: { value: -1 }, uOrb: vec4s(2), uDial: { value: new Vector4() }, uDialV: { value: new Vector3() }, uDialRate: { value: 1 }, uDialHand: { value: new Vector2() },
       uEye: { value: new Vector3() }, uVel: { value: new Vector3() }, uSun: { value: new Vector3(0, 1, 0) }, uTurn: { value: new Matrix3() }, uView: { value: new Vector4(-1, 1, -1, 1) },
-      uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uSpin: { value: 0 }, uSteps: { value: 90 },
+      uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uSpin: { value: 0 }, uSteps: { value: 90 }, uIn: { value: new Vector4() },
     };
     this.material = new ShaderMaterial({ uniforms: this.uniforms, vertexShader: FULL, fragmentShader: TRACE, depthTest: false, depthWrite: false });
     const quad = new Mesh(triangle(), this.material);
@@ -471,7 +496,7 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
     const s = STOPS[i];
     this.x = R.add(s.at, s.from);
     this.u = [0, 0, 0];
-    this.probe.clear();
+    this.probe.clear(); this.inside = null;
     // Face it.
     const to = new Vector3(...s.from).negate().normalize();
     this.turn = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(new Vector3(), to, new Vector3(0, 1, 0)));
@@ -541,6 +566,7 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
 
   /** dt seconds of the player: the same for the ship, which is their frame. `push`, in L/s², in the frame at rest. */
   step(dt, push, assist) {
+    if (this.inside) { this.sink(dt); return null; }
     const c = this.speed;
     const a = R.mul(push, 1 / c);
     if (assist) { // dampers: they hold the ship against gravity and stop what you do not ask for
@@ -561,7 +587,7 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
     let event = null;
     for (const b of this.bodies) {
       const d = R.add(this.x, b.x, -1), r = R.len(d);
-      if (b.gone) { if (r < 1.06 * b.m) event = 'horizon'; continue; }
+      if (b.gone) { if (r < 1.06 * b.m) { event = 'horizon'; this.cross(b); } continue; }
       const floor = b.r * 1.10;
       if (r < floor) {
         const n = R.mul(d, 1 / r), v = R.dot(this.u, n);
@@ -574,6 +600,22 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
     const main = this.bodies[0], d = R.add(this.x, main.x, -1), out = R.len(d);
     if (out > 45) { const n = R.mul(d, 1 / out), v = R.dot(this.u, n); this.x = R.add(main.x, n, 45); if (v > 0) this.u = R.add(this.u, n, -v); }
     return event;
+  }
+
+  /** Beside a hole: which way is out, how far one is, in rs, and how one moves past someone who falls in freely. */
+  beside(b) {
+    const d = R.add(this.x, b.x, -1), r = R.len(d), n = R.mul(d, 1 / r), at = (r * (1 + b.m / r) ** 2) / (4 * b.m), v = Math.sqrt(1 / at);
+    return { b, n, R: at, w: R.compose(R.mul(n, v / Math.sqrt(Math.max(1 - v * v, 1e-6))), this.u) };
+  }
+  /** Over the horizon. From here on x stays where it was: that map ends there, and inside goes on. */
+  cross(b) { this.inside = { ...this.beside(b), t: 0, all: ((2 / 3) * b.rs * b.unit) / this.c }; this.u = [0, 0, 0]; this.probe.clear(); }
+  /** On the way in. By one's own clock it goes ever faster; so it is shown ever slower. */
+  sink(dt) {
+    const i = this.inside, was = i.R;
+    i.t += dt; i.R = Math.max(0.015, i.R * Math.exp(-dt / 6)); i.w = R.mul(i.w, Math.exp(-dt * 1.5)); // what falls, falls together
+    const own = i.all * (was ** 1.5 - i.R ** 1.5);
+    this.own += own; this.far += own; // T
+    this.spin += dt * 0.02;
   }
 
   /** What is too compact to stand falls in; and out again, if light is made faster. Returns those that begin to fall. */
@@ -595,7 +637,7 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
 
   /** The orbs that are left around the nearest thing, the nearest first: { i, k, x }. */
   orbs() {
-    if (this.bare) return []; // in a level nobody collects
+    if (this.bare || this.inside) return []; // in a level nobody collects
     const i = this.order[0];
     return this.left[i].flatMap((on, k) => (on ? [{ i, k, x: R.add(STOPS[i].at, orbAt(STOPS[i], k)) }] : [])).sort((a, b) => R.len(R.add(a.x, this.x, -1)) - R.len(R.add(b.x, this.x, -1)));
   }
@@ -612,6 +654,8 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
     const g = Math.sqrt(1 + R.dot(this.u, this.u));
     U.uVel.value.set(...R.mul(this.u, 1 / g));
     U.uRing.value = -1;
+    const deep = this.inside ?? (this.bodies[0].gone && this.bodies[0].rs > 0.99 ? this.beside(this.bodies[0]) : null);
+    if (deep && deep.R < 1.12) { U.uIn.value.set(...deep.n, deep.R); U.uVel.value.set(...R.mul(deep.w, 1 / Math.sqrt(1 + R.dot(deep.w, deep.w)))); } else U.uIn.value.w = 0;
     [...this.bodies.slice(0, 2), this.you, ...this.bodies.slice(2)].forEach((b, k) => {
       // From afar a compact thing looks larger, as light from beside it is bent towards you.
       const size = k >= N ? (b.rs < 2 / 3 ? (b.gone ? 0 : 1) / Math.sqrt(1 - b.rs) : 2.598 * b.rs) : b === this.you ? b.r * 0.985 : b.r * (b.gone ? 1.02 : 1);
@@ -633,7 +677,7 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
     U.uAura.value = this.bodies[0].kind === 1 && !this.bodies[0].gone ? 1 - this.fallen.earth : 0;
     U.uClock.value += dt; U.uSpin.value = this.spin;
     // The sheet belongs to the nearest thing, and fades on the way to the next.
-    const grid = this.grid * Math.min(1, Math.max(0, (12 - this.near) / 3));
+    const grid = deep && deep.R < 1.5 ? 0 : this.grid * Math.min(1, Math.max(0, (12 - this.near) / 3));
     U.uGrid.value += (grid - U.uGrid.value) * Math.min(1, dt * 5);
     if (U.uGrid.value < 0.01 && !grid) U.uGrid.value = 0;
     _q.copy(this.turn).multiply(look);

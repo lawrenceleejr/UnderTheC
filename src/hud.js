@@ -38,6 +38,11 @@ const figure = (x) => { const e = Math.floor(Math.log10(x)); return e >= 5 || e 
 /** The metric g of ds² = g dx dx, for t in seconds and x, y, z in metres: 4 × 4 numbers, as they are written.
  *  `plus`: time counts as +, as particle physicists have it, or space does. */
 export function metric(s, plus = true) {
+  if (s.inside) { // of someone who falls in: time and space mix, and inside time has the sign of space
+    const { n, R } = s.inside, v = R ** -0.5, k = plus ? 1 : -1;
+    const put = (x) => { const a = Math.abs(x), e = Math.floor(Math.log10(a)); return a < 5e-3 ? '0' : `${x < 0 ? '−' : ''}${a === 1 ? 1 : e >= 4 ? `${(a / 10 ** e).toFixed(1)}·10${sup(e)}` : digits(a)}`; };
+    return [0, 1, 2, 3].map((i) => [0, 1, 2, 3].map((j) => put(k * (i && j ? -(i === j) : i || j ? -v * s.c * n[i + j - 1] : s.c ** 2 * (1 - v * v)))));
+  }
   const time = `${plus ? '' : '−'}${figure(s.alpha ** 2 * s.c ** 2)}`, space = `${plus ? '−' : ''}${s.psi ** 4 < 1.0005 ? '1' : digits(s.psi ** 4, 4)}`;
   return [0, 1, 2, 3].map((i) => [0, 1, 2, 3].map((j) => (i !== j ? '0' : i ? space : time)));
 }
@@ -57,7 +62,7 @@ const pens = (g) => ({
 export function matrix(g, s) {
   const { text, line } = pens(g), right = [122, 186, 250, 314];
   text('g', 0, 46, `400 22px ${MONO}`, TEAL); text('μν', 14, 52, `400 12px ${SANS}`, TEAL);
-  metric(s, s.plus).forEach((r, i) => r.forEach((v, j) => text(v, right[j], 15 + i * 20, `${s.lit?.includes(`${i}${j}`) ? 600 : 400} 14px ${MONO}`, s.lit?.length ? (s.lit.includes(`${i}${j}`) ? GOLD : FAINT) : v === '0' ? FAINT : TEAL, 'right')));
+  metric(s, s.plus).forEach((r, i) => r.forEach((v, j) => text(v, right[j], 15 + i * 20, `${s.lit?.includes(`${i}${j}`) ? 600 : 400} ${s.inside ? 12 : 14}px ${MONO}`, s.lit?.length ? (s.lit.includes(`${i}${j}`) ? GOLD : FAINT) : v === '0' ? FAINT : TEAL, 'right')));
   for (const [x, k] of [[36, 1], [324, -1]]) line(TEAL, 1.2, [x + 5 * k, 1], [x, 1], [x, 83], [x + 5 * k, 83]);
 }
 matrix.size = [326, 86];

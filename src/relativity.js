@@ -170,3 +170,24 @@ export function sight(x, y, bodies) {
 
 /** Speed, over c, of a circular orbit at areal radius R, as measured by someone at rest there. */
 export const orbital = (R, rs) => Math.sqrt(Math.min(0.5 * rs / Math.max(R - rs, 1e-6), 0.9999));
+
+/* ---------- close to a hole, and inside ----------
+
+   Someone who falls from rest far away has the simplest view of it (Painlevé, Gullstrand): space is flat for
+   them, their clock keeps the time T, and ds² = c²dT² − (dx + v c n dT)², with v = √(rs/R), n outwards.
+   Nothing special happens at R = rs. Lengths here are in rs. */
+/** Someone falling in like that, at R, looks along d (unit; n points out of the hole). Returns where the light comes
+ *  from, far away, and by how much it is shifted; or null, where no light comes from. */
+export function plunge(R, n, d, N = 24) {
+  const v = Math.sqrt(1 / R), out = dot(n, d), E = 1 + v * out; // the light's energy far away, for 1 here
+  if (out <= -Math.min(v, 1 / v)) return null;
+  const across = add(d, n, -out), s = len(across), b = (R * s) / E;
+  if (b >= Math.sqrt(6.75)) return null;
+  // The angle it goes round, ∫ b du / √(1 − b²u²(1 − u)), u = 1/R. It is steepest at u = 2/3: finer steps there.
+  let phi = 0;
+  for (const to of [1 / R, 0]) for (let i = 0; i < N; i++) {
+    const q = (i + 0.5) / N, u = 2 / 3 + (to - 2 / 3) * q * q;
+    phi += (Math.abs(to - 2 / 3) * 2 * q * b) / Math.sqrt(1 - b * b * u * u * (1 - u)) / N;
+  }
+  return { d: add(mul(n, Math.cos(phi)), across, Math.sin(phi) / Math.max(s, 1e-9)), D: 1 / E };
+}

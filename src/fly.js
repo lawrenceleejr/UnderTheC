@@ -127,6 +127,7 @@ export class Fly {
     _q.copy(space.turn).invert();
     u.uSun.value.set(...R.unit(R.seen(sun, b))).applyQuaternion(_q);
     u.uSunD.value = R.doppler(sun, b) / Math.max(here.alpha, 0.02);
+    if (space.inside) { u.uSunOn.value *= 0.94; u.uGlow.value.multiplyScalar(0.94); u.uThrust.value = this.thrust ?? 0; return; }
     const main = here.main, to = R.mul(R.add(main.x, space.x, -1), 1), r = R.len(to);
     const away = Math.acos(Math.max(-1, Math.min(1, R.dot(R.unit(to), sun)))), size = Math.asin(Math.min(1, Math.max(main.r, 2.6 * main.rs) / r));
     u.uSunOn.value = Math.min(1, Math.max(0, (away - size) / 0.06 + 0.5));

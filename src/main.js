@@ -17,7 +17,7 @@ import { BARN, BARN_LIGHT, LADDER, ladder, slam } from './barn.js';
 import { LAB, train } from './lab.js';
 import { LEVELS, TABLE, ahead as nextLevel, forget, keep, waits, way as path } from './levels.js';
 import { BELL, BELL_LIGHT, FRONT, REAR, along, last as wayEnd, measure } from './bell.js';
-import { BARN_NOTES, BELL_NOTES, LONG, TRACKS, WALK_NOTES, FLY_NOTES, HOLE, SAY, SYNC } from './notes.js';
+import { BARN_NOTES, BELL_NOTES, LONG, TRACKS, WALK_NOTES, FLY_NOTES, HOLE, BACK, SAY, SYNC } from './notes.js';
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -126,6 +126,7 @@ function count(found = false) {
   if (game.mode === 'fly') [...$('ways').children].forEach((b, i) => b.lastElementChild.style.setProperty('--left', space.left[i].filter(Boolean).length));
 }
 function tune(s, now = false) {
+  if (space.inside && game.mode === 'fly' && !now) s = game.s; // in there it would not help
   game.s = Math.max(0, Math.min(limit(), s));
   game.aim = lightAt(list(), game.s); if (now) game.c = game.aim;
   slider.value = game.s; slider.ariaValueText = speed(game.aim);
@@ -152,7 +153,7 @@ function next() {
 }
 /** The engines take you there. */
 function sail(i) {
-  if (game.mode !== 'fly' || turning) return;
+  if (game.mode !== 'fly' || turning || space.inside) return;
   game.goal = i; fly.course = i; sound.click(); if (!asked) quiet();
   if (headset.session) say(`To ${STOPS[i].body.name}.`, { hold: 2600 });
 }
@@ -326,6 +327,13 @@ function goFly(i, s = game.flown ? game.sky ?? 0 : 0) {
   headset.fresh = true; rig.rotation.set(0, 0, 0); rig.position.set(0, 0, 0);
   say(space.got ? space.place.note : FLY_NOTES[0][1]);
 }
+/** Out of a hole, as nobody ever was: back to where one sees it whole. */
+function wayOut() {
+  const i = space.order[0], s = STOPS[i];
+  space.arrive(i, game.c); space.x = R.add(s.at, s.from, 1.35);
+  fly.spin.set(0, 0, 0); fly.push.set(0, 0, 0); show('assist', true); game.since = 0;
+  if (game.level && game.step !== null) tour(game.step); else say(BACK, { hold: 4000 });
+}
 /** Nothing is left to see. A last text; a few seconds later the credits go by, and there is a way home. */
 function end() {
   quiet(); toMode('end'); input.unlock(); game.dip = 0;
@@ -383,7 +391,7 @@ function act(what, own = false) {
   if (what === 'go' && asked) { const a = asked; quiet(); sound.click(); a.run(); return; }
   if (game.mode === 'title') return;
   if (game.mode === 'end') { if (what === 'go' || what === 'stay') goHome(); return; }
-  if ((what === 'go' || what === 'launch') && game.mode === 'fly' && !turning && !game.options && (own || game.step === null || game.level?.steps[game.step].launch)) {
+  if ((what === 'go' || what === 'launch') && game.mode === 'fly' && !space.inside && !turning && !game.options && (own || game.step === null || game.level?.steps[game.step].launch)) {
     space.launch(new Vector3(0, 0, -1).applyQuaternion(headset.session ? headset.look : camera.quaternion)); game.told = false;
     sound.launch(); headset.knock(0.6, 50); navigator.vibrate?.(12);
   }
@@ -786,11 +794,15 @@ function aboard(run, dt, look, vr, was) {
   space.pace(game.c, engines);
   if (run && !ending) {
     const event = fly.step(run, look, input.move, input.boost, !vr);
-    if (event === 'horizon' && !turning) { say(HOLE); sound.collapse(1.2); fly.course = null; cut(() => { space.x = R.add(stop.at, stop.from); space.u = [0, 0, 0]; }); }
+    if (event === 'horizon') { quiet(); sound.collapse(1.6); headset.knock(1, 300); navigator.vibrate?.(200); fly.course = null; game.sunk = false; }
+    if (space.inside && space.inside.t > 4.5 && !game.sunk && !turning) {
+      game.sunk = true;
+      say(`${HOLE}${time(space.inside.all)}.`, { action: { label: 'Magic Way Out', run: () => cut(wayOut) } });
+    }
     if (event === 'ground' && game.bump !== true) { sound.thud(); headset.knock(0.8, 80); }
     game.bump = event === 'ground';
-    for (const b of space.collapse(run)) if (b === space.you || b.id === space.place.id) sound.collapse(b === space.you ? 7 : 3, b === space.you);
-    if (game.aim !== was || Object.values(space.fallen).some(Boolean)) space.clear();
+    if (!space.inside) for (const b of space.collapse(run)) if (b === space.you || b.id === space.place.id) sound.collapse(b === space.you ? 7 : 3, b === space.you);
+    if (!space.inside) if (game.aim !== was || Object.values(space.fallen).some(Boolean)) space.clear();
     space.pace(game.c, engines);
 
     const orb = space.orbs()[0];
@@ -807,7 +819,7 @@ function aboard(run, dt, look, vr, was) {
     game.goal = game.level ? game.level.stop : fly.course ?? next();
     // All orbs of a place taken: the way to the next.
     if (game.on !== null && (game.on += run) > 5.5) { game.on = null; if (game.goal !== space.order[0] && !asked) say(`${SAY[hands()].next.replace('its number', game.goal + 1)} to fly on to ${STOPS[game.goal].body.name}.`, { hint: true }); }
-    if (space.fallen.me >= 1 && !turning) cut(end, 3);
+    if (space.fallen.me >= 1 && !turning && !space.inside) cut(end, 3);
   }
   const { probe } = space;
   if (probe.done && !game.told) {
@@ -825,13 +837,13 @@ function aboard(run, dt, look, vr, was) {
   /** Where a place on the map is seen from the ship. */
   const see = (x, out) => out.set(...R.unit(R.seen(R.sight(space.x, x, space.heavy ? space.all : space.bodies), R.mul(space.u, 1 / here.g)))).applyQuaternion(_e.copy(space.turn).invert());
   const orb = !ending && fly.course === null && space.near < 11 && space.orbs()[0];
-  const to = orb ? see(orb.x, _v) : ending ? null : see(STOPS[game.goal].at, _v);
+  const to = orb ? see(orb.x, _v) : ending || space.inside ? null : see(STOPS[game.goal].at, _v);
   if (vr) {
     rig.position.copy(headset.seat).negate(); rig.updateMatrixWorld();
     const [vw, vh] = [headset.view.y - headset.view.x, headset.view.w - headset.view.z], k = 880 / Math.max(vw, vh);
     space.render(renderer, headset.look, headset.view, Math.round(vw * k), Math.round(vh * k), run);
     headset.place(state(), dt, to, set.mesh);
-    expose(0.9, 1 / Math.max(here.alpha, 0.1), dt);
+    expose(0.9, space.inside ? 1 : 1 / Math.max(here.alpha, 0.1), dt);
     renderer.render(scenes.fly, camera);
   } else {
     const k = set.sway && !calm.matches ? 1 : 0;
@@ -847,7 +859,7 @@ function aboard(run, dt, look, vr, was) {
     const t2 = t * camera.aspect;
     STOPS.forEach((s, i) => {
       const el = names.children[i], away = R.len(R.add(s.at, space.x, -1)), q = _h;
-      let on = !ending && away > 10 && game.dark > 0.9 && !game.options;
+      let on = !ending && !space.inside && away > 10 && game.dark > 0.9 && !game.options;
       if (on) { see(s.at, q).applyQuaternion(_q); on = q.z < 0 && Math.abs(q.x / q.z) < t2 * 0.96 && Math.abs(q.y / q.z) < t * 0.96; }
       el.hidden = !on;
       if (!on) return;
@@ -892,7 +904,7 @@ function state() {
   if (onGround()) return { lit: game.lit, chart: lab || bell || game.mode === 'barn' && { c: game.c, b: walk.beta.x, x: at.x - BARN.x, late: town.time - s.at, fits: s.now.fits, lad: s.now, see, away: Math.hypot(at.z - BARN.z, at.y - BARN.y - 1.2) }, kind: 'walk', plus, c: game.c, gamma: walk.gamma, alpha: 1, psi: 1, own: today(), far: today() + ahead() };
   const h = space.here(), p = space.probe, k = p.scale;
   return {
-    lit: game.lit, kind: 'fly', plus, c: game.c, gamma: h.g, alpha: Math.max(h.alpha, 1e-3), psi: h.psi, own: space.own - zero.own, far: space.far - zero.far,
+    inside: space.inside, lit: game.lit, kind: 'fly', plus, c: game.c, gamma: h.g, alpha: Math.max(h.alpha, 1e-3), psi: h.psi, own: space.own - zero.own, far: space.far - zero.far,
     race: p.seen && { mine: p.mine * k, tau: p.seen.tau * k, full: Math.max(6, p.mine) * k },
   };
 }
@@ -903,7 +915,7 @@ function read() {
   for (const k in on) { if ($(k).hidden === on[k]) $(k).hidden = !on[k]; if (on[k]) panels[k].draw(s); }
   if (s) { const t = speed(game.c), el = $('count').firstElementChild; if (el.textContent !== t) el.textContent = t; }
   if (game.mode === 'fly') [...ways.children].forEach((b, i) => { b.classList.toggle('here', space.near < 10 && i === space.order[0]); b.classList.toggle('goal', i === fly.course); });
-  $('learn').hidden = !(on.chart && game.step === null); $('read').hidden = !!game.lit;
+  $('learn').hidden = !(on.chart && game.step === null); $('read').hidden = !!game.lit || !!s?.inside;
   if (on.watch) $('sync').disabled = !still();
 }
 game.state = state;
