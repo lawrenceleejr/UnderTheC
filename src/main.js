@@ -297,7 +297,7 @@ function readTable(back) {
   const TABLE = space.inside ? INSIDE : OUTSIDE;
   if (!set.mesh) show('mesh', true);
   const go = (n) => { const s = TABLE[n], end = () => { game.lit = null; quiet(); back?.(); }; game.lit = s.on; say(s.text, { action: { label: s.go, stay: n < TABLE.length - 1 && 'Enough', run: () => (TABLE[n + 1] ? go(n + 1) : end()), no: end } }); };
-  quiet(); go(0);
+  quiet(); go(back ? 1 : 0); // a chapter has said the first of them
 }
 /** The diagram explained, wherever one is; and back to that level. */
 function readChart() { const back = game.level; quiet(); cut(() => { enter(0); game.back = back; }); }
@@ -1003,7 +1003,7 @@ async function load() {
   $('keys').textContent = touch ? 'The left stick moves you, the right one looks around.' : 'W A S D and the mouse. Shift to run. Esc for options and home.';
   const part = { town: 0, sky: 0 }, bar = () => { $('bar').firstElementChild.style.transform = `scaleX(${0.75 * part.town + 0.25 * part.sky})`; };
   const vr = headset.supported();
-  await Promise.all([town.load((x) => { part.town = x; bar(); }), space.load().then(() => { part.sky = 1; bar(); }), document.fonts?.ready]);
+  await Promise.all([town.load((x) => { part.town = x; bar(); }), space.load().then(() => { part.sky = 1; bar(); }), document.fonts?.ready, ...['Inter', 'IBM Plex Mono'].map((f) => document.fonts?.load(`16px '${f}'`, '⁵').catch(() => {}))]);
   resize(true);
   town.prepare(renderer, touch);
   scenes.walk.add(rig);

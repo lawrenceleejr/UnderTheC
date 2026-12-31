@@ -46,3 +46,20 @@
   src: url('inter-400-normal-9.woff2') format('woff2');
   unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
 }
+/* Exponents: only the digits and the minus. */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('inter-400-normal-exponents.woff2') format('woff2');
+  unicode-range: U+00B2-00B3, U+00B9, U+2070, U+2074-2079, U+207B;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('ibm-plex-mono-400-normal-exponents.woff2') format('woff2');
+  unicode-range: U+00B2-00B3, U+00B9, U+2070, U+2074-2079, U+207B;
+}

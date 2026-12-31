@@ -69,7 +69,7 @@ export const LEVELS = [
       { mesh: true, formula: true, text: "This is Einstein's equation. The left side is the curvature of spacetime, and the right side is energy and mass.", go: 'Slow down light' },
       { s: 3, mesh: true, text: 'Light is slower now, so the same Earth curves space more. The effect depends on mass divided by size and by the speed of light squared.', go: 'What about time?' },
       { s: 4, mesh: true, launch: true, text: 'Time runs slower near the Earth. Your clock loses time as it falls.', go: 'Go on' },
-      { mesh: true, text: 'This table is the metric. The first number on the diagonal is for time and the other three are for space.', go: 'Go on', stay: 'Read the table', table: true },
+      { mesh: true, text: 'This table is the metric. It turns small steps in time and space into one number that everyone agrees on.', go: 'Go on', stay: 'Read the table', table: true },
       { mesh: true, fall: true, text: 'The engines are off and you feel no force. You are following the straightest path through curved spacetime. We call that gravity.', go: 'Explore', stay: 'Again' },
     ],
   },
@@ -97,20 +97,20 @@ export const LEVELS = [
 
 /** How to read the metric: what is said, and which numbers light up. */
 export const OUTSIDE = [
-  { on: [], text: 'This is the metric. It combines small steps in time and space into one interval that everyone agrees on.', go: 'Go on' },
-  { on: ['00'], text: 'This number is for time. Far from any mass it is c². Near a mass it is smaller, because clocks run slow there.', go: 'What are these?' },
-  { on: ['11', '22', '33'], text: 'These are for the three directions of space. Near a mass they are bigger than 1, because there is more space than you would measure from outside.', go: 'Why the signs?' },
-  { on: ['00', '11', '22', '33'], text: 'Time and space have opposite signs. For light, the two parts add up to exactly 0.', go: 'Why the zeros?' },
-  { on: ['12', '13', '21', '23', '31', '32'], text: 'The directions of space do not mix here.', go: 'And the rest?' },
-  { on: ['01', '02', '03', '10', '20', '30'], text: 'These mix time and space. They are 0 unless something spins, because a spinning mass drags space around with it. Try it near Bennu, with slow light.', go: 'Got it' },
+  { on: [], text: 'This table is the metric. It turns small steps in time and space into one number that everyone agrees on.', go: 'Go on' },
+  { on: ['00'], text: 'The number at the top left is for time. Far from any mass it is c². Near a mass it is smaller, because clocks run slow there.', go: 'Go on' },
+  { on: ['11', '22', '33'], text: 'The rest of the diagonal is for the three directions of space. These numbers grow near a mass, because there is more space than you would measure from outside.', go: 'Go on' },
+  { on: ['00', '11', '22', '33'], text: 'Time has the opposite sign from space. For light, the two parts add up to exactly 0.', go: 'Go on' },
+  { on: ['01', '02', '03', '10', '20', '30'], text: 'The rest of the top row and left column mix time and space. They are 0 unless something spins, because a spinning mass drags space around with it.', go: 'Go on' },
+  { on: ['12', '13', '21', '23', '31', '32'], text: 'The last six would mix the directions of space with each other. Here they are always 0.', go: 'Got it' },
 ];
 
 /** And inside a hole, where it is that of someone who falls in freely. */
 export const INSIDE = [
   { on: [], text: 'This is the metric for someone who falls in. The one from outside does not reach past the edge.', go: 'Go on' },
-  { on: ['00'], text: 'The number for time has changed its sign. That means nothing can stay in one place here, not even light.', go: 'And the others?' },
-  { on: ['01', '02', '03', '10', '20', '30'], text: 'These mix time and space. Space flows inwards here, faster than light can move through it.', go: 'And the 1s?' },
-  { on: ['11', '22', '33'], text: 'Space itself is flat for you while you fall.', go: 'Got it' },
+  { on: ['00'], text: 'The number at the top left is for time, and its sign has changed. Nothing can stay in one place here, not even light.', go: 'Go on' },
+  { on: ['01', '02', '03', '10', '20', '30'], text: 'The rest of the top row and left column mix time and space. Space flows inwards here, faster than light can move through it.', go: 'Go on' },
+  { on: ['11', '22', '33'], text: 'The rest of the diagonal is for space. It is the same as far from any mass, so space is flat for you while you fall.', go: 'Got it' },
 ];
 
 /* ---------- what is yours to keep: levels done, orbs found ---------- */
