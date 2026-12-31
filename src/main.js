@@ -177,7 +177,7 @@ function settle(i) {
 /** How far to step back, to have all of it in view. */
 function stand() {
   const l = ladder(game.c), half = game.frame === 1 ? Math.min(20, l.g * (BARN.long / 2) + 1.5) : 11;
-  return headset.session ? 11 : Math.max(11, Math.min(33, half / (Math.tan((camera.fov * Math.PI) / 360) * camera.aspect)));
+  return headset.session ? 11 : Math.max(touch ? 14 : 12, Math.min(33, half / (Math.tan((camera.fov * Math.PI) / 360) * camera.aspect)));
 }
 /** From where to where the ladder runs. In its own frame the slams are apart in time, and one waits for both. */
 function reach() {
