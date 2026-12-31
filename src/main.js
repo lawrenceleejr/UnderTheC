@@ -54,6 +54,7 @@ try { const old = JSON.parse(localStorage.getItem('under-the-c')); for (const k 
 /* ---------- words ---------- */
 let how = touch ? 'touch' : 'keys';
 const hands = () => (headset.session ? 'xr' : input.used === 'touch' ? 'touch' : input.used === 'pad' ? 'pad' : how);
+document.body.classList.toggle('keys', !touch); // under each button its key
 let hush = 0, asked = null;
 function say(text, { action = null, hold = 0, hint = false } = {}) {
   if (hint && !set.hints) return;
@@ -89,12 +90,11 @@ function toMode(mode) {
   if (game.saw) { for (const k in game.saw) show(k, game.saw[k]); game.saw = null; }
   if (game.level || ['lab', 'barn', 'bell'].includes(mode)) { game.saw = { see: set.see, mesh: set.mesh }; show('see', mode === 'fly' ? set.see : false); }
   game.lit = null; game.rise = game.lift = 0; game.slow = 1; game.show = []; town.ladder.force = false;
-  // One rule: on foot and in the ship the mouse is held; at home, in the levels and in the options it is free.
-  input.free = !!game.level; if (input.free) input.unlock();
+  // One rule: wherever one plays the mouse is held; at home and while the options are up it is free.
   game.mode = mode; game.dip = 1; town.ladder.whole = false;
   document.body.classList.toggle('title', mode === 'title');
   $('tools').hidden = mode === 'end'; $('count').hidden = mode === 'title' || mode === 'end';
-  $('launch').hidden = !(touch && mode === 'fly');
+  $('launch').hidden = mode !== 'fly';
   scenes[mode === 'fly' || mode === 'end' ? 'fly' : 'walk'].add(rig);
   $('t-assist').hidden = mode !== 'fly'; $('t-see').hidden = !onGround();
   input.active = onGround() || mode === 'fly';
@@ -386,6 +386,8 @@ function act(what, own = false) {
   if (what === 'options') return openOptions(!game.options);
   if (what === 'freed') { escaped(); return; }
   if (what === 'full') return full();
+  if (what === 'how') { if (!$('learn').hidden && !$('chart').hidden) readChart(); else if (!$('read').hidden && !$('metric').hidden) $('read').click(); return; }
+  if (what === 'click') what = game.level && game.step !== null && asked && !asked.stay ? 'go' : 'launch'; // held, a click goes on where there is only one way
   if (asked?.stay && ((what === 'sync' && headset.session) || (what === 'assist' && hands() === 'pad'))) what = 'stay';
   if (what === 'stay') { if (asked?.stay) { const { no } = asked; quiet(); sound.click(); if (no) no(); else say('The options take you further, any time.'); } return; }
   if (what === 'go' && asked) { const a = asked; quiet(); sound.click(); a.run(); return; }
@@ -475,12 +477,12 @@ document.addEventListener('fullscreenchange', () => {
 if (!document.fullscreenEnabled) $('t-full').hidden = $('o-full').hidden = true;
 $('t-full').onclick = $('o-full').onclick = full;
 // A button one has clicked must not hear the space bar afterwards.
-addEventListener('click', (e) => { if (e.detail && !game.options) e.target.closest?.('button')?.blur(); });
+addEventListener('click', (e) => { if (e.detail && (!game.options || e.target.closest?.('#tools'))) e.target.closest?.('button')?.blur(); });
 /** Who has the mouse: always to be seen. */
 function hold() {
-  const free = input.active && !input.free && !game.options && !headset.session && !touch, { held } = input;
+  const free = input.active && !game.options && !headset.session && !touch, { held } = input;
   document.body.classList.toggle('held', held); document.body.classList.toggle('drag', input.active && !held && !touch);
-  hold.for = free && !held && !asked && input.used !== 'pad' && game.dark > 0.9 ? (hold.for ?? 0) + 1 : 0; // not for a blink between two states
+  hold.for = free && !held && !input.wanted && input.used !== 'pad' && game.dark > 0.9 ? (hold.for ?? 0) + 1 : 0; // not for a blink between two states
   $('grab').hidden = hold.for < 24; $('grab').textContent = input.refused ? 'Drag to look around' : 'Click to look around';
 }
 for (const k of Object.keys(set)) { const box = $(`o-${k}`); if (box?.type === 'checkbox') box.onchange = () => show(k, box.checked); show(k, set[k]); }
@@ -797,12 +799,12 @@ function aboard(run, dt, look, vr, was) {
     if (event === 'horizon') { quiet(); sound.collapse(1.6); headset.knock(1, 300); navigator.vibrate?.(200); fly.course = null; game.sunk = false; }
     if (space.inside && space.inside.t > 4.5 && !game.sunk && !turning) {
       game.sunk = true;
-      say(`${HOLE}${time(space.inside.all)}.`, { action: { label: 'Magic Way Out', run: () => cut(wayOut) } });
+      say(`${HOLE}${Math.max(1, Math.round(space.inside.all / 60))} minutes.`, { action: { label: 'Magic Way Out', run: () => cut(wayOut) } });
     }
     if (event === 'ground' && game.bump !== true) { sound.thud(); headset.knock(0.8, 80); }
     game.bump = event === 'ground';
     if (!space.inside) for (const b of space.collapse(run)) if (b === space.you || b.id === space.place.id) sound.collapse(b === space.you ? 7 : 3, b === space.you);
-    if (!space.inside) if (game.aim !== was || Object.values(space.fallen).some(Boolean)) space.clear();
+    if (!space.inside) if (game.aim !== was || Object.values(space.fallen).some((f) => f > 0 && f < 1)) space.clear();
     space.pace(game.c, engines);
 
     const orb = space.orbs()[0];

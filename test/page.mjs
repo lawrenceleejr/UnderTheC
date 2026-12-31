@@ -360,7 +360,7 @@ const tests = {
     for (let i = 0; i < 4; i++) { await page.evaluate((k) => { const o = game.town.orbs[k]; game.walk.x.set(o.x.x, 0, o.x.z); }, i); await until(page, (k) => game.orbs === k, i + 1); }
     assert.equal(await page.evaluate(() => game.s), 4); assert.match(await page.textContent('#say p'), /level 1/);
     await page.keyboard.press('Enter'); await until(page, () => game.mode === 'lab' && game.dark > 0.9); await go(page, 1);
-    await page.click('#stay'); assert(await page.evaluate(() => !document.pointerLockElement)); await page.click('#t-home'); await until(page, () => game.mode === 'title' && game.dark > 0.9);
+    await page.keyboard.press('KeyK'); await page.keyboard.press('KeyH'); await until(page, () => game.mode === 'title' && game.dark > 0.9);
     list = await rows(); assert.deepEqual(list.slice(0, 4), [[false, '✓'], [false, '✓'], [false, '3 more orbs'], [true, '']]);
     await page.click('#walk'); await until(page, () => game.mode === 'walk' && game.dark > 0.9); assert.equal(await page.evaluate(() => game.orbs), 4, 'orbs are kept');
     return page;
@@ -381,8 +381,9 @@ const tests = {
     await page.click('#close'); await until(page, held); // in the full screen too
     await page.keyboard.press('KeyG'); await until(page, () => !document.fullscreenElement); assert(await page.evaluate(() => !game.options), 'one left it with the button');
     await page.keyboard.press('Backspace'); await until(page, () => game.mode === 'title' && game.dark > 0.9); assert(!(await page.evaluate(held)));
-    await page.click('#levels li:first-child button'); await until(page, () => game.mode === 'lab' && game.dark > 0.9); await page.frames(30);
-    assert(!(await page.evaluate(held)) && !(await page.evaluate(shown)), 'in a level the mouse is free');
+    await page.click('#levels li:first-child button'); await until(page, () => game.mode === 'lab' && game.dark > 0.9); await until(page, held); // in a level as well
+    await page.keyboard.press('KeyO'); await until(page, () => game.options && !document.pointerLockElement); await page.click('#t-mesh'); assert(await page.evaluate(() => game.options), 'what stands above the options can be clicked');
+    await page.click('#close'); await until(page, held);
     return page;
   },
 

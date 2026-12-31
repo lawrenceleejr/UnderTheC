@@ -84,20 +84,23 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
   #race { left: auto; right: 24px; top: 84px; width: min(420px, calc(100% - 460px)); }
 }
 #launch { position: fixed; z-index: 1; width: 60px; height: 60px; right: 54px; bottom: 186px; border-radius: 50%; border: 1.5px solid rgba(111, 214, 207, 0.8); color: #6fd6cf; background: rgba(10, 8, 7, 0.35); }
-#tools { position: fixed; right: max(14px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); display: flex; }
+#tools { z-index: 3; position: fixed; right: max(14px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); display: flex; }
 .icon { width: 48px; height: 48px; padding: 0; display: grid; place-items: center; filter: drop-shadow(0 0 4px rgba(8, 6, 4, 0.7)); }
 .icon svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 #t-mesh[aria-pressed='true'], #t-watch[aria-pressed='true'] { color: #6fd6cf; }
 #t-see[aria-pressed='true'] .off, #t-see[aria-pressed='false'] .on, #t-assist[aria-pressed='false'] .on { display: none; }
 #t-see[aria-pressed='false'], #t-assist[aria-pressed='false'] { color: #6fd6cf; }
 
+.keys #launch { right: 24px; bottom: 28px; width: 60px; height: 72px; border-radius: 16px; }
 /* Who has the mouse. Held: no cursor, and what one cannot click steps back. Free: a cursor, and a word on how to take hold. */
 body.drag #gl { cursor: grab; } body.drag #gl:active { cursor: grabbing; }
 body.held #gl { cursor: none; }
-.held #tools .icon { opacity: 0.4; } .icon { transition: opacity 0.3s; }
-#esc { display: none; position: absolute; right: 12px; top: 46px; font-size: 14px; white-space: nowrap; text-shadow: 0 0 4px rgba(8, 6, 4, 0.9), 0 0 12px rgba(8, 6, 4, 0.8); }
+kbd { display: none; font: 400 12px/1 'IBM Plex Mono', monospace; color: #ddd5cc; } .keys kbd { display: block; } .keys #sync kbd { display: inline; }
+.keys .icon { height: 62px; align-content: center; gap: 5px; } #count { position: relative; }
+.keys #k-light { position: absolute; right: 0; top: 10px; }
+#esc { display: none; position: absolute; right: 8px; top: 66px; font-size: 14px; white-space: nowrap; text-shadow: 0 0 4px rgba(8, 6, 4, 0.9), 0 0 12px rgba(8, 6, 4, 0.8); }
 .held #esc { display: block; animation: settle 9s forwards; }
-@keyframes settle { 75% { opacity: 1; } to { opacity: 0.55; } }
+@keyframes settle { 85% { opacity: 1; } to { opacity: 0; } }
 #grab { position: fixed; z-index: 1; left: 50%; top: 42%; transform: translate(-50%, -50%); padding: 14px 22px; border-radius: 12px; background: rgba(16, 13, 12, 0.72); font-size: 17px; pointer-events: none; white-space: nowrap; }
 body.title #tools > :not(#t-full) { display: none; }
 #t-full .off, .full #t-full .on { display: none; } .full #t-full .off { display: inline; }
@@ -146,11 +149,12 @@ body.title #tools > :not(#t-full) { display: none; }
 
 #options {
   --move: 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
-  position: fixed; z-index: 2; top: 12px; right: 12px; bottom: 12px; width: min(372px, calc(100% - 24px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 20px; font-size: 15px;
+  position: fixed; z-index: 2; top: calc(max(10px, env(safe-area-inset-top)) + 54px); right: 12px; bottom: 12px; width: min(372px, calc(100% - 24px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 20px; font-size: 15px;
   background: linear-gradient(rgba(74, 66, 59, 0.62), rgba(26, 23, 21, 0.80)); -webkit-backdrop-filter: blur(30px) saturate(1.5) brightness(0.8); backdrop-filter: blur(30px) saturate(1.5) brightness(0.8);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 16px 60px rgba(0, 0, 0, 0.45);
   transform: translateY(calc(100% + 24px)); visibility: hidden; transition: transform var(--move), visibility 0s 0.42s;
 }
+.keys #options { top: 80px; } /* what stands above it can still be clicked */
 #options.up { transform: none; visibility: visible; transition: transform var(--move); }
 @media (prefers-reduced-motion: reduce) { #options, #options.up { transition: none; } }
 #options .top { display: flex; justify-content: space-between; align-items: center; padding: 8px 24px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.16); }

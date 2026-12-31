@@ -184,9 +184,9 @@ export class Train {
     this.turned = this.way > this.to;
     if (this.turned || this.way < this.from) { this.begin(); this.runs++; }
     this.at = time - this.way / l.v;
-    const { car, strikes, clocks, lamp } = this.has;
+    const { car, strikes, clocks, lamp, people } = this.has;
     uniforms.uTrain.value.set(this.way, l.b, l.g, car ? 1 : 0); uniforms.uLab.value.set(this.at, +strikes, +clocks, +lamp); uniforms.uStart.value = time - (this.way - this.from) / l.v;
-    for (const m of this.people) m.visible = strikes;
+    for (const m of this.people) m.visible = !!(strikes || people);
     for (const m of this.clocks) m.visible = clocks;
   }
   /** The strikes that one at `eye` learns of now. */

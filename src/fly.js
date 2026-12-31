@@ -100,6 +100,11 @@ export class Fly {
     spin.clampLength(0, most);
     const a = spin.length() * dt;
     if (a > 1e-7) space.turn.multiply(_q.setFromAxisAngle(_v.copy(spin).normalize(), a)).normalize();
+    // In a hole all light comes from behind. Unless you steer, it swings round, until its edge is in view.
+    if (space.inside && face && this.looked >= space.inside.t) {
+      const f = _v.set(0, 0, -1).applyQuaternion(space.turn), n = _w.set(...space.inside.n), off = Math.acos(Math.max(-1, Math.min(1, f.dot(n)))) - 1.25;
+      if (off > 0) { const axis = f.cross(n); if (axis.lengthSq() < 1e-3) axis.set(1, 0, 0).applyQuaternion(space.turn); space.turn.premultiply(_q.setFromAxisAngle(axis.normalize(), Math.min(off, 0.75 * dt * Math.min(1, space.inside.t) * Math.min(1, 0.15 + off)))).normalize(); }
+    }
     spin.multiplyScalar(Math.exp(-dt * (this.assist ? 5.5 : 3.5)));
     this.looked = look.x || look.y ? 0 : this.looked + dt;
     if (Math.hypot(move.x, move.y, move.z) > 0.2) this.course = null; // your hands count more

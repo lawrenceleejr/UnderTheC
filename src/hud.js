@@ -187,6 +187,9 @@ function rails(g, s) {
     if (on('platform')) band((s_, T) => [s_ * half, T], 'rgba(255,196,107,0.20)', GOLD);
     if (on('train')) band((s_, T) => [t.b * T + (s_ * half) / t.g, T], 'rgba(255,122,98,0.22)', RED);
   }
+  // Someone who stands, the train, and light, each as one line; so far it has come, and there it will go.
+  if (on('cone')) { g.fillStyle = 'rgba(245,238,230,0.13)'; g.beginPath(); g.moveTo(...at(0, 0)); g.lineTo(...at(-60, 60)); g.lineTo(...at(60, 60)); g.fill(); for (const d of [-1, 1]) line(INK, 1.4, at(0, 0), at(d * 60, 60)); text('light cone', w / 2, 16, `400 13px ${SANS}`, INK, 'center'); }
+  for (const [n, v, colour] of [['still', 0, GOLD], ['moving', t.b, RED]]) if (on(n)) { const T = Math.max(-far, Math.min(far, c * late)); g.globalAlpha = 0.4; line(colour, 1.6, at(v * T, T), at(v * far, far)); g.globalAlpha = 1; line(colour, 2.4, at(-v * far, -far), at(v * T, T)); dot(at(v * T, T), 5, colour); }
   if (on('light')) e.hit.forEach(([X, T], i) => line('rgba(245,238,230,0.75)', 1.1, at(X, T), at(X + (i ? -1 : 1) * 16, T + 16)));
   if (on('crests')) for (let i = -14; i <= 14; i++) { const T = LAB.crest * t.g * i, X = t.b * T; for (const d of [-1, 1]) line('rgba(255,196,107,0.5)', 1, at(X, T), at(X + d * 60, T + 60)); }
   if (on('ends')) for (const i of [-1, 1]) line(INK, 3, at(i * half, b * i * half), at(i * half, b * i * half + 0.01)), dot(at(i * half, b * i * half), 3.4);
@@ -196,7 +199,12 @@ function rails(g, s) {
   if (on('light') && on('dots')) { dot(at(0, e.stands[0]), 3.4, GOLD); for (const T of e.rides) dot(at(t.b * T, T), 3.4, RED); }
   g.restore();
   const F = `400 14px ${SANS}`, y = h + 24, me = relative(0, b).g, own = relative(t.b, b).g;
-  if (on('axes')) { text('space →', w, h - 6, `400 13px ${SANS}`, DIM, 'right'); g.save(); g.translate(12, 58); g.rotate(-Math.PI / 2); text('time →', 0, 0, `400 13px ${SANS}`, DIM); g.restore(); }
+  if (on('axes')) {
+    line(DIM, 1.2, [6, 2], [6, h - 6], [w, h - 6]); line(DIM, 1.2, [2, 9], [6, 2], [10, 9]); line(DIM, 1.2, [w - 7, h - 10], [w, h - 6], [w - 7, h - 2]);
+    text('space', w - 12, h - 13, F, INK, 'right'); text('time', 16, 16, F, INK);
+  }
+  if (on('still')) text('stands still', 0, y, F, GOLD);
+  if (on('moving')) text('moves', w, y, F, RED, 'right');
   if (clocks) { text(`platform ${Math.floor(ticks[0])} ticks`, 0, y, F, GOLD); text(`train ${Math.floor(ticks[1])} ticks`, w, y, F, RED, 'right'); return; }
   if (on('platform')) text(`platform ${length(LAB.long / me)}`, 0, y, F, GOLD);
   if (on('train')) text(`train ${length(LAB.long / own)}`, w, y, F, RED, 'right');

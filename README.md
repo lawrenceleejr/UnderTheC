@@ -18,7 +18,7 @@ After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-
 | Run, boost | Shift | left stick to its edge | left trigger | press left stick |
 | Change the speed of light | scroll, or [ and ] | slider | right grip and stick | cross left, right |
 | Fly to a thing (space) | 1 to 5, or N | its name | press left stick | Back |
-| Home | Backspace, or the house | house | press right stick | |
+| Home | H, or the house | house | press right stick | |
 | Whose frame (levels) | 1, 2, 3, or N | its name | press left stick | Back |
 | Launch a clock (space) | click or L | clock button | right trigger | A |
 | Watch and ruler | T | watch | left wrist | cross up |

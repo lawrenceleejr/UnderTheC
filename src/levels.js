@@ -8,12 +8,11 @@ import { TOUR } from './bell.js';
 export const LEVELS = [
   {
     id: 'diagram', title: 'Reading a diagram', mode: 'lab', need: 0, steps: [
-      { s: 8, frame: 0, has: {}, show: ['platform', 'axes', 'now'], text: 'A diagram of space and time. Across: along the rails. Up: later. The white line is now, and it climbs.', go: 'And the gold band?' },
-      { frame: 0, has: {}, show: ['platform', 'axes', 'now'], text: 'The platform. It stays where it is, so its band goes straight up.', go: 'And what moves?' },
-      { frame: 0, has: {}, show: ['platform', 'train', 'axes', 'now'], text: 'What moves leans over. The red band is the train: the faster, the more it leans.', go: 'How far can it lean?' },
-      { frame: 0, has: { strikes: true }, slow: true, show: ['platform', 'train', 'light', 'axes', 'now'], text: 'Light leans most, at 45°. Nothing leans more.', go: 'And the dots?' },
-      { frame: 0, has: { strikes: true }, slow: true, show: ['platform', 'train', 'light', 'dots', 'axes', 'now'], text: 'Events: one place, one moment. Here lightning strikes both ends of the train. Dots on one level happen at the same time.', go: 'Step aboard' },
-      { frame: 1, has: { strikes: true }, slow: true, show: ['platform', 'train', 'light', 'dots', 'axes', 'now'], text: 'Aboard, the train is at rest and the platform leans. Light still leans 45°. The dots are the same two, but no longer level.', go: 'Explore', stay: 'Again' },
+      { s: 8, frame: 0, has: { car: false }, show: ['axes'], text: 'A diagram of space and time. Across is where. Up is when.', go: 'Go on' },
+      { frame: 0, has: { car: false, people: true }, show: ['axes', 'still'], text: 'Someone who stands still. Time goes by, the place stays: a line straight up.', go: 'And who moves?' },
+      { frame: 0, has: { people: true }, show: ['axes', 'still', 'moving'], text: 'The train moves. Its line leans over: the faster, the more.', go: 'And light?' },
+      { frame: 0, has: { people: true }, show: ['axes', 'still', 'moving', 'cone'], text: 'Light leans the most, and nothing goes faster. All that can be reached from here lies between its lines: the light cone.', go: 'Go on' },
+      { frame: 0, has: { people: true }, show: ['axes', 'still', 'moving', 'cone'], text: 'In this game magic orbs change the speed of light.', go: 'Got it', stay: 'Again' },
     ],
   },
   {

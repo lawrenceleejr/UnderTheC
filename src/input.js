@@ -3,7 +3,7 @@ const HELD = {
   KeyW: ['z', -1], ArrowUp: ['z', -1], KeyS: ['z', 1], ArrowDown: ['z', 1], KeyA: ['x', -1], ArrowLeft: ['x', -1], KeyD: ['x', 1], ArrowRight: ['x', 1],
   Space: ['y', 1], KeyC: ['y', -1], KeyQ: ['roll', 1], KeyE: ['roll', -1],
 };
-const PRESS = { Home: 'home', Backspace: 'home', KeyM: 'mesh', KeyV: 'see', KeyF: 'assist', KeyT: 'watch', KeyR: 'sync', KeyL: 'launch', KeyK: 'stay', KeyH: 'hud', Enter: 'go', KeyN: 'next', Digit1: 'to0', Digit2: 'to1', Digit3: 'to2', Digit4: 'to3', Digit5: 'to4', KeyO: 'options', KeyG: 'full' };
+const PRESS = { Home: 'home', Backspace: 'home', KeyM: 'mesh', KeyV: 'see', KeyF: 'assist', KeyT: 'watch', KeyR: 'sync', KeyL: 'launch', KeyK: 'stay', KeyH: 'home', KeyU: 'hud', Slash: 'how', Enter: 'go', KeyN: 'next', Digit1: 'to0', Digit2: 'to1', Digit3: 'to2', Digit4: 'to3', Digit5: 'to4', KeyO: 'options', KeyG: 'full' };
 const LIGHT = { BracketLeft: -1, Minus: -1, BracketRight: 1, Equal: 1 };
 export const STICK = 58; // px, how far a stick goes
 
@@ -21,7 +21,6 @@ export class Input {
   mouse = 1.6; // how far the head turns with it: 1 is 0.12° for each pixel
   wanted = false; // whether we want the mouse held
   refused = false; tries = 0; raw = true; // without the acceleration of the system, where a browser can
-  free = false; // the pointer stays a pointer: in the levels it is for buttons and the slider, and one drags to look
 
   constructor(canvas, act) {
     this.canvas = canvas;
@@ -57,7 +56,7 @@ export class Input {
   /** Whether the mouse is held: then there is no cursor, and it turns the head. */
   get held() { return document.pointerLockElement === this.canvas; }
   lock() {
-    if (this.free || !this.active || this.held || matchMedia('(pointer: coarse)').matches) return;
+    if (!this.active || this.held || matchMedia('(pointer: coarse)').matches) return;
     this.wanted = true; this.tries = 0; this.ask();
   }
   ask() {
@@ -71,7 +70,7 @@ export class Input {
 
   down(e) {
     if (!this.active) return;
-    if (e.pointerType === 'mouse') { this.used = 'mouse'; if (this.held) this.act('launch');
+    if (e.pointerType === 'mouse') { this.used = 'mouse'; if (this.held) this.act('click');
       else { this.lock(); this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; } return; }
     this.used = 'touch';
     const k = e.clientX < innerWidth / 2 ? 0 : 1;
