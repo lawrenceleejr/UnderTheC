@@ -2,14 +2,17 @@
 import { CanvasTexture, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three';
 
 const [INK, DIM, GOLD, TEAL] = ['#f5eee6', '#b3a99e', '#ffc46b', '#6fd6cf'];
-export const sheet = (w, h, px, py) => {
+/** w × h m, drawn on in px × py units. `k`: pixels to a unit. Copying them to the graphics takes a headset long, so there are no more than it can show. */
+export const sheet = (w, h, px, py, k = 1) => {
   const canvas = document.createElement('canvas');
-  canvas.width = px; canvas.height = py;
+  canvas.width = Math.round(px * k); canvas.height = Math.round(py * k);
+  const g = canvas.getContext('2d'), set = g.setTransform.bind(g);
+  g.setTransform = (...t) => set(...t.map((x) => x * k)); g.setTransform(1, 0, 0, 1, 0, 0);
   const map = new CanvasTexture(canvas);
   map.anisotropy = 8;
   const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
   m.renderOrder = 40; m.frustumCulled = false;
-  return Object.assign(m, { canvas, g: canvas.getContext('2d'), map, wide: w, high: h, zones: [] });
+  return Object.assign(m, { canvas: { width: px, height: py }, g, map, wide: w, high: h, zones: [] });
 };
 const box = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
 /** A button; `z`: { label, note, on, off, tick }. */

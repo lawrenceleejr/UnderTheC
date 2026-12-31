@@ -1,7 +1,7 @@
 // In a headset: both hands, the instruments on the left wrist, and words that keep in front of you.
 // No blur, no flares, no swaying of the head in here: one's own eyes and neck do that.
 import { CapsuleGeometry, ConeGeometry, CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, TorusGeometry, Vector3, Vector4 } from 'three';
-import { chart, fall, matrix, paint, race, watch } from './hud.js';
+import { chart, fall, matrix, metric, paint, race, watch } from './hud.js';
 import { SCREENS } from './fly.js';
 import { face, meets, menu, pane, sheet as plane, words as write } from './sheet.js';
 
@@ -20,13 +20,13 @@ export class Headset {
 
   constructor(renderer, act) {
     this.renderer = renderer; this.act = act;
-    this.wrist = plane(0.30, 0.2, 1380, 920); // readings, at the right hand
-    this.dash = Object.fromEntries(Object.entries(SCREENS).map(([k, { w, h }]) => { const m = plane(w, h, k === 'mid' ? 1000 : 1380, Math.round(((k === 'mid' ? 1000 : 1380) * h) / w)); m.material.depthTest = true; m.renderOrder = 30; m.glass = true; return [k, m]; })); // and in the ship, behind the bezels of its dashboard
-    this.race = plane(1.15, 0.38, 1380, 456); this.fall = plane(1.15, 0.61, 1380, 732);
-    this.chart = plane(0.62, 0.56, 1000, 903);
+    this.wrist = plane(0.30, 0.2, 1380, 920, 0.65); // readings, at the right hand
+    this.dash = Object.fromEntries(Object.entries(SCREENS).map(([k, { w, h }]) => { const m = plane(w, h, k === 'mid' ? 1000 : 1380, Math.round(((k === 'mid' ? 1000 : 1380) * h) / w), k === 'mid' ? 0.8 : 0.62); m.material.depthTest = true; m.renderOrder = 30; m.glass = true; return [k, m]; })); // and in the ship, behind the bezels of its dashboard
+    this.race = plane(1.15, 0.38, 1380, 456, 0.6); this.fall = plane(1.15, 0.61, 1380, 732, 0.6);
+    this.chart = plane(0.62, 0.56, 1000, 903, 0.8);
     this.words = plane(1.5, 0.64, 1500, 640);
     this.menu = plane(1.28, 1.246, 1500, 1460); this.menu.visible = false; this.menu.renderOrder = 42;
-    this.tab = plane(0.30, 0.114, 1000, 380); // at the left hand: the speed of light, and the menu
+    this.tab = plane(0.30, 0.114, 1000, 380, 0.7); // at the left hand: the speed of light, and the menu
     this.ray = new Mesh(new CylinderGeometry(0.0014, 0.0022, 1, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.5), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.8, depthTest: false, toneMapped: false })); this.ray.renderOrder = 43;
     this.dot = new Mesh(new SphereGeometry(0.008, 16, 12), new MeshBasicMaterial({ color: 0xffffff, depthTest: false, toneMapped: false, transparent: true })); this.dot.renderOrder = 44;
     this.hands = { left: controller('X  Set clocks', 'Click stick  Clear view'), right: controller() };
@@ -146,6 +146,33 @@ export class Headset {
     const b = this.eye ? '' : this.ship ? 'B  Engines' : 'B  Delay of light'; if (this.named !== b) { this.named = b; this.hands.right.write('A  Mesh', b); }
   }
 
+  /** The sheets that change. Each has its own pace, only one of them is drawn in a frame, and none that would look the same. */
+  redraw(state, ship, dt) {
+    const { wrist, dash: { left, mid, right }, tab } = this, light = this.lamp(), rows = () => this.lever(light);
+    const buttons = () => JSON.stringify([light.text, light.v, light.max, this.over, rows().map((r) => r.title ?? r.buttons?.length)]), table = () => JSON.stringify([metric(state, state.plus), state.lit, !!state.inside]);
+    const all = [
+      [tab, 0.1, tab.visible, buttons, () => menu(tab, rows(), this.over)],
+      [mid, 0.1, ship && mid.visible, buttons, () => menu(mid, rows(), this.over)],
+      [this.race, 0.12, !!state.race, null, () => { back(this.race, 456); paint(this.race.g, race, state, 3, 60, 48, false); }],
+      [this.fall, 0.12, !!state.fall, null, () => { back(this.fall, 732); paint(this.fall.g, fall, state, 3, 60, 48, false); }],
+      [this.chart, 0.12, !!state.chart, null, () => { back(this.chart, 903); paint(this.chart.g, chart, state, 2.9, 65, 56, false); }],
+      [left, 0.25, ship && left.visible, null, () => { pane(left); paint(left.g, watch, state, 2.94, 74, 78, false); }],
+      [right, 0.2, ship && right.visible, table, () => { pane(right); paint(right.g, matrix, state, 3.7, 92, 102, false); }],
+      [wrist, 0.12, !ship, null, () => {
+        const { g } = wrist;
+        back(wrist, 920); g.font = '400 40px Inter, sans-serif'; g.textAlign = 'left'; g.fillStyle = '#ffc46b'; g.fillText('speed of light', 60, 84); g.textAlign = 'right'; g.font = '400 54px "IBM Plex Mono", monospace'; g.fillText(light.text, 1320, 88);
+        paint(g, watch, state, 3, 60, 150, false); paint(g, matrix, state, 3.4, 60, 585, false);
+      }],
+    ];
+    let next = null, most = 1;
+    for (const one of all) { const [m, every, on] = one; if (!on) { m.shows = null; m.age = 1; continue; } m.age = (this.tick >= 1 && every <= 0.1 ? 1 : m.age ?? 1) + dt; if (m.age / every >= most) { most = m.age / every; next = one; } }
+    this.tick = 0;
+    if (!next) return;
+    const [m, , , key, draw] = next, now = key?.() ?? null; m.age = 0;
+    if (now !== null && now === m.shows) return;
+    m.shows = now; draw(); m.map.needsUpdate = true;
+  }
+
   /** The tools live in the frame of the floor one stands on, as the head does. */
   place(state, dt, aim) {
     this.show(dt);
@@ -157,25 +184,7 @@ export class Headset {
     if (this.right) { const { position: p } = this.right; wrist.position.set(p.x, p.y + 0.155, p.z - 0.02); face(wrist, this.head); } // it turns to you, however you hold it
     else { wrist.position.copy(this.head).add(_v.set(0, -0.52, -0.62)); wrist.quaternion.setFromAxisAngle(_v.set(1, 0, 0), -0.75); } // no hand: at the waist
     for (const k in dash) { const m = dash[k], { x, y, z, yaw, tilt } = SCREENS[k]; m.visible = ship && !state.eye; m.position.copy(this.seat).add(_v.set(x, y, z)); m.rotation.set(tilt, yaw, 0, 'YXZ'); }
-    if (this.tick > 0.12) {
-      this.tick = 0;
-      const light = this.lamp();
-      if (this.tab.visible) menu(this.tab, this.lever(light), this.over);
-      if (ship) {
-        const { left, mid, right } = dash;
-        pane(left); paint(left.g, watch, state, 2.94, 74, 78, false); left.map.needsUpdate = true;
-        pane(right); paint(right.g, matrix, state, 3.7, 92, 102, false); right.map.needsUpdate = true;
-        menu(mid, this.lever(light), this.over);
-      } else {
-        const { g } = wrist;
-        back(wrist, 920); g.font = '400 40px Inter, sans-serif'; g.textAlign = 'left'; g.fillStyle = '#ffc46b'; g.fillText('speed of light', 60, 84); g.textAlign = 'right'; g.font = '400 54px "IBM Plex Mono", monospace'; g.fillText(light.text, 1320, 88);
-        paint(g, watch, state, 3, 60, 150, false); paint(g, matrix, state, 3.4, 60, 585, false); wrist.map.needsUpdate = true;
-      }
-      if (state.race) { back(this.race, 456); paint(this.race.g, race, state, 3, 60, 48, false); }
-      if (state.fall) { back(this.fall, 732); paint(this.fall.g, fall, state, 3, 60, 48, false); this.fall.map.needsUpdate = true; }
-      if (state.chart) { back(this.chart, 903); paint(this.chart.g, chart, state, 2.9, 65, 56, false); this.chart.map.needsUpdate = true; }
-      this.race.map.needsUpdate = !!state.race;
-    }
+    this.redraw(state, ship, dt);
     // Words follow the head, but late, and stay level.
     _v.set(0, 0, -1).applyQuaternion(this.look); _v.y = 0;
     const yaw = Math.atan2(-_v.x, -_v.z);

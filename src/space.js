@@ -20,7 +20,8 @@ const MAN = { tall: 0.42, from: 7, at: 4.6 }; // half as long as the ship looks 
 const HOLD = 1.6; // L/s²: what the engines can do against gravity. Within a tenth of rs of a horizon it is not enough.
 const N = 3, FAR = 3; // bodies: the two nearest and you, whose field each ray is traced through; and those further off
 
-const FOVEA = 0.5, f4 = (x) => x.toFixed(7); // how coarse the middle of the picture is in a headset, beside an even one
+const RAYS = 330; // across the picture of a headset; what is between them is worked out from them
+const FOVEA = 0.65, f4 = (x) => x.toFixed(7); // how coarse the middle of the picture is in a headset, beside an even one
 const TRACE = /* glsl */ `
 precision highp float;
 ${COLOUR}
@@ -37,7 +38,7 @@ uniform vec3 uEye, uVel, uSun;
 uniform mat3 uTurn; // from the picture to the frame at rest
 uniform vec4 uView; // tangents: left, right, bottom, top
 uniform vec4 uPod; uniform mat3 uAboard; // the eyes in the ship, and rad to be on the safe side; from the eyes' axes to the ship's
-uniform float uWarp; uniform ivec2 uPart; // for a headset: finest in the middle; and which tiles are drawn now, of how many
+uniform float uWarp, uCell; uniform ivec2 uPart; // for a headset: finest in the middle; and which tiles are drawn now, of how many
 float pix; // rad to a pixel, here
 uniform float uPix, uClock, uGrid, uStride, uAura;
 uniform float uTurned[${N + FAR}]; // how far each has turned
@@ -287,14 +288,14 @@ void inked(vec2 p, float far, float steep, inout vec3 c, inout float T) {
   c += T * ink * o * 0.8; T *= 1.0 - 0.6 * o;
 }
 
-/* For a headset most rays are not followed one by one. MAP follows one in 16 and writes down where each ends:
+/* For a headset most rays are not followed one by one. MAP follows one in 16 or more and writes down where each ends:
    its way out and its place there, the glow of orbs, and where it crossed rings or the sheet. CELLS looks at the 16
    around each gap. Where all of them met the same and change evenly, a curve between them is as good as a ray, and
-   in EASY only the sky, the surface, the rings or the sheet are worked out for the pixel itself. */
+   in EASY only the sky, the surface, the rings or the sheet are worked out for the pixel itself. HARD follows the rest. */
 #ifdef MAP
 layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec4 o3;
 #endif
-#ifdef EASY
+#if defined(EASY) || defined(HARD)
 uniform highp sampler2D uMap0, uMap1, uMap2, uMap3, uCell0, uCell1, uCell2, uCell3;
 #define FOUR(m) mix(mix(texelFetch(m, i, 0), texelFetch(m, i + ivec2(1, 0), 0), f.x), mix(texelFetch(m, i + ivec2(0, 1), 0), texelFetch(m, i + 1, 0), f.x), f.y)
 bool quick(out int code, out vec4 m0, out vec4 m1, out vec4 m2, out vec4 m3) {
@@ -344,7 +345,7 @@ bool hidden(vec3 q) {
   if (uPod.w <= 0.0) return false;
   vec3 d = uAboard * q, mid = vec3(0.0, 0.1, -0.995); float off = acos(clamp(dot(d, mid), -1.0, 1.0)), by = uPod.w;
 #ifdef MAP
-  by += 16.0 * pix;
+  by += 4.0 * uCell * pix;
 #endif
   if (off <= by) return false;
   return !clearOf(uPod.xyz, (mid * sin(by) + d * sin(off - by)) / max(sin(off), 1e-4));
@@ -366,6 +367,9 @@ void main() {
 #endif
     return;
   }
+#ifdef HARD
+  { ivec2 n = textureSize(uMap0, 0); if (int(texelFetch(uCell0, clamp(ivec2(floor(vUv * vec2(n) - 0.5)), ivec2(1), n - 3), 0).w + 0.5) != 0) discard; }
+#endif
   // From the ship's frame to that of someone at rest here.
   vec3 e = uTurn * q;
   float g = 1.0 / sqrt(1.0 - dot(uVel, uVel)), p = dot(e, uVel);
@@ -387,7 +391,7 @@ void main() {
   bool easy = false;
 #ifdef EASY
   int code = 0; vec4 m0, m1, m2, m3;
-  if (!deep && quick(code, m0, m1, m2, m3)) {
+  if (deep || !quick(code, m0, m1, m2, m3)) discard; else {
     easy = true; k = m0.xyz; x = m1.xyz; path = m1.w; c = m2.rgb; f.w = 0.0;
     int over = code / 100, end = code % 100;
     if (over == 1 || over == 2) { vec4 ring = rings(vec3(m3.x, 0.0, m3.y), vec3(m3.z, (over == 1 ? -1.0 : 1.0) * sqrt(max(1.0 - dot(m3.zw, m3.zw), 0.0)), m3.w), uRing, D); c += T * ring.rgb; T *= 1.0 - ring.a; }
@@ -397,9 +401,10 @@ void main() {
   }
 #endif
 #ifdef MAP
-  int code = 1, over = 0; bool bad = false; vec4 mark = vec4(0.0); float wide = 4.0 * pix;
+  int code = 1, over = 0; bool bad = false; vec4 mark = vec4(0.0); float wide = uCell * pix;
 #endif
-  for (int i = 0; i < (deep || easy ? 0 : uSteps); i++) {
+#ifndef EASY
+  for (int i = 0; i < (deep ? 0 : uSteps); i++) {
     float n = index(f.w), h = uStride * near * (1.0 - 0.7 * f.w);
     if (uGrid > 0.0) h = min(h, max(0.22, 0.55 * abs(above)));
     vec3 k1 = k + a * (0.5 * h / n), y = x + k1 * (h / n);
@@ -519,6 +524,7 @@ void main() {
     if (out_ && (uGrid <= 0.0 || length(x.xz) > 13.5)) break;
     if (T < 0.01) break;
   }
+#endif
 #ifdef MAP
   if (!done && f.w > 0.55) code = 2;
   if (!done && uAura > 0.0 && low < 0.12 * uBody[0].w) bad = true;
@@ -636,7 +642,7 @@ export class Space {
       uSky: { value: new Matrix3() }, uGlow: { value: 0.34 }, uWay: { value: null }, uStars: { value: null }, uEarth: { value: null }, uNight: { value: null }, uMoon: { value: null }, uCloud: { value: null },
       uBody: vec4s(N + FAR), uMass: { value: new Float32Array(N + FAR) }, uDense: { value: new Float32Array(N + FAR) }, uKind: { value: new Int32Array(N + FAR) }, uRing: { value: -1 }, uOrb: vec4s(2), uDial: { value: new Vector4() }, uDialV: { value: new Vector3() }, uDialRate: { value: 1 }, uDialHand: { value: new Vector3() },
       uEye: { value: new Vector3() }, uVel: { value: new Vector3() }, uSun: { value: new Vector3(0, 1, 0) }, uTurn: { value: new Matrix3() }, uView: { value: new Vector4(-1, 1, -1, 1) },
-      uPod: { value: new Vector4() }, uAboard: { value: new Matrix3() }, uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uTurned: { value: new Float32Array(N + FAR) }, uTwist: { value: new Vector3() }, uCatch: { value: 0 }, uDrag: { value: new Vector3() }, uSoft: { value: 0 }, uLamp: { value: new Vector4() }, uSteps: { value: 90 }, uWarp: { value: 0 }, uPart: { value: new Vector2(0, 1) }, uIn: { value: new Vector4() }, uMap0: { value: null }, uMap1: { value: null }, uMap2: { value: null }, uMap3: { value: null }, uCell0: { value: null }, uCell1: { value: null }, uCell2: { value: null }, uCell3: { value: null },
+      uPod: { value: new Vector4() }, uAboard: { value: new Matrix3() }, uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uTurned: { value: new Float32Array(N + FAR) }, uTwist: { value: new Vector3() }, uCatch: { value: 0 }, uDrag: { value: new Vector3() }, uSoft: { value: 0 }, uLamp: { value: new Vector4() }, uSteps: { value: 90 }, uWarp: { value: 0 }, uCell: { value: 4 }, uPart: { value: new Vector2(0, 1) }, uIn: { value: new Vector4() }, uMap0: { value: null }, uMap1: { value: null }, uMap2: { value: null }, uMap3: { value: null }, uCell0: { value: null }, uCell1: { value: null }, uCell2: { value: null }, uCell3: { value: null },
     };
     this.material = new ShaderMaterial({ uniforms: this.uniforms, vertexShader: FULL, fragmentShader: TRACE, depthTest: false, depthWrite: false });
     const quad = new Mesh(triangle(), this.material);
@@ -646,7 +652,7 @@ export class Space {
     this.quad = quad;
     // For a headset: one ray in 16 first, and then the pixels between them.
     const make = (defines, more) => new ShaderMaterial({ uniforms: this.uniforms, defines, vertexShader: FULL, fragmentShader: TRACE, depthTest: false, depthWrite: false, ...more });
-    this.whole = this.material; this.few = make({ MAP: 1 }, { glslVersion: GLSL3 }); this.easy = make({ EASY: 1 });
+    this.whole = this.material; this.few = make({ MAP: 1 }, { glslVersion: GLSL3 }); this.easy = make({ EASY: 1 }); this.hard = make({ HARD: 1 }); // the few that are left are traced, by a program of their own, so that the other stays small
     this.sort = new ShaderMaterial({ uniforms: this.uniforms, glslVersion: GLSL3, vertexShader: FULL, fragmentShader: CELLS, depthTest: false, depthWrite: false });
     [this.map, this.cells] = ['uMap', 'uCell'].map((name) => {
       const t = new WebGLRenderTarget(8, 8, { count: 4, type: FloatType, format: RGBAFormat, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false });
@@ -951,7 +957,7 @@ void main() {
   /** Builds all that a headset needs before it is needed: later it would be felt. */
   warm(renderer) {
     this.size(8, 8); this.map.setSize(8, 8); this.cells.setSize(8, 8); this.uniforms.uIn.value.w = 0; if (!this.bodies) return;
-    for (const [m, t] of [[this.few, this.map], [this.sort, this.cells], [this.easy, this.target], [this.whole, this.target]]) { this.quad.material = m; this.draw(renderer, t === this.target, t); }
+    for (const [m, t] of [[this.few, this.map], [this.sort, this.cells], [this.easy, this.target], [this.hard, this.target], [this.whole, this.target]]) { this.quad.material = m; this.draw(renderer, t === this.target, t); }
   }
   /** Your ship as it falls in, over the picture that was just traced. */
   ship(renderer) { const w = this.watch; if (w) { this.shuttle.build(renderer); this.shuttle.show(renderer, { hole: w.b, eye: _v.set(...R.add(this.x, w.b.x, -1)), n: w.n, front: w.front, nose: w.q, tail: w.tail, thin: w.thin, more: w.more, turn: this.turn, tau: this.own / this.scale }); } else this.shuttle.visible = false; }
@@ -983,13 +989,14 @@ void main() {
     }
     const quick = this.quick !== false && !this.inside && renderer.extensions.has('EXT_color_buffer_float');
     if (!this.part && quick) {
-      this.map.setSize(Math.ceil(this.target.width / 4), Math.ceil(this.target.height / 4)); U.uPart.value.set(0, 1);
+      const cell = U.uCell.value = Math.max(4, this.target.width / RAYS); this.map.setSize(Math.ceil(this.target.width / cell), Math.ceil(this.target.height / cell)); U.uPart.value.set(0, 1);
       this.quad.material = this.few; this.draw(renderer, false, this.map);
       this.cells.setSize(this.map.width, this.map.height); this.quad.material = this.sort; this.draw(renderer, false, this.cells);
     }
     U.uPart.value.set(this.part, this.parts);
-    this.quad.material = quick && (this.mapped || !this.part) ? this.easy : this.whole; if (!this.part) this.mapped = quick;
+    if (!this.part) this.mapped = quick;
     this.part = (this.part + 1) % this.parts;
+    if (quick && this.mapped) { this.quad.material = this.easy; this.draw(renderer, false); this.quad.material = this.hard; } else this.quad.material = this.whole;
     this.draw(renderer, !this.part); this.quad.material = this.whole;
     if (!this.part) { [this.smooth, this.spare] = [this.spare, this.smooth]; this.shown = this.next; B.uMap.value = this.spare.texture; B.uView.value.copy(U.uView.value); B.uWarp.value = 1; }
     if (this.shown) B.uFrom.value.setFromMatrix4(_m.makeRotationFromQuaternion(_q.copy(this.shown).invert().multiply(this.turn)));

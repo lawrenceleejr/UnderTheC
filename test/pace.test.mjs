@@ -1,7 +1,7 @@
 // The picture must be as fine as a machine can draw at 24 a second or more, and settle there.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Pace, LEVELS } from '../src/pace.js';
+import { Eyes, EYES, Pace, LEVELS, shape } from '../src/pace.js';
 /** A machine that needs `full` ms for the level of cost 1. */
 function run(full, s = 90) {
   const p = new Pace(3); let t = 0, slow = 0, changes = 0;
@@ -15,4 +15,25 @@ test('slower ones the finest picture that keeps 24 frames a second', () => {
     assert(r.level >= best && r.level <= best + 1, `${full} ms: level ${r.level}, best ${best}`);
     assert(r.slow < 0.08, `${full} ms: too slow for ${r.slow} of the time`); assert(r.changes < 6, `${r.changes} changes`);
   }
+});
+
+/** A headset at 72 Hz: `sky` ms for each 100 000 pixels, `other` ms for the rest, and every `each`-th frame is held up by something else. */
+function wear({ sky, other = 4, each = 0, s = 240 }) {
+  const e = new Eyes(), T = 1000 / 72; let t = 0, late = 0, n = 0;
+  for (let i = 0; t < s * 1000; i++) { const work = other + (sky * EYES[e.level]) / 100 + (each && i % each === 0 ? 12 : 0), ms = Math.ceil(work / T - 1e-9) * T; e.tick(ms); t += ms; if (t > 60000) { n++; late += ms > 1.5 * T; } }
+  return { level: e.level, late: late / n };
+}
+test('the sky of a headset is as fine as its frames allow', () => {
+  assert.equal(wear({ sky: 0.8 }).level, EYES.length - 1);
+  const mid = wear({ sky: 2.6 }); assert(EYES[mid.level] * 0.026 < 10 + 2.6 * 1.3 && mid.level >= 2 && mid.late < 0.12, JSON.stringify(mid));
+  assert(wear({ sky: 6 }).level <= 1);
+});
+test('and does not become coarse for what is not its fault', () => {
+  assert(wear({ sky: 0.8, each: 9 }).level >= 4, 'something else holds up a frame now and then');
+  assert(wear({ sky: 0.2, other: 20 }).level >= 2, 'or all of them');
+});
+test('it is finer while one is at rest, for the same work', () => {
+  for (let l = 0; l < EYES.length; l++) for (const h of [0, 1, 2]) { const [size, parts] = shape(l, h); assert((size * size * 0.9) / parts < EYES[l] * 1100, `${l} ${h}: ${size} in ${parts}`); }
+  assert(shape(4, 0)[0] > 1.5 * shape(4, 2)[0] && shape(0, 0)[0] >= 1000);
+  const e = new Eyes(); for (let i = 0; i < 200; i++) e.move(0, 0.014); assert.equal(e.haste, 0); e.move(0.5, 0.014); assert.equal(e.haste, 2);
 });

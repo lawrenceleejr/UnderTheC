@@ -1,0 +1,20 @@
+// What the program itself does in each frame of a headset in space, without the drawing: node test/cpu.mjs. Needs `npm run build`.
+import { chromium } from 'playwright';
+import { preview } from 'vite';
+import { fileURLToPath } from 'node:url';
+const server = await preview({ preview: { port: 4300 + Math.floor(Math.random() * 500) }, logLevel: 'error' });
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 320, height: 320 } }); page.on('pageerror', (e) => console.log(e.stack));
+await page.addInitScript({ path: fileURLToPath(new URL('../node_modules/iwer/build/iwer.min.js', import.meta.url)) });
+await page.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.stereoEnabled = true; d.position.set(0, 1.2, 0); });
+await page.goto(server.resolvedUrls.local[0]); await page.waitForFunction('window.game?.ready', null, { timeout: 40000 });
+await page.click('#vr'); await page.waitForFunction(() => game.renderer.xr.isPresenting && game.mode === 'walk' && game.dark > 0.9, null, { timeout: 60000 });
+await page.evaluate((s) => { game.eyes.tick = () => {}; Object.defineProperty(game.eyes, 'now', { value: [160, 4] }); game.set('open', true); game.level = null; game.goFly(1, s); game.dark = 1; }, +(process.argv[2] ?? 8)); await page.waitForTimeout(3000);
+const cdp = await page.context().newCDPSession(page); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
+const f0 = await page.evaluate(() => game.frames); await cdp.send('Profiler.start'); await page.waitForTimeout(12000); const { profile: P } = await cdp.send('Profiler.stop'); const n = await page.evaluate((f) => game.frames - f, f0);
+const by = new Map(P.nodes.map((q) => [q.id, q])), self = new Map(); P.samples.forEach((id, i) => self.set(id, (self.get(id) ?? 0) + P.timeDeltas[i] / 1000));
+const kids = (q) => (self.get(q.id) ?? 0) + (q.children ?? []).reduce((s, k) => s + kids(by.get(k)), 0);
+const sum = (f) => { const m = {}; for (const q of P.nodes) { const k = `${q.callFrame.functionName || '?'}:${q.callFrame.lineNumber}:${q.callFrame.columnNumber}`; m[k] = (m[k] ?? 0) + f(q); } return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 26).map(([k, t]) => `${(t / n).toFixed(2)} ${k}`).join('\n'); };
+console.log(`${n} frames; own ms a frame\n${sum((q) => self.get(q.id) ?? 0)}\n--- with what they call\n${sum(kids)}`);
+console.log(await page.evaluate(() => JSON.stringify([game.renderer.info.render, game.renderer.info.memory])));
+await browser.close(); await server.close(); process.exit();
