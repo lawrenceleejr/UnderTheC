@@ -926,7 +926,7 @@ function thumbs() {
 
 /* ---------- loading ---------- */
 async function load() {
-  $('keys').textContent = touch ? 'The left stick moves you, the right one looks around.' : 'W A S D and the mouse. Shift to run. Esc for options, and the way home.';
+  $('keys').textContent = touch ? 'The left stick moves you, the right one looks around.' : 'W A S D and the mouse. Shift to run. Esc for options and home.';
   const part = { town: 0, sky: 0 }, bar = () => { $('bar').firstElementChild.style.transform = `scaleX(${0.75 * part.town + 0.25 * part.sky})`; };
   const vr = headset.supported();
   await Promise.all([town.load((x) => { part.town = x; bar(); }), space.load().then(() => { part.sky = 1; bar(); }), document.fonts?.ready]);
