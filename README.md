@@ -22,6 +22,7 @@ After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-
 | Seen, or measured by rulers (town) | V | eye | B | X |
 | Engines on, off (space) | F | rocket | X | B |
 | Up, down, roll (space) | Space, C, Q, E | | left grip: down; right grip and stick: roll | triggers, bumpers |
+| Stay when asked to go on | K | button | Y | B |
 | Options | O or Esc | sliders | | Start |
 
 H hides everything but the picture. The signs of the metric are (+ − − −); (− + + +) is in the options.
