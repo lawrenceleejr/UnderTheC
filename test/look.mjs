@@ -13,7 +13,8 @@ await page.evaluate((l) => { game.pace.level = l; game.pace.tick = () => false; 
 const wait = (f, a) => page.waitForFunction(f, a, { timeout: 60000, polling: 50 });
 for (const name of names) {
   const [what, at] = name.split('@');
-  if (what !== 'home') {
+  if (what === 'options') { await page.evaluate(() => { game.options = false; document.getElementById(document.body.classList.contains('title') ? 'setup' : 't-options').click(); document.querySelector('details')?.setAttribute('open', ''); }); await page.waitForTimeout(700); await page.evaluate(() => document.querySelector('details').scrollIntoView()); }
+  else if (what !== 'home') {
     const [l, s, f] = what.split('.').map(Number);
     await page.evaluate(([l, s, f]) => { game.dark = 1; game.enter(l); for (let i = 1; i <= s; i++) { game.guess = true; game.tour(i); } if (f !== undefined) { game.explore(); game.act(`to${f}`); } game.c = game.aim; }, [l, s, f]);
     if (at !== undefined) { // stop the clock there

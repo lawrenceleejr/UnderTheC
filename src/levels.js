@@ -50,7 +50,7 @@ export const LEVELS = [
       { s: 9, frame: 0, text: 'A moving ladder is shorter. Now it fits, and both doors slam with the whole ladder inside.', go: 'But wait...' },
       { frame: 1, text: 'Now ride with the ladder. The barn is moving, so the barn is shorter. The ladder is 14 m and the barn is 6 m. Do the doors break?', go: 'No, they hold', stay: 'Yes, they break', ask: true },
       { frame: 1, yes: 'They hold. In this frame they slam at different times. The front door opens again before the ladder reaches it, and the back door slams after the ladder is in.', no: 'They hold. In this frame they slam at different times. The front door opens again before the ladder reaches it, and the back door slams after the ladder is in.', go: 'Who is right?' },
-      { frame: 0, text: 'They both are. The dots are the same two slams. The barn says they happen together and the ladder says they do not, so they disagree about whether the ladder was ever fully inside.', go: 'Explore', stay: 'Again' },
+      { frame: 0, text: 'They both are. In the barn the two slams, the white dots, happen together. For the ladder they do not, so it never fits inside.', go: 'Explore', stay: 'Again' },
     ],
   },
   {
