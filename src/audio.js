@@ -112,6 +112,13 @@ export class Sound {
     this.burst(6 * loud, 3600, 2000, 0.09, { ...hit, Q: 0.7, wet: 0.3 });
     [0.085, 0.150, 0.205, 0.250].forEach((after, i) => this.burst(6.0 * loud * 0.6 ** i, between(1000, 1600), 500, 0.13, { ...hit, Q: 2, wet: 0.2, after }));
   }
+  /** A thread that tears. */
+  snap(loud = 1, pan = 0) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, o = this.note(t, 88, 0.30 * loud, { attack: 0.001, release: 0.5, pan, wet: 0.8, type: 'triangle' });
+    o.frequency.setValueAtTime(1500, t); o.frequency.exponentialRampToValueAtTime(170, t + 0.35);
+    this.burst(9 * loud, 2600, 1300, 0.10, { type: 'bandpass', Q: 0.9, wet: 0.5, pan, attack: 0.001 });
+  }
   launch() { this.burst(0.22, 2400, 300, 0.45, { type: 'bandpass', wet: 0.5 }); }
   thud() { this.burst(0.5, 160, 45, 0.5); }
   click() { if (this.ctx) this.note(this.ctx.currentTime, 84, 0.03, { release: 0.15 }); }

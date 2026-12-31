@@ -38,6 +38,12 @@ export const BARN_NOTES = [
   'Now the barn is the short one. One door slams, and later the other.',
   'Walk along the barn, and the two slams drift apart.',
 ];
+/** At Bell's ships, once one is through with the question. */
+export const BELL_NOTES = Object.assign([
+  'The ships stay as far apart as they were.',
+  'The front ship gets away from you. The loose thread stays as it is.',
+  'Run along with them, and look again.',
+], { free: 'Make light faster, and the thread holds.' });
 export const LONG = 'Light is too fast for this. The ladder stays too long, and the doors wait.';
 export const HOLE = 'You crossed the horizon. Here you are again.';
 export const SYNC = { done: 'Clocks synchronized in the lab frame.', not: 'Stand still to synchronize clocks.' };

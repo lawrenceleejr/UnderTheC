@@ -2,6 +2,7 @@
 // town's or far away. The same drawings serve the page and the wrist of someone in a headset.
 import { C0 } from './relativity.js';
 import { BARN, LADDER, seenBy } from './barn.js';
+import { BELL, FRONT, REAR, along, last, measure, tear } from './bell.js';
 
 const [INK, DIM, FAINT, GOLD, TEAL] = ['#f5eee6', '#b3aaa0', 'rgba(245,238,230,0.34)', '#ffc46b', '#6fd6cf'];
 const RED = '#ff8d78'; // the barn
@@ -110,6 +111,7 @@ race.size = [420, 120];
 /** Space across, time (as ct) upwards, in my frame, along the line through the barn: the barn and the ladder as
  *  bands, a slam as a dot, and the moment I have got to. To me what is at rest stands upright. */
 export function chart(g, s) {
+  if (s.chart.bell) return ships(g, s);
   const { text, line } = pens(g), { c, b, x, late, fits, lad, see, away } = s.chart, [w, h] = [300, 232], k = w / 44; // px to a metre
   const spot = (X, T) => [w / 2 + k * X, h / 2 - k * T], at = (X, T) => spot(...seenBy(b, X, T)), far = 90, half = BARN.long / 2;
   const own = (lad.b - b) / (1 - lad.b * b), [barn, ladder] = [BARN.long * Math.sqrt(1 - b * b), LADDER.long * Math.sqrt(1 - own * own)];
@@ -136,6 +138,28 @@ export function chart(g, s) {
   }
 }
 chart.size = [300, 262];
+/** The same for Bell's ships: their paths, the thread that is tied to both, and the length a loose one has. */
+function ships(g, s) {
+  const { text, line } = pens(g), { c, b, x, ct, see, away, loose, mine } = s.chart, [w, h] = [300, 232], k = w / (mine ? 36 : 29);
+  // In the frame of the start all of it stands still on the paper. Else I am in the middle, and my frame is that of this moment.
+  const [ox, ot, px, py] = mine ? [x, ct, w / 2, h / 2] : [0, last(c) / 2, w / 2, h / 2 + 4], o = seenBy(b, ox, ot);
+  const at = (X, T) => { const [u, v] = seenBy(b, X, T); return [px + k * (u - o[0]), py - k * (v - o[1])]; };
+  const end = tear(c), top = last(c) * 1.6, path = (from, q, rigid, to = top, start = -26) => { const p = []; for (let i = 0; i <= 90; i++) { const T = start + ((to - start) * i) / 90; p.push(at(along(T, from, q, c, rigid), T)); } return p; };
+  const fill = (p, q, colour) => { g.fillStyle = colour; g.beginPath(); p.concat(q.slice().reverse()).forEach((r, i) => (i ? g.lineTo(...r) : g.moveTo(...r))); g.fill(); };
+  g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip();
+  const most = Math.min(end, top);
+  fill(path(REAR, 0, true, most), path(FRONT, 0, true, most), 'rgba(111,214,207,0.20)');
+  if (loose) { g.setLineDash([5, 4]); line(TEAL, 1.4, ...path(REAR, BELL.apart, true)); g.setLineDash([]); }
+  for (const from of [REAR, FRONT]) line(GOLD, 1.8, ...path(from, 0, true));
+  if (end < top) { // the tear, at one instant of the start's frame
+    line(TEAL, 1.2, at(along(end, REAR, 0, c), end), at(along(end, FRONT, 0, c), end));
+    g.fillStyle = INK; g.beginPath(); g.arc(...at(along(end, REAR, BELL.apart / 2, c), end), 4.4, 0, TAU); g.fill();
+  }
+  if (c < 200) { const [mx, mt] = seenBy(b, x, ct), p = []; for (let X = -20; X <= 20; X += 1) p.push([px + k * (mx + X - o[0]), py - k * (mt - see * Math.hypot(X, away) - o[1])]); line(INK, 1.2, ...p); }
+  g.restore();
+  const F = `400 14px ${SANS}`, y = h + 24, m = measure(b, x, ct, c);
+  text(`ships ${length(m.apart)} apart`, 0, y, F, GOLD); text(`thread ${length(m.loose)}`, w, y, F, TEAL, 'right');
+}
 
 /** One of these on the page. */
 export class Panel {

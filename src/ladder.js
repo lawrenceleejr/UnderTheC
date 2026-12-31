@@ -14,11 +14,11 @@ vec3 sunlit(vec3 p, vec3 n) {
   return ambient(n) * (1.0 - 0.45 * in_) + KEY * max(dot(n, SUN), 0.0) * shadow(p + n * 0.04);
 }`;
 /** Laid flat on the ground, away from the sun: the shadow that a moving thing throws. */
-const FLAT = /* glsl */ `
+export const FLAT = /* glsl */ `
 #ifdef FLAT
 void lay(inout vec3 X) { float h = X.y - ${f(BARN.y + 0.015)}; X -= vec3(SUN_.x, SUN_.y, SUN_.z) * (h / SUN_.y); }
 #endif`;
-const DARK = /* glsl */ 'varying vec3 vN, vL; void main() { vec3 p = eyeAt() + vR; gl_FragColor = vec4(0.0, 0.0, 0.0, 0.62 * shadow(p + vec3(0.0, 0.02, 0.0))); }';
+export const DARK = /* glsl */ 'varying vec3 vN, vL; void main() { vec3 p = eyeAt() + vR; gl_FragColor = vec4(0.0, 0.0, 0.0, 0.62 * shadow(p + vec3(0.0, 0.02, 0.0))); }';
 
 const LADDER_V = (sun) => `
 #define SUN_ ${sun}
@@ -128,7 +128,7 @@ function ladderShape() {
   for (let x = -L / 2 + 0.175; x < L / 2; x += 0.35) add(new CylinderGeometry(0.024, 0.024, 0.46, 10, 1), x, 0);
   return mergeGeometries(parts);
 }
-const many = (base, name, list, size) => {
+export const many = (base, name, list, size) => {
   const g = new InstancedBufferGeometry();
   g.index = base.index;
   for (const k in base.attributes) g.setAttribute(k, base.attributes[k]);

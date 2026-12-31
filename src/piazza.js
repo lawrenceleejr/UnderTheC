@@ -1,6 +1,7 @@
 // The piazza: everything one walks through. All of it is lit in the frame in which it is
 // at rest; only then is it seen from mine (glsl.js).
 import { Show } from './ladder.js';
+import { Rockets } from './rockets.js';
 import {
   AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, DepthTexture, DoubleSide, Group, IcosahedronGeometry, InstancedBufferAttribute,
   InstancedBufferGeometry, LessEqualCompare, LinearFilter, Matrix4, Mesh, OrthographicCamera, Points, RedFormat, Scene, ShaderMaterial, SphereGeometry, TorusGeometry, UnsignedIntType,
@@ -515,6 +516,8 @@ export class Piazza {
     add(tram(), TRAM);
     this.ladder = new Show(make, `vec3(${S.SUN.map((x) => x.toFixed(5))})`);
     this.group.add(this.ladder.group);
+    this.rockets = new Rockets(make, `vec3(${S.SUN.map((x) => x.toFixed(5))})`);
+    this.group.add(this.rockets.group);
 
     const cs = info.clocks;
     const dial = new BufferGeometry();
