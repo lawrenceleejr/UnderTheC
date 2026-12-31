@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BARN, DOOR, LADDER, slam } from './barn.js';
 
 const f = (x) => x.toFixed(4), LANE = 18; // m to either side of the barn
-const uniforms = { uSlam: { value: new Vector3(1e9, 1, 0) }, uRun: { value: new Vector4(0, 0, 1, 1) } }; // x of its middle, v/c, γ, how thick (it comes out of nothing)
+const uniforms = { uSlam: { value: new Vector3(1e9, 1, 0) }, uBroke: { value: 0 }, uRun: { value: new Vector4(0, 0, 1, 1) } }; // x of its middle, v/c, γ, how thick (it comes out of nothing)
 
 const LIT = /* glsl */ `
 /** The sun, and what of the sky comes in under the roof. */
@@ -52,6 +52,10 @@ void main() {
 const DOORS_V = (sun) => `
 #define SUN_ ${sun}
 ${DOOR}
+uniform float uBroke;
+#ifdef BITS
+attribute vec4 aBit; // the middle of a splinter, and its number
+#endif
 attribute vec2 iDoor; // which end, which leaf
 varying vec3 vN, vL;
 ${FLAT}
@@ -66,6 +70,21 @@ void main() {
   vec3 eye = eyeAt(), X = vec3(${f(BARN.x)} + iDoor.x * ${f(BARN.long / 2)}, ${f(BARN.y)} + position.y, ${f(BARN.z)});
   float t = when(X - eye);
   for (int i = 0; i < 3; i++) { X = leaf(doorAt(t), position); t = when(X - eye); }
+#ifdef BITS
+  // Knocked out by the ladder: each splinter flies, turns, falls, and lies there.
+  float age = t - uSlam.x, s = fract(aBit.w * 0.618 + 0.3 * iDoor.y + 0.17 * iDoor.x), k = fract(aBit.w * 7.31 + 0.41 * iDoor.x), up = 1.0 + 3.2 * k;
+  float land = (up + sqrt(up * up + 19.62 * aBit.y)) / 9.81, T = clamp(age, 0.0, land), w = (5.0 + 9.0 * s) * T;
+  vec3 q = position - aBit.xyz, ax = normalize(vec3(s - 0.5, 0.35, k - 0.5));
+  q = q * cos(w) + cross(ax, q) * sin(w) + ax * dot(ax, q) * (1.0 - cos(w));
+  X = leaf(0.0, aBit.xyz) + vec3((2.5 + 4.5 * k) * T, max(up * T - 4.905 * T * T, 0.05 - aBit.y), iDoor.y * (0.4 + 2.6 * s) * T) + vec3(q.z, q.y, q.x);
+  vN = normalize(cross(ax, vec3(sin(w), cos(w), 0.3))); vL = position; vOwn = 1.0;
+#ifdef FLAT
+  lay(X);
+#endif
+  put(X - eye);
+  if (uBroke < 0.5 || age < 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  return;
+#endif
   float a = doorAt(t), h = 0.003;
   X = leaf(a, position);
   vec3 b = (leaf(doorAt(t + h), position) - leaf(doorAt(t - h), position)) / (2.0 * h * uC), r = X - eye;
@@ -74,6 +93,7 @@ void main() {
   vL = position;
   vOwn = sqrt(1.0 - dot(b, b)) / (1.0 + dot(r, b) / length(r));
   put(r);
+  if (uBroke > 0.5 && t > uSlam.x) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 const DOORS_F = `
 varying vec3 vN, vL;
@@ -128,6 +148,16 @@ function ladderShape() {
   for (let x = -L / 2 + 0.175; x < L / 2; x += 0.35) add(new CylinderGeometry(0.024, 0.024, 0.46, 10, 1), x, 0);
   return mergeGeometries(parts);
 }
+/** A leaf in splinters: planks, each broken in three. */
+function splinters() {
+  const parts = [], n = 6, w = BARN.door / n;
+  for (let i = 0; i < n; i++) for (let j = 0, y = 0; j < 3; j++) {
+    const h = j === 2 ? BARN.tall - y : BARN.tall * (0.24 + 0.16 * Math.abs(Math.sin(i * 5.1 + j * 2.7))), c = [(i + 0.5) * w, y + h / 2, 0];
+    const g = new BoxGeometry(w * 0.94, h * 0.98, 0.045).toNonIndexed().translate(...c), m = g.attributes.position.count; g.deleteAttribute('uv');
+    g.setAttribute('aBit', new BufferAttribute(Float32Array.from({ length: m * 4 }, (_, k) => [...c, i * 3 + j][k % 4]), 4)); parts.push(g); y += h;
+  }
+  return mergeGeometries(parts);
+}
 export const many = (base, name, list, size) => {
   const g = new InstancedBufferGeometry();
   g.index = base.index;
@@ -142,6 +172,7 @@ export class Show {
   way = -LANE; from = -LANE; to = LANE; // m, its middle from the middle of the barn
   whole = false; // it does not fade at the ends of its way
   runs = 0;
+  force = false; // slam even if the ladder is in the way: then the doors break
   told = [false, false]; // which slams have come to you: at the way in, at the way out
   now = slam(1e9);
 
@@ -152,6 +183,8 @@ export class Show {
     const rungs = ladderShape(), leaf = new BoxGeometry(BARN.door - 0.012, BARN.tall - 0.03, 0.05, 5, 8, 1).translate(BARN.door / 2, BARN.tall / 2, 0);
     const leaves = many(leaf, 'iDoor', [-1, -1, -1, 1, 1, -1, 1, 1], 2);
     add(rungs, LADDER_V(sun), LADDER_F); add(leaves, DOORS_V(sun), DOORS_F, { side: DoubleSide });
+    const bits = many(splinters(), 'iDoor', [-1, -1, -1, 1, 1, -1, 1, 1], 2);
+    add(bits, DOORS_V(sun), DOORS_F, { defines: { BITS: 1 }, side: DoubleSide }); add(bits, DOORS_V(sun), DARK, { ...flat, defines: { FLAT: 1, BITS: 1 } }, 2);
     add(rungs, LADDER_V(sun), DARK, flat, 2); add(leaves, DOORS_V(sun), DARK, flat, 2);
     const card = new BufferGeometry(), puffs = [];
     card.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); card.setIndex([0, 1, 2, 0, 2, 3]);
@@ -167,7 +200,7 @@ export class Show {
     if (this.turned || this.way < this.from) { this.way = this.from; this.told = [false, false]; this.runs++; }
     this.at = time - this.way / l.v; // when it is in the middle, and the doors slam
     const u = uniforms.uSlam.value, end = Math.min(this.way - this.from, this.to - this.way);
-    u.set(this.at, l.swing, l.fits ? 1 : 0);
+    u.set(this.at, l.swing, l.fits || this.force ? 1 : 0); uniforms.uBroke.value = this.broke = this.force && !l.fits ? 1 : 0;
     uniforms.uRun.value.set(this.way, l.b, l.g, this.whole ? 1 : Math.min(1, Math.max(0.001, end / 2)));
   }
 
@@ -180,7 +213,7 @@ export class Show {
       const t = time + (see ? -far : r[0] * beta.x + r[1] * beta.y + r[2] * beta.z) / c;
       if (t < this.at) return;
       this.told[i] = true;
-      if (this.now.fits && t < this.at + 0.6) out.push({ end: s, far, x: r[0], z: r[2] });
+      if ((this.now.fits || this.force) && t < this.at + 0.6) out.push({ broke: !!this.broke, end: s, far, x: r[0], z: r[2] });
     });
     return out;
   }

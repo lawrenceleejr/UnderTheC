@@ -45,6 +45,8 @@ export const BELL_NOTES = Object.assign([
   'Run along with them, and look again.',
 ], { free: 'Make light faster, and the thread holds.' });
 export const LONG = 'Light is too fast for this. The ladder stays too long, and the doors wait.';
+/** Beside the rails in the town. */
+export const TRACKS = 'The tram pushes along at 6 m/s, whatever light does. Its marks are a metre apart by its own rulers. The clocks over both sheds strike together here, but not for those aboard.';
 export const HOLE = 'You crossed the horizon. Here you are again.';
 export const SYNC = { done: 'Clocks synchronized in the lab frame.', not: 'Stand still to synchronize clocks.' };
 export const SAY = {

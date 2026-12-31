@@ -2,6 +2,7 @@
 // at rest; only then is it seen from mine (glsl.js).
 import { Show } from './ladder.js';
 import { Rockets } from './rockets.js';
+import { Train } from './train.js';
 import {
   AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, DepthTexture, DoubleSide, Group, IcosahedronGeometry, InstancedBufferAttribute,
   InstancedBufferGeometry, LessEqualCompare, LinearFilter, Matrix4, Mesh, OrthographicCamera, Points, RedFormat, Scene, ShaderMaterial, SphereGeometry, TorusGeometry, UnsignedIntType,
@@ -218,7 +219,7 @@ void main() {
   vec3 e = ambient(n) + KEY * (max(dot(n, SUN), 0.0) + 0.35 * max(-dot(n, SUN), 0.0));
   gl_FragColor = finish(c * e, vec2(0.6, 0.3) * dot(e, LUM));
 }`, { side: DoubleSide }, paths);
-const TRAM = make(/* glsl */ `
+const TRAM_V = /* glsl */ `
 ${MOVING}
 attribute vec4 aCol; // colour; above 1 it is glass, below 0 a lamp
 varying vec3 vN, vC, vL;
@@ -228,7 +229,7 @@ void main() {
   fly(0, position, normal, X, vN);
   vC = aCol.rgb; vE = aCol.a; vL = position;
   placeMoving(X, uPathB[0]);
-}`, /* glsl */ `
+}`, TRAM_F = /* glsl */ `
 varying vec3 vN, vC, vL;
 varying float vE;
 void main() {
@@ -246,7 +247,8 @@ void main() {
   vec2 x = vec2(0.7, 0.2) * dot(e, LUM) * (1.0 - 0.8 * glass);
   if (glass > 0.5) { vec3 g = vec3(1.0, 0.62, 0.30) * (0.30 + 0.9 * smoothstep(1.7, 2.5, vL.y)); L += g; x += vec2(1.4, 0.05) * g.r; }
   gl_FragColor = finish(L, x);
-}`, {}, paths);
+}`;
+const TRAM = make(TRAM_V, TRAM_F, {}, paths);
 
 /* ---------- clocks: all of them agree, in the world's frame ---------- */
 const DIAL = make(/* glsl */ `
@@ -513,7 +515,10 @@ export class Piazza {
     const [fa, fp] = [[], []];
     for (let k = 1; k < PATHS; k++) for (let i = 0; i < [0, 22, 34, 16][k]; i++) { fa.push(span(-6, 6), span(-1.5, 1.5), span(-5, 5), rnd()); fp.push(k); }
     add(instanced(bird(), { iBird: [fa, 4], iPath: [fp, 1] }, fp.length), BIRD);
-    add(tram(), TRAM);
+    const car = tram(), sun = `vec3(${S.SUN.map((x) => x.toFixed(5))})`;
+    add(car, TRAM);
+    this.train = new Train(make, sun, car, TRAM_F);
+    this.group.add(this.train.group);
     this.ladder = new Show(make, `vec3(${S.SUN.map((x) => x.toFixed(5))})`);
     this.group.add(this.ladder.group);
     this.rockets = new Rockets(make, `vec3(${S.SUN.map((x) => x.toFixed(5))})`);
@@ -585,8 +590,9 @@ export class Piazza {
   }
 
   /** Move on by dt seconds of the world. */
-  update(dt, c) {
+  update(dt, c, own = dt) {
     this.time += dt;
+    if (this.train?.group.visible) this.train.update(dt, c, this.time, rel.uBeta.value.x, own);
     this.ladder?.update(dt, c, this.time);
     this.lines?.forEach((l, i) => {
       const b = l.w / Math.sqrt(c * c + l.w * l.w); // the same push, whatever light does

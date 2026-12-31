@@ -430,19 +430,42 @@ for (const [x, y, z] of LAMPS) {
     for (const e of [-1, 1]) block(0.20, H, 0.13, { ...WHITE, place: at(s * L / 2, 0, e * (D + 0.065)) }, { bevel: 0.015, cell: 0.6 });
     block(0.20, 0.14, 2 * D + 0.40, { ...WHITE, place: at(s * L / 2, H, 0) }, { bevel: 0.015, cell: 0.4 });
     // Its clock, on the corner towards you.
-    const c = [X + s * (L / 2 - 0.05), Y + E + 0.62, Z + B / 2 + 0.16];
-    block(0.16, 1.2, 0.16, { ...OAK, place: at(s * (L / 2 - 0.05), E, B / 2) }, { bevel: 0.02, cell: 0.5 });
+    const c = [X + s * (L / 2 - 0.05), Y + E + 0.62, Z + B / 2 + 0.58];
+    block(0.12, 1.1, 0.12, { ...OAK, place: at(s * (L / 2 - 0.05), E - 0.45, B / 2 + 0.48) }, { bevel: 0.02, cell: 0.5 });
+    block(0.10, 0.10, 0.62, { ...OAK, place: at(s * (L / 2 - 0.05), E - 0.42, B / 2 + 0.24) }, { bevel: 0.02, cell: 0.5 });
     ring(0.52, 0.055, (p) => [c[0] + p[0], c[1] + p[1], c[2] + p[2]], 40, 7);
     CLOCKS.push({ x: [c[0], c[1], c[2] - 0.01], a: 0, r: 0.5 });
   }
   for (const x of [-L / 2 + 0.05, -2, 2, L / 2 - 0.05]) block(0.18, E, 0.18, { ...OAK, place: at(x, 0, B / 2) }, { bevel: 0.02, cell: 0.5 });
   for (const z of [-B / 2 + 0.12, B / 2]) block(L + 0.2, 0.20, 0.16, { ...OAK, place: at(0, E - 0.1, z) }, { bevel: 0.02, cell: 0.6 });
-  // The roof: closed at the back, rafters and battens in front, and the sun comes through.
-  const rise = Math.atan2(T - E, B / 2), len = hypot(T - E, B / 2) + 0.45;
-  const roof = (s, from, to, w, h, o, x, cell) => block(w, h, to - from, { ...o, place: (p) => { const t = p[2] + (from + to) / 2; return [X + x + p[0], Y + T + 0.03 - t * sin(rise) + p[1] * cos(rise), Z + s * (t * cos(rise) + p[1] * sin(rise))]; } }, { bevel: 0.012, cell });
-  roof(-1, 0, len, L + 0.8, 0.09, { ...OAK, color: shaded([0.17, 0.155, 0.145], 0.1) }, 0, 0.6);
-  for (let i = 0; i <= 8; i++) roof(1, 0, len, 0.10, 0.14, OAK, (i / 8 - 0.5) * (L - 0.1), 0.5);
-  for (const t of [0.05, 1.1, 2.15, len - 0.1]) roof(1, t - 0.05, t + 0.05, L + 0.4, 0.20, OAK, 0, 0.6);
+  // The roof: boards on rafters, cedar shingles on the boards, and white trim. It stands out all round.
+  const rise = Math.atan2(T - E, B / 2), len = hypot(T - E, B / 2) + 0.42, wide = L + 1.0, SHAKE = [0.235, 0.190, 0.150];
+  const on = (s, x, t, up) => [X + x, Y + T + 0.05 - t * sin(rise) + up * cos(rise), Z + s * (t * cos(rise) + up * sin(rise))]; // t down the slope from the ridge
+  const roof = (s, from, to, w, h, o, x, cell, up = 0) => block(w, h, to - from, { ...o, place: (p) => on(s, x + p[0], p[2] + (from + to) / 2, p[1] + up) }, { bevel: 0.012, cell });
+  for (const s of [-1, 1]) {
+    roof(s, 0, len, wide, 0.05, OAK, 0, 0.6);
+    for (let i = 0; i <= 10; i++) roof(s, 0.05, len - 0.35, 0.09, 0.15, OAK, (i / 10 - 0.5) * (L - 0.1), 0.6, -0.15);
+    const rows = 14, each = (len + 0.04) / rows;
+    for (let r = 0; r < rows; r++) for (let x = -wide / 2 - 0.2 * rnd(); x < wide / 2;) {
+      const w = span(0.17, 0.34), [a, b] = [max(x, -wide / 2) + 0.006, min(x + w, wide / 2) - 0.006], tone = span(0.68, 1.25), warm = span(-0.05, 0.05), low = (r + 1) * each + span(-0.018, 0.018), high = r * each - 0.10;
+      x += w;
+      if (b - a < 0.05) continue;
+      const lift = span(0.085, 0.105), q = (u, t, up) => on(s, s > 0 ? u : -u, max(t, 0), up), [l, m] = s > 0 ? [a, b] : [-b, -a];
+      const pos = [q(l, high, 0.055), q(m, high, 0.055), q(l, low, lift), q(m, low, lift), q(l, low, lift), q(m, low, lift), q(l, low, 0.04), q(m, low, 0.04)];
+      part(pos, [0, 2, 1, 1, 2, 3, 4, 6, 5, 5, 6, 7], { mat: MAT.wood, color: SHAKE.map((c, k) => c * tone * (1 + warm * (1 - k))), ir: 0.75, open: true });
+    }
+    for (const e of [-1, 1]) roof(s, 0, len + 0.03, 0.05, 0.20, WHITE, e * (wide / 2 + 0.02), 0.5, -0.06);
+    roof(s, len - 0.01, len + 0.03, wide, 0.14, WHITE, 0, 0.6, -0.07);
+    roof(s, 0, 0.17, wide + 0.05, 0.035, { ...WHITE, color: shaded([0.20, 0.17, 0.14], 0.05) }, 0, 0.6, 0.105);
+  }
+  // A cupola, for the hay to breathe.
+  block(1.0, 0.95, 1.0, { ...WHITE, place: at(0, T - 0.42, 0) }, { bevel: 0.02, cell: 0.35 });
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { block(0.62, 0.035, 0.05, { ...RED, place: at(0, T + 0.02 + i * 0.12, s * 0.51) }, { bevel: 0.01, cell: 0.3 }); block(0.05, 0.035, 0.62, { ...RED, place: at(s * 0.51, T + 0.02 + i * 0.12, 0) }, { bevel: 0.01, cell: 0.3 }); }
+  block(1.22, 0.07, 1.22, { ...WHITE, place: at(0, T + 0.53, 0) }, { bevel: 0.02, cell: 0.4 });
+  for (let k = 0; k < 4; k++) { // four sides that meet in a point
+    const go = (u, h) => { const r = 0.60 * (1 - h), [c, d] = [[0, 1], [1, 0], [0, -1], [-1, 0]][k], [e, f] = [d, -c]; return [X + c * r + e * u * r, Y + T + 0.60 + 0.52 * h, Z + d * r + f * u * r]; };
+    part(...sheet(4, 4, (u, v) => go(2 * u - 1, v)), { mat: MAT.wood, color: shaded(SHAKE, 0.2), ir: 0.75, open: true });
+  }
   // Hay.
   for (const [x, y, z, a] of [[-4.6, 0, -1.8, 0.05], [-3.4, 0, -1.85, -0.04], [-4.1, 0.5, -1.82, 0.1], [4.4, 0, -1.8, 0.0], [2.2, 0, -1.86, 0.03]])
     block(1.1, 0.5, 0.55, { mat: MAT.rock, color: shaded([0.60, 0.42, 0.13], 0.15), ir: 0.8, erode: 0.03, place: turn(a, 1, [X + x, Y + y, Z + z]) }, { bevel: 0.05, cell: 0.2 });

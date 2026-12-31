@@ -595,6 +595,7 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
 
   /** The orbs that are left around the nearest thing, the nearest first: { i, k, x }. */
   orbs() {
+    if (this.bare) return []; // in a level nobody collects
     const i = this.order[0];
     return this.left[i].flatMap((on, k) => (on ? [{ i, k, x: R.add(STOPS[i].at, orbAt(STOPS[i], k)) }] : [])).sort((a, b) => R.len(R.add(a.x, this.x, -1)) - R.len(R.add(b.x, this.x, -1)));
   }

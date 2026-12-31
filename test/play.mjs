@@ -54,7 +54,7 @@ const act = {
   }])),
   // Bell's thread: [step of the walk, or free, frame, c, share of the way].
   ...Object.fromEntries(Object.entries({ bell0: [0, 0, 8, 0], bell1: [1, 0, 8, 0], bell2: [2, 0, 8, 0.72], bell4: [4, 0, 8, 0.5], bell5: [5, 0, 8, 0.57], bell6: [6, 1, 8, 0.75], bellyou: [null, 2, 8, 0.6], bellfast: [null, 0, 5, 0.8], bellsee: [6, 1, 8, 0.6, 1] }).map(([n, [step, f, s, k, see = 0]]) => [n, async () => {
-    await page.evaluate(([step, f, s, see]) => { game.dark = 1; game.goBell(); game.guess = false; game.tune(s, true); if (step === null) { game.explore(); game.act(`to${f}`); } else { if (f) { game.tour(5); game.act('go'); } else game.tour(step); } game.set('see', !!see); }, [step, f, s, see]);
+    await page.evaluate(([step, f, s, see]) => { game.dark = 1; game.enter(6); game.guess = false; game.tune(s, true); if (step === null) { game.explore(); game.act(`to${f}`); } else { if (f) { game.tour(5); game.act('go'); } else game.tour(step); } game.set('see', !!see); }, [step, f, s, see]);
     await page.waitForFunction((f) => game.frame === f && game.dark > 0.95, f, { polling: 10 });
     await page.evaluate(([k, f]) => { const r = game.town.rockets, end = Math.sqrt((game.c ** 2 + 14.4) ** 2 - game.c ** 4) * k; if (!k) return; r.rear = end; if (f !== 1) r.at = game.town.time - end / game.c; }, [k, f]);
     await frames(2);

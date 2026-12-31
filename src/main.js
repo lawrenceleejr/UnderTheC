@@ -14,8 +14,10 @@ import { rel, day } from './glsl.js';
 import * as R from './relativity.js';
 import { STOPS, SPACE_LIGHT, WALK, WALK_LIGHT, YOU, lightAt } from './stops.js';
 import { BARN, BARN_LIGHT, LADDER, ladder, slam } from './barn.js';
-import { BELL, BELL_LIGHT, FRONT, REAR, TOUR, along, last as wayEnd, measure } from './bell.js';
-import { BARN_NOTES, BELL_NOTES, LONG, WALK_NOTES, FLY_NOTES, HOLE, SAY, SYNC } from './notes.js';
+import { LAB, train } from './lab.js';
+import { LEVELS, TABLE, ahead as nextLevel, forget, keep, waits, way as path } from './levels.js';
+import { BELL, BELL_LIGHT, FRONT, REAR, along, last as wayEnd, measure } from './bell.js';
+import { BARN_NOTES, BELL_NOTES, LONG, TRACKS, WALK_NOTES, FLY_NOTES, HOLE, SAY, SYNC } from './notes.js';
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -35,7 +37,8 @@ scenes.walk.add(town.group);
 scenes.fly.add(space.dome, fly.cabin);
 
 const game = window.game = {
-  mode: 'title', // title, walk, fly, barn, bell, end
+  mode: 'title', // title, walk, fly, lab, barn, bell, end
+  level: null, step: null, // which of the levels one is in, and how far; without a step one is free to look around
   frame: 0, dip: 1, jolt: 0, // at the barn: at rest is 0 the barn, 1 the ladder, 2 me; and the blow of a door
   c: R.C0, aim: R.C0, // light now, and where it is going
   s: 0, got: 0, // the slider of light, and how much of it is unlocked: in orbs
@@ -82,8 +85,10 @@ function changeOver(dt) {
   lens.cut();
 }
 function toMode(mode) {
-  // What rulers find is what the puzzle of the barn is about; the eye can still be switched on there.
-  if (mode === 'barn' || mode === 'bell') { game.saw ??= set.see; show('see', false); } else if (game.saw !== undefined) { show('see', game.saw); delete game.saw; }
+  // A level shows what it is about: what rulers find, mostly. Afterwards all is as you had it.
+  if (game.saw) { for (const k in game.saw) show(k, game.saw[k]); game.saw = null; }
+  if (game.level || ['lab', 'barn', 'bell'].includes(mode)) { game.saw = { see: set.see, mesh: set.mesh }; show('see', mode === 'fly' ? set.see : false); }
+  game.lit = null; game.rise = game.lift = 0; game.slow = 1; game.show = []; town.ladder.force = false;
   game.mode = mode; game.dip = 1; town.ladder.whole = false;
   document.body.classList.toggle('title', mode === 'title');
   for (const id of ['tools', 'count']) $(id).hidden = mode === 'title' || mode === 'end';
@@ -93,27 +98,29 @@ function toMode(mode) {
   $('t-assist').hidden = mode !== 'fly'; $('t-see').hidden = !onGround();
   input.active = onGround() || mode === 'fly';
   town.orbMesh.visible = town.haloMesh.visible = !diagram();
-  town.rockets.group.visible = mode === 'bell'; town.ladder.group.visible = mode !== 'bell'; game.step = null;
+  town.rockets.group.visible = mode === 'bell'; town.ladder.group.visible = mode !== 'bell' && mode !== 'lab'; town.train.group.visible = mode === 'lab'; game.step = null; space.bare = !!game.level && mode === 'fly';
   $('frames').hidden = !diagram(); document.body.classList.toggle('diagram', diagram());
-  [...$('frames').children].forEach((b, i) => { b.lastChild.textContent = (mode === 'bell' ? ['Ground', 'Rear ship', 'You'] : ['Barn', 'Ladder', 'You'])[i]; });
-  $('ways').hidden = $('names').hidden = mode !== 'fly';
+  [...$('frames').children].forEach((b, i) => { b.lastChild.textContent = (mode === 'lab' ? ['Platform', 'Train', 'You'] : mode === 'bell' ? ['Ground', 'Rear ship', 'You'] : ['Barn', 'Ladder', 'You'])[i]; });
+  $('ways').hidden = $('names').hidden = mode !== 'fly' || !!game.level;
   count();
 }
 /** On foot, or beside the barn. */
 const onGround = () => game.mode === 'walk' || diagram();
 /** Where there is a paradox to look at, a diagram of it, and all light speeds from the start. */
-const diagram = () => game.mode === 'barn' || game.mode === 'bell';
+const diagram = () => game.mode === 'barn' || game.mode === 'bell' || game.mode === 'lab';
 /* ---------- the slider of light ---------- */
 const slider = $('light').lastElementChild;
-const list = () => (game.mode === 'fly' || game.mode === 'end' ? SPACE_LIGHT : game.mode === 'barn' ? BARN_LIGHT : game.mode === 'bell' ? BELL_LIGHT : WALK_LIGHT);
-const limit = () => (set.open || diagram() ? list().length - 1 : game.got);
+const list = () => (game.mode === 'fly' && game.level ? near[game.level.stop] : game.mode === 'fly' || game.mode === 'end' ? SPACE_LIGHT : game.mode === 'barn' || game.mode === 'lab' ? BARN_LIGHT : game.mode === 'bell' ? BELL_LIGHT : WALK_LIGHT);
+const near = STOPS.map((_, i) => SPACE_LIGHT.slice(i * 5, i * 5 + 6)); // in a level: from too fast for the thing to too slow
+const all = () => set.open || diagram() || !!game.level;
+const limit = () => (all() ? list().length - 1 : game.got);
 /** Orbs only unlock. Where one has pulled the slider back it stays; at its end it goes along. */
 function count() {
   const got = game.mode === 'fly' ? space.got : game.orbs, along = game.s >= limit() - 0.02;
   game.got = got;
   const n = list().length - 1, el = $('light');
-  slider.max = n; el.style.setProperty('--n', n); el.style.setProperty('--k', limit()); el.title = diagram() ? '' : `${got} of ${n} orbs`;
-  tune(along && !set.open && !diagram() ? got : game.s);
+  slider.max = n; el.style.setProperty('--n', n); el.style.setProperty('--k', limit()); el.title = diagram() || game.level ? '' : `${got} of ${n} orbs`;
+  tune(along && !all() ? got : game.s);
   if (game.mode === 'fly') [...$('ways').children].forEach((b, i) => b.lastElementChild.style.setProperty('--left', space.left[i].filter(Boolean).length));
 }
 function tune(s, now = false) {
@@ -149,11 +156,12 @@ function sail(i) {
 
 function goWalk() {
   quiet();
-  toMode('walk');
-  town.reset(); town.time = 0; walk.start(); game.orbs = 0; game.since = 0;
-  game.got = game.s = 0; count(); tune(game.s, true); game.zero = { own: 0, far: 0 }; rel.uZero.value.set(0, 0);
+  game.level = null; toMode('walk');
+  town.reset(); town.time = 0; walk.start(); game.since = 0; game.tracks = false;
+  for (const i of path.town) town.take(i);
+  game.got = game.orbs = game.s = path.town.length; count(); tune(game.s, true); game.zero = { own: 0, far: 0 }; rel.uZero.value.set(0, 0);
   headset.fresh = true; headset.placed = null; rig.rotation.set(0, 0, 0);
-  say(WALK_NOTES[0], { hint: true });
+  if (game.orbs < WALK.orbs) say(WALK_NOTES[0], { hint: true });
 }
 /** To the barn, with light at 6 m/s: slow enough that the ladder fits. */
 function goBarn() {
@@ -181,8 +189,8 @@ function settle(i) {
 }
 /** How far to step back, to have all of it in view. */
 function stand() {
-  const l = ladder(game.c), half = game.mode === 'bell' ? (game.frame === 1 ? 8.4 : 6) : game.frame === 1 ? Math.min(20, l.g * (BARN.long / 2) + 1.5) : 11;
-  return headset.session ? 11 : Math.max(game.mode === 'bell' ? 9.5 : touch ? 14 : 12, Math.min(33, half / (Math.tan((camera.fov * Math.PI) / 360) * camera.aspect)));
+  const l = ladder(game.c), half = game.mode === 'lab' ? (game.frame === 1 ? 6.6 : 7.6) : game.mode === 'bell' ? (game.frame === 1 ? 8.4 : 6) : game.frame === 1 ? Math.min(20, l.g * (BARN.long / 2) + 1.5) : 11;
+  return headset.session ? 11 : Math.max(game.mode === 'bell' ? 9.5 : game.mode === 'lab' ? 10 : touch ? 14 : 12, Math.min(33, half / (Math.tan((camera.fov * Math.PI) / 360) * camera.aspect)));
 }
 /** Two ships and a thread, with light at 4 m/s, and first of all the question. */
 function goBell() {
@@ -202,27 +210,100 @@ function settleBell(i, words = false) {
   lens.cut();
   if (words) say(BELL_NOTES[i], { hint: true });
 }
-/** Step n of the way through the question. */
+/** To the railway of the levels, with light at 6 m/s. */
+function goLab() {
+  quiet(); toMode('lab');
+  town.time = 0; walk.start(); game.zero = { own: 0, far: 0 }; rel.uZero.value.set(0, 0); game.since = 0;
+  tune(9, true); settleLab(0);
+}
+function settleLab(i) {
+  const { train: s } = town;
+  if (i === 2) { const z = LAB.z + Math.min(14, stand()); walk.x.set(LAB.x, town.ground(LAB.x, z), z); walk.yaw = walk.pitch = 0; headset.placed = null; }
+  walk.w.set(0, 0, 0); walk.beta.set(0, 0, 0); walk.gamma = 1; walk.trail = [];
+  gaze.set(0, 0); headset.fresh = true; rig.rotation.set(0, 0, 0);
+  game.frame = i; document.body.classList.toggle('feet', i === 2); reach(); s.begin(); game.dip = 1;
+  [...$('frames').children].forEach((b, k) => b.setAttribute('aria-checked', k === i));
+  lens.cut();
+}
+const SETTLE = { lab: settleLab, barn: settle, bell: settleBell };
+
+/* ---------- levels ---------- */
+const PLACES = { lab: goLab, barn: goBarn, bell: goBell, fly: () => goFly(game.level.stop, 0) };
+/** Into level i, at its beginning. */
+function enter(i) { game.level = LEVELS[i]; PLACES[game.level.mode](); tour(0); }
+/** What each step wants to be seen. */
+const PREPARE = {
+  lab(s) {
+    const { train: t } = town;
+    game.has = { car: true, strikes: false, clocks: false, lamp: false, ...s.has }; t.has = game.has;
+    game.show = s.show; game.rise = s.rise ? 1 : 0; game.slow = s.slow === true ? 0.22 : s.slow ?? 1;
+  },
+  barn(s) { town.ladder.force = !!s.force; if (s.force) { town.ladder.way = town.ladder.from; town.ladder.told = [false, false]; } },
+  bell(s) { const { rockets: k } = town; k.loose = !!s.loose; if (!!s.run !== k.run) k.reset(town.time, game.c, 1.6); k.run = !!s.run; },
+  fly(s) {
+    if (s.launch) act('launch', true);
+    if (fly.assist === !!s.fall) show('assist', !s.fall);
+  },
+};
+/** Step n of a level. */
 function tour(n) {
-  const s = TOUR[n], { rockets: k } = town, frame = s.frame ?? 0;
+  const { level: l } = game, s = l?.steps[n];
   if (!s) return;
-  game.step = n; $('frames').hidden = true; k.loose = !!s.loose;
-  if (frame !== game.frame) settleBell(frame); else if (!!s.run !== k.run) k.reset(town.time, game.c, 1.6);
-  k.run = !!s.run;
-  const on = () => { if (n === 1) game.guess = true; if (TOUR[n + 1]) pass(n + 1); else explore(); };
-  const no = () => { if (n === 1) { game.guess = false; tour(2); } else if (n) pass(0); else explore(); };
-  say(s.text ?? (game.guess ? s.yes : s.no), { action: { label: s.go, stay: s.stay, run: on, no: s.stay && no } });
+  const frame = s.frame ?? 0;
+  game.step = n; $('frames').hidden = true;
+  if (s.s !== undefined) tune(s.s);
+  for (const k of ['see', 'mesh']) if (s[k] !== undefined) show(k, s[k]);
+  if (SETTLE[l.mode] && frame !== game.frame) SETTLE[l.mode](frame);
+  PREPARE[l.mode](s);
+  const go = (right) => () => { if (s.ask) game.guess = right; if (l.steps[n + 1]) pass(n + 1); else done(); };
+  const no = () => { if (s.ask) go(false)(); else if (s.table) readTable(() => tour(n)); else pass(0); };
+  say(s.text ?? (game.guess ? s.yes : s.no), { action: { label: s.go, stay: s.stay, run: go(true), no: s.stay && no } });
 }
 /** From one step to another; through the dark, if the frame changes. */
-function pass(n) { if ((TOUR[n].frame ?? 0) === game.frame) tour(n); else cut(() => tour(n), 0.6); }
-function explore() {
-  const { rockets: k } = town;
-  quiet(); game.step = null; $('frames').hidden = false; k.loose = true;
-  if (!k.run) { k.run = true; k.reset(town.time, game.c); }
-  say(BELL_NOTES.free, { hint: true });
+function pass(n) { if ((game.level.steps[n].frame ?? 0) === game.frame || game.level.mode === 'fly') tour(n); else cut(() => tour(n), 0.6); }
+/** Through with it. It is yours to play with, and the next one may be open now. */
+function done() {
+  const { level: l } = game, i = LEVELS.indexOf(l);
+  if (!path.done.includes(l.id)) { path.done.push(l.id); keep(); sound.orb(12, 24); }
+  explore(true);
+  const n = i + 1, w = n < LEVELS.length && waits(n);
+  if (n >= LEVELS.length) return say(l.slider, { hold: 6000 });
+  if (w && path.done.includes(LEVELS[n].id)) return;
+  say(w ? `Next is “${LEVELS[n].title}”. For that you need light slower: ${orbsMore(w)}.` : `“${LEVELS[n].title}” is open.`, { action: { label: w ? 'Find them' : 'Go on', stay: 'Stay here', run: () => cut(w ? (w.sky ? () => goSky() : goWalk) : () => enter(n)), no: () => say(l.slider, { hint: true }) } });
+}
+const orbsMore = (w) => `${w.orbs} more ${w.orbs === 1 ? 'orb' : 'orbs'} from ${w.sky ? 'space' : 'the town'}`;
+/** Free to look around: all frames, the slider, one's own feet. */
+function explore(silent) {
+  const { rockets: k } = town, { mode } = game;
+  quiet(); game.step = null; $('frames').hidden = !diagram();
+  if (mode === 'bell') { k.loose = true; if (!k.run) { k.run = true; k.reset(town.time, game.c); } if (!silent) say(BELL_NOTES.free, { hint: true }); }
+  if (mode === 'barn') town.ladder.force = false;
+  if (mode === 'fly' && game.level) show('assist', true);
+}
+/** How to read the metric, number by number; then on with `back`. */
+function readTable(back) {
+  if (!set.mesh) show('mesh', true);
+  const go = (n) => { const s = TABLE[n], end = () => { game.lit = null; quiet(); back?.(); }; game.lit = s.on; say(s.text, { action: { label: s.go, stay: n < TABLE.length - 1 && 'Enough', run: () => (TABLE[n + 1] ? go(n + 1) : end()), no: end } }); };
+  quiet(); go(0);
+}
+/** The diagram explained, wherever one is; and back to that level. */
+function readChart() { const back = game.level; quiet(); cut(() => { enter(0); game.back = back; }); }
+/** To the ship, where one had stopped. */
+const goSky = () => { game.level = null; goFly(nearest()); };
+const nearest = () => Math.max(0, space.left.findIndex((l) => l.some(Boolean)));
+/** Has this orb opened a level? */
+function opens(sky) {
+  const i = nextLevel(), l = LEVELS[i];
+  if (i < 0 || !!l.sky !== sky || l.need !== (sky ? path.sky : path.town).length) return null;
+  return { action: { label: 'Go', stay: 'Later', run: () => cut(() => enter(i)) }, text: `Light is slow enough now for level ${i}: ${l.title}.` };
 }
 /** From where to where the ladder runs. In its own frame the slams are apart in time, and one waits for both. */
 function reach() {
+  if (game.mode === 'lab') {
+    const { train: s } = town, { v, g } = s.now, far = game.has?.lamp ? 30 : 19;
+    if (game.frame === 1) { const t = (game.has?.clocks ? 3.4 : 1.9) * LAB.w; s.from = Math.max(-36, -t); s.to = Math.min(36, t + (see * stand() * LAB.w) / game.c); } else { s.from = -far; s.to = Math.min(38, far + (see * v * Math.min(20, Math.abs(camera.position.z - LAB.z))) / game.c); }
+    return;
+  }
   const { ladder: s } = town, l = ladder(game.c), d = stand();
   if (game.mode !== 'barn' || game.frame !== 1) { s.from = -18; s.to = 18 + (see * l.v * Math.min(20, Math.abs(camera.position.z - BARN.z))) / game.c; return; }
   const x = (l.g * BARN.long) / 2, t = (l.b * x) / game.c, late = (see * Math.hypot(x, d)) / game.c, mid = (see * d) / game.c; // s of the ladder's own
@@ -231,13 +312,13 @@ function reach() {
 /** To thing i, all at once. What one has found in space stays found until the end of the game. */
 function goFly(i, s = game.flown ? game.sky ?? 0 : 0) {
   quiet();
-  if (!game.flown) { game.flown = true; space.left.forEach((l) => l.fill(true)); space.own = space.far = 0; game.zero = { own: 0, far: 0 }; }
+  if (!game.flown) { game.flown = true; space.left.forEach((l, i) => l.forEach((_, k) => { l[k] = !path.sky.includes(i * 5 + k); })); space.own = space.far = 0; game.zero = { own: 0, far: 0 }; }
   game.zero = { own: space.own, far: space.far };
   game.s = s; game.got = space.got;
   toMode('fly'); tune(s, true);
   space.arrive(i, game.c); space.arrive(i, game.c);
   fly.spin.set(0, 0, 0); fly.push.set(0, 0, 0); fly.course = null;
-  game.since = 0; game.goal = next();
+  game.since = 0; game.goal = next(); if (game.level) return;
   headset.fresh = true; rig.rotation.set(0, 0, 0); rig.position.set(0, 0, 0);
   say(space.got ? space.place.note : FLY_NOTES[0][1]);
 }
@@ -245,10 +326,11 @@ function end() {
   toMode('end');
   input.unlock();
   const rs = (2 * R.G * YOU.M) / game.c ** 2;
-  say(`You are a black hole, ${length(2 * rs)} across. Your ${time(space.own)} were ${time(space.far)} for the rest of the universe. Everything here is real except the speed of light.`, { action: { label: 'Begin again', run: () => cut(title) } });
+  say(`You are a black hole, ${length(2 * rs)} across. Your ${time(space.own)} were ${time(space.far)} for the rest of the universe. Everything here is real except the speed of light.`, { action: { label: 'Home', run: () => cut(title) } });
 }
 function title() {
-  quiet(); game.orbs = game.got = game.s = 0; game.flown = false; toMode('title'); tune(0, true); town.reset(); town.time = 0; walk.beta.set(0, 0, 0); walk.gamma = 1; game.t = 0;
+  if (game.mode === 'end') { game.sky = 0; space.fallen.me = 0; }
+  quiet(); input.unlock(); game.level = game.back = null; game.orbs = game.got = game.s = 0; toMode('title'); home(); tune(0, true); town.reset(); town.time = 0; walk.beta.set(0, 0, 0); walk.gamma = 1; game.t = 0;
 }
 
 /* ---------- what buttons do ---------- */
@@ -271,22 +353,24 @@ function openOptions(on) {
   $('options').classList.toggle('up', on); $('options').inert = !on;
   if (on) { input.unlock(); input.still(); } else { $('gl').focus?.(); if (input.active) input.lock(); }
 }
-function act(what) {
+function act(what, own = false) {
+  if (what === 'home') return goHome();
   if (what === 'options') return openOptions(!game.options);
   if (what === 'unlocked') { if (input.active && !game.options && !asked && !document.hidden && !headset.session) openOptions(true); return; }
   if (asked?.stay && ((what === 'sync' && headset.session) || (what === 'assist' && hands() === 'pad'))) what = 'stay';
   if (what === 'stay') { if (asked?.stay) { const { no } = asked; quiet(); sound.click(); if (no) no(); else say('The options take you further, any time.'); } return; }
   if (what === 'go' && asked) { const a = asked; quiet(); sound.click(); a.run(); return; }
   if (game.mode === 'title') return;
-  if ((what === 'go' || what === 'launch') && game.mode === 'fly' && !turning && !game.options) {
+  if ((what === 'go' || what === 'launch') && game.mode === 'fly' && !turning && !game.options && (own || game.step === null || game.level?.steps[game.step].launch)) {
     space.launch(new Vector3(0, 0, -1).applyQuaternion(headset.session ? headset.look : camera.quaternion)); game.told = false;
     sound.launch(); headset.knock(0.6, 50); navigator.vibrate?.(12);
   }
   if (diagram() && (what === 'next' || what.startsWith('to'))) {
     const i = what === 'next' ? (game.frame + 1) % 3 : +what[2];
-    if (i < 3 && i !== game.frame && !turning && game.step === null) { sound.click(); cut(() => (game.mode === 'bell' ? settleBell(i, true) : settle(i)), 0.6); }
+    if (i < 3 && i !== game.frame && !turning && game.step === null) { sound.click(); cut(() => SETTLE[game.mode](i, true), 0.6); }
     return;
   }
+  if (game.level && (what === 'next' || what.startsWith('to'))) return;
   if (what.startsWith('to')) return sail(+what[2]);
   if (what === 'next') return sail(game.mode === 'fly' && fly.course === null && next() !== space.order[0] ? next() : ((fly.course ?? space.order[0]) + 1) % STOPS.length);
   if (what === 'watch') { show('watch', !set.watch); sound.click(); }
@@ -309,15 +393,13 @@ const today = () => { const d = new Date(); return d.getHours() * 3600 + d.getMi
 const still = () => (onGround() ? walk.w.length() < 0.06 : R.len(space.u) * space.speed < 0.08);
 const input = new Input($('gl'), act);
 const headset = new Headset(renderer, act);
-game.input = input; game.headset = headset; game.act = act; game.set = show; game.cut = cut; game.goFly = goFly; game.goWalk = goWalk; game.goBarn = goBarn; game.goBell = goBell; game.tour = tour; game.explore = explore; game.tune = tune;
+game.input = input; game.headset = headset; game.act = act; game.set = show; game.cut = cut; game.goFly = goFly; game.goWalk = goWalk; game.goBarn = goBarn; game.goBell = goBell; game.enter = enter; game.path = path; game.tour = tour; game.explore = explore; game.tune = tune;
 rig.add(headset.tools);
 headset.tools.visible = false;
 
 const begin = (go) => { sound.start(); sound.click(); if (!headset.session) input.lock(); cut(go); };
 $('walk').onclick = () => begin(goWalk);
-$('fly').onclick = () => begin(() => goFly(0));
-$('barn').onclick = () => begin(goBarn);
-$('bell').onclick = () => begin(goBell);
+$('fly').onclick = () => begin(goSky);
 ['Barn', 'Ladder', 'You'].forEach((name, i) => {
   const b = document.createElement('button');
   b.innerHTML = `${touch ? '' : `<small>${i + 1}</small>`}${name}`;
@@ -341,12 +423,34 @@ for (const k of Object.keys(set)) { const box = $(`o-${k}`); if (box?.type === '
 $('o-sign').onchange = (e) => show('sign', e.target.value);
 $('o-turn').value = set.turn; $('o-turn').oninput = (e) => show('turn', +e.target.value);
 $('o-volume').value = sound.volume; $('o-volume').oninput = (e) => { sound.start(); sound.set(+e.target.value); };
-[['The town', goWalk], ['The barn', goBarn], ['Bell’s thread', goBell], ...STOPS.map((s, i) => [s.title, () => goFly(i)])].forEach(([name, go]) => {
-  const b = document.createElement('button');
-  b.textContent = name;
-  b.onclick = () => { quiet(); openOptions(false); begin(go); };
-  $('places').append(b);
-});
+/* ---------- home: where one chooses ---------- */
+function home() {
+  const here = nextLevel();
+  $('levels').replaceChildren(...LEVELS.map((l, i) => {
+    const w = set.open ? null : waits(i), is = path.done.includes(l.id), li = document.createElement('li'), b = document.createElement('button');
+    b.innerHTML = '<b></b><span></span><small></small>'; const [no, name, what] = b.children;
+    no.textContent = i || ''; name.textContent = l.title; what.textContent = is ? '✓' : !w ? '' : w.after ? '' : `${w.orbs} more ${w.orbs === 1 ? 'orb' : 'orbs'}`;
+    b.className = is ? 'done' : w ? (w.after ? 'shut' : 'near') : i === here ? 'here' : '';
+    b.disabled = !!w?.after && !is; if (b.disabled) b.title = `After “${LEVELS[i - 1].title}”`; else if (w && !is) b.title = `First find ${orbsMore(w)}`;
+    b.onclick = () => begin(is || !w ? () => enter(i) : w.sky ? goSky : goWalk);
+    li.append(b); return li;
+  }));
+}
+function goHome() {
+  if (game.mode === 'title' || turning) return;
+  if (headset.session) return choose(0);
+  quiet(); if (game.options) openOptions(false); sound.click(); cut(title);
+}
+/** In a headset one goes through the list, one by one. */
+function choose(n) {
+  const open = [['Walk', goWalk], ['Fly', goSky], ...LEVELS.map((l, i) => [i ? `Level ${i}: ${l.title}` : l.title, () => enter(i), i]).filter(([, , i]) => set.open || path.done.includes(LEVELS[i].id) || !waits(i))], [name, go] = open[n % open.length];
+  quiet(); say(`${name}?`, { action: { label: 'Go', stay: 'Next', run: () => cut(go), no: () => choose(n + 1) } });
+}
+game.home = goHome;
+$('t-home').onclick = $('o-home').onclick = goHome;
+$('read').onclick = () => { readTable(game.step === null ? null : ((n) => () => tour(n))(game.step)); };
+$('learn').onclick = readChart;
+$('again').onclick = () => { if ($('again').dataset.sure) { forget(); game.flown = false; game.sky = 0; delete $('again').dataset.sure; $('again').textContent = 'Start over'; if (game.mode === 'title') home(); else goHome(); } else { $('again').dataset.sure = 1; $('again').textContent = 'Forget all orbs and levels?'; } };
 $('vr').onclick = async () => {
   sound.start();
   try {
@@ -418,10 +522,10 @@ function frame(now, xrFrame) {
     if (by) { tune(game.s + by); if (vr) say(speed(game.aim), { hold: 900 }); }
   }
   input.light = 0;
-  if (space.got || game.mode === 'fly') game.sky = game.mode === 'fly' ? game.s : game.sky;
+  if (game.mode === 'fly' && !game.level) game.sky = game.s;
   look.x *= set.turn; look.y *= set.turn;
   if (vr) { Object.assign(input.move, headset.move); input.boost = headset.boost; }
-  const f = game.mode === 'walk' ? onFoot : game.mode === 'barn' ? beside : game.mode === 'bell' ? astern : game.mode === 'title' ? opening : aboard;
+  const f = game.mode === 'walk' ? onFoot : game.mode === 'barn' || game.mode === 'lab' ? beside : game.mode === 'bell' ? astern : game.mode === 'title' ? opening : aboard;
   f(run, dt, look, vr, was);
 }
 
@@ -439,18 +543,21 @@ function opening(run, dt) {
 
 /** At the barn: with it, with the ladder, or on one's own feet. */
 function beside(run, dt, look, vr) {
-  const { ladder: s } = town;
+  const lab = game.mode === 'lab', s = lab ? town.train : town.ladder, at = lab ? LAB : BARN;
   reach();
-  if (game.long !== (game.long = !slam(game.c).fits) && game.long) say(LONG, { hint: true });
+  if (!lab && game.long !== (game.long = !slam(game.c).fits) && game.long && game.step === null) say(LONG, { hint: true });
+  // Where it happens fast, time goes slower for a while.
+  if (lab && game.slow < 1) run *= game.has.clocks ? game.slow : game.slow + (1 - game.slow) * Math.min(1, Math.max(0, (Math.abs(town.time - s.at) * game.c - 9) / 6));
   if (game.frame === 2) return onFoot(run, dt, look, vr);
-  const l = ladder(game.c), mine = game.frame === 1 ? l.g : 1, d = stand();
+  const l = lab ? train(game.c) : ladder(game.c), mine = game.frame === 1 ? l.g : 1, d = stand();
   turnHead(run, dt, look, vr);
   walk.own += run;
-  town.update(run * mine, game.c); // clocks that fly past me run slow; but one after the other they are ahead
+  town.update(run * mine, game.c, run); // clocks that fly past me run slow; but one after the other they are ahead
   if (s.turned) { s.turned = false; lens.cut(); }
   // Along with the ladder the picture goes dark while it is taken back to the start.
-  game.dip = game.frame === 1 ? Math.min(1, Math.max(0, Math.min(s.way - s.from, s.to - s.way) / LADDER.w / 0.35)) : 1;
-  stage(dt, vr, { x: BARN.x + (game.frame === 1 ? s.way : 0), y: BARN.y, z: BARN.z + d, d, b: game.frame === 1 ? l.b : 0, g: mine });
+  game.dip = game.frame === 1 || lab || s.force ? Math.min(1, Math.max(0, Math.min(s.way - s.from, s.to - s.way) / (game.frame === 1 ? at.w ?? LADDER.w : l.v * game.slow) / 0.35)) : 1;
+  game.lift += (game.rise - game.lift) * (1 - Math.exp(-dt * 2));
+  stage(dt, vr, { x: at.x + (game.frame === 1 ? s.way : 0), y: BARN.y, z: at.z + d, d, b: game.frame === 1 ? l.b : 0, g: mine });
 }
 /** Beside Bell's ships: on the ground, with the rear ship, or on foot. */
 function astern(run, dt, look, vr) {
@@ -489,8 +596,8 @@ function stage(dt, vr, { x, y, z, d, b, g, turn = 0 }) {
     head = _h.copy(headset.head).applyMatrix4(rig.matrixWorld);
   } else {
     const k = calm.matches || !set.sway ? 0 : 1, t = walk.own;
-    camera.position.set(x, Math.max(y + 2.0, town.ground(x, z) + 1.3) + 0.004 * k * Math.sin(1.5 * t), z);
-    camera.rotation.set((!touch ? -0.06 : game.mode === 'bell' && camera.aspect < 1 ? -0.15 : -0.02) + gaze.y, gaze.x + turn + 0.004 * k * Math.sin(0.4 * t), 0, 'YXZ');
+    camera.position.set(x, Math.max(y + 2.0, town.ground(x, z) + 1.3) + 5.5 * game.lift + 0.004 * k * Math.sin(1.5 * t), z);
+    camera.rotation.set((!touch ? -0.06 : game.mode === 'bell' && camera.aspect < 1 ? -0.15 : -0.02) - 0.36 * game.lift + gaze.y, gaze.x + turn + 0.004 * k * Math.sin(0.4 * t), 0, 'YXZ');
     head = camera.position;
   }
   walk.x.set(head.x, head.y - EYE, head.z);
@@ -504,6 +611,10 @@ function stage(dt, vr, { x, y, z, d, b, g, turn = 0 }) {
 const thrust = () => (game.mode === 'bell' && town.rockets.run && town.time > town.rockets.at && !game.options ? 0.32 : 0);
 /** What reaches me now: a slam, or the tear. */
 function hear(head, dt) {
+  if (game.mode === 'lab') {
+    for (const e of town.train.news(head, walk.beta, game.c, town.time, set.see)) { sound.snap(Math.min(1, 14 / Math.max(6, e.far)), Math.max(-0.9, Math.min(0.9, e.x / e.far))); (game.heard ??= []).push([e.end, walk.own]); headset.knock(0.5, 50); navigator.vibrate?.(12); }
+    return;
+  }
   if (game.mode !== 'bell') return hearDoors(head, dt);
   const e = town.rockets.news(head, walk.beta, game.c, town.time, set.see);
   if (!e) return;
@@ -518,6 +629,7 @@ function hearDoors(head, dt) {
     if (loud < 0.04) continue;
     const yaw = headset.session ? rig.rotation.y : camera.rotation.y;
     sound.slam(loud, Math.max(-0.9, Math.min(0.9, (e.x * Math.cos(yaw) - e.z * Math.sin(yaw)) / e.far)));
+    if (e.broke) { sound.snap(loud, 0); setTimeout(() => sound.snap(loud * 0.7, 0.2), 70); setTimeout(() => sound.snap(loud * 0.5, -0.2), 160); game.breaks = (game.breaks ?? 0) + 1; }
     game.jolt = Math.min(1.3, game.jolt + loud); game.slams = (game.slams ?? 0) + 1; (game.heard ??= []).push([e.end, walk.own]);
     if (loud > 0.4) { headset.knock(loud, 90); navigator.vibrate?.(25); }
   }
@@ -552,7 +664,7 @@ function onFoot(run, dt, look, vr) {
   }
   walk.yaw = yaw;
   _d.set(m.x, 0, m.z).applyAxisAngle(UP, yaw);
-  if (run) walk.step(run, _d, input.boost, game.c);
+  if (run) { walk.step(run, _d, input.boost, game.c); if (game.mode === 'walk' && !game.tracks && !asked && game.orbs > 0 && Math.abs(walk.x.z - town.info.track) < 3.2 && Math.abs(walk.x.x) > 8) { game.tracks = true; say(TRACKS, { hint: true, hold: 7500 }); } }
   if (walk.foot) sound.step(Math.min(1, walk.w.length() / 8));
 
   let head;
@@ -589,7 +701,10 @@ function onFoot(run, dt, look, vr) {
       sound.orb(game.orbs, WALK.orbs); headset.knock(); navigator.vibrate?.(18);
       count();
       const done = game.orbs === town.orbs.length;
-      if (WALK_NOTES[game.orbs]) say(WALK_NOTES[game.orbs], done ? { action: { label: 'Fly', stay: 'Keep walking', run: () => cut(() => goFly(0)) } } : { hint: true });
+      path.town.push(i); keep();
+      const open = opens(false);
+      if (open) say(open.text, open);
+      else if (WALK_NOTES[game.orbs]) say(WALK_NOTES[game.orbs], done ? { action: { label: 'Fly', stay: 'Keep walking', run: () => cut(goSky) } } : { hint: true });
     } else if (d < best) { best = d; near = o; }
   });
   const to = near && _v.set(...R.seen([near.x.x - head.x, near.x.y - head.y, near.x.z - head.z], walk.beta.toArray())).normalize();
@@ -625,13 +740,16 @@ function aboard(run, dt, look, vr, was) {
     if (orb && R.len(R.add(orb.x, space.x, -1)) < 0.55 && !turning) {
       space.left[orb.i][orb.k] = false; game.since = 0;
       const got = space.got, [where, note] = FLY_NOTES[got] ?? [];
+      path.sky.push(orb.i * 5 + orb.k); keep();
       count(); sound.orb(got, SPACE_LIGHT.length - 1); headset.knock(); navigator.vibrate?.(18);
-      if (note && (!where || where === stop.id)) say(note, { hint: true });
+      const open = opens(true);
+      if (open) say(open.text, open);
+      else if (note && (!where || where === stop.id)) say(note, { hint: true });
       if (!space.left[orb.i].some(Boolean)) game.on = 0;
     }
-    game.goal = fly.course ?? next();
+    game.goal = game.level ? game.level.stop : fly.course ?? next();
     // All orbs of a place taken: the way to the next.
-    if (game.on !== null && (game.on += run) > 5.5) { game.on = null; if (game.goal !== space.order[0]) say(`${SAY[hands()].next.replace('its number', game.goal + 1)} to fly on to ${STOPS[game.goal].body.name}.`, { hint: true }); }
+    if (game.on !== null && (game.on += run) > 5.5) { game.on = null; if (game.goal !== space.order[0] && !asked) say(`${SAY[hands()].next.replace('its number', game.goal + 1)} to fly on to ${STOPS[game.goal].body.name}.`, { hint: true }); }
     if (space.fallen.me >= 1 && !turning) cut(end, 3);
   }
   const { probe } = space;
@@ -667,7 +785,7 @@ function aboard(run, dt, look, vr, was) {
     space.render(renderer, camera.quaternion, _view.set(-t * camera.aspect, t * camera.aspect, -t, t), Math.round(lens.w * l.trace), Math.round(lens.h * l.trace), run);
     const c = !ending && probe.seen && R.len(R.add(probe.seen.x, space.x, -1)) > 1.2 ? see(probe.seen.x, _h).applyQuaternion(_e.copy(camera.quaternion).invert()) : null;
     mark(c && c.z < 0 ? c : null, true, 'mark2');
-    mark(to ? _d.copy(to).applyQuaternion(_q.copy(camera.quaternion).invert()) : null, !!orb);
+    mark(to && !game.level ? _d.copy(to).applyQuaternion(_q.copy(camera.quaternion).invert()) : null, !!orb);
     // Names of what is in view, but not of what one is beside.
     const t2 = t * camera.aspect;
     STOPS.forEach((s, i) => {
@@ -713,10 +831,11 @@ function state() {
   const plus = set.sign === '+', { zero } = game;
   const at = rel.uHead.value, { ladder: s, rockets: r } = town;
   const bell = game.mode === 'bell' && !(game.step < 2 && game.step !== null) /* it gives the answer away */ && { bell: true, c: game.c, b: walk.beta.x, x: at.x - BELL.x, ct: game.c * (town.time - r.at), see, away: Math.hypot(at.z - BELL.z, at.y - BELL.y), loose: r.loose, mine: game.frame > 0 };
-  if (onGround()) return { chart: bell || game.mode === 'barn' && { c: game.c, b: walk.beta.x, x: at.x - BARN.x, late: town.time - s.at, fits: s.now.fits, lad: s.now, see, away: Math.hypot(at.z - BARN.z, at.y - BARN.y - 1.2) }, kind: 'walk', plus, c: game.c, gamma: walk.gamma, alpha: 1, psi: 1, own: today(), far: today() + ahead() };
+  const lab = game.mode === 'lab' && { lab: true, c: game.c, b: walk.beta.x, x: at.x - LAB.x, late: town.time - town.train.at, see, away: Math.hypot(at.z - LAB.z, at.y - LAB.y - 1.5), show: game.show, ticks: town.train.ticks };
+  if (onGround()) return { lit: game.lit, chart: lab || bell || game.mode === 'barn' && { c: game.c, b: walk.beta.x, x: at.x - BARN.x, late: town.time - s.at, fits: s.now.fits, lad: s.now, see, away: Math.hypot(at.z - BARN.z, at.y - BARN.y - 1.2) }, kind: 'walk', plus, c: game.c, gamma: walk.gamma, alpha: 1, psi: 1, own: today(), far: today() + ahead() };
   const h = space.here(), p = space.probe, k = p.scale;
   return {
-    kind: 'fly', plus, c: game.c, gamma: h.g, alpha: Math.max(h.alpha, 1e-3), psi: h.psi, own: space.own - zero.own, far: space.far - zero.far,
+    lit: game.lit, kind: 'fly', plus, c: game.c, gamma: h.g, alpha: Math.max(h.alpha, 1e-3), psi: h.psi, own: space.own - zero.own, far: space.far - zero.far,
     race: p.seen && { mine: p.mine * k, tau: p.seen.tau * k, full: Math.max(6, p.mine) * k },
   };
 }
@@ -727,6 +846,7 @@ function read() {
   for (const k in on) { if ($(k).hidden === on[k]) $(k).hidden = !on[k]; if (on[k]) panels[k].draw(s); }
   if (s) { const t = speed(game.c), el = $('count').firstElementChild; if (el.textContent !== t) el.textContent = t; }
   if (game.mode === 'fly') [...ways.children].forEach((b, i) => { b.classList.toggle('here', space.near < 10 && i === space.order[0]); b.classList.toggle('goal', i === fly.course); });
+  $('learn').hidden = !(on.chart && game.step === null); $('read').hidden = !!game.lit;
   if (on.watch) $('sync').disabled = !still();
 }
 game.state = state;

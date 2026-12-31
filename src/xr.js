@@ -76,7 +76,7 @@ export class Headset {
       const on = (i) => pad.buttons[i]?.value ?? 0, x = dead(pad.axes[2]), y = dead(pad.axes[3]);
       const press = (i, what) => { const k = `${s.handedness}${i}`, now = !!pad.buttons[i]?.pressed; if (now && !this.was[k]) this.act(what); this.was[k] = now; };
       if (s.handedness === 'left') { this.move.x += x; this.move.z += y; this.boost ||= on(0) > 0.5; this.move.y -= on(1); press(3, 'next'); press(4, 'assist'); press(5, 'sync'); }
-      else { if (on(1) > 0.5) { this.move.roll -= x; this.light = y; } else { this.turn.x += x; this.turn.y += y; } press(0, 'go'); press(4, 'mesh'); press(5, 'see'); }
+      else { if (on(1) > 0.5) { this.move.roll -= x; this.light = y; } else { this.turn.x += x; this.turn.y += y; } press(0, 'go'); press(3, 'home'); press(4, 'mesh'); press(5, 'see'); }
     }
     return true;
   }

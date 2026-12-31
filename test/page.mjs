@@ -270,7 +270,7 @@ const tests = {
 
   async 'the barn: slams at once, or one after the other'() {
     const page = await open(small);
-    await page.click('#barn');
+    await page.evaluate(() => game.cut(game.goBarn));
     await until(page, () => game.mode === 'barn' && game.dark > 0.9);
     assert.equal(await page.evaluate(() => game.c), 6); assert.equal(await page.getAttribute('#frames button', 'aria-checked'), 'true');
     assert(await page.evaluate(() => !document.getElementById("o-see").checked && game.rel.uSee.value < 1), 'rulers first');
@@ -298,7 +298,7 @@ const tests = {
 
   async 'Bell’s thread: the question, and the way through it'() {
     const page = await open(small);
-    await page.click('#bell');
+    await page.evaluate(() => game.set('open', true)); await page.evaluate(() => game.cut(() => game.enter(6)));
     await until(page, () => game.mode === 'bell' && game.dark > 0.9 && game.step === 0);
     const says = () => page.textContent('#say p');
     await page.keyboard.press('Enter'); assert.match(await says(), /break\?/); assert(!(await page.isVisible('#chart')), 'nothing is given away');

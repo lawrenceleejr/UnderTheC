@@ -2,6 +2,7 @@
 // town's or far away. The same drawings serve the page and the wrist of someone in a headset.
 import { C0 } from './relativity.js';
 import { BARN, LADDER, seenBy } from './barn.js';
+import { LAB, relative, strikes, train } from './lab.js';
 import { BELL, FRONT, REAR, along, last, measure, tear } from './bell.js';
 
 const [INK, DIM, FAINT, GOLD, TEAL] = ['#f5eee6', '#b3aaa0', 'rgba(245,238,230,0.34)', '#ffc46b', '#6fd6cf'];
@@ -56,7 +57,7 @@ const pens = (g) => ({
 export function matrix(g, s) {
   const { text, line } = pens(g), right = [122, 186, 250, 314];
   text('g', 0, 46, `400 22px ${MONO}`, TEAL); text('μν', 14, 52, `400 12px ${SANS}`, TEAL);
-  metric(s, s.plus).forEach((r, i) => r.forEach((v, j) => text(v, right[j], 15 + i * 20, `400 14px ${MONO}`, v === '0' ? FAINT : TEAL, 'right')));
+  metric(s, s.plus).forEach((r, i) => r.forEach((v, j) => text(v, right[j], 15 + i * 20, `${s.lit?.includes(`${i}${j}`) ? 600 : 400} 14px ${MONO}`, s.lit?.length ? (s.lit.includes(`${i}${j}`) ? GOLD : FAINT) : v === '0' ? FAINT : TEAL, 'right')));
   for (const [x, k] of [[36, 1], [324, -1]]) line(TEAL, 1.2, [x + 5 * k, 1], [x, 1], [x, 83], [x + 5 * k, 83]);
 }
 matrix.size = [326, 86];
@@ -112,6 +113,7 @@ race.size = [420, 120];
  *  bands, a slam as a dot, and the moment I have got to. To me what is at rest stands upright. */
 export function chart(g, s) {
   if (s.chart.bell) return ships(g, s);
+  if (s.chart.lab) return rails(g, s);
   const { text, line } = pens(g), { c, b, x, late, fits, lad, see, away } = s.chart, [w, h] = [300, 232], k = w / 44; // px to a metre
   const spot = (X, T) => [w / 2 + k * X, h / 2 - k * T], at = (X, T) => spot(...seenBy(b, X, T)), far = 90, half = BARN.long / 2;
   const own = (lad.b - b) / (1 - lad.b * b), [barn, ladder] = [BARN.long * Math.sqrt(1 - b * b), LADDER.long * Math.sqrt(1 - own * own)];
@@ -159,6 +161,41 @@ function ships(g, s) {
   g.restore();
   const F = `400 14px ${SANS}`, y = h + 24, m = measure(b, x, ct, c);
   text(`ships ${length(m.apart)} apart`, 0, y, F, GOLD); text(`thread ${length(m.loose)}`, w, y, F, TEAL, 'right');
+}
+
+/** The railway: platform gold, train red, light at 45°, and what happens on them. */
+function rails(g, s) {
+  const { text, line } = pens(g), { c, b, x, late, see, away, show, ticks } = s.chart, [w, h] = [300, 232], k = w / 34, on = (n) => show.includes(n);
+  const t = train(c), half = LAB.long / 2, at = (X, T) => { const [u, v] = seenBy(b, X, T); return [w / 2 + k * u, h / 2 - k * v]; }, far = 90;
+  const band = (edge, fill, stroke) => {
+    const p = [edge(-1, -far), edge(-1, far), edge(1, far), edge(1, -far)].map(([X, T]) => at(X, T));
+    g.fillStyle = fill; g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.fill();
+    line(stroke, 1.4, p[0], p[1]); line(stroke, 1.4, p[2], p[3]);
+  };
+  const dot = (p, r = 4.4, colour = INK) => { g.fillStyle = colour; g.beginPath(); g.arc(...p, r, 0, TAU); g.fill(); };
+  const e = strikes(c), clocks = on('ticks');
+  g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip();
+  if (clocks) { // here only the clocks count
+    line(GOLD, 1.8, at(LAB.clock, -far), at(LAB.clock, far)); line(RED, 1.8, at(-t.b * far, -far), at(t.b * far, far));
+    for (let i = -20; i <= 20; i++) { const T = LAB.h * i; dot(at(LAB.clock, T), 2.6, GOLD); dot(at(t.b * t.g * T, t.g * T), 2.6, RED); }
+  } else {
+    if (on('platform')) band((s_, T) => [s_ * half, T], 'rgba(255,196,107,0.20)', GOLD);
+    if (on('train')) band((s_, T) => [t.b * T + (s_ * half) / t.g, T], 'rgba(255,122,98,0.22)', RED);
+  }
+  if (on('light')) e.hit.forEach(([X, T], i) => line('rgba(245,238,230,0.75)', 1.1, at(X, T), at(X + (i ? -1 : 1) * 16, T + 16)));
+  if (on('crests')) for (let i = -14; i <= 14; i++) { const T = LAB.crest * t.g * i, X = t.b * T; for (const d of [-1, 1]) line('rgba(255,196,107,0.5)', 1, at(X, T), at(X + d * 60, T + 60)); }
+  if (on('ends')) for (const i of [-1, 1]) line(INK, 3, at(i * half, b * i * half), at(i * half, b * i * half + 0.01)), dot(at(i * half, b * i * half), 3.4);
+  if (on('now') && c < 200) { const [mx, mt] = seenBy(b, x, c * late), p = []; for (let X = -20; X <= 20; X += 1) p.push([w / 2 + k * X, h / 2 - k * (mt - see * Math.hypot(X - mx, away))]); line(INK, 1.2, ...p); }
+  if (on('now') && c >= 200) { const y = h / 2 - k * 8 * late; line(INK, 1.2, [0, y], [w, y]); }
+  if (on('dots')) { e.hit.forEach(([X, T]) => dot(at(X, T))); }
+  if (on('light') && on('dots')) { dot(at(0, e.stands[0]), 3.4, GOLD); for (const T of e.rides) dot(at(t.b * T, T), 3.4, RED); }
+  g.restore();
+  const F = `400 14px ${SANS}`, y = h + 24, me = relative(0, b).g, own = relative(t.b, b).g;
+  if (on('axes')) { text('space →', w, h - 6, `400 13px ${SANS}`, DIM, 'right'); g.save(); g.translate(12, 58); g.rotate(-Math.PI / 2); text('time →', 0, 0, `400 13px ${SANS}`, DIM); g.restore(); }
+  if (clocks) { text(`platform ${Math.floor(ticks[0])} ticks`, 0, y, F, GOLD); text(`train ${Math.floor(ticks[1])} ticks`, w, y, F, RED, 'right'); return; }
+  if (on('platform')) text(`platform ${length(LAB.long / me)}`, 0, y, F, GOLD);
+  if (on('train')) text(`train ${length(LAB.long / own)}`, w, y, F, RED, 'right');
+  if (on('dots')) { const apart = Math.abs(seenBy(b, ...e.hit[1])[1] - seenBy(b, ...e.hit[0])[1]) / c; text(apart < 0.03 ? 'at the same time' : `${digits(apart, 2)} s apart`, w, 14, F, INK, 'right'); }
 }
 
 /** One of these on the page. */
