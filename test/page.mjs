@@ -231,7 +231,7 @@ const tests = {
     assert(!(await page.isVisible('#race')));
     // Slow light: it flees so fast that its light is infrared, and still its face is not black.
     const red = await page.evaluate(async () => {
-      game.goFly(1, 10); game.dark = 1; game.act('launch', true); const { space, renderer } = game; await new Promise((r) => { const f = () => (space.probe.seen?.tau > 0 ? r() : setTimeout(f, 8)); f(); });
+      game.set('open', true); game.goFly(1, 10); game.dark = 1; game.act('launch', true); const { space, renderer } = game; await new Promise((r) => { const f = () => (space.probe.seen?.tau > 0 ? r() : setTimeout(f, 8)); f(); });
       const U = space.uniforms, p = space.probe.seen, { width: w, height: h } = space.target, px = new Uint16Array(4 * w * h); await new Promise((r) => { const to = game.frames + 2, f = () => (game.frames >= to ? r() : setTimeout(f, 8)); f(); });
       renderer.readRenderTargetPixels(space.target, 0, 0, w, h, px); let n = 0; // half floats: 0x3000 is 0.125
       for (let i = 0; i < px.length; i += 4) if (px[i] > 0x3000 && px[i] < 0x7c00 && px[i + 2] < 0.6 * px[i]) n++;
