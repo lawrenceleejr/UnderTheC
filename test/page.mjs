@@ -262,7 +262,7 @@ const tests = {
     assert(Math.abs(back[0] - 5) < 0.7 && back[1] > 2 * c, `light is faster again: ${back}`);
     await slide(back[0], 22); assert.equal(await page.evaluate(() => game.s), 12, 'locked beyond');
     await slide(12, 6); await page.evaluate(() => { const o = game.town.orbs[13].x; game.walk.x.x = o.x; game.walk.x.z = o.z; }); await until(page, () => game.orbs === 13);
-    const stay = await page.evaluate(() => [game.s, game.got]); assert(stay[0] < 7 && stay[1] === 13, `an orb only unlocks: ${stay}`);
+    const stay = await page.evaluate(() => [game.s, game.got]); assert.deepEqual(stay, [13, 13], "an orb takes the slider to its end");
     await page.tap('#t-options'); await page.waitForTimeout(500); await page.tap('#close');
     assert(!(await page.evaluate(() => game.options)));
     return page;
@@ -314,6 +314,39 @@ const tests = {
     await page.keyboard.press('Digit3'); await until(page, () => game.frame === 2 && game.dark > 0.9); await page.frames(3);
     await page.evaluate(() => game.goBarn()); await page.frames(3);
     assert(await page.evaluate(() => !game.town.rockets.group.visible && game.town.ladder.group.visible)); assert.equal(await page.textContent('#frames button'), '1Barn');
+    return page;
+  },
+
+  async 'home, and all levels from end to end'() {
+    const page = await open(small);
+    const rows = () => page.$$eval('#levels button', (l) => l.map((b) => [b.disabled, b.lastChild.textContent]));
+    let list = await rows(); assert.equal(list.length, 10); assert(!list[0][0] && list[1][0] && list[9][0], 'only the first is open');
+    await page.click('#levels li:first-child button'); await until(page, () => game.mode === 'lab' && game.dark > 0.9 && game.step === 0);
+    /** Through a level, always with the first button. */
+    const through = async (n) => {
+      const steps = await page.evaluate(() => game.level.steps.length);
+      for (let k = 0; k < steps; k++) {
+        await until(page, (q) => game.step === q && game.dark > 0.9, k); await page.frames(2);
+        assert((await page.textContent('#say p')).length > 5); await page.keyboard.press('Enter');
+      }
+      await until(page, (q) => game.step === null && game.path.done.length === q + 1, n);
+    };
+    await through(0);
+    assert.match(await page.textContent('#say p'), /4 more orbs/); // the next one waits for them
+    await page.keyboard.press('Enter'); await until(page, () => game.mode === 'walk' && game.dark > 0.9);
+    for (let i = 0; i < 4; i++) { await page.evaluate((k) => { const o = game.town.orbs[k]; game.walk.x.set(o.x.x, 0, o.x.z); }, i); await until(page, (k) => game.orbs === k, i + 1); }
+    assert.equal(await page.evaluate(() => game.s), 4); assert.match(await page.textContent('#say p'), /level 1/);
+    await page.keyboard.press('Enter'); await until(page, () => game.mode === 'lab' && game.dark > 0.9); await through(1);
+    await page.click('#stay'); await page.click('#t-home'); await until(page, () => game.mode === 'title' && game.dark > 0.9);
+    list = await rows(); assert.deepEqual(list.slice(0, 4), [[false, '✓'], [false, '✓'], [false, '3 more orbs'], [true, '']]);
+    await page.click('#walk'); await until(page, () => game.mode === 'walk' && game.dark > 0.9); assert.equal(await page.evaluate(() => game.orbs), 4, 'orbs are kept');
+    await page.evaluate(() => game.home()); await until(page, () => game.mode === 'title' && game.dark > 0.9); await page.evaluate(() => game.set('open', true));
+    for (let n = 2; n < 10; n++) {
+      await page.evaluate((k) => { game.path.done.length = Math.min(game.path.done.length, k); game.cut(() => game.enter(k)); }, n);
+      await through(n);
+    }
+    assert(await page.evaluate(() => game.breaks >= 1), 'the doors broke');
+    await page.reload(); await page.waitForFunction('window.game?.ready'); assert.equal((await rows()).filter((r) => r[1] === '✓').length, 10);
     return page;
   },
 

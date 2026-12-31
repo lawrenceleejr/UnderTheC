@@ -114,13 +114,13 @@ const list = () => (game.mode === 'fly' && game.level ? near[game.level.stop] : 
 const near = STOPS.map((_, i) => SPACE_LIGHT.slice(i * 5, i * 5 + 6)); // in a level: from too fast for the thing to too slow
 const all = () => set.open || diagram() || !!game.level;
 const limit = () => (all() ? list().length - 1 : game.got);
-/** Orbs only unlock. Where one has pulled the slider back it stays; at its end it goes along. */
-function count() {
+/** Orbs unlock. The slider goes to its new end with each one that is found; anything before that is yours to choose. */
+function count(found = false) {
   const got = game.mode === 'fly' ? space.got : game.orbs, along = game.s >= limit() - 0.02;
   game.got = got;
   const n = list().length - 1, el = $('light');
   slider.max = n; el.style.setProperty('--n', n); el.style.setProperty('--k', limit()); el.title = diagram() || game.level ? '' : `${got} of ${n} orbs`;
-  tune(along && !all() ? got : game.s);
+  tune((found || along) && !all() ? got : game.s);
   if (game.mode === 'fly') [...$('ways').children].forEach((b, i) => b.lastElementChild.style.setProperty('--left', space.left[i].filter(Boolean).length));
 }
 function tune(s, now = false) {
@@ -699,7 +699,7 @@ function onFoot(run, dt, look, vr) {
       town.take(i); town.flash(o.x, town.time);
       game.orbs++; game.since = 0;
       sound.orb(game.orbs, WALK.orbs); headset.knock(); navigator.vibrate?.(18);
-      count();
+      count(true);
       const done = game.orbs === town.orbs.length;
       path.town.push(i); keep();
       const open = opens(false);
@@ -741,7 +741,7 @@ function aboard(run, dt, look, vr, was) {
       space.left[orb.i][orb.k] = false; game.since = 0;
       const got = space.got, [where, note] = FLY_NOTES[got] ?? [];
       path.sky.push(orb.i * 5 + orb.k); keep();
-      count(); sound.orb(got, SPACE_LIGHT.length - 1); headset.knock(); navigator.vibrate?.(18);
+      count(true); sound.orb(got, SPACE_LIGHT.length - 1); headset.knock(); navigator.vibrate?.(18);
       const open = opens(true);
       if (open) say(open.text, open);
       else if (note && (!where || where === stop.id)) say(note, { hint: true });

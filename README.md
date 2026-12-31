@@ -30,8 +30,8 @@ After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-
 | Stay when asked to go on | K | button | Y | B |
 | Options | O or Esc | sliders | | Start |
 
-**Orbs unlock the slider of light.** Leave it at its end and light slows down with each orb; pull it back
-and it stays there. The town lies in open country, 100 m and more to walk each way. In space five things
+**Orbs unlock the slider of light.** Each orb takes it to its new end; anything before that is yours to
+choose at any time. The town lies in open country, 100 m and more to walk each way. In space five things
 stand in one sky, from Saturn to a bowling ball, and the engines fly you to each. What you unlock in space
 stays until the end of the game.
 
