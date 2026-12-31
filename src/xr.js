@@ -109,7 +109,7 @@ export class Headset {
       wrist.g.clearRect(0, 0, wrist.canvas.width, wrist.canvas.height);
       wrist.g.fillStyle = 'rgba(14,12,11,0.55)'; wrist.g.beginPath(); wrist.g.roundRect(0, 0, wrist.canvas.width, mesh ? wrist.canvas.height : 440, 36); wrist.g.fill();
       paint(wrist.g, watch, state, 3, 60, 40);
-      if (mesh) paint(wrist.g, matrix, state, 3, 60, 452);
+      if (mesh) paint(wrist.g, matrix, state, 3, 60, 460);
       if (state.race) paint(this.race.g, race, state, 3);
       this.race.map.needsUpdate = !!state.race;
       wrist.map.needsUpdate = true;

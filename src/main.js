@@ -9,7 +9,7 @@ import { Input, STICK } from './input.js';
 import { Pace } from './pace.js';
 import { Sound } from './audio.js';
 import { Headset } from './xr.js';
-import { Panel, length, matrix, race, speed, time, watch } from './hud.js';
+import { Panel, length, matrix, race, reading, speed, time, watch } from './hud.js';
 import { rel, day } from './glsl.js';
 import * as R from './relativity.js';
 import { STOPS, WALK, YOU, arrival, footSpeed, speedAt, lapse } from './stops.js';
@@ -394,7 +394,7 @@ function aboard(run, dt, look, vr, was) {
     game.told = true; if (probe.done.why === 'ground') sound.thud();
     const [hit, light] = [probe.done.mine * space.scale, (probe.mine - probe.done.mine) * space.scale];
     if (probe.done.why === 'hole') say('The clock stands still at the horizon, for you.');
-    else if (probe.done.why === 'ground' && light > 0.06 * hit) say(`It hit ${probe.done.name} after ${time(hit)}. Light took ${time(light)} to bring the news.`);
+    else if (probe.done.why === 'ground' && light > 0.06 * hit) say(`It hit ${probe.done.name} at ${reading(hit)}. Its light needed ${reading(light)} more to show you.`);
   }
   if (probe.done && probe.after > 1.5) probe.clear();
   fly.shine();
