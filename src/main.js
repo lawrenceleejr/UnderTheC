@@ -47,8 +47,8 @@ const game = window.game = {
   options: false, fade: 1, dark: 0, // 1: seen, 0: black; and what it goes to
   renderer, lens, pace, walk, fly, town, space, rig, camera, sound, rel, frames: 0,
 };
-const set = { open: false, see: true, colour: true, beam: true, mesh: false, watch: false, hints: true, sign: '+', shutter: true, dof: true, flare: true, sway: true, assist: true, head: false, smooth: false, turn: 1 };
-const KEPT = ['hints', 'sign', 'shutter', 'dof', 'flare', 'sway', 'turn', 'smooth', 'head'];
+const set = { open: false, see: true, colour: true, beam: true, mesh: false, watch: false, hints: true, sign: '+', shutter: true, dof: true, flare: true, sway: true, assist: true, head: false, smooth: false, turn: 1, mouse: 1.6 };
+const KEPT = ['hints', 'sign', 'shutter', 'dof', 'flare', 'sway', 'turn', 'mouse', 'smooth', 'head'];
 try { const old = JSON.parse(localStorage.getItem('under-the-c')); for (const k of KEPT) if (k in (old ?? {})) set[k] = old[k]; } catch { /* private window */ }
 
 /* ---------- words ---------- */
@@ -359,6 +359,8 @@ function show(k, on) {
   if (k === 'mesh') $('t-mesh').setAttribute('aria-pressed', on);
   if (k === 'see') $('t-see').setAttribute('aria-pressed', on);
   if (k === 'assist') { fly.assist = on; $('t-assist').setAttribute('aria-pressed', on); }
+  if (k === 'mouse') input.mouse = on;
+  if (k === 'turn') input.stick = on;
   if (k === 'shutter') lens.shutter = on ? 1 : 0;
   if (k === 'flare') lens.flare = on ? 1 : 0;
   if (KEPT.includes(k)) try { localStorage.setItem('under-the-c', JSON.stringify(Object.fromEntries(KEPT.map((q) => [q, set[q]])))); } catch { /* private window */ }
@@ -437,7 +439,8 @@ $('gl').tabIndex = -1;
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && !document.pointerLockElement && (game.mode !== 'title' || game.options)) openOptions(!game.options); });
 for (const k of Object.keys(set)) { const box = $(`o-${k}`); if (box?.type === 'checkbox') box.onchange = () => show(k, box.checked); show(k, set[k]); }
 $('o-sign').onchange = (e) => show('sign', e.target.value);
-$('o-turn').value = set.turn; $('o-turn').oninput = (e) => show('turn', +e.target.value);
+for (const k of ['turn', 'mouse']) { $(`o-${k}`).value = set[k]; $(`o-${k}`).oninput = (e) => show(k, +e.target.value); }
+$('o-mouse').parentElement.hidden = touch;
 $('o-volume').value = sound.volume; $('o-volume').oninput = (e) => { sound.start(); sound.set(+e.target.value); };
 /* ---------- home: where one chooses ---------- */
 function home() {
@@ -539,7 +542,6 @@ function frame(now, xrFrame) {
   }
   input.light = 0;
   if (game.mode === 'fly' && !game.level) game.sky = game.s;
-  look.x *= set.turn; look.y *= set.turn;
   if (vr) { Object.assign(input.move, headset.move); input.boost = headset.boost; }
   const f = game.mode === 'walk' ? onFoot : game.mode === 'barn' || game.mode === 'lab' ? beside : game.mode === 'bell' ? astern : game.mode === 'title' ? opening : aboard;
   f(run, dt, look, vr, was);

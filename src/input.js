@@ -17,6 +17,8 @@ export class Input {
   keys = new Set();
   sticks = [null, null]; // under the left and the right thumb: { id, x, y, dx, dy }, −1..1
   drag = null;
+  stick = 1; // the same for a thumb
+  mouse = 1.6; // how far the head turns with it: 1 is 0.12° for each pixel
   free = false; // the pointer stays a pointer: in the levels it is for buttons and the slider, and one drags to look
 
   constructor(canvas, act) {
@@ -35,7 +37,7 @@ export class Input {
       if (document.pointerLockElement !== canvas) return;
       // Some browsers report a jump now and then.
       const lim = (v) => Math.max(-140, Math.min(140, v));
-      this.look.x += lim(e.movementX) * 0.0021; this.look.y += lim(e.movementY) * 0.0021;
+      this.look.x += lim(e.movementX) * 0.0021 * this.mouse; this.look.y += lim(e.movementY) * 0.0021 * this.mouse;
     });
     document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) act('unlocked'); });
     canvas.addEventListener('pointerdown', (e) => this.down(e));
@@ -73,7 +75,7 @@ export class Input {
       const dx = (e.clientX - stick.x) / STICK, dy = (e.clientY - stick.y) / STICK, l = Math.max(1, Math.hypot(dx, dy));
       stick.dx = dx / l; stick.dy = dy / l;
     } else if (drag?.id === e.pointerId && !document.pointerLockElement) {
-      this.look.x += (e.clientX - drag.x) * 0.003; this.look.y += (e.clientY - drag.y) * 0.003;
+      this.look.x += (e.clientX - drag.x) * 0.003 * this.mouse; this.look.y += (e.clientY - drag.y) * 0.003 * this.mouse;
       drag.x = e.clientX; drag.y = e.clientY;
     }
   }
@@ -96,14 +98,14 @@ export class Input {
     }
     if (turn) {
       const l = Math.hypot(turn.dx, turn.dy), k = l > 0.10 ? ((l - 0.10) / 0.90) ** 1.6 / l : 0; // fine near the middle
-      this.look.x += turn.dx * k * 2.5 * dt; this.look.y += turn.dy * k * 1.7 * dt;
+      this.look.x += turn.dx * k * 2.5 * dt * this.stick; this.look.y += turn.dy * k * 1.7 * dt * this.stick;
     }
     for (const g of navigator.getGamepads?.() ?? []) {
       if (!g?.connected || g.mapping !== 'standard') continue;
       const [a, b, c, d] = g.axes.map((v) => (Math.abs(v) < 0.14 ? 0 : (v - Math.sign(v) * 0.14) / 0.86));
       const on = (i) => g.buttons[i]?.value ?? 0;
       m.x += a; m.z += b; m.y += on(7) - on(6); m.roll += on(4) - on(5);
-      this.look.x += c * Math.abs(c) * 2.6 * dt; this.look.y += d * Math.abs(d) * 1.9 * dt;
+      this.look.x += c * Math.abs(c) * 2.6 * dt * this.stick; this.look.y += d * Math.abs(d) * 1.9 * dt * this.stick;
       if (on(10)) this.boost = true;
       this.light += (on(15) - on(14)) * dt * 3;
       const was = this.pad ?? [], now = g.buttons.map((x) => x.pressed);
