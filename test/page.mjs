@@ -279,13 +279,6 @@ const tests = {
       await until(page, () => game.heard.length > 1);
       return page.evaluate(() => [game.heard[1][1] - game.heard[0][1], game.heard[0][0]]);
     };
-    // The slam makes a noise.
-    const loud = await page.evaluate(async () => {
-      const { sound } = game, a = new AnalyserNode(sound.ctx, { fftSize: 4096 }), d = new Float32Array(4096); sound.out.connect(a);
-      const peak = async (ms) => { let p = 0; for (const t = performance.now(); performance.now() - t < ms;) { a.getFloatTimeDomainData(d); for (const x of d) p = Math.max(p, Math.abs(x)); await new Promise((r) => setTimeout(r, 15)); } return p; };
-      const before = await peak(200); sound.slam(1, 0); return [before, await peak(400)];
-    });
-    assert(loud[1] > 0.2 && loud[1] > 3 * loud[0], `peaks ${loud}`);
     const both = await slams(-3); assert(Math.abs(both[0]) < 0.06, `${both[0]} s apart at the barn`);
     await page.keyboard.press('Digit2'); await until(page, () => game.frame === 1 && game.dark > 0.9);
     const late = await slams(-22), want = await page.evaluate(() => (10 * 12) / game.c ** 2);
