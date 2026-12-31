@@ -40,39 +40,41 @@ export function metric(s) {
   return `ds² = −${f(a2c2)} dt² + ${p4 < 1.0005 ? '' : `${digits(p4, 4)} (`}dx² + dy² + dz²${p4 < 1.0005 ? '' : ')'}`;
 }
 
-/** 330 × 196, in px of the page. */
-export const SIZE = [330, 206];
+/** In px of the page. */
+export const SIZE = [340, 244];
 export function instruments(g, s) {
   const [W] = SIZE;
   g.clearRect(0, 0, ...SIZE);
-  g.shadowColor = 'rgba(8,6,4,0.75)'; g.shadowBlur = 5 * (g.getTransform().a || 1);
+  g.shadowColor = 'rgba(8,6,4,0.85)'; g.shadowBlur = 4 * (g.getTransform().a || 1);
   const text = (t, x, y, font, colour = INK, align = 'left') => { g.font = font; g.fillStyle = colour; g.textAlign = align; g.fillText(t, x, y); };
   const line = (colour, width, ...p) => { g.strokeStyle = colour; g.lineWidth = width; g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
-  const right = 196; // where the drawing on the right begins
+  const right = 204; // where the drawing on the right begins
 
   // Light and me, on one scale: each step to the right is a factor of ten.
-  text('light', 0, 12, `400 12px ${SANS}`, GOLD); text(speed(s.c), 32, 12, `400 14px ${MONO}`, GOLD);
-  text('you', 0, 31, `400 12px ${SANS}`); text(`${speed(s.v)}  ${(s.v / s.c).toFixed(s.v / s.c > 0.995 ? 4 : 2)} c`, 32, 31, `400 14px ${MONO}`);
-  const [lo, hi] = [s.kind === 'you' ? -4.3 : s.kind === 'walk' ? -0.5 : -1.3, 8.7], X = (v) => ((Math.log10(Math.max(v, 1e-9)) - lo) / (hi - lo)) * (right - 34);
+  const slow = s.v / s.c, mine = slow < 1e-4 && s.v < 0.05 ? 'at rest' : `${speed(s.v)}  ${slow.toFixed(slow > 0.995 ? 4 : 2)} c`;
+  text('light', 0, 13, `400 13px ${SANS}`, GOLD); text(speed(s.c), 36, 13, `400 15px ${MONO}`, GOLD);
+  text('you', 0, 33, `400 13px ${SANS}`); text(mine, 36, 33, `400 15px ${MONO}`);
+  const lo = s.kind === 'you' ? -4.3 : s.kind === 'walk' ? -0.7 : -1.2, hi = 8.48, end = W - 26, X = (v) => ((Math.log10(Math.max(v, 1e-9)) - lo) / (hi - lo)) * end;
   const y = 58;
   line(FAINT, 1, [X(MARKS[s.kind][0][0]), y], [X(C0), y]);
-  for (const [v, name] of MARKS[s.kind]) { line(FAINT, 1, [X(v), y], [X(v), y + 4]); text(name, X(v), y + 15, `400 10px ${SANS}`, DIM, 'center'); }
-  line(FAINT, 1, [X(C0), y], [X(C0), y + 4]);
-  line(GOLD, 2, [X(s.c), y - 9], [X(s.c), y + 1]);
-  if (s.v > 10 ** lo) { g.fillStyle = INK; g.beginPath(); g.arc(X(s.v), y, 3, 0, 7); g.fill(); }
+  for (const [v, name] of [...MARKS[s.kind], [C0, 'real light']]) { line(FAINT, 1, [X(v), y], [X(v), y + 4]); text(name, X(v), y + 16, `400 11px ${SANS}`, DIM, 'center'); }
+  line(GOLD, 2, [X(s.c), y - 10], [X(s.c), y + 1]);
+  if (mine !== 'at rest' && s.v > 10 ** lo) { g.fillStyle = INK; g.beginPath(); g.arc(X(s.v), y, 3, 0, 7); g.fill(); }
 
   // Clocks.
-  text(s.kind === 'walk' ? 'your clock' : 'your clock', 0, 97, `400 12px ${SANS}`, DIM); text(time(s.own), 150, 97, `400 13px ${MONO}`, INK, 'right');
-  text(s.kind === 'walk' ? 'the town’s' : 'far away', 0, 115, `400 12px ${SANS}`, DIM); text(time(s.far), 150, 115, `400 13px ${MONO}`, INK, 'right');
-  text('one of your seconds is', 0, 137, `400 12px ${SANS}`, DIM);
-  const rate = s.gamma / s.alpha; text(`${rate > 99 ? Math.round(rate) : rate.toFixed(rate < 1.0095 ? 4 : 2)} ${s.kind === 'walk' ? 'of theirs' : 'there'}`, 0, 153, `400 13px ${MONO}`);
+  text('your clock', 0, 105, `400 12px ${SANS}`, DIM); text(time(s.own), 166, 105, `400 13px ${MONO}`, INK, 'right');
+  text(s.kind === 'walk' ? 'the town’s' : 'far away', 0, 124, `400 12px ${SANS}`, DIM); text(time(s.far), 166, 124, `400 13px ${MONO}`, INK, 'right');
+  const rate = s.gamma / s.alpha;
+  text('one of your seconds is', 0, 150, `400 12px ${SANS}`, DIM);
+  text(`${rate > 99 ? Math.round(rate) : rate.toFixed(rate < 1.0095 ? 4 : 2)} ${s.kind === 'walk' ? 'of theirs' : 'there'}`, 0, 167, `400 13px ${MONO}`);
+  if (s.lapse > 2) text(`time sped up ${Math.round(s.lapse)} ×`, 0, 186, `400 11px ${SANS}`, DIM);
 
   // The metric where I am.
-  text(metric(s), 0, 181, `400 ${s.psi > 1.0002 ? 12 : 13}px ${MONO}`, TEAL);
-  text(s.kind === 'walk' ? 'metric here, in the town’s metres and seconds' : 'metric here, in m and s of someone far away', 0, 197, `400 10px ${SANS}`, DIM);
+  text(metric(s), 0, 216, `400 ${s.psi > 1.0002 ? 12 : 13}px ${MONO}`, TEAL);
+  text(s.kind === 'walk' ? 'metric here, in the town’s metres and seconds' : 'metric here, in m and s of someone far away', 0, 234, `400 11px ${SANS}`, DIM);
 
-  g.save(); g.translate(right, 0);
-  (s.kind === 'walk' ? cone : well)(g, s, W - right, 158, text, line);
+  g.save(); g.translate(right, 88);
+  (s.kind === 'walk' ? cone : well)(g, s, W - right, 100, text, line);
   g.restore();
 }
 
@@ -93,15 +95,15 @@ function cone(g, s, w, h, text, line) {
   if (s.trail.length > 1) line(INK, 1.8, ...s.trail.map(([x, t]) => X(x, t)));
   g.fillStyle = INK; g.beginPath(); g.arc(...at, 2.6, 0, 7); g.fill();
   g.restore();
-  text('later', at[0], 10, `400 10px ${SANS}`, DIM, 'center');
-  text('your past', at[0], h + 11, `400 10px ${SANS}`, DIM, 'center');
-  if (Math.abs(b) > 0.04) text('your now', b > 0 ? w : 0, Math.max(22, Math.min(h - 4, X(12, (12 * Math.abs(b)) / s.c)[1] - 5)), `400 10px ${SANS}`, TEAL, b > 0 ? 'right' : 'left');
-  text('12 m', w, at[1] + 12, `400 10px ${SANS}`, DIM, 'right');
+  text('later', at[0], -3, `400 11px ${SANS}`, DIM, 'center');
+  text('your past', at[0], h + 12, `400 11px ${SANS}`, DIM, 'center');
+  if (Math.abs(b) > 0.04) text('your now', b > 0 ? w : 0, Math.max(22, Math.min(h - 4, X(12, (12 * Math.abs(b)) / s.c)[1] - 5)), `400 11px ${SANS}`, TEAL, b > 0 ? 'right' : 'left');
+  text('12 m', w, at[1] + 12, `400 11px ${SANS}`, DIM, 'right');
 }
 
 /** How fast clocks run, at each distance from the middle of the thing. */
 function well(g, s, w, h, text, line) {
-  const most = 7, X = (R) => (R / most) * w, Y = (a) => h - 14 - a * (h - 30);
+  const most = 7, X = (R) => (R / most) * w, Y = (a) => h - 12 - a * (h - 20);
   const { rs, surface, name, gone } = s.main;
   const from = Math.max(surface, rs * 1.0005), p = [];
   for (let i = 0; i <= 60; i++) { const R = from + (most - from) * (i / 60) ** 2; p.push([X(R), Y(Math.sqrt(Math.max(1 - rs / R, 0)))]); }
@@ -111,13 +113,12 @@ function well(g, s, w, h, text, line) {
   line(FAINT, 1, [X(from), Y(0)], p[0]);
   const at = [Math.min(X(s.main.at), w), Y(s.alpha)];
   g.fillStyle = INK; g.beginPath(); g.arc(...at, 3, 0, 7); g.fill();
-  text(s.alpha.toFixed(s.alpha > 0.9995 ? 6 : 3), Math.min(Math.max(at[0], 20), w - 20), at[1] + (s.alpha > 0.3 ? 17 : -8), `400 12px ${MONO}`, INK, 'center');
-  text('rate of clocks', w, Y(1) - 5, `400 10px ${SANS}`, DIM, 'right');
-  text('1', -5, Y(1) + 3, `400 10px ${SANS}`, DIM, 'right');
-  text('0', X(from) - 5, Y(0) + 3, `400 10px ${SANS}`, DIM, 'right');
-  text(gone ? 'horizon' : 'surface', X(from), h - 2, `400 10px ${SANS}`, DIM, X(from) < 22 ? 'left' : 'center');
-  text(length(most * s.main.unit), w, h - 2, `400 10px ${SANS}`, DIM, 'right');
-  text(`from the middle of ${name}`, w, h + 11, `400 10px ${SANS}`, DIM, 'right');
+  text(s.alpha.toFixed(s.alpha > 0.9995 ? 6 : 3), Math.min(Math.max(at[0], 24), w - 18), at[1] + (s.alpha > 0.3 ? 17 : -8), `400 12px ${MONO}`, INK, 'center');
+  text(`clocks near ${name}`, w, Y(1) - 6, `400 11px ${SANS}`, DIM, 'right');
+  text('1', -5, Y(1) + 3, `400 11px ${SANS}`, DIM, 'right');
+  text('0', X(from) - 5, Y(0) + 3, `400 11px ${SANS}`, DIM, 'right');
+  text(gone ? 'horizon' : 'surface', X(from), h + 2, `400 11px ${SANS}`, DIM, X(from) < 22 ? 'left' : 'center');
+  text(length(most * s.main.unit), w, h + 2, `400 11px ${SANS}`, DIM, 'right');
 }
 
 /** On the page. */

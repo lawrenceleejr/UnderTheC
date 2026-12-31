@@ -138,5 +138,27 @@ export function ray(x, d, bodies, { stride = 0.12, steps = 4000, far = 400 } = {
   return unit(k);
 }
 
+/** The direction in which one at rest at x sees what is at y: the ray is aimed, traced, and aimed again. */
+export function sight(x, y, bodies) {
+  const straight = unit(add(y, x, -1)), far = len(add(y, x, -1));
+  let d = straight;
+  for (let k = 0; k < 6; k++) {
+    let p = x, f = field(p, bodies), v = mul(d, (1 + f.S) ** 3 / (1 - f.S)), miss = null;
+    for (let i = 0; i < 80 && !miss; i++) {
+      const n = (1 + f.S) ** 3 / (1 - f.S), pull = mul(f.grad, n * n * (3 / (1 + f.S) + 1 / (1 - f.S)));
+      let near = Infinity;
+      for (const b of bodies) near = Math.min(near, len(add(p, b.x, -1)) - 0.93 * b.m);
+      const h = Math.min(0.15 * near, 0.08 * far) / n, w = add(v, pull, h), s = mul(add(v, w), h / 2), l = len(s), u = mul(s, 1 / l), to = dot(add(y, p, -1), u);
+      if (to < l) miss = add(add(y, p, -1), u, -to);
+      p = add(p, s); v = w; f = field(p, bodies);
+      if (f.S > 0.9) return straight;
+    }
+    if (!miss) return straight;
+    d = unit(add(d, miss, 0.9 / far));
+    if (len(miss) < 0.002 * far) break;
+  }
+  return d;
+}
+
 /** Speed, over c, of a circular orbit at areal radius R, as measured by someone at rest there. */
 export const orbital = (R, rs) => Math.sqrt(Math.min(0.5 * rs / Math.max(R - rs, 1e-6), 0.9999));

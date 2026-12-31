@@ -20,7 +20,7 @@ export const STOPS = [
   {
     id: 'saturn', title: 'Saturn', L: SATURN.R, main: SATURN, bodies: [{ ...SATURN, x: [0, 0, 0] }], u: [0.006, 0.03, 0.08, 0.17, 0.30, 0.47, 0.68, 0.93],
     from: [-3.2, 1.55, 7.6], sun: [0.80, 0.30, 0.42], orbit: [4.4, 0.55],
-    note: 'Your ship circles a planet with real mass. While light is fast, spacetime around it is flat to one part in a hundred million.',
+    note: 'Your ship circles a planet with real mass. While light is fast, spacetime around it is flat to one part in a hundred million. Each second you play is 26 minutes on board.',
   },
   {
     id: 'earth', title: 'Earth', L: EARTH.R, main: EARTH, bodies: [{ ...EARTH, x: [0, 0, 0] }], u: [0.14, 0.22, 0.33, 0.47, 0.64, 0.80, 0.93],

@@ -4,7 +4,7 @@ const HELD = {
   Space: ['y', 1], KeyC: ['y', -1], KeyQ: ['roll', 1], KeyE: ['roll', -1],
 };
 const PRESS = { KeyM: 'mesh', KeyV: 'see', KeyF: 'assist', KeyH: 'hud', Enter: 'go', KeyO: 'options', KeyP: 'photo', Backspace: 'options' };
-const REACH = 56; // px a thumb goes for full speed
+export const STICK = 58; // px, how far a stick goes
 
 export class Input {
   move = { x: 0, y: 0, z: 0, roll: 0 };
@@ -13,7 +13,7 @@ export class Input {
   active = false; // whether the world has the pointer
   used = 'mouse';
   keys = new Set();
-  stick = null; // { id, x, y, dx, dy }
+  sticks = [null, null]; // under the left and the right thumb: { id, x, y, dx, dy }, −1..1
   drag = null;
 
   constructor(canvas, act) {
@@ -26,7 +26,7 @@ export class Input {
       if (PRESS[e.code] && !e.repeat) act(PRESS[e.code]);
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
-    addEventListener('blur', () => { this.keys.clear(); this.stick = this.drag = null; });
+    addEventListener('blur', () => { this.keys.clear(); this.sticks = [null, null]; this.drag = null; });
     addEventListener('mousemove', (e) => {
       if (document.pointerLockElement !== canvas) return;
       // Some browsers report a jump now and then.
@@ -46,28 +46,33 @@ export class Input {
   }
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
 
+  /** Where the sticks rest, in px: 0 on the left, 1 on the right. */
+  home(k) { const r = STICK + 26; return [k ? innerWidth - r : r, innerHeight - r - 14]; }
+
   down(e) {
     if (!this.active) return;
     if (e.pointerType === 'mouse') { this.used = 'mouse'; if (!document.pointerLockElement) { this.lock(); this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; } return; }
     this.used = 'touch';
-    if (e.clientX < innerWidth * 0.5 && !this.stick) this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
-    else if (!this.drag) this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    const k = e.clientX < innerWidth / 2 ? 0 : 1;
+    if (this.sticks[k]) return;
+    // A thumb that lands on the stick takes hold of it there; anywhere else on its side the stick comes to the thumb.
+    let [x, y] = this.home(k);
+    if (Math.hypot(e.clientX - x, e.clientY - y) > STICK) [x, y] = [e.clientX, e.clientY];
+    this.sticks[k] = { id: e.pointerId, x, y, dx: 0, dy: 0 };
+    this.moved(e);
   }
   moved(e) {
-    const { stick, drag } = this;
-    if (stick?.id === e.pointerId) {
-      let dx = e.clientX - stick.x, dy = e.clientY - stick.y;
-      const l = Math.hypot(dx, dy), over = REACH * 1.7;
-      if (l > over) { stick.x += dx * (1 - over / l); stick.y += dy * (1 - over / l); dx *= over / l; dy *= over / l; } // it follows a thumb that wanders
-      stick.dx = dx / REACH; stick.dy = dy / REACH;
+    const stick = this.sticks.find((s) => s?.id === e.pointerId), { drag } = this;
+    if (stick) {
+      const dx = (e.clientX - stick.x) / STICK, dy = (e.clientY - stick.y) / STICK, l = Math.max(1, Math.hypot(dx, dy));
+      stick.dx = dx / l; stick.dy = dy / l;
     } else if (drag?.id === e.pointerId && !document.pointerLockElement) {
-      const k = e.pointerType === 'mouse' ? 0.003 : 0.0052;
-      this.look.x += (e.clientX - drag.x) * k; this.look.y += (e.clientY - drag.y) * k;
+      this.look.x += (e.clientX - drag.x) * 0.003; this.look.y += (e.clientY - drag.y) * 0.003;
       drag.x = e.clientX; drag.y = e.clientY;
     }
   }
   up(e) {
-    if (this.stick?.id === e.pointerId) this.stick = null;
+    this.sticks = this.sticks.map((s) => (s?.id === e.pointerId ? null : s));
     if (this.drag?.id === e.pointerId) this.drag = null;
   }
 
@@ -76,10 +81,15 @@ export class Input {
     const m = { x: 0, y: 0, z: 0, roll: 0 };
     for (const k of this.keys) if (HELD[k]) m[HELD[k][0]] += HELD[k][1];
     this.boost = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-    if (this.stick) {
-      const { dx, dy } = this.stick, l = Math.hypot(dx, dy), k = l > 0.12 ? Math.min(1, l) / l : 0;
-      m.x += dx * k; m.z += dy * k;
-      if (l > 1.45) this.boost = true; // pushed past its edge
+    const [go, turn] = this.sticks;
+    if (go) {
+      const l = Math.hypot(go.dx, go.dy), k = l > 0.12 ? Math.min(1, (l - 0.12) / 0.63) / l : 0;
+      m.x += go.dx * k; m.z += go.dy * k;
+      if (l > 0.94) this.boost = true; // at its edge
+    }
+    if (turn) {
+      const l = Math.hypot(turn.dx, turn.dy), k = l > 0.10 ? ((l - 0.10) / 0.90) ** 1.6 / l : 0; // fine near the middle
+      this.look.x += turn.dx * k * 2.5 * dt; this.look.y += turn.dy * k * 1.7 * dt;
     }
     for (const g of navigator.getGamepads?.() ?? []) {
       if (!g?.connected || g.mapping !== 'standard') continue;
@@ -100,5 +110,5 @@ export class Input {
     this.look = { x: 0, y: 0 };
     return look;
   }
-  still() { this.keys.clear(); this.stick = this.drag = null; this.look = { x: 0, y: 0 }; }
+  still() { this.keys.clear(); this.sticks = [null, null]; this.drag = null; this.look = { x: 0, y: 0 }; }
 }

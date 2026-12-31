@@ -41,7 +41,7 @@ export const FLY_NOTES = {
     7: 'And the Moon goes, too.',
   },
   bennu: {
-    1: 'Light does two metres a second here, and will end as slow as a tortoise. Each of your seconds lasts twenty minutes, or you would never get around.',
+    1: 'Light does two metres a second here, and will end as slow as a tortoise.',
     4: 'Even gravel bends light when light is this slow.',
     7: 'Seventy million tonnes, in a hole as wide as it was. Now for something lighter.',
   },
@@ -58,7 +58,7 @@ export const FLY_NOTES = {
 export const HOLE = 'You crossed the horizon. For everyone else that takes forever; you are put back where you came from.';
 export const SAY = {
   keys: { mesh: 'Press M', see: 'Press V', run: 'Hold Shift to run', go: 'Press Enter' },
-  touch: { mesh: 'Tap the net', see: 'Tap the eye', run: 'Push the left thumb further to run', go: 'Tap' },
+  touch: { mesh: 'Tap the net', see: 'Tap the eye', run: 'Push the left stick to its edge to run', go: 'Tap' },
   pad: { mesh: 'Press Y', see: 'Press X', run: 'Press the left stick to run', go: 'Press A' },
   xr: { mesh: 'Press A', see: 'Press B', run: 'Hold the left trigger to run', go: 'Pull the right trigger' },
 };

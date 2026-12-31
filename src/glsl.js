@@ -190,7 +190,7 @@ vec3 firmament(vec3 d) {
     vec2 q = d.xz / (d.y + 0.16);
     vec4 a = texture2D(uGrain, q * 0.055 + 0.21), b = texture2D(uGrain, q * vec2(0.20, 0.13) + 0.13 * a.rg);
     float n = a.r * 0.62 + b.r * 0.30 + b.g * 0.08;
-    float w = smoothstep(0.50, 0.78, n) * smoothstep(0.02, 0.16, d.y);
+    float w = smoothstep(0.46, 0.72, n) * smoothstep(0.02, 0.16, d.y);
     // Their edges towards the sun are thin, and burn.
     vec3 lit = mix(vec3(0.95, 0.72, 0.58), vec3(3.2, 1.9, 1.0), pow(s, 6.0)) * (1.25 - 0.75 * smoothstep(0.55, 0.9, n));
     c = mix(c, lit, w * 0.80);
@@ -251,16 +251,14 @@ void through(inout vec3 c, inout vec2 x, vec3 eye, vec3 d, float len) {
 }
 
 /** Lines of the metric on whatever is there: blue-green ones, two metres apart by the world's
- *  rulers, and gold ones, each a second further in my past. */
-vec3 metric(vec3 c, vec3 p, vec3 n, float back) {
-  if (uMesh <= 0.0) return c;
+ *  rulers, and gold ones, each a second further in my past. They are ink, not light, and are not shifted. */
+vec4 metric(vec3 p, vec3 n, float back) {
+  if (uMesh <= 0.0) return vec4(0.0);
   vec3 q = p / 2.0, w = fwidth(q) + 1e-5;
-  vec3 g = abs(fract(q - 0.5) - 0.5) / w;
-  vec3 on = (1.0 - smoothstep(0.7, 1.9, g)) * step(abs(n), vec3(0.75)) * min(vec3(1.0), 0.25 / w);
-  float a = max(on.x, max(on.y, on.z));
-  float s = back, v = fwidth(s) + 1e-6;
-  float b = s < 0.5 ? 0.0 : (1.0 - smoothstep(1.0, 2.4, abs(fract(s - 0.5) - 0.5) / v)) * min(1.0, 0.3 / v);
-  return mix(mix(c, vec3(0.05, 1.10, 1.00), 0.65 * a * uMesh), vec3(6.0, 2.9, 0.5), b * uMesh);
+  vec3 on = (1.0 - smoothstep(0.7, 1.7, abs(fract(q - 0.5) - 0.5) / w)) * (1.0 - smoothstep(0.35, 0.75, abs(n))) * min(vec3(1.0), 0.12 / w);
+  float a = max(on.x, max(on.y, on.z)) * 0.8, v = fwidth(back) + 1e-6;
+  float b = back < 0.5 ? 0.0 : (1.0 - smoothstep(0.8, 2.0, abs(fract(back - 0.5) - 0.5) / v)) * min(1.0, 0.12 / v);
+  return vec4(mix(vec3(0.10, 1.05, 0.98), vec3(1.7, 0.95, 0.25), b), max(a, b) * uMesh);
 }
 /** The gradient of a relief: h.x metres of fine grain and h.y of pits, in tiles of 1/s metres. */
 vec3 relief(vec3 p, vec3 n, float s, vec2 h) {

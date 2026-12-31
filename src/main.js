@@ -5,7 +5,7 @@ import { Space } from './space.js';
 import { Lens } from './lens.js';
 import { Walk } from './walk.js';
 import { Fly } from './fly.js';
-import { Input } from './input.js';
+import { Input, STICK } from './input.js';
 import { Pace } from './pace.js';
 import { Sound } from './audio.js';
 import { Headset } from './xr.js';
@@ -74,7 +74,7 @@ function changeOver(dt) {
 function toMode(mode) {
   game.mode = mode;
   document.body.classList.toggle('title', mode === 'title');
-  for (const id of ['hud', 'tools', 'count']) $(id).hidden = mode === 'title' || mode === 'end';
+  for (const id of ['hud', 'shade', 'tools', 'count']) $(id).hidden = mode === 'title' || mode === 'end';
   if (mode === 'end') $('tools').hidden = false;
   scenes[mode === 'walk' || mode === 'title' ? 'walk' : 'fly'].add(rig);
   input.active = mode === 'walk' || mode === 'fly';
@@ -130,7 +130,7 @@ function show(k, on) {
 function openOptions(on) {
   game.options = on;
   $('options').classList.toggle('up', on); $('options').inert = !on;
-  if (on) { input.unlock(); input.still(); $('close').focus({ preventScroll: true }); } else { $('gl').focus?.(); if (input.active) input.lock(); }
+  if (on) { input.unlock(); input.still(); } else { $('gl').focus?.(); if (input.active) input.lock(); }
 }
 function act(what) {
   if (what === 'options') return openOptions(!game.options);
@@ -140,7 +140,7 @@ function act(what) {
   if (what === 'mesh') { show('mesh', !set.mesh); sound.click(); }
   if (what === 'see' && game.mode === 'walk') { show('see', !set.see); sound.click(); say(set.see ? 'This is what light shows you.' : 'This is what rulers find at one instant of yours.', { hold: 2600 }); }
   if (what === 'assist' && game.mode === 'fly') { show('assist', !set.assist); sound.click(); say(set.assist ? 'The engines hold you.' : 'Engines off. You fall.', { hold: 2600 }); }
-  if (what === 'hud') $('hud').hidden = !$('hud').hidden;
+  if (what === 'hud') $('shade').hidden = $('hud').hidden = !$('hud').hidden;
 }
 const input = new Input($('gl'), act);
 const headset = new Headset(renderer, act);
@@ -218,6 +218,7 @@ function frame(now, xrFrame) {
   quality(vr);
   changeOver(dt);
   if (now > hush) quiet();
+  thumbs();
   game.since += run;
 
   // Light slows down smoothly, by factors.
@@ -361,7 +362,7 @@ function aboard(run, dt, look, vr, was) {
   const l = pace.now, here = space.here();
   const orb = !ending && space.orb();
   _q.copy(space.turn).invert();
-  const to = orb ? _v.set(...R.unit(R.seen(R.add(orb, space.x, -1), R.mul(space.u, 1 / here.g)))).applyQuaternion(_q) : null;
+  const to = orb ? _v.set(...R.unit(R.seen(R.sight(space.x, orb, space.place.eva ? space.all : space.bodies), R.mul(space.u, 1 / here.g)))).applyQuaternion(_q) : null;
   if (vr) {
     rig.position.copy(headset.seat).negate(); rig.updateMatrixWorld();
     const [vw, vh] = [headset.view.y - headset.view.x, headset.view.w - headset.view.z], k = 880 / Math.max(vw, vh);
@@ -377,7 +378,7 @@ function aboard(run, dt, look, vr, was) {
     const t = Math.tan((camera.fov * Math.PI) / 360);
     space.render(renderer, camera.quaternion, _view.set(-t * camera.aspect, t * camera.aspect, -t, t), Math.round(lens.w * l.trace), Math.round(lens.h * l.trace), run);
     mark(to ? _d.copy(to).applyQuaternion(_q.copy(camera.quaternion).invert()) : null, true);
-    picture(scenes.fly, dt, { iris: 0.0022, focus: 0, most: 0.95, turn: space.turn, cabin: 8 });
+    picture(scenes.fly, dt, { iris: 0.0026, focus: 400, most: 0.95, turn: space.turn, cabin: 8 });
     if (!$('hud').hidden) hud.draw(state(), dt);
   }
   sound.hear({ wind: 0, thrust: run ? fly.thrust ?? 0 : 0, ship: !stop.eva && !ending });
@@ -416,7 +417,7 @@ function state() {
   }
   const h = space.here(), b = h.main;
   return {
-    kind: space.place.eva ? 'you' : 'fly', c: game.c, v: h.beta * game.c, gamma: h.g, alpha: Math.max(h.alpha, 1e-3), psi: h.psi, own: space.own, far: space.far,
+    kind: space.place.eva ? 'you' : 'fly', c: game.c, v: h.beta * game.c, gamma: h.g, alpha: Math.max(h.alpha, 1e-3), psi: h.psi, own: space.own, far: space.far, lapse: space.scale,
     main: { rs: b.rs, surface: R.areal(b.r, b.m), at: h.areal, name: b.name, gone: b.gone, unit: space.place.L },
   };
 }
@@ -424,17 +425,22 @@ game.state = state;
 
 const [_v, _d, _h, UP, _q, _view] = [new Vector3(), new Vector3(), new Vector3(), new Vector3(0, 1, 0), new Quaternion(), new Vector4()];
 
-/* ---------- a thumb on glass ---------- */
-function thumb() {
-  const s = input.stick, el = $('thumb');
-  el.hidden = !s;
-  if (s) { el.style.transform = `translate(${s.x}px, ${s.y}px)`; el.firstElementChild.style.transform = `translate(${s.dx * 56}px, ${s.dy * 56}px)`; }
+/* ---------- two sticks on glass ---------- */
+function thumbs() {
+  const on = touch && input.active && !game.options && !headset.session && !asked;
+  ['left', 'right'].forEach((id, k) => {
+    const el = $(id), s = input.sticks[k], [x, y] = s ? [s.x, s.y] : input.home(k);
+    el.hidden = !on;
+    if (!on) return;
+    el.classList.toggle('held', !!s);
+    el.style.transform = `translate(${x}px, ${y}px)`;
+    el.firstElementChild.style.transform = s ? `translate(${s.dx * STICK}px, ${s.dy * STICK}px)` : '';
+  });
 }
-if (touch) for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) addEventListener(t, thumb);
 
 /* ---------- loading ---------- */
 async function load() {
-  $('keys').textContent = touch ? 'Left thumb moves, right thumb looks around.' : 'W A S D and the mouse. Shift to run. Headphones help.';
+  $('keys').textContent = touch ? 'The left stick moves you, the right one looks around.' : 'W A S D and the mouse. Shift to run. Headphones help.';
   const part = { town: 0, sky: 0 }, bar = () => { $('bar').firstElementChild.style.transform = `scaleX(${0.75 * part.town + 0.25 * part.sky})`; };
   const vr = headset.supported();
   await Promise.all([town.load((x) => { part.town = x; bar(); }), space.load().then(() => { part.sky = 1; bar(); }), document.fonts?.ready]);

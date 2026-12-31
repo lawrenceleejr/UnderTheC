@@ -15,12 +15,14 @@ const FRAG = `${REL}${COLOUR}${DAY}
 varying vec3 vR;
 varying float vOwn;
 /** The end of every surface: the air in between, then my motion. */
-vec4 finish(vec3 c, vec2 x) {
+vec4 finish(vec3 c, vec2 x, vec4 ink) {
   float len = length(vR);
   vec3 d = vR / len;
   through(c, x, eyeAt(), d, len);
-  return develop(shift(c, x, dopplerOf(d) * vOwn));
+  c = shift(c, x, dopplerOf(d) * vOwn);
+  return develop(mix(c, ink.rgb * (0.35 + 1.5 * dot(c, vec3(0.2126, 0.7152, 0.0722))), ink.a));
 }
+vec4 finish(vec3 c, vec2 x) { return finish(c, x, vec4(0.0)); }
 /** Light from all around, for things that move or are many and so are not in the bake. */
 vec3 ambient(vec3 n) { return mix(vec3(0.34, 0.27, 0.17), vec3(0.40, 0.47, 0.62), 0.5 + 0.5 * n.y); }
 vec3 mirror(vec3 r) { return r.y > 0.0 ? heaven(r) : mix(heaven(vec3(r.x, 0.0, r.z)), vec3(0.32, 0.25, 0.15), smoothstep(0.0, -0.12, r.y)); }
@@ -113,8 +115,7 @@ void main() {
     L += (vMat == 3 ? 0.35 : gloss) * f * (mirror(r) * vGi.a + KEY * 3.0 * pow(max(dot(r, SUN), 0.0), 14.0) * shadow(p + n * 0.05));
   }
   vec2 x = vec2(vIr, 0.35 * c.b + 0.04) * dot(e, LUM);
-  L = metric(L, p, n, uGamma * (dist + dot(uBeta, vR)) / uC);
-  gl_FragColor = finish(L, x);
+  gl_FragColor = finish(L, x, metric(p, n, uGamma * (dist + dot(uBeta, vR)) / uC));
 }`);
 
 /* ---------- the sky: exact for every pixel, as it is only a direction ---------- */
@@ -133,7 +134,7 @@ void main() {
   vec2 x = vec2(0.75, 0.45) * dot(c, LUM);
   vec3 g = vec3(0.0); vec2 y = vec2(0.0);
   through(g, y, eyeAt(), d, 60.0);
-  gl_FragColor = develop(shift(c + 0.35 * g, x + 0.35 * y, dopplerOf(d)));
+  gl_FragColor = develop(shift(c + 0.15 * g, x + 0.15 * y, dopplerOf(d)));
 }`, { depthWrite: false, depthFunc: 3 });
 
 /* ---------- grass ---------- */

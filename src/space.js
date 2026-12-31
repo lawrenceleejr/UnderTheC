@@ -71,14 +71,14 @@ vec3 stars(vec3 d, float D, float crowd) {
     vec2 e = (g - vec2(i) - st.rg) / 32.0;
     float r2 = dot(e, e) / (far * s * s), F = exp2(13.0 * st.b - 13.0) * smoothstep(0.05, 0.6, st.b);
     // Bright ones are wider, as on film.
-    c += thermal(exp2(11.0 + 4.0 * st.a), D) * F * (exp(-r2) + 0.02 * F * exp(-r2 * 0.05) * smoothstep(0.5, 0.3, max(abs(g.x - float(i.x) - 0.5), abs(g.y - float(i.y) - 0.5)))) * 0.9e-4 / (s * s);
+    c += thermal(exp2(11.0 + 4.0 * st.a), D) * F * (exp(-r2) + 0.02 * F * exp(-r2 * 0.05) * smoothstep(0.5, 0.3, max(abs(g.x - float(i.x) - 0.5), abs(g.y - float(i.y) - 0.5)))) * 0.75e-4 / (s * s);
   }
   // Beyond the catalogue: many more, too faint for it.
   vec2 h = q * 90.0, j = floor(h);
   float k = hash(vec3(j, float(face))), m = hash(vec3(j.yx, float(face) + 31.0));
-  if (k < 0.25 + crowd) {
+  if (k < 0.12 + 0.8 * crowd) {
     vec2 e = (h - j - 0.15 - 0.7 * vec2(hash(vec3(j, 71.0)), hash(vec3(j, 13.0)))) / 90.0;
-    c += thermal(2700.0 + 26000.0 * m * m * m, D) * (0.15 + 0.85 * m * m * m) * exp(-dot(e, e) / (far * s * s)) * 2.0e-8 / (s * s);
+    c += thermal(2700.0 + 26000.0 * m * m * m, D) * (0.15 + 0.85 * m * m * m) * exp(-dot(e, e) / (far * s * s)) * 1.1e-8 / (s * s);
   }
   return c;
 }

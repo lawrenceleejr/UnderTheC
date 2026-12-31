@@ -37,7 +37,7 @@ const METER = `${HEAD}${DEPTH} uniform sampler2D uWas; uniform float uDt, uKey, 
   }
   float avg = exp2(s / w);
   // It goes only part of the way: the night stays dark, and the light ahead stays blinding.
-  float want = clamp(uKey * pow(0.33 / avg, 0.62), 0.02, uMost);
+  float want = clamp(uKey * pow(0.33 / avg, 0.76), 0.02, uMost);
   float z = 0.0, n = 0.0;
   for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) { z += 1.0 / min(zAt(vec2(0.5, 0.47) + vec2(i, j) * vec2(0.016, 0.028)), uFar); n += 1.0; }
   float focus = uFocus > 0.0 ? 1.0 / uFocus : z / n;
@@ -132,7 +132,7 @@ void main() {
   // One ring, all the way round, in the colours of the rainbow.
   vec2 a = e * vec2(uAspect, 1.0); float r = length(a); vec2 u = a / max(r, 1e-4) / vec2(uAspect, 1.0);
   vec3 ring = vec3(texture2D(uTex, vUv - u * 0.43).r, texture2D(uTex, vUv - u * 0.41).g, texture2D(uTex, vUv - u * 0.39).b);
-  s += ring * vec3(0.18, 0.15, 0.20) * smoothstep(0.10, 0.45, r);
+  s += ring * vec3(0.045, 0.038, 0.050) * smoothstep(0.10, 0.45, r);
   gl_FragColor = vec4(s * 0.55, 1.0); }`;
 const PRINT = `${COLOUR} ${HEAD.replace('precision highp float;', '')}
 uniform sampler2D uSoft, uGlow, uGhost, uStreak, uMeter, uGrainTex; uniform float uFlare, uBloom, uAspect, uTime, uFade, uEye, uDof;
