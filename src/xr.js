@@ -183,8 +183,8 @@ export class Headset {
     this.yaw += d * (1 - Math.exp(-dt * (Math.abs(d) > 0.5 ? 3 : 0.6)));
     words.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.6, ship ? -0.47 : -0.56, -Math.cos(this.yaw) * 1.6));
     words.rotation.set(-0.22, this.yaw, 0, 'YXZ');
-    this.chart.visible = !!state.chart && !bare; // low, to the right of the barn
-    this.chart.position.copy(this.head).add(_v.set(0.80, -0.66, -1.40)); this.chart.rotation.set(-0.35, -0.55, 0, 'YXZ');
+    this.chart.visible = !!state.chart && !bare; // to the right, clear of the words and of what a hand holds
+    this.chart.position.copy(this.head).add(_v.set(1.02, -0.14, -1.25)); this.chart.rotation.set(-0.10, -0.68, 0, 'YXZ');
     this.race.visible = !!state.race && !bare;
     this.race.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.9, 0.66, -Math.cos(this.yaw) * 1.9)); this.race.rotation.set(0.32, this.yaw, 0, 'YXZ');
     words.material.opacity += ((words.want ?? 0) - words.material.opacity) * (1 - Math.exp(-dt * 6));

@@ -8,7 +8,7 @@ const page = await browser.newPage(phone ? { viewport: { width: 390, height: 844
 page.on('pageerror', (e) => console.log(e.stack));
 await page.goto(server.resolvedUrls.local[0]);
 await page.waitForFunction('window.game?.ready', null, { timeout: 60000 });
-await page.evaluate((i) => { game.pace.level = 5; game.pace.tick = () => false; game.dark = 1; game.set('open', true); game.goFly(i, i * 5 + 5); game.set('mesh', true); }, +stop);
+await page.evaluate((i) => { game.pace.level = 5; game.pace.tick = () => false; game.dark = 1; game.set('open', true); game.goFly(i, i * 5 + 5); game.set('mesh', false); }, +stop);
 const until = (f, a) => page.waitForFunction(f, a, { timeout: 60000 }), frames = (n) => page.evaluate((k) => new Promise((r) => { const to = game.frames + k, f = () => (game.frames >= to ? r() : setTimeout(f, 8)); f(); }), n);
 const shot = async (n) => { await page.evaluate(() => { game.options = true; }); await frames(14); await page.screenshot({ path: `shots/look-hole${stop}-${size}-${n}.png` }); await page.evaluate(() => { game.options = false; }); };
 await until(() => game.space.bodies[0].gone);

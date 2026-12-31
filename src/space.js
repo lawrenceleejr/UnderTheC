@@ -14,7 +14,7 @@ import * as R from './relativity.js';
 import { Probe, SIZE } from './probe.js';
 import { STOPS, EACH, YOU, BUCHDAHL, SUNWARD, orbAt } from './stops.js';
 
-const MAN = { tall: 0.35, from: 4 }; // half as tall as you look at this distance from a hole, in its rs: far too large, like the clock
+const MAN = { tall: 0.33, from: 7 }; // half as tall as you look at this distance from a hole, in its rs: far too large, like the clock
 const HOLD = 1.6; // L/s²: what the engines can do against gravity. Within a tenth of rs of a horizon it is not enough.
 const N = 3, FAR = 3; // bodies: the two nearest and you, whose field each ray is traced through; and those further off
 
@@ -116,7 +116,7 @@ vec3 sky(vec3 d, float D) {
   float s = dot(d, uSun);
   vec3 g = galaxy(d, D, 0.0), c = stars(uSky * d, D, min(1.2 * crowdAt(d), 0.7)) + g;
   float a = acos(clamp(s, -1.0, 1.0));
-  if (uLamp.w > 0.0) { float q = acos(clamp(dot(d, uLamp.xyz), -1.0, 1.0)); c += thermal(3000.0, D) * uLamp.w * (smoothstep(0.011, 0.006, q) * 1.6 + 0.05 * exp(-q * 55.0)); }
+  if (uLamp.w > 0.0) { float q = acos(clamp(dot(d, uLamp.xyz), -1.0, 1.0)); c += thermal(3000.0, D) * uLamp.w * (smoothstep(0.014, 0.008, q) * 7.0 + 0.12 * exp(-q * 45.0)); }
   c += thermal(5800.0, D) * (900.0 * smoothstep(0.0125, 0.0105, a) + 0.0016 / (a * a + 0.0009) + 0.012 * exp(-a * 5.0));
   return c;
 }
@@ -835,19 +835,23 @@ void main() {
     return { b, n, R: at, w: R.compose(R.mul(n, v / Math.sqrt(Math.max(1 - v * v, 1e-6))), this.u) };
   }
   /** Over the horizon. From here on x stays where it was: that map ends there, and inside goes on. */
-  cross(b) { this.inside = { ...this.beside(b), t: 0, all: ((2 / 3) * b.rs * b.unit) / this.c }; this.u = [0, 0, 0]; this.probe.clear(); }
+  cross(b) { this.inside = { ...this.beside(b), t: 0, all: ((2 / 3) * b.rs * b.unit) / this.c, since: [this.own, this.far] }; this.u = [0, 0, 0]; this.probe.clear(); }
   /** Out of oneself, to see from a distance how one falls in. */
   leave() {
-    const { b, n } = this.inside, a = new Vector3(...n), side = new Vector3(0, 1, 0).cross(a); if (side.lengthSq() < 0.05) side.set(1, 0, 0).cross(a);
+    const { b, n, since } = this.inside, a = new Vector3(...n), side = new Vector3(0, 1, 0).cross(a); if (side.lengthSq() < 0.05) side.set(1, 0, 0).cross(a);
+    [this.own, this.far] = since; // outside it is not that late yet
     this.inside = null; this.u = [0, 0, 0]; this.watch = { b, n, t: 0, q: 4.6 ** 1.5, side: side.normalize() }; this.outside(0);
   }
+  /** What clocks in the flat lab frame show, far away. By them it takes forever to come to the edge. */
+  get lab() { const i = this.inside; return i ? (i.t < 1.6 ? i.since[1] + (this.scale * (Math.exp(14 * i.t) - 1)) / 14 : Infinity) : this.far; }
   get lost() { return this.inside || this.watch; }
   /** One's middle falls as R^3/2 shrinks evenly, and ever slower as the feet come to the edge. `still`: the eye stays in one place. */
   outside(dt, still) {
     const w = this.watch, { b, n, side } = w, k = 1.5 * Math.sqrt(MAN.from) * MAN.tall, at = (q) => R.isotropic(Math.max(q, 1.001) ** (2 / 3) * b.rs, b.m);
     w.t += dt; w.q = Math.max(1.03 + k, w.q - 1.5 * dt * (1 - 1 / Math.max(w.q - k, 1.03) ** (2 / 3)));
-    const [feet, mid, head] = [at(w.q - 1.1 * k), at(w.q), at(w.q + 1.1 * k)], z = still ? 1 : Math.min(1, w.t / 4.5), far = (1.5 + 3.6 * z * z * (3 - 2 * z)) * b.rs, up = new Vector3(...n);
-    const to = up.clone().multiplyScalar(mid * (1 - 0.35 * z)), eye = side.clone().addScaledVector(up, 0.22).normalize().multiplyScalar(far).add(to), over = up.clone().applyAxisAngle(side, 0.42);
+    this.far += dt * this.scale; this.own += dt * this.scale * Math.max(0, 1 - 1 / Math.max(w.q - k, 1.03) ** (2 / 3)); // yours all but stops
+    const [feet, mid, head] = [at(w.q - 1.1 * k), at(w.q), at(w.q + 1.1 * k)], z = still ? 1 : Math.min(1, w.t / 4.5), far = (1.4 + 1.9 * z * z * (3 - 2 * z)) * b.rs, up = new Vector3(...n);
+    const to = up.clone().multiplyScalar(mid * (1 - 0.18 * z)), eye = side.clone().addScaledVector(up, 0.22).normalize().multiplyScalar(far).add(to), over = up.clone().applyAxisAngle(side, 0.42);
     this.x = R.add(b.x, eye.toArray()); this.turn.setFromRotationMatrix(_m.lookAt(eye, to, over));
     const U = this.uniforms, middle = (feet + head) / 2; w.front = side.clone().addScaledVector(up, -side.dot(up)).normalize();
     U.uMan.value.set(...R.mul(n, middle), (head - feet) / 2 + 0.12 * b.rs); U.uManOut.value.set(...n, w.q); U.uManOn.value.set(...w.front.toArray(), 1);
@@ -857,7 +861,7 @@ void main() {
     const i = this.inside, was = i.R;
     i.t += dt; i.R = Math.max(0.002, i.R / (1 + (i.R * dt) / 5)); i.w = R.mul(i.w, Math.exp(-dt * 1.5)); // what falls, falls together
     const own = i.all * (was ** 1.5 - i.R ** 1.5);
-    this.own += own; this.far += own; // T
+    this.own += own;
     this.turned += own;
   }
 

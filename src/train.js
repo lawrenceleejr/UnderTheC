@@ -129,7 +129,7 @@ void main() {
   place(E + n * max(R + vS * 0.13, 0.0));
   if (vA < 0.004) gl_Position = GONE;
 }`;
-const CREST_F = 'varying float vA; varying float vS; varying float vD; void main() { float t = clamp(log(vD) * 3.2, -1.0, 1.0); gl_FragColor = vec4(develop(mix(vec3(1.7, 1.0, 0.22), t > 0.0 ? vec3(0.22, 0.9, 3.6) : vec3(3.0, 0.20, 0.06), abs(t)) * 1.5 * vA * (1.0 - vS * vS) * 1.6).rgb, 1.0); }';
+const CREST_F = 'varying float vA; varying float vS; varying float vD; void main() { float t = clamp(log(vD) * 3.2, -1.0, 1.0); gl_FragColor = vec4(develop(mix(vec3(1.7, 1.0, 0.22), t > 0.0 ? vec3(0.12, 0.55, 2.6) : vec3(3.0, 0.20, 0.06), abs(t)) * 1.1 * vA * (1.0 - vS * vS) * 1.6).rgb, 1.0); }';
 
 function solids() {
   const parts = [], add = (g, c, move = 0, e = 0) => {

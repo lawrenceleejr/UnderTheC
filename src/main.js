@@ -880,6 +880,7 @@ function aboard(run, dt, look, vr, was) {
     else if (probe.done.why === 'ground' && light > 0.06 * hit) say(`It hit ${probe.done.name} at ${reading(hit)}. The light took another ${reading(light)} to reach you.`);
   }
   if (probe.done && probe.after > 1.5) probe.clear();
+  if ($('launch').hidden !== !!(ending || space.lost)) $('launch').hidden = !!(ending || space.lost);
   fly.shine(); fly.board.visible = vr; if (space.watch && !vr) fly.cabin.visible = false;
   space.grid = set.mesh ? 1 : 0;
   rel.uBeta.value.set(0, 0, 0); rel.uGamma.value = 1; rel.uSee.value = 1; rel.uMesh.value = 0;
@@ -955,14 +956,15 @@ function state() {
   if (onGround()) return { lit: game.lit, chart: lab && { ...lab, ...guide } || bell && { ...bell, ...guide } || game.mode === 'barn' && { ...guide, c: game.c, b: walk.beta.x, x: at.x - BARN.x, late: town.time - s.at, fits: s.now.fits, lad: s.now, see, away: Math.hypot(at.z - BARN.z, at.y - BARN.y - 1.2) }, kind: 'walk', plus, c: game.c, gamma: walk.gamma, alpha: 1, psi: 1, own: today(), far: today() + ahead() };
   const h = space.here(), p = space.probe, k = p.scale;
   return {
-    inside: space.inside, drag: h.drag, beside: space.near < 10 && !space.dark && `${h.main.name.replace(/^the b/, 'B').replace(/^the /, 'The ')}, ${kg(h.main.M)}`, lit: game.lit, kind: 'fly', plus, c: game.c, gamma: h.g, alpha: Math.max(h.alpha, 1e-3), psi: h.psi, own: space.own - zero.own, far: space.far - zero.far,
+    inside: space.inside, drag: h.drag, beside: space.near < 10 && !space.dark && `${h.main.name.replace(/^the b/, 'B').replace(/^the /, 'The ')}, ${kg(h.main.M)}`, lit: game.lit, kind: 'fly', plus, c: game.c, gamma: h.g, alpha: Math.max(h.alpha, 1e-3), psi: h.psi, own: space.own - zero.own, far: space.lab - zero.far,
     race: p.seen && { mine: p.mine * k, tau: p.seen.tau * k, full: Math.max(6, p.mine) * k },
   };
 }
 /** Twenty times a second is enough for reading. */
 function read() {
   const s = input.active ? state() : null;
-  const on = { chart: !!s?.chart, race: !!s?.race, metric: !!s && set.mesh, watch: !!s && set.watch };
+  const on = { chart: !!s?.chart, race: !!s?.race, metric: !!s && set.mesh, watch: !!s && (set.watch || (s.kind === 'fly' && !!space.lost)) };
+  if (document.body.classList.contains('watching') !== on.watch) document.body.classList.toggle('watching', on.watch);
   for (const k in on) { if ($(k).hidden === on[k]) $(k).hidden = !on[k]; if (on[k]) panels[k].draw(s); }
   if (s) { const t = speed(game.c), el = $('count').firstElementChild; if (el.textContent !== t) el.textContent = t; }
   if (game.mode === 'fly') [...ways.children].forEach((b, i) => { b.classList.toggle('here', space.near < 10 && i === space.order[0]); b.classList.toggle('goal', i === fly.course); });

@@ -78,7 +78,7 @@ Whatever spins drags space around with it, and the metric shows this as numbers 
 - Your watch shows the real time. The town's clocks run ahead of it by γ − 1 seconds per second while you move.
 - In space, each pixel is a ray traced through the metric around bodies with their real masses and sizes. Anything more compact than 8/9 of its Schwarzschild radius collapses.
 - A launched clock follows a geodesic, and you see it with the delay of its light.
-- Inside a black hole the fall is shown in ever slower motion, so it never ends. Your clock shows the true time.
+- Inside a black hole the fall is shown in ever slower motion, so it never ends. Your clock shows the true time. By the clocks of the flat lab frame it takes forever to reach the edge.
 - Seen from outside, you are stretched the way loose dust would be. A real body this small next to so large a hole would feel little of it at the edge, and its light would be too faint to see.
 
 Approximations:

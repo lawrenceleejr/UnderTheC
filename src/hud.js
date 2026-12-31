@@ -50,6 +50,9 @@ export function metric(s, plus = true) {
 }
 /** By a watch: with tenths in the town; without them in a ship, where time is sped up. */
 export function reading(t, kind) {
+  if (t >= 360000) { // too long for hours
+    const y = t / 31557600, e = Math.floor(Math.log10(y)); return t === Infinity ? '∞' : y < 1 ? `${Math.floor(t / 86400)} days` : y < 1e4 ? `${Math.floor(y)} years` : `10${sup(e)} years`;
+  }
   if (kind === 'walk') t = Math.floor(t * 10 + 1e-6) / 10;
   const two = (x) => String(Math.floor(x)).padStart(2, '0');
   return `${Math.floor(t / 3600)}:${two((t / 60) % 60)}:${two(t % 60)}${kind === 'walk' ? `.${Math.floor((t * 10 + 1e-6) % 10)}` : ''}`;
@@ -85,7 +88,7 @@ export function watch(g, s) {
   const hand = (t, round, l, colour, wide) => line(colour, wide, spot(t / round, -7), spot(t / round, l));
   hand(s.own, 43200, 28, INK, 3.4);
   if (s.kind === 'walk') hand(s.own, 3600, r - 18, INK, 2.4);
-  hand(s.far, whole, r - 13, GOLD, 1.5); hand(s.own, whole, r - 13, INK, s.kind === 'walk' ? 1.5 : 2.4);
+  if (s.far < Infinity) hand(s.far, whole, r - 13, GOLD, 1.5); hand(s.own, whole, r - 13, INK, s.kind === 'walk' ? 1.5 : 2.4);
   g.fillStyle = INK; g.beginPath(); g.arc(...at, 3.2, 0, TAU); g.fill();
 
   const x = 146;
