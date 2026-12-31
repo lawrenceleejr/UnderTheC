@@ -350,26 +350,7 @@ bool hidden(vec3 q) {
   if (off <= by) return false;
   return !clearOf(uPod.xyz, (mid * sin(by) + d * sin(off - by)) / max(sin(off), 1e-4));
 }
-void main() {
-  vec3 q; pix = uPix;
-  if (uWarp > 0.5) { // uView: angles
-    ivec2 tile = ivec2(gl_FragCoord.xy) >> 4;
-    if ((tile.x + 2 * tile.y) % uPart.y != uPart.x) discard;
-    vec2 v = vUv * 2.0 - 1.0, a = 0.5 * (uView.xz + uView.yw) + 0.5 * (uView.yw - uView.xz) * v * (FOVEA + (1.0 - FOVEA) * v * v);
-    pix *= FOVEA + 3.0 * (1.0 - FOVEA) * max(v.x * v.x, v.y * v.y);
-    q = normalize(vec3(tan(a), -1.0));
-  } else q = normalize(vec3(mix(uView.x, uView.y, vUv.x), mix(uView.z, uView.w, vUv.y), -1.0));
-  if (hidden(q)) {
-#ifdef MAP
-    o0 = o1 = o2 = o3 = vec4(0.0);
-#else
-    gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
-#endif
-    return;
-  }
-#ifdef HARD
-  { ivec2 n = textureSize(uMap0, 0); if (int(texelFetch(uCell0, clamp(ivec2(floor(vUv * vec2(n) - 0.5)), ivec2(1), n - 3), 0).w + 0.5) != 0) discard; }
-#endif
+void trace(vec3 q) {
   // From the ship's frame to that of someone at rest here.
   vec3 e = uTurn * q;
   float g = 1.0 / sqrt(1.0 - dot(uVel, uVel)), p = dot(e, uVel);
@@ -391,7 +372,7 @@ void main() {
   bool easy = false;
 #ifdef EASY
   int code = 0; vec4 m0, m1, m2, m3;
-  if (deep || !quick(code, m0, m1, m2, m3)) discard; else {
+  if (deep || !quick(code, m0, m1, m2, m3)) { discard; return; } else {
     easy = true; k = m0.xyz; x = m1.xyz; path = m1.w; c = m2.rgb; f.w = 0.0;
     int over = code / 100, end = code % 100;
     if (over == 1 || over == 2) { vec4 ring = rings(vec3(m3.x, 0.0, m3.y), vec3(m3.z, (over == 1 ? -1.0 : 1.0) * sqrt(max(1.0 - dot(m3.zw, m3.zw), 0.0)), m3.w), uRing, D); c += T * ring.rgb; T *= 1.0 - ring.a; }
@@ -560,6 +541,28 @@ void main() {
   }
   gl_FragColor = vec4(min(c, vec3(6000.0)), seen);
 #endif
+}
+void main() {
+  vec3 q; pix = uPix; bool go = true, wall = false;
+  if (uWarp > 0.5) { // uView: angles
+    ivec2 tile = ivec2(gl_FragCoord.xy) >> 4;
+    go = (tile.x + 2 * tile.y) % uPart.y == uPart.x;
+#ifdef HARD
+    if (go) { ivec2 n = textureSize(uMap0, 0); go = int(texelFetch(uCell0, clamp(ivec2(floor(vUv * vec2(n) - 0.5)), ivec2(1), n - 3), 0).w + 0.5) == 0; }
+#endif
+    vec2 v = vUv * 2.0 - 1.0, a = 0.5 * (uView.xz + uView.yw) + 0.5 * (uView.yw - uView.xz) * v * (FOVEA + (1.0 - FOVEA) * v * v);
+    pix *= FOVEA + 3.0 * (1.0 - FOVEA) * max(v.x * v.x, v.y * v.y);
+    q = normalize(vec3(tan(a), -1.0));
+  } else q = normalize(vec3(mix(uView.x, uView.y, vUv.x), mix(uView.z, uView.w, vUv.y), -1.0));
+  if (go) wall = hidden(q);
+#ifdef MAP
+  if (wall) o0 = o1 = o2 = o3 = vec4(0.0);
+#else
+  if (wall) gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+#endif
+  // All of the work inside of one if: after a discard or a return some graphics would go on with it.
+  else if (go) trace(q);
+  else discard;
 }`;
 
 /** One ray a pixel leaves stairs at the edges of things. This finds the edges and smooths along them.
@@ -951,8 +954,13 @@ void main() {
     const [xr, to, clear] = [renderer.xr.enabled, renderer.getRenderTarget(), renderer.autoClear];
     renderer.xr.enabled = renderer.autoClear = false;
     renderer.setRenderTarget(target); renderer.render(this.scene, this.camera);
-    if (last) { renderer.setRenderTarget(this.smooth); renderer.render(this.edges, this.camera); }
     renderer.setRenderTarget(to); renderer.xr.enabled = xr; renderer.autoClear = clear;
+    if (last) this.polish(renderer);
+  }
+  /** Smooth edges. */
+  polish(renderer) {
+    const [xr, to] = [renderer.xr.enabled, renderer.getRenderTarget()]; renderer.xr.enabled = false;
+    renderer.setRenderTarget(this.smooth); renderer.render(this.edges, this.camera); renderer.setRenderTarget(to); renderer.xr.enabled = xr;
   }
   /** Builds all that a headset needs before it is needed: later it would be felt. */
   warm(renderer) {
@@ -987,18 +995,25 @@ void main() {
       U.uAboard.value.setFromMatrix4(_m.makeRotationFromQuaternion(_q.copy(this.turn).invert().multiply(this.next)));
       if (head && head.length() < 0.35 && head.z > -0.22) U.uPod.value.set(head.x, head.y, head.z, 0.10 + 0.25 * spin); else U.uPod.value.w = 0;
     }
-    const quick = this.quick !== false && !this.inside && renderer.extensions.has('EXT_color_buffer_float');
-    if (!this.part && quick) {
-      const cell = U.uCell.value = Math.max(4, this.target.width / RAYS); this.map.setSize(Math.ceil(this.target.width / cell), Math.ceil(this.target.height / cell)); U.uPart.value.set(0, 1);
-      this.quad.material = this.few; this.draw(renderer, false, this.map);
-      this.cells.setSize(this.map.width, this.map.height); this.quad.material = this.sort; this.draw(renderer, false, this.cells);
+    // First the few rays, then the tiles, and at the end the edges: about the same work in each frame.
+    if (!this.part) {
+      this.mapped = this.quick !== false && !this.inside && renderer.extensions.has('EXT_color_buffer_float'); this.part = 1;
+      if (this.mapped) {
+        const cell = U.uCell.value = Math.max(4, this.target.width / RAYS); this.map.setSize(Math.ceil(this.target.width / cell), Math.ceil(this.target.height / cell)); U.uPart.value.set(0, 1);
+        this.quad.material = this.few; this.draw(renderer, false, this.map);
+        this.cells.setSize(this.map.width, this.map.height); this.quad.material = this.sort; this.draw(renderer, false, this.cells);
+      }
+    } else {
+      if (this.part <= this.parts) {
+        U.uPart.value.set(this.part - 1, this.parts);
+        for (const m of this.mapped ? [this.easy, this.hard] : [this.whole]) { this.quad.material = m; this.draw(renderer, false); }
+      }
+      if (this.part++ >= this.parts + (this.parts > 2 ? 1 : 0)) {
+        this.polish(renderer); this.part = 0;
+        [this.smooth, this.spare] = [this.spare, this.smooth]; this.shown = this.next; B.uMap.value = this.spare.texture; B.uView.value.copy(U.uView.value); B.uWarp.value = 1;
+      }
     }
-    U.uPart.value.set(this.part, this.parts);
-    if (!this.part) this.mapped = quick;
-    this.part = (this.part + 1) % this.parts;
-    if (quick && this.mapped) { this.quad.material = this.easy; this.draw(renderer, false); this.quad.material = this.hard; } else this.quad.material = this.whole;
-    this.draw(renderer, !this.part); this.quad.material = this.whole;
-    if (!this.part) { [this.smooth, this.spare] = [this.spare, this.smooth]; this.shown = this.next; B.uMap.value = this.spare.texture; B.uView.value.copy(U.uView.value); B.uWarp.value = 1; }
+    this.quad.material = this.whole;
     if (this.shown) B.uFrom.value.setFromMatrix4(_m.makeRotationFromQuaternion(_q.copy(this.shown).invert().multiply(this.turn)));
   }
 }
