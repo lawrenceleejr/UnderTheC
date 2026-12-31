@@ -20,27 +20,27 @@ export const STOPS = [
   {
     id: 'saturn', title: 'Saturn', L: SATURN.R, main: SATURN, bodies: [{ ...SATURN, x: [0, 0, 0] }], u: [0.006, 0.03, 0.08, 0.17, 0.30, 0.47, 0.68, 0.93],
     from: [-3.2, 1.55, 7.6], sun: [0.80, 0.30, 0.42], orbit: [4.4, 0.55],
-    note: 'Your ship circles a planet with real mass. While light is fast, spacetime around it is flat to one part in a hundred million. Each second you play is 26 minutes on board.',
+    note: 'Saturn, at its real mass.',
   },
   {
     id: 'earth', title: 'Earth', L: EARTH.R, main: EARTH, bodies: [{ ...EARTH, x: [0, 0, 0] }], u: [0.14, 0.22, 0.33, 0.47, 0.64, 0.80, 0.93],
     from: [2.6, 0.9, 6.2], sun: [-0.75, 0.25, 0.55], orbit: [3.7, 0.9],
-    note: 'Earth is a hundredth of Saturn’s mass. Light has to be three times slower still before it matters.',
+    note: 'A hundredth of the mass. Light must be slower still.',
   },
   {
     id: 'moon', title: 'The Moon', L: MOON.R, main: MOON, bodies: [{ ...MOON, x: [0, 0, 0] }, { ...EARTH, x: [-118, 34, -184] }], u: [0.07, 0.13, 0.22, 0.35, 0.52, 0.74, 0.93],
     from: [1.8, 0.7, 6.4], sun: [0.55, 0.42, 0.55], orbit: [3.6, 0.8],
-    note: 'Look past the Moon: that is Earth, at its real distance of 221 Moon radii. It is a black hole now, and it grows.',
+    note: 'Past the Moon is Earth, now a black hole.',
   },
   {
     id: 'bennu', title: 'Asteroid Bennu', L: BENNU.R, main: BENNU, bodies: [{ ...BENNU, x: [0, 0, 0] }], u: [0.01, 0.05, 0.13, 0.26, 0.45, 0.70, 0.93],
     from: [-1.5, 0.8, 6.0], sun: [0.72, 0.38, 0.42], orbit: [3.5, 0.9],
-    note: 'A pile of rubble half a kilometre wide. You could jump off it. Light will have to crawl to feel it.',
+    note: 'A pile of rubble, half a kilometre wide.',
   },
   {
     id: 'you', title: 'You', L: YOU.R, main: YOU, bodies: [{ ...BALL, x: [0, 0, 0] }], u: [0.01, 0.04, 0.10, 0.19, 0.32, 0.48, 0.64, 0.80, 0.93],
     from: [0.7, 0.35, 5.2], sun: [0.62, 0.45, 0.50], orbit: [3.0, 0.7], eva: true,
-    note: 'You have left the ship. There is a bowling ball, and there is you: 150 lb. You are the heavier one.',
+    note: 'A bowling ball, and you: 150 lb.',
   },
 ];
 export const speedAt = (stop, k) => (k > 0 ? escape(stop.main) / Math.sqrt(stop.u[Math.min(k, stop.u.length) - 1]) : null);

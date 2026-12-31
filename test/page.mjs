@@ -141,6 +141,32 @@ const tests = {
     return page;
   },
 
+  async 'a launched clock, and clocks synchronized'() {
+    const page = await open(small);
+    await page.evaluate(() => { game.dark = 1; game.goFly(1); game.space.next = 5; game.c = game.aim = 13e3; }); await page.frames(3);
+    await page.keyboard.press('KeyL'); await page.frames(10);
+    assert(await page.isVisible('#race'), 'both times are on the screen');
+    const [mine, seen, now] = await page.evaluate(() => { const p = game.space.probe; return [p.mine, p.seen.tau, p.now.tau]; });
+    assert(seen < now && now < mine, `seen ${seen} < clock ${now} < mine ${mine}`);
+    await until(page, () => game.space.probe.done);
+    const end = await page.evaluate(() => { const p = game.space.probe; return [p.done.why, p.done.name, p.mine, p.done.mine, p.after]; });
+    assert.equal(end[0], 'ground'); assert.equal(end[1], 'Earth'); assert(end[2] > end[3], 'it is seen to hit after it has hit');
+    assert(await page.isVisible('#race'), 'it stays for a moment'); await until(page, () => !game.space.probe.on); await page.frames(6);
+    assert(!(await page.isVisible('#race')));
+    // Clocks: only at rest.
+    await page.evaluate(() => { game.goWalk(); }); await page.keyboard.press('KeyT'); await page.frames(6);
+    assert(await page.isVisible('#watch'));
+    await page.evaluate(() => game.walk.w.set(0, 0, -3)); await page.keyboard.press('KeyR');
+    assert.equal(await page.evaluate(() => game.zero.own), 0, 'not while you walk');
+    await page.evaluate(() => { game.walk.own -= 1; game.walk.w.set(0, 0, 0); }); await page.frames(3); await page.keyboard.press('KeyR');
+    const s = await page.evaluate(() => { const s = game.state(); return [s.own, s.far, game.rel.uZero.value.x > 0]; });
+    assert(Math.abs(s[0] - s[1]) < 0.02 && s[0] < 1 && s[2], `both begin again: ${s}`);
+    // Signs of the metric.
+    await page.keyboard.press('KeyM'); await page.frames(3); assert(await page.isVisible('#metric'));
+    assert.equal(await page.evaluate(() => game.state().plus), true, 'time counts as + unless you ask');
+    return page;
+  },
+
   async 'the end: you'() {
     const page = await open(small);
     await page.evaluate(() => { game.dark = 1; game.goFly(4); }); await page.frames(2);

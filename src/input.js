@@ -3,7 +3,7 @@ const HELD = {
   KeyW: ['z', -1], ArrowUp: ['z', -1], KeyS: ['z', 1], ArrowDown: ['z', 1], KeyA: ['x', -1], ArrowLeft: ['x', -1], KeyD: ['x', 1], ArrowRight: ['x', 1],
   Space: ['y', 1], KeyC: ['y', -1], KeyQ: ['roll', 1], KeyE: ['roll', -1],
 };
-const PRESS = { KeyM: 'mesh', KeyV: 'see', KeyF: 'assist', KeyH: 'hud', Enter: 'go', KeyO: 'options', KeyP: 'photo', Backspace: 'options' };
+const PRESS = { KeyM: 'mesh', KeyV: 'see', KeyF: 'assist', KeyT: 'watch', KeyR: 'sync', KeyL: 'launch', KeyH: 'hud', Enter: 'go', KeyO: 'options', Backspace: 'options' };
 export const STICK = 58; // px, how far a stick goes
 
 export class Input {
@@ -100,7 +100,7 @@ export class Input {
       this.look.x += c * Math.abs(c) * 2.6 * dt; this.look.y += d * Math.abs(d) * 1.9 * dt;
       if (on(10)) this.boost = true;
       const was = this.pad ?? [], now = g.buttons.map((x) => x.pressed);
-      [[0, 'go'], [2, 'see'], [3, 'mesh'], [1, 'assist'], [9, 'options']].forEach(([i, what]) => { if (now[i] && !was[i]) this.act(what); });
+      [[0, 'go'], [2, 'see'], [3, 'mesh'], [1, 'assist'], [9, 'options'], [12, 'watch'], [13, 'sync']].forEach(([i, what]) => { if (now[i] && !was[i]) this.act(what); });
       this.pad = now;
       if (a || b || c || d) this.used = 'pad';
     }

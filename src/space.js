@@ -7,10 +7,11 @@
 // thing is so far off, beside the distance of the eyes, that they see the same.
 import {
   BufferAttribute, BufferGeometry, Camera, DataTexture, HalfFloatType, LinearMipmapLinearFilter, Matrix3, Matrix4, Mesh, Quaternion, RGBAFormat, RepeatWrapping, Scene, ShaderMaterial,
-  TextureLoader, Vector3, Vector4, WebGLRenderTarget,
+  TextureLoader, Vector2, Vector3, Vector4, WebGLRenderTarget,
 } from 'three';
 import { rel, day, COLOUR } from './glsl.js';
 import * as R from './relativity.js';
+import { Probe, SIZE } from './probe.js';
 import { STOPS, YOU, BUCHDAHL, lapse, orbAt } from './stops.js';
 
 const N = 3; // bodies: the main one, another, and you
@@ -25,6 +26,7 @@ uniform vec4 uBody[${N}]; // place, isotropic radius of the surface
 uniform float uMass[${N}], uDense[${N}]; // GM/2c²; 2GM/Rc²
 uniform int uKind[${N}];
 uniform vec4 uOrb[2];
+uniform vec4 uDial; uniform vec3 uDialV; uniform float uDialRate; uniform vec2 uDialHand; // a clock that was thrown
 uniform vec3 uEye, uVel, uSun;
 uniform mat3 uTurn; // from the picture to the frame at rest
 uniform vec4 uView; // tangents: left, right, bottom, top
@@ -179,6 +181,19 @@ vec3 surface(int i, vec3 n, vec3 k, float D) {
   if (glow.r > 0.0) out_ += thermal(2700.0, D * a_e) * glow; // lamps down there do lose energy on the way up
   return out_;
 }
+/** The thrown clock, a lamp with a face that is turned to you. v: along the ray. */
+float stroke(vec2 q, float turn, float l, float w) { vec2 a = vec2(sin(turn), cos(turn)); float t = clamp(dot(q, a), -0.12, l); return smoothstep(w + 0.03, w, length(q - a * t)); }
+vec3 dial(vec3 n, vec3 v, float D) {
+  vec3 r = normalize(cross(v, uTurn[1])), up = cross(r, v);
+  vec2 q = vec2(dot(n, r), dot(n, up));
+  float l = length(q), turn = atan(q.x, q.y) / (2.0 * PI) * 12.0, ink = 0.0;
+  ink = max(ink, smoothstep(0.62, 0.65, l) * smoothstep(0.83, 0.80, l) * smoothstep(0.10, 0.06, abs(fract(turn + 0.5) - 0.5) * l * 0.52));
+  ink = max(ink, max(stroke(q, uDialHand.y, 0.42, 0.065), stroke(q, uDialHand.x, 0.70, 0.04)));
+  vec3 c = mix(vec3(1.0, 0.94, 0.84), vec3(0.03), ink);
+  c = mix(c, vec3(0.95, 0.52, 0.14), smoothstep(0.86, 0.89, l));
+  c *= 1.0 - 0.35 * l * l;
+  return shift(c * 1.7, vec2(0.6, 0.3) * dot(c, LUM), D * uDialRate / (1.0 + dot(uDialV, v)));
+}
 /** Bennu is a spinning top made of boulders. */
 float bumpy(vec3 n) {
   float s = sin(uSpin), c = cos(uSpin);
@@ -249,6 +264,11 @@ void main() {
       }
       if (t > -0.002 * r && t <= l && t / l < hit) { hit = max(t, 0.0) / l; who = j; hn = normalize(o + v * max(t, 0.0)); }
     }
+    if (uDial.w > 0.0) {
+      vec3 o = x - uDial.xyz;
+      float b = dot(o, v), disc = b * b - dot(o, o) + uDial.w * uDial.w, t = -b - sqrt(max(disc, 0.0));
+      if (disc > 0.0 && t > 0.0 && t <= l && t / l < hit) { hit = t / l; who = ${N}; hn = (o + v * t) / uDial.w; }
+    }
     // Rings, in the plane y = 0.
     if (uKind[0] == 0 && (x.y > 0.0) != (y.y > 0.0)) {
       float t = x.y / (x.y - y.y);
@@ -306,7 +326,8 @@ void main() {
       c += T * thermal(3000.0, D) * I * 0.0022 * uOrb[j].w;
     }
     if (who >= 0) {
-      if (uDense[who] < 0.99) c += T * surface(who, hn, v, D);
+      if (who == ${N}) c += T * dial(hn, v, D);
+      else if (uDense[who] < 0.99) c += T * surface(who, hn, v, D);
       T = 0.0; seen = min(seen, path + hit * l); done = true;
       break;
     }
@@ -348,6 +369,7 @@ export class Space {
   own = 0; // s, by mine
   fallen = [0, 0, 0]; // 0..1: how far each body has fallen in
   spin = 0;
+  probe = new Probe();
   grid = 0;
 
   constructor() {
@@ -356,7 +378,7 @@ export class Space {
     this.uniforms = {
       uSpec: rel.uSpec, uColour: rel.uColour, uBeam: rel.uBeam, uExposure: { value: 1 }, uPost: { value: 1 }, uGrain: day.uGrain,
       uSky: { value: new Matrix3() }, uGlow: { value: 0.34 }, uWay: { value: null }, uStars: { value: null }, uEarth: { value: null }, uNight: { value: null }, uMoon: { value: null }, uCloud: { value: null },
-      uBody: vec4s(N), uMass: { value: new Float32Array(N) }, uDense: { value: new Float32Array(N) }, uKind: { value: new Int32Array(N) }, uOrb: vec4s(2),
+      uBody: vec4s(N), uMass: { value: new Float32Array(N) }, uDense: { value: new Float32Array(N) }, uKind: { value: new Int32Array(N) }, uOrb: vec4s(2), uDial: { value: new Vector4() }, uDialV: { value: new Vector3() }, uDialRate: { value: 1 }, uDialHand: { value: new Vector2() },
       uEye: { value: new Vector3() }, uVel: { value: new Vector3() }, uSun: { value: new Vector3(0, 1, 0) }, uTurn: { value: new Matrix3() }, uView: { value: new Vector4(-1, 1, -1, 1) },
       uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uSpin: { value: 0 }, uSteps: { value: 90 },
     };
@@ -403,6 +425,7 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
     this.u = [0, 0, 0];
     this.fallen = [0, 0, 0];
     this.next = 0;
+    this.probe.clear();
     this.spin = 0.6;
     this.measure(c);
     this.bodies.forEach((b, k) => { if (b.u > BUCHDAHL) this.fallen[k] = 1; });
@@ -464,7 +487,10 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
     }
     const s = R.fly({ x: this.x, u: this.u, t: 0 }, this.bodies, c, dt, a);
     if (s.x.every(Number.isFinite)) { this.x = s.x; this.u = s.u; }
-    this.far += Math.min(s.t, dt * 1e4) * this.scale;
+    // My own field does not move me, but my clock is as deep in it as in any other.
+    const far = Math.min(this.place.eva ? (dt * Math.sqrt(1 + R.dot(this.u, this.u))) / Math.max(R.field(this.x, this.all).alpha, 1e-4) : s.t, dt * 1e4);
+    this.probe.step(far, dt, this.place.eva ? this.all : this.bodies, c, this.x);
+    this.far += far * this.scale;
     this.own += dt * this.scale;
     this.spin += (Math.min(s.t, dt * 20)) * 0.02;
     // Ground.
@@ -504,6 +530,9 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
     }
   }
 
+  /** Throw a clock along `look`, a direction in the ship. */
+  launch(look) { this.probe.launch(this.x, this.u, look.applyQuaternion(this.turn).toArray(), this.speed); }
+
   orb(k = this.next) { return k < this.place.u.length ? orbAt(this.place, k) : null; }
 
   /** Draw what is seen with tangents `view` from an eye turned by `look` in the ship. */
@@ -522,6 +551,13 @@ void main() { vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z; gl_FragColor = develop(
     // Very far from the last stop's scale nobody is a sphere behind the eye.
     if (!this.place.eva) { U.uBody.value[2].w = 0; U.uMass.value[2] = 0; }
     [0, 1].forEach((k) => { const o = this.orb(this.next + k); if (o) U.uOrb.value[k].set(...o, k ? 0.25 : 1 + 0.25 * Math.sin(U.uClock.value * 3)); else U.uOrb.value[k].w = 0; });
+    const p = this.probe.seen;
+    U.uDial.value.w = 0;
+    if (p) {
+      const G = Math.sqrt(1 + R.dot(p.u, p.u)), turn = ((p.tau * this.scale) / 3600) * 2 * Math.PI;
+      U.uDial.value.set(...p.x, SIZE); U.uDialV.value.set(...R.mul(p.u, 1 / G)); U.uDialRate.value = Math.max(p.alpha, 1e-3) / G;
+      U.uDialHand.value.set(turn % (2 * Math.PI), (turn / 12) % (2 * Math.PI)); // once round in an hour, and in twelve
+    }
     U.uSun.value.set(...this.place.sun).normalize();
     U.uAura.value = this.bodies[0].kind === 1 && !this.bodies[0].gone ? 1 - this.fallen[0] : 0;
     U.uClock.value += dt; U.uSpin.value = this.spin;

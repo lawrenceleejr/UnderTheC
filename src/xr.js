@@ -1,7 +1,7 @@
 // In a headset: both hands, the instruments on the left wrist, and words that keep in front of you.
 // No blur, no flares, no swaying of the head in here: one's own eyes and neck do that.
 import { CanvasTexture, ConeGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3, Vector4 } from 'three';
-import { instruments, SIZE } from './hud.js';
+import { matrix, paint, race, watch } from './hud.js';
 
 const plane = (w, h, px, py) => {
   const canvas = document.createElement('canvas');
@@ -24,13 +24,14 @@ export class Headset {
 
   constructor(renderer, act) {
     this.renderer = renderer; this.act = act;
-    this.wrist = plane(0.34, (0.34 * SIZE[1]) / SIZE[0] * 1.0, SIZE[0] * 3, SIZE[1] * 3);
+    this.wrist = plane(0.30, 0.165, 1380, 760);
+    this.race = plane(0.84, 0.24, 1260, 360);
     this.words = plane(1.5, 0.42, 1500, 420);
     this.words.material.opacity = 0;
     this.pointer = new Mesh(new ConeGeometry(0.018, 0.07, 4), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.85, depthTest: false }));
     this.pointer.geometry.rotateX(-Math.PI / 2);
     this.pointer.renderOrder = 41;
-    this.tools.add(this.wrist, this.words, this.pointer);
+    this.tools.add(this.wrist, this.words, this.race, this.pointer);
   }
 
   async supported() { try { return !!(await navigator.xr?.isSessionSupported('immersive-vr')); } catch { return false; } }
@@ -70,7 +71,7 @@ export class Headset {
       if (!pad || s.hand) continue;
       const on = (i) => pad.buttons[i]?.value ?? 0, x = dead(pad.axes[2]), y = dead(pad.axes[3]);
       const press = (i, what) => { const k = `${s.handedness}${i}`, now = !!pad.buttons[i]?.pressed; if (now && !this.was[k]) this.act(what); this.was[k] = now; };
-      if (s.handedness === 'left') { this.move.x += x; this.move.z += y; this.boost ||= on(0) > 0.5 || on(3) > 0.5; this.move.y -= on(1); press(4, 'assist'); press(5, 'mesh'); }
+      if (s.handedness === 'left') { this.move.x += x; this.move.z += y; this.boost ||= on(0) > 0.5 || on(3) > 0.5; this.move.y -= on(1); press(4, 'assist'); press(5, 'sync'); }
       else { if (on(1) > 0.5) this.move.roll -= x; else this.turn.x += x; this.turn.y += y; press(0, 'go'); press(4, 'mesh'); press(5, 'see'); }
     }
     return true;
@@ -91,7 +92,7 @@ export class Headset {
   }
 
   /** The tools live in the frame of the floor one stands on, as the head does. */
-  place(state, dt, aim) {
+  place(state, dt, aim, mesh) {
     const { wrist, words, pointer } = this;
     this.tick = (this.tick ?? 0) + dt;
     if (this.left) {
@@ -106,11 +107,11 @@ export class Headset {
       this.tick = 0;
       wrist.g.setTransform(1, 0, 0, 1, 0, 0);
       wrist.g.clearRect(0, 0, wrist.canvas.width, wrist.canvas.height);
-      wrist.g.fillStyle = 'rgba(14,12,11,0.55)'; wrist.g.beginPath(); wrist.g.roundRect(0, 0, wrist.canvas.width, wrist.canvas.height, 36); wrist.g.fill();
-      const paper = this.paper ??= Object.assign(document.createElement('canvas'), { width: SIZE[0] * 3, height: SIZE[1] * 3 }), g = paper.getContext('2d');
-      g.setTransform(3, 0, 0, 3, 0, 0);
-      instruments(g, state);
-      wrist.g.drawImage(paper, 44, 40, paper.width - 88, (paper.height * (paper.width - 88)) / paper.width);
+      wrist.g.fillStyle = 'rgba(14,12,11,0.55)'; wrist.g.beginPath(); wrist.g.roundRect(0, 0, wrist.canvas.width, mesh ? wrist.canvas.height : 440, 36); wrist.g.fill();
+      paint(wrist.g, watch, state, 3, 60, 40);
+      if (mesh) paint(wrist.g, matrix, state, 3, 60, 452);
+      if (state.race) paint(this.race.g, race, state, 3);
+      this.race.map.needsUpdate = !!state.race;
       wrist.map.needsUpdate = true;
     }
     // Words follow the head, but late, and stay level.
@@ -121,6 +122,8 @@ export class Headset {
     this.yaw += d * (1 - Math.exp(-dt * (Math.abs(d) > 0.5 ? 3 : 0.6)));
     words.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.9, -0.50, -Math.cos(this.yaw) * 1.9));
     words.rotation.set(-0.22, this.yaw, 0, 'YXZ');
+    this.race.visible = !!state.race;
+    this.race.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.9, 0.52, -Math.cos(this.yaw) * 1.9)); this.race.rotation.set(0.24, this.yaw, 0, 'YXZ');
     words.material.opacity += ((words.want ?? 0) - words.material.opacity) * (1 - Math.exp(-dt * 6));
     words.visible = words.material.opacity > 0.01;
     // Where the next orb is, if it is out of sight.

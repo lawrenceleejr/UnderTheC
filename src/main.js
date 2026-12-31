@@ -9,11 +9,11 @@ import { Input, STICK } from './input.js';
 import { Pace } from './pace.js';
 import { Sound } from './audio.js';
 import { Headset } from './xr.js';
-import { Hud, length, time } from './hud.js';
+import { Panel, length, matrix, race, speed, time, watch } from './hud.js';
 import { rel, day } from './glsl.js';
 import * as R from './relativity.js';
 import { STOPS, WALK, YOU, arrival, footSpeed, speedAt, lapse } from './stops.js';
-import { WALK_NOTES, FLY_NOTES, HOLE, SAY } from './notes.js';
+import { WALK_NOTES, FLY_NOTES, HOLE, SAY, SYNC } from './notes.js';
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -22,7 +22,8 @@ const EYE = 1.65;
 const renderer = new WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
 renderer.xr.enabled = true;
 renderer.info.autoReset = true;
-const lens = new Lens(renderer), pace = new Pace(touch ? 3 : 1), sound = new Sound(), hud = new Hud($('hud'));
+const lens = new Lens(renderer), pace = new Pace(touch ? 3 : 1), sound = new Sound();
+const panels = { race: new Panel($('race').firstChild, race), metric: new Panel($('metric').firstChild, matrix), watch: new Panel($('watch').firstChild, watch) };
 const camera = new PerspectiveCamera(66, 1, 0.05, 2500), rig = new Group();
 rig.add(camera);
 const [town, space] = [new Piazza(), new Space()];
@@ -34,19 +35,20 @@ scenes.fly.add(space.dome, fly.cabin);
 const game = window.game = {
   mode: 'title', // title, walk, fly, end
   c: R.C0, aim: R.C0, // light now, and where it is going
-  orbs: 0, own: 0, far: 0, since: 0, // s since the last orb
+  orbs: 0, zero: { own: 0, far: 0 }, /* when clocks were set */ since: 0, // s since the last orb
   options: false, fade: 1, dark: 0, // 1: seen, 0: black; and what it goes to
   renderer, lens, pace, walk, fly, town, space, rig, camera, sound, rel, frames: 0,
 };
-const set = { see: true, colour: true, beam: true, mesh: false, shutter: true, dof: true, flare: true, sway: true, assist: true, head: false, smooth: false, turn: 1 };
-const KEPT = ['shutter', 'dof', 'flare', 'sway', 'turn', 'smooth', 'head'];
+const set = { see: true, colour: true, beam: true, mesh: false, watch: false, hints: true, sign: '+', shutter: true, dof: true, flare: true, sway: true, assist: true, head: false, smooth: false, turn: 1 };
+const KEPT = ['hints', 'sign', 'shutter', 'dof', 'flare', 'sway', 'turn', 'smooth', 'head'];
 try { const old = JSON.parse(localStorage.getItem('under-the-c')); for (const k of KEPT) if (k in (old ?? {})) set[k] = old[k]; } catch { /* private window */ }
 
 /* ---------- words ---------- */
 let how = touch ? 'touch' : 'keys';
 const hands = () => (headset.session ? 'xr' : input.used === 'touch' ? 'touch' : input.used === 'pad' ? 'pad' : how);
 let hush = 0, asked = null;
-function say(text, { action = null, hold = 0 } = {}) {
+function say(text, { action = null, hold = 0, hint = false } = {}) {
+  if (hint && !set.hints) return;
   if (asked && !action) return; // a question stays until it is answered
   text = text.replace(/\{(\w+)\}/g, (_, k) => SAY[hands()][k]);
   $('say').firstElementChild.textContent = text;
@@ -55,7 +57,7 @@ function say(text, { action = null, hold = 0 } = {}) {
   asked = action;
   $('say').classList.add('up');
   headset.say(text, action && `${SAY.xr.go}: ${action.label.toLowerCase()}`);
-  hush = action ? Infinity : performance.now() + (hold || 2600 + text.length * 62);
+  hush = action ? Infinity : performance.now() + (hold || 1900 + text.length * 55);
 }
 function quiet() { $('say').classList.remove('up'); headset.say(''); asked = null; hush = Infinity; }
 
@@ -75,7 +77,8 @@ function changeOver(dt) {
 function toMode(mode) {
   game.mode = mode;
   document.body.classList.toggle('title', mode === 'title');
-  for (const id of ['hud', 'shade', 'tools', 'count']) $(id).hidden = mode === 'title' || mode === 'end';
+  for (const id of ['tools', 'count']) $(id).hidden = mode === 'title' || mode === 'end';
+  $('launch').hidden = !(touch && mode === 'fly');
   if (mode === 'end') $('tools').hidden = false;
   scenes[mode === 'walk' || mode === 'title' ? 'walk' : 'fly'].add(rig);
   $('t-assist').hidden = mode !== 'fly'; $('t-see').hidden = mode !== 'walk';
@@ -84,7 +87,8 @@ function toMode(mode) {
 }
 function count() {
   const s = game.mode === 'fly' ? space.place : null;
-  $('count').innerHTML = s ? `<span>${s.title}</span>${space.next} of ${s.u.length}` : `<span>Orbs</span>${game.orbs} of ${town.orbs?.length ?? WALK.orbs}`;
+  const [k, n] = s ? [space.next, s.u.length] : [game.orbs, WALK.orbs], dots = $('count').lastElementChild;
+  dots.style.setProperty('--n', n); dots.style.setProperty('--k', k); dots.title = `${k} of ${n} orbs`;
 }
 const setLight = (c, now = false) => { game.aim = c; if (now) game.c = c; sound.mood = game.mode === 'walk' ? Math.min(1, game.orbs / WALK.orbs) : (space.stop + 1) / STOPS.length; };
 
@@ -92,22 +96,22 @@ function goWalk() {
   quiet();
   toMode('walk');
   town.reset(); town.time = 0; walk.start(); game.orbs = 0; game.since = 0;
-  setLight(R.C0, true);
+  setLight(R.C0, true); game.zero = { own: 0, far: 0 }; rel.uZero.value.set(0, 0);
   headset.fresh = true; rig.rotation.set(0, 0, 0);
   count();
-  say(WALK_NOTES[0]);
+  say(WALK_NOTES[0], { hint: true });
 }
 function goFly(i, afresh = true) {
   quiet();
   toMode('fly');
-  if (afresh) { space.own = space.far = 0; }
+  if (afresh) { space.own = space.far = 0; game.zero = { own: 0, far: 0 }; }
   const c = arrival(i);
   space.arrive(i, c); setLight(c, true);
   fly.spin.set(0, 0, 0); fly.push.set(0, 0, 0);
   game.since = 0; game.finish = null;
   headset.fresh = true; rig.rotation.set(0, 0, 0); rig.position.set(0, 0, 0);
   count();
-  say(space.place.note, { hold: 9000 });
+  say(space.place.note);
 }
 function end() {
   toMode('end');
@@ -123,6 +127,8 @@ function title() {
 function show(k, on) {
   set[k] = on;
   const box = $(`o-${k}`);
+  if (k === 'sign') box.value = on;
+  if (k === 'watch') { $('t-watch').setAttribute('aria-pressed', on); document.body.classList.toggle('watching', on); }
   if (box?.type === 'checkbox') box.checked = on;
   if (k === 'mesh') $('t-mesh').setAttribute('aria-pressed', on);
   if (k === 'see') $('t-see').setAttribute('aria-pressed', on);
@@ -139,13 +145,26 @@ function openOptions(on) {
 function act(what) {
   if (what === 'options') return openOptions(!game.options);
   if (what === 'unlocked') { if (input.active && !game.options && !asked && !document.hidden && !headset.session) openOptions(true); return; }
-  if (what === 'go') { if (asked) { const a = asked; quiet(); sound.click(); a.run(); } return; }
+  if (what === 'go' && asked) { const a = asked; quiet(); sound.click(); a.run(); return; }
   if (game.mode === 'title') return;
+  if ((what === 'go' || what === 'launch') && game.mode === 'fly' && !turning && !game.options) {
+    space.launch(new Vector3(0, 0, -1).applyQuaternion(headset.session ? headset.look : camera.quaternion)); game.told = false;
+    sound.launch(); headset.knock(0.6, 50); navigator.vibrate?.(12);
+  }
+  if (what === 'watch') { show('watch', !set.watch); sound.click(); }
+  if (what === 'sync') {
+    if (!still()) return say(SYNC.not);
+    const t = game.mode === 'walk' ? { own: walk.own, far: town.time } : { own: space.own, far: space.far };
+    if (game.mode === 'walk') rel.uZero.value.set(t.far, game.zero.far);
+    game.zero = t; sound.click(); say(SYNC.done, { hold: 2600 });
+  }
   if (what === 'mesh') { show('mesh', !set.mesh); sound.click(); }
-  if (what === 'see' && game.mode === 'walk') { show('see', !set.see); sound.click(); say(set.see ? 'This is what light shows you.' : 'This is what rulers find at one instant of yours.', { hold: 2600 }); }
+  if (what === 'see' && game.mode === 'walk') { show('see', !set.see); sound.click(); say(set.see ? 'What light shows.' : 'What rulers find.', { hold: 2600 }); }
   if (what === 'assist' && game.mode === 'fly') { show('assist', !set.assist); sound.click(); say(set.assist ? 'The engines hold you.' : 'Engines off. You fall.', { hold: 2600 }); }
-  if (what === 'hud') $('shade').hidden = $('hud').hidden = !$('hud').hidden;
+  if (what === 'hud') document.body.classList.toggle('bare');
 }
+/** At rest in the frame of the town, or of the things in space. */
+const still = () => (game.mode === 'walk' ? walk.w.length() < 0.06 : R.len(space.u) * space.speed < 0.08);
 const input = new Input($('gl'), act);
 const headset = new Headset(renderer, act);
 game.input = input; game.headset = headset; game.act = act; game.set = show; game.cut = cut; game.goFly = goFly; game.goWalk = goWalk;
@@ -158,12 +177,16 @@ $('fly').onclick = () => begin(() => goFly(0));
 $('go').onclick = () => { act('go'); if (input.active) input.lock(); };
 $('close').onclick = () => openOptions(false);
 $('t-options').onclick = () => openOptions(!game.options);
+$('t-watch').onclick = () => act('watch');
+$('sync').onclick = () => act('sync');
+$('launch').onclick = () => act('launch');
 $('t-mesh').onclick = () => act('mesh');
 $('t-see').onclick = () => act('see');
 $('t-assist').onclick = () => act('assist');
 $('gl').tabIndex = -1;
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && !document.pointerLockElement && game.mode !== 'title') openOptions(!game.options); });
 for (const k of Object.keys(set)) { const box = $(`o-${k}`); if (box?.type === 'checkbox') box.onchange = () => show(k, box.checked); show(k, set[k]); }
+$('o-sign').onchange = (e) => show('sign', e.target.value);
 $('o-turn').value = set.turn; $('o-turn').oninput = (e) => show('turn', +e.target.value);
 $('o-volume').value = sound.volume; $('o-volume').oninput = (e) => { sound.start(); sound.set(+e.target.value); };
 [['The town', goWalk], ...STOPS.map((s, i) => [s.title, () => goFly(i)])].forEach(([name, go]) => {
@@ -179,7 +202,7 @@ $('vr').onclick = async () => {
     headset.tools.visible = true;
     if (game.options) openOptions(false);
     if (game.mode === 'title') cut(goWalk);
-    say('Left stick to move, right stick to turn. The trigger on the right says yes.');
+    say('Left stick to move, right stick to turn.');
   } catch (e) { $('error').textContent = `The headset would not start: ${e.message}`; }
 };
 
@@ -225,6 +248,7 @@ function frame(now, xrFrame) {
   if (now > hush) quiet();
   thumbs();
   game.since += run;
+  if ((game.tick = (game.tick ?? 0) + dt) > 0.05) { game.tick = 0; if (!vr) read(); }
 
   // Light slows down smoothly, by factors.
   const was = game.c, left = Math.log(game.aim / game.c);
@@ -311,18 +335,18 @@ function onFoot(run, dt, look, vr) {
       setLight(footSpeed(game.orbs)); sound.orb(game.orbs, WALK.orbs); headset.knock(); navigator.vibrate?.(18);
       count();
       const done = game.orbs === town.orbs.length;
-      if (WALK_NOTES[game.orbs]) say(WALK_NOTES[game.orbs], done ? { action: { label: 'Fly', run: () => cut(() => goFly(0)) } } : {});
+      if (WALK_NOTES[game.orbs]) say(WALK_NOTES[game.orbs], done ? { action: { label: 'Fly', run: () => cut(() => goFly(0)) } } : { hint: true });
     } else if (d < best) { best = d; near = o; }
   });
   const to = near && _v.set(...R.seen([near.x.x - head.x, near.x.y - head.y, near.x.z - head.z], walk.beta.toArray())).normalize();
-  if (vr) { const aim = to && game.since > 6 ? to.clone().applyAxisAngle(UP, -rig.rotation.y) : null; headset.place(state(), dt, aim); } else mark(game.since > 5 && to ? _d.copy(to).applyQuaternion(_q.copy(camera.quaternion).invert()) : null, false);
+  if (vr) { const aim = to && game.since > 6 ? to.clone().applyAxisAngle(UP, -rig.rotation.y) : null; headset.place(state(), dt, aim, set.mesh); } else mark(game.since > 5 && to ? _d.copy(to).applyQuaternion(_q.copy(camera.quaternion).invert()) : null, false);
 
   sound.hear({ wind: Math.min(1, walk.w.length() / 9) });
   if (vr) {
     _v.set(0, 0, -1).applyQuaternion(headset.look).applyAxisAngle(UP, rig.rotation.y);
     expose(0.78, walk.gamma * (1 + walk.beta.dot(_v)), dt);
     renderer.render(scenes.walk, camera);
-  } else { picture(scenes.walk, dt, { iris: 0.0085, focus: 0, most: 3 }); if (!$('hud').hidden) hud.draw(state(), dt); }
+  } else { picture(scenes.walk, dt, { iris: 0.0085, focus: 0, most: 3 }); }
 }
 
 /** A push of the stick is one step. */
@@ -332,7 +356,7 @@ function step(x) { const on = Math.abs(x) > 0.6, s = on && !pushed ? Math.sign(x
 function aboard(run, dt, look, vr, was) {
   const ending = game.mode === 'end', stop = space.place;
   if (vr) { look.x += headset.turn.x * Math.abs(headset.turn.x) * dt * 1.6; look.y += headset.turn.y * Math.abs(headset.turn.y) * dt * 1.6; }
-  if (was !== game.c) for (let i = 0; i < 3; i++) space.u[i] *= was / game.c; // momentum stays
+  if (was !== game.c) { const p = space.probe.now; for (let i = 0; i < 3; i++) { space.u[i] *= was / game.c; if (p) p.u[i] *= was / game.c; } } // momentum stays
   space.measure(game.c);
   if (run && !ending) {
     const event = fly.step(run, look, input.move, input.boost);
@@ -350,7 +374,7 @@ function aboard(run, dt, look, vr, was) {
       setLight(speedAt(stop, space.next)); sound.orb(space.next + space.stop * 2, 16); headset.knock(); navigator.vibrate?.(18);
       count();
       const note = FLY_NOTES[stop.id][space.next];
-      if (note) say(note, { hold: done ? 9000 : 0 });
+      if (note) say(note, { hint: !done, hold: done ? 6000 : 0 });
       if (done) game.finish = 0;
     }
     if (game.finish !== null) {
@@ -360,6 +384,14 @@ function aboard(run, dt, look, vr, was) {
       if (!next && space.fallen[2] >= 1 && !turning) { game.finish = null; cut(end, 3); }
     }
   }
+  const { probe } = space;
+  if (probe.done && !game.told) {
+    game.told = true; if (probe.done.why === 'ground') sound.thud();
+    const [hit, light] = [probe.done.mine * space.scale, (probe.mine - probe.done.mine) * space.scale];
+    if (probe.done.why === 'hole') say('The clock stands still at the horizon, for you.');
+    else if (probe.done.why === 'ground' && light > 0.06 * hit) say(`It hit ${probe.done.name} after ${time(hit)}. Light took ${time(light)} to bring the news.`);
+  }
+  if (probe.done && probe.after > 1.5) probe.clear();
   fly.shine();
   space.grid = set.mesh ? 1 : 0;
   rel.uBeta.value.set(0, 0, 0); rel.uGamma.value = 1; rel.uSee.value = 1; rel.uMesh.value = 0;
@@ -372,7 +404,7 @@ function aboard(run, dt, look, vr, was) {
     rig.position.copy(headset.seat).negate(); rig.updateMatrixWorld();
     const [vw, vh] = [headset.view.y - headset.view.x, headset.view.w - headset.view.z], k = 880 / Math.max(vw, vh);
     space.render(renderer, headset.look, headset.view, Math.round(vw * k), Math.round(vh * k), run);
-    headset.place(state(), dt, to);
+    headset.place(state(), dt, to, set.mesh);
     expose(0.9, 1 / Math.max(here.alpha, 0.1), dt);
     renderer.render(scenes.fly, camera);
   } else {
@@ -382,9 +414,10 @@ function aboard(run, dt, look, vr, was) {
     camera.updateMatrixWorld();
     const t = Math.tan((camera.fov * Math.PI) / 360);
     space.render(renderer, camera.quaternion, _view.set(-t * camera.aspect, t * camera.aspect, -t, t), Math.round(lens.w * l.trace), Math.round(lens.h * l.trace), run);
+    const c = !ending && probe.seen && R.len(R.add(probe.seen.x, space.x, -1)) > 1.2 ? _h.set(...R.unit(R.seen(R.sight(space.x, probe.seen.x, space.place.eva ? space.all : space.bodies), R.mul(space.u, 1 / here.g)))).applyQuaternion(_e.copy(space.turn).invert()).applyQuaternion(_e.copy(camera.quaternion).invert()) : null;
+    mark(c && c.z < 0 ? c : null, true, 'mark2');
     mark(to ? _d.copy(to).applyQuaternion(_q.copy(camera.quaternion).invert()) : null, true);
     picture(scenes.fly, dt, { iris: 0.0026, focus: 400, most: 0.95, glare: 11, turn: space.turn, cabin: 8 });
-    if (!$('hud').hidden) hud.draw(state(), dt);
   }
   sound.hear({ wind: 0, thrust: run ? fly.thrust ?? 0 : 0, ship: !stop.eva && !ending });
 }
@@ -399,8 +432,8 @@ function picture(scene, dt, { iris, focus, most, glare = 3, turn = null, cabin =
 }
 
 /** Where to go next: a ring around it, or an arrow at the edge. `q`: seen from the camera. */
-function mark(q, ring) {
-  const el = $('mark');
+function mark(q, ring, id = 'mark') {
+  const el = $(id);
   if (!q || game.dark < 0.9 || game.options) { el.hidden = true; return; }
   const t = Math.tan((camera.fov * Math.PI) / 360), x = q.x / -q.z / (t * camera.aspect), y = q.y / -q.z / t, inside = q.z < 0 && Math.max(Math.abs(x), Math.abs(y)) < 0.94;
   el.hidden = inside && !ring;
@@ -414,21 +447,25 @@ function mark(q, ring) {
 
 /** What the instruments show. */
 function state() {
-  if (game.mode === 'walk') {
-    const v = walk.beta.length() * game.c, w = walk.w, l = w.length();
-    const f = l > 0.05 ? (game.course = [w.x / l, w.z / l]) : game.course ?? [0, -1];
-    // To the right is ahead.
-    return { kind: 'walk', c: game.c, v, gamma: walk.gamma, alpha: 1, psi: 1, own: walk.own, far: town.time, along: walk.beta.length(), trail: walk.trail.map(([t, x, z]) => [(x - walk.x.x) * f[0] + (z - walk.x.z) * f[1], t - town.time]) };
-  }
-  const h = space.here(), b = h.main;
+  const plus = set.sign === '+', { zero } = game;
+  if (game.mode === 'walk') return { kind: 'walk', plus, c: game.c, gamma: walk.gamma, alpha: 1, psi: 1, own: walk.own - zero.own, far: town.time - zero.far };
+  const h = space.here(), p = space.probe, k = space.scale;
   return {
-    kind: space.place.eva ? 'you' : 'fly', c: game.c, v: h.beta * game.c, gamma: h.g, alpha: Math.max(h.alpha, 1e-3), psi: h.psi, own: space.own, far: space.far, lapse: space.scale,
-    main: { rs: b.rs, surface: R.areal(b.r, b.m), at: h.areal, name: b.name, gone: b.gone, unit: space.place.L },
+    kind: 'fly', plus, c: game.c, gamma: h.g, alpha: Math.max(h.alpha, 1e-3), psi: h.psi, own: space.own - zero.own, far: space.far - zero.far,
+    race: p.seen && { mine: p.mine * k, tau: p.seen.tau * k, full: Math.max(6, p.mine) * k },
   };
+}
+/** Twenty times a second is enough for reading. */
+function read() {
+  const s = game.mode === 'walk' || game.mode === 'fly' ? state() : null;
+  const on = { race: !!s?.race, metric: !!s && set.mesh, watch: !!s && set.watch };
+  for (const k in on) { if ($(k).hidden === on[k]) $(k).hidden = !on[k]; if (on[k]) panels[k].draw(s); }
+  if (s) { const t = speed(game.c), el = $('count').firstElementChild; if (el.textContent !== t) el.textContent = t; }
+  if (on.watch) $('sync').disabled = !still();
 }
 game.state = state;
 
-const [_v, _d, _h, UP, _q, _view] = [new Vector3(), new Vector3(), new Vector3(), new Vector3(0, 1, 0), new Quaternion(), new Vector4()];
+const [_v, _d, _h, UP, _q, _e, _view] = [new Vector3(), new Vector3(), new Vector3(), new Vector3(0, 1, 0), new Quaternion(), new Quaternion(), new Vector4()];
 
 /* ---------- two sticks on glass ---------- */
 function thumbs() {

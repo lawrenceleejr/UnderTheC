@@ -102,6 +102,7 @@ export class Sound {
     s.start(t, Math.random() * 2); s.stop(t + time);
   }
   step(fast) { this.burst(0.10 + 0.08 * fast, between(500, 800), 160, 0.10, { wet: 0.12 }); this.burst(0.03, between(2500, 3800), 1500, 0.05, { type: 'bandpass' }); }
+  launch() { this.burst(0.22, 2400, 300, 0.45, { type: 'bandpass', wet: 0.5 }); }
   thud() { this.burst(0.5, 160, 45, 0.5); }
   click() { if (this.ctx) this.note(this.ctx.currentTime, 84, 0.03, { release: 0.15 }); }
   /** Something falls in on itself. */

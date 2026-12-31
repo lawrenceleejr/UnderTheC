@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from '../src/relativity.js';
+import { Probe, delay, fall } from '../src/probe.js';
 import { table, planck, cie, SUN, WIDTH, TEMP } from '../src/spectrum.js';
 
 const near = (a, b, tol, what = '') => assert.ok(Math.abs(a - b) <= tol, `${what} ${a} is not within ${tol} of ${b}`);
@@ -126,4 +127,33 @@ test('to hover, one has to push; falling clocks and far clocks part', () => {
   s = R.fly(s, hole, 1, 1, [a, 0, 0]);
   near(R.len(s.u), 0, 2e-3);
   near(1 / s.t, Math.sqrt(1 - 2 / 6), 1e-3, 'my second is longer out there');
+});
+
+test('a thrown clock: velocities add up, and its time falls behind by γ', () => {
+  const u = [0.8, 0, 0], w = [0.5, 0.3, 0], [a, b] = [u, w].map((v) => v[0] / Math.sqrt(1 + R.dot(v, v)));
+  const s = R.compose(u, [0.5, 0, 0]), b2 = 0.5 / Math.sqrt(1.25);
+  near(s[0] / Math.sqrt(1 + s[0] ** 2), (a + b2) / (1 + a * b2), 1e-12);
+  near(Math.sqrt(1 + R.dot(R.compose(u, w), R.compose(u, w))), Math.sqrt(1.64) * Math.sqrt(1.34) + 0.4, 1e-12); // γ = γ₁γ₂(1 + β₁·β₂)
+  const p = fall({ x: [0, 0, 0], u: [0, 0, -2.4], tau: 0 }, 5, [], 1);
+  near(p.tau, 5 / 2.6, 1e-6); near(p.x[2], (-5 * 2.4) / 2.6, 1e-6);
+});
+test('a thrown clock: dropped from rest it reaches the right depth by both times', () => {
+  // Schwarzschild, rs = 1, from rest at R₀ = 8 to R = 2: the cycloid, and energy.
+  const m = 0.25, bodies = [{ x: [0, 0, 0], m }], R0 = 8, eta = Math.acos((2 * 2) / R0 - 1), tau = Math.sqrt(R0 ** 3) / 2 * (eta + Math.sin(eta));
+  const s = { x: [R.isotropic(R0, m), 0, 0], u: [0, 0, 0], tau: 0 };
+  let t = 0;
+  while (R.areal(s.x[0], m) > 2) { fall(s, 0.02, bodies, 1); t += 0.02; }
+  near(s.tau, tau, 0.01);
+  near(R.field(s.x, bodies).alpha * Math.sqrt(1 + R.dot(s.u, s.u)), Math.sqrt(1 - 1 / R0), 1e-4);
+  assert(t > s.tau * 1.1);
+});
+test('light from the clock is as late as Shapiro says', () => {
+  const m = 0.25, at = (r) => [R.isotropic(r, m), 0, 0];
+  for (const [a, b] of [[1.2, 8], [3, 12]]) near(delay(at(a), at(b), [{ x: [0, 0, 0], m }], 1) / (b - a + Math.log((b - 1) / (a - 1))), 1, 0.01);
+});
+test('a thrown clock is seen to land after it has landed', () => {
+  const p = new Probe(), bodies = [{ x: [0, 0, 0], m: 0, r: 1, name: 'it' }], eye = [0, 0, 6];
+  p.launch(eye, [0, 0, 0], [0, 0, -1], 1);
+  for (let i = 0; i < 2000 && !p.done; i++) p.step(0.01, 0.01, bodies, 1, eye);
+  near(p.end.mine, 4.65 / (2.4 / 2.6), 0.03); near(p.mine, p.end.mine + 5, 0.03); near(p.end.tau, p.end.mine / 2.6, 0.02);
 });

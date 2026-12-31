@@ -37,6 +37,12 @@ export function measured(r, beta) {
   return add(r, beta, (-g / (g + 1)) * dot(r, beta));
 }
 
+/** γβ of something thrown with w = γβ by someone who moves with u = γβ. */
+export function compose(u, w) {
+  const g = Math.sqrt(1 + dot(u, u)), G = Math.sqrt(1 + dot(w, w));
+  return add(w, u, dot(u, w) / (g + 1) + G);
+}
+
 /** Frequency I see over frequency sent out, for light that comes from direction d (world frame). */
 export const doppler = (d, beta) => gammaOf(beta) * (1 + dot(beta, d));
 

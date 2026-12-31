@@ -1,8 +1,9 @@
-// The instruments. After Tufte: no frames, no grids, no dials; every mark is a number, and it is
-// named where it stands. One drawing serves the page and the wrist of someone in a headset.
+// What one can read. After Tufte: no frames, no grids, and nothing twice. White is mine, gold is the
+// town's or far away. The same drawings serve the page and the wrist of someone in a headset.
 import { C0 } from './relativity.js';
 
 const [INK, DIM, FAINT, GOLD, TEAL] = ['#f5eee6', '#b3aaa0', 'rgba(245,238,230,0.34)', '#ffc46b', '#6fd6cf'];
+const TAU = 2 * Math.PI;
 const SANS = 'Inter, sans-serif', MONO = "'IBM Plex Mono', monospace";
 
 const digits = (x, n = 3) => { const e = Math.floor(Math.log10(Math.abs(x) || 1)); return x.toFixed(Math.max(0, n - 1 - e)); };
@@ -27,112 +28,95 @@ export function length(m) {
   return `${digits(m * 100)} cm`;
 }
 
-const MARKS = { walk: [[1.4, 'walk'], [30, 'car'], [343, 'sound'], [7800, 'orbit']], fly: [[1.4, 'walk'], [343, 'sound'], [7800, 'orbit']], you: [[1e-3, 'snail'], [1.4, 'walk'], [343, 'sound'], [7800, 'orbit']] };
-
 const sup = (e) => String(e).replace(/[-0-9]/g, (k) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[k] ?? '⁻');
 /** Three figures, and no exponent as long as that is short. */
 const figure = (x) => { const e = Math.floor(Math.log10(x)); return e >= 5 || e < -3 ? `${(x / 10 ** e).toFixed(2)}·10${sup(e)}` : digits(x); };
-/** The metric g of ds² = g dx dx, for t in seconds and x, y, z in metres: 4 × 4 numbers, as they are written. */
-export function metric(s) {
-  const time = `−${figure(s.alpha ** 2 * s.c ** 2)}`, space = s.psi ** 4 < 1.0005 ? '1' : digits(s.psi ** 4, 4);
+/** The metric g of ds² = g dx dx, for t in seconds and x, y, z in metres: 4 × 4 numbers, as they are written.
+ *  `plus`: time counts as +, as particle physicists have it, or space does. */
+export function metric(s, plus = true) {
+  const time = `${plus ? '' : '−'}${figure(s.alpha ** 2 * s.c ** 2)}`, space = `${plus ? '−' : ''}${s.psi ** 4 < 1.0005 ? '1' : digits(s.psi ** 4, 4)}`;
   return [0, 1, 2, 3].map((i) => [0, 1, 2, 3].map((j) => (i !== j ? '0' : i ? space : time)));
 }
-
-/** In px of the page. */
-export const SIZE = [340, 268];
-export function instruments(g, s) {
-  const [W] = SIZE;
-  g.clearRect(0, 0, ...SIZE);
-  g.shadowColor = 'rgba(8,6,4,0.85)'; g.shadowBlur = 4 * (g.getTransform().a || 1);
-  const text = (t, x, y, font, colour = INK, align = 'left') => { g.font = font; g.fillStyle = colour; g.textAlign = align; g.fillText(t, x, y); };
-  const line = (colour, width, ...p) => { g.strokeStyle = colour; g.lineWidth = width; g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
-  const right = 204; // where the drawing on the right begins
-
-  // Light and me, on one scale: each step to the right is a factor of ten.
-  const slow = s.v / s.c, mine = slow < 1e-4 && s.v < 0.05 ? 'at rest' : `${speed(s.v)}  ${slow.toFixed(slow > 0.995 ? 4 : 2)} c`;
-  text('light', 0, 13, `400 13px ${SANS}`, GOLD); text(speed(s.c), 36, 13, `400 15px ${MONO}`, GOLD);
-  text('you', 0, 33, `400 13px ${SANS}`); text(mine, 36, 33, `400 15px ${MONO}`);
-  const lo = s.kind === 'you' ? -4.3 : s.kind === 'walk' ? -0.7 : -1.2, hi = 8.48, end = W - 26, X = (v) => ((Math.log10(Math.max(v, 1e-9)) - lo) / (hi - lo)) * end;
-  const y = 58;
-  line(FAINT, 1, [X(MARKS[s.kind][0][0]), y], [X(C0), y]);
-  for (const [v, name] of [...MARKS[s.kind], [C0, 'real light']]) { line(FAINT, 1, [X(v), y], [X(v), y + 4]); text(name, X(v), y + 16, `400 11px ${SANS}`, DIM, 'center'); }
-  line(GOLD, 2, [X(s.c), y - 10], [X(s.c), y + 1]);
-  if (mine !== 'at rest' && s.v > 10 ** lo) { g.fillStyle = INK; g.beginPath(); g.arc(X(s.v), y, 3, 0, 7); g.fill(); }
-
-  // Clocks.
-  text('your clock', 0, 101, `400 12px ${SANS}`, DIM); text(time(s.own), 166, 101, `400 13px ${MONO}`, INK, 'right');
-  text(s.kind === 'walk' ? 'the town’s' : 'far away', 0, 119, `400 12px ${SANS}`, DIM); text(time(s.far), 166, 119, `400 13px ${MONO}`, INK, 'right');
-  const rate = s.gamma / s.alpha;
-  text('1 s for you is', 0, 137, `400 12px ${SANS}`, DIM);
-  text(`${rate > 99 ? Math.round(rate) : rate.toFixed(rate < 1.0095 ? 4 : 2)} s`, 166, 137, `400 13px ${MONO}`, INK, 'right');
-  if (s.lapse > 2) text(`all sped up ${Math.round(s.lapse)} ×`, 0, 155, `400 11px ${SANS}`, DIM);
-
-  // The metric where I am, as a matrix. What is not zero stands out.
-  const rows = metric(s), columns = [128, 188, 248, 308], top = 194;
-  text('metric', 0, top + 10, `400 12px ${SANS}`, DIM); text('g', 0, top + 32, `400 20px ${MONO}`, TEAL); text('μν', 13, top + 37, `400 12px ${SANS}`, TEAL);
-  ['t', 'x', 'y', 'z'].forEach((n, i) => { text(n, columns[i], top - 14, `400 11px ${SANS}`, DIM, 'right'); });
-  rows.forEach((r, i) => r.forEach((v, j) => text(v, columns[j], top + 4 + i * 18, `400 13px ${MONO}`, v === '0' ? FAINT : TEAL, 'right')));
-  for (const [x, k] of [[42, 1], [318, -1]]) line(TEAL, 1.2, [x + 5 * k, top - 10], [x, top - 10], [x, top + 64], [x + 5 * k, top + 64]);
-  text(s.kind === 'walk' ? 'here, for t in s and x, y, z in m of the town' : 'here, for t in s and x, y, z in m of someone far away', 340, SIZE[1] - 1, `400 10px ${SANS}`, DIM, 'right');
-
-  g.save(); g.translate(right, 86);
-  (s.kind === 'walk' ? cone : well)(g, s, W - right, 72, text, line);
-  g.restore();
+/** By a watch: with tenths in the town, with hours in a ship whose time runs faster than yours. */
+export function reading(t, kind) {
+  if (kind === 'walk') return `${Math.floor(t / 60)}:${(Math.floor((t % 60) * 10) / 10).toFixed(1).padStart(4, '0')}`;
+  const two = (x) => String(Math.floor(x)).padStart(2, '0');
+  return `${Math.floor(t / 3600)}:${two((t / 60) % 60)}:${two(t % 60)}`;
 }
 
-/** Spacetime around me: metres to the side, seconds upwards. */
-function cone(g, s, w, h, text, line) {
-  const at = [w / 2, h * 0.66], kx = w / 24, kt = h / 5.2; // px a metre, px a second
-  const X = (x, t) => [at[0] + x * kx, at[1] - t * kt];
-  g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip();
-  const up = at[1] / kt, down = (h - at[1]) / kt;
-  // What I see, and what I can still reach.
-  const fill = (t, a) => { g.fillStyle = `rgba(255,196,107,${a})`; g.beginPath(); g.moveTo(...at); g.lineTo(...X(-s.c * Math.abs(t), t)); g.lineTo(...X(s.c * Math.abs(t), t)); g.fill(); };
-  g.shadowBlur = 0; fill(-down, 0.17); fill(up, 0.07);
-  for (const k of [-1, 1]) { line(GOLD, 1.3, at, X(k * s.c * down, -down)); line('rgba(255,196,107,0.45)', 1, at, X(k * s.c * up, up)); }
-  // Now: the town's, and mine.
-  line(FAINT, 1, X(-12, 0), X(12, 0));
-  const b = s.along;
-  line(TEAL, 1.2, X(-12, (-12 * b) / s.c), X(12, (12 * b) / s.c));
-  if (s.trail.length > 1) line(INK, 1.8, ...s.trail.map(([x, t]) => X(x, t)));
-  g.fillStyle = INK; g.beginPath(); g.arc(...at, 2.6, 0, 7); g.fill();
-  g.restore();
-  text('later', at[0], 11, `400 11px ${SANS}`, DIM, 'center');
-  text('your past', at[0], h - 3, `400 11px ${SANS}`, DIM, 'center');
-  if (Math.abs(b) > 0.04) text('your now', b > 0 ? w : 0, Math.max(22, Math.min(h - 4, X(12, (12 * Math.abs(b)) / s.c)[1] - 5)), `400 11px ${SANS}`, TEAL, b > 0 ? 'right' : 'left');
-  text('12 m', w, at[1] + 12, `400 11px ${SANS}`, DIM, 'right');
-}
+const pens = (g) => ({
+  text: (t, x, y, font, colour = INK, align = 'left') => { g.font = font; g.fillStyle = colour; g.textAlign = align; g.fillText(t, x, y); },
+  line: (colour, width, ...p) => { g.strokeStyle = colour; g.lineWidth = width; g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); },
+});
 
-/** How fast clocks run, at each distance from the middle of the thing. */
-function well(g, s, w, h, text, line) {
-  const most = 7, X = (R) => (R / most) * w, Y = (a) => h - 12 - a * (h - 20);
-  const { rs, surface, name, gone } = s.main;
-  const from = Math.max(surface, rs * 1.0005), p = [];
-  for (let i = 0; i <= 60; i++) { const R = from + (most - from) * (i / 60) ** 2; p.push([X(R), Y(Math.sqrt(Math.max(1 - rs / R, 0)))]); }
-  line(FAINT, 1, [X(from), Y(0)], [w, Y(0)]);
-  line(FAINT, 1, [0, Y(1)], [w, Y(1)]);
-  line(TEAL, 1.5, ...p);
-  line(FAINT, 1, [X(from), Y(0)], p[0]);
-  const at = [Math.min(X(s.main.at), w), Y(s.alpha)];
-  g.fillStyle = INK; g.beginPath(); g.arc(...at, 3, 0, 7); g.fill();
-  text(s.alpha.toFixed(s.alpha > 0.9995 ? 6 : 3), Math.min(Math.max(at[0], 24), w - 18), at[1] + (s.alpha > 0.3 ? 17 : -8), `400 12px ${MONO}`, INK, 'center');
-  text(`clocks near ${name}`, w, Y(1) - 6, `400 11px ${SANS}`, DIM, 'right');
-  text('1', -5, Y(1) + 3, `400 11px ${SANS}`, DIM, 'right');
-  text('0', X(from) - 5, Y(0) + 3, `400 11px ${SANS}`, DIM, 'right');
-  text(gone ? 'horizon' : 'surface', X(from), h + 2, `400 11px ${SANS}`, DIM, X(from) < 22 ? 'left' : 'center');
-  text(length(most * s.main.unit), w, h + 2, `400 11px ${SANS}`, DIM, 'right');
+/** The metric where I am, as a matrix. What is not zero stands out. */
+export function matrix(g, s) {
+  const { text, line } = pens(g), right = [92, 150, 208, 266];
+  text('g', 0, 46, `400 22px ${MONO}`, TEAL); text('μν', 14, 52, `400 12px ${SANS}`, TEAL);
+  metric(s, s.plus).forEach((r, i) => r.forEach((v, j) => text(v, right[j], 15 + i * 20, `400 14px ${MONO}`, v === '0' ? FAINT : TEAL, 'right')));
+  for (const [x, k] of [[36, 1], [276, -1]]) line(TEAL, 1.2, [x + 5 * k, 1], [x, 1], [x, 83], [x + 5 * k, 83]);
 }
+matrix.size = [278, 86];
 
-/** On the page. */
-export class Hud {
-  constructor(canvas) { this.canvas = canvas; this.g = canvas.getContext('2d'); this.t = 0; }
-  draw(s, dt) {
-    this.t += dt;
-    if (this.t < 0.05) return;
-    this.t = 0;
-    const k = this.canvas.clientWidth / SIZE[0] || 1, r = Math.min(3, devicePixelRatio) * k, w = Math.round(SIZE[0] * r), h = Math.round(SIZE[1] * r);
-    if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
-    this.g.setTransform(r, 0, 0, r, 0, 0);
-    instruments(this.g, s);
+/** My watch and my ruler, white; beside them, gold, those of the town, or of someone far away. */
+export function watch(g, s) {
+  const { text, line } = pens(g), at = [62, 62], r = 58, whole = s.kind === 'walk' ? 12 : 3600; // s, once round, as on the clocks of the town
+  const spot = (turn, l) => [at[0] + l * Math.sin(turn * TAU), at[1] - l * Math.cos(turn * TAU)];
+  g.lineCap = 'round';
+  const apart = (s.far - s.own) / whole;
+  if (Math.abs(apart) > 0.004) { // how far one has fallen behind the other
+    g.fillStyle = 'rgba(255,196,107,0.26)'; g.beginPath(); g.moveTo(...at);
+    if (Math.abs(apart) >= 1) g.arc(...at, r - 13, 0, TAU); else g.arc(...at, r - 13, ((s.own / whole) % 1) * TAU - TAU / 4, ((s.far / whole) % 1) * TAU - TAU / 4, apart < 0);
+    g.fill();
   }
+  g.strokeStyle = DIM; g.lineWidth = 1.2; g.beginPath(); g.arc(...at, r, 0, TAU); g.stroke();
+  for (let i = 0; i < 12; i++) line(i % 3 ? DIM : INK, i % 3 ? 1.2 : 2.4, spot(i / 12, r - 9), spot(i / 12, r - 4));
+  const hands = (t, colour, wide) => { line(colour, wide + 1.4, spot(t / whole / 12, -5), spot(t / whole / 12, 30)); line(colour, wide, spot(t / whole, -8), spot(t / whole, r - 13)); };
+  hands(s.far, GOLD, 1.4); hands(s.own, INK, 2);
+  g.fillStyle = INK; g.beginPath(); g.arc(...at, 3.2, 0, TAU); g.fill();
+
+  const x = 146;
+  text('you', x, 20, `400 13px ${SANS}`); text(reading(s.own, s.kind), x + 142, 21, `400 18px ${MONO}`, INK, 'right');
+  text(s.kind === 'walk' ? 'town' : 'far off', x, 44, `400 13px ${SANS}`, GOLD); text(reading(s.far, s.kind), x + 142, 45, `400 18px ${MONO}`, GOLD, 'right');
+
+  // Mine on top. Theirs as I find it along my way: shorter by γ, and longer by ψ² where space is stretched.
+  const y = 91, W = 420 - x - 8, metre = W / 5, theirs = (metre * s.psi ** 2) / s.gamma;
+  line(INK, 1.2, [x, y], [x + W, y]);
+  for (let i = 0; i <= 50; i++) line(i % 10 ? DIM : INK, i % 10 ? 0.8 : 1.6, [x + (i * metre) / 10, y], [x + (i * metre) / 10, y - (i % 10 ? 4 : 10)]);
+  for (let i = 1; i <= 5; i++) text(i === 5 ? '5 m' : i, x + i * metre + (i === 5 ? 4 : 0), y - 14, `400 11px ${MONO}`, INK, i === 5 ? 'right' : 'center');
+  const each = theirs > 22 ? 1 : theirs > 9 ? 5 : 10;
+  for (let i = 0; i * theirs <= W + 0.5 && i < 400; i++) {
+    line(GOLD, 1.6, [x + i * theirs, y + 2], [x + i * theirs, y + (i % each ? 7 : 12)]);
+    if (i && i % each === 0 && i * theirs < W - 6) text(i, x + i * theirs, y + 26, `400 11px ${MONO}`, GOLD, 'center');
+  }
+}
+watch.size = [420, 124];
+
+/** The thrown clock against mine: two numbers, and each once more as a length. */
+export function race(g, s) {
+  const { text, line } = pens(g), { mine, tau, full } = s.race, most = 420;
+  [['you', mine, INK], ['clock', tau, TEAL]].forEach(([name, t, colour], i) => {
+    const y = 42 + i * 62;
+    text(name, 0, y, `400 17px ${SANS}`, colour); text(reading(t, s.kind), most, y, `400 48px ${MONO}`, colour, 'right');
+    line(colour, 3, [0, y + 12], [Math.max(0.5, (t / full) * most), y + 12]);
+  });
+}
+race.size = [420, 120];
+
+/** One of these on the page. */
+export class Panel {
+  constructor(canvas, draw) { this.canvas = canvas; this.g = canvas.getContext('2d'); this.of = draw; canvas.style.aspectRatio = draw.size.join('/'); }
+  draw(s) {
+    const [w0, h0] = this.of.size, k = this.canvas.clientWidth / w0;
+    if (!k) return;
+    const r = Math.min(3, devicePixelRatio) * k, w = Math.round(w0 * r), h = Math.round(h0 * r);
+    if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
+    paint(this.g, this.of, s, r);
+  }
+}
+/** Drawn afresh, `r` px to one of its own. */
+export function paint(g, draw, s, r, x = 0, y = 0) {
+  g.setTransform(r, 0, 0, r, x, y);
+  g.clearRect(0, 0, ...draw.size);
+  draw(g, s);
 }
