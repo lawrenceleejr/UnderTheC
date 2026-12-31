@@ -14,6 +14,7 @@ import * as R from './relativity.js';
 import { Probe, SIZE } from './probe.js';
 import { STOPS, EACH, YOU, BUCHDAHL, SUNWARD, orbAt } from './stops.js';
 
+const MAN = { tall: 0.35, from: 4 }; // half as tall as you look at this distance from a hole, in its rs: far too large, like the clock
 const HOLD = 1.6; // L/s²: what the engines can do against gravity. Within a tenth of rs of a horizon it is not enough.
 const N = 3, FAR = 3; // bodies: the two nearest and you, whose field each ray is traced through; and those further off
 
@@ -115,7 +116,7 @@ vec3 sky(vec3 d, float D) {
   float s = dot(d, uSun);
   vec3 g = galaxy(d, D, 0.0), c = stars(uSky * d, D, min(1.2 * crowdAt(d), 0.7)) + g;
   float a = acos(clamp(s, -1.0, 1.0));
-  if (uLamp.w > 0.0) { float q = acos(clamp(dot(d, uLamp.xyz), -1.0, 1.0)); c += thermal(4300.0, D) * uLamp.w * (smoothstep(0.011, 0.006, q) * 9.0 + 0.10 * exp(-q * 55.0)); }
+  if (uLamp.w > 0.0) { float q = acos(clamp(dot(d, uLamp.xyz), -1.0, 1.0)); c += thermal(3000.0, D) * uLamp.w * (smoothstep(0.011, 0.006, q) * 1.6 + 0.05 * exp(-q * 55.0)); }
   c += thermal(5800.0, D) * (900.0 * smoothstep(0.0125, 0.0105, a) + 0.0016 / (a * a + 0.0009) + 0.012 * exp(-a * 5.0));
   return c;
 }
@@ -238,6 +239,36 @@ vec3 dial(vec3 n, vec3 v, float D, float e) {
   c += 0.16 * smoothstep(0.02, -0.02, dot(q - vec2(-0.25, 0.42), vec2(-0.35, -0.94)) ) * smoothstep(0.83, 0.70, l) * smoothstep(-0.4, 0.8, q.y); // the glass
   c = mix(c, steel, smoothstep(0.83 - e, 0.83 + e, l));
   return c * thermal(6500.0, d) * 1.3; // lit by a white lamp: orange and then red when it flees
+}
+/** You, from outside, as you fall into the hole at the middle of the map: what is loose and falls from rest far away
+ *  gets longer as R^-1/2 and thinner as R. o: from the hole; p: there on your body, from feet (−1) to head (1). */
+uniform vec4 uMan, uManOut, uManOn; // the sphere around you; outwards, 1.5 of your middle's R^1.5; towards the eye, and whether
+#define TALL ${f4(MAN.tall)}
+#define FROM ${f4(MAN.from)}
+float limb(vec3 p, vec3 a, vec3 b, float r) { vec3 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0)) - r; }
+float join(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }
+vec3 onBody(vec3 o) {
+  float r = length(o), m = uMass[0], R_ = r * (1.0 + m / r) * (1.0 + m / r) / (4.0 * m), up = dot(o, uManOut.xyz) / r;
+  vec3 side = (o / r - uManOut.xyz * up) * (FROM / TALL);
+  return vec3(dot(side, cross(uManOut.xyz, uManOn.xyz)), up > 0.0 ? (pow(R_, 1.5) - uManOut.w) / (1.5 * sqrt(FROM) * TALL) : -9.0, dot(side, uManOn.xyz));
+}
+float man(vec3 p) {
+  vec3 a = vec3(abs(p.x), p.yz);
+  float d = length(p - vec3(0.0, 0.76, 0.0)) - 0.215;
+  d = join(d, limb(a, vec3(0.07, 0.40, 0.0), vec3(0.05, 0.02, 0.0), 0.175), 0.06);
+  d = min(d, length(max(abs(p - vec3(0.0, 0.30, -0.22)) - vec3(0.15, 0.22, 0.05), 0.0)) - 0.04); // the pack
+  d = join(d, min(limb(a, vec3(0.20, 0.44, 0.0), vec3(0.43, 0.26, 0.04), 0.075), limb(a, vec3(0.43, 0.26, 0.04), vec3(0.58, 0.55, 0.10), 0.062)), 0.05);
+  return join(d, min(limb(a, vec3(0.11, -0.04, 0.0), vec3(0.17, -0.48, 0.05), 0.10), min(limb(a, vec3(0.17, -0.48, 0.05), vec3(0.19, -0.88, -0.02), 0.08), limb(a, vec3(0.19, -0.92, 0.0), vec3(0.20, -0.93, 0.13), 0.07))), 0.06);
+}
+/** A suit in the light of the sun. Its light gets redder and dimmer the deeper you are; it would be too dark to see, so only half of that is shown. */
+vec3 suit(vec3 o, vec3 v, float D) {
+  vec3 p = onBody(o); float e = 0.0015 * length(o), d = man(p);
+  vec3 n = normalize(vec3(man(onBody(o + vec3(e, 0, 0))) - d, man(onBody(o + vec3(0, e, 0))) - d, man(onBody(o + vec3(0, 0, e))) - d));
+  float visor = smoothstep(0.02, -0.02, length((p - vec3(0.0, 0.77, 0.20)) * vec3(1.0, 1.25, 1.0)) - 0.15), stripe = smoothstep(0.012, 0.0, abs(abs(p.y + 0.30) - 0.03) - 0.012) + smoothstep(0.012, 0.0, abs(p.y - 0.10) - 0.012);
+  vec3 c = mix(vec3(0.80, 0.80, 0.78), vec3(0.75, 0.10, 0.05), clamp(stripe, 0.0, 1.0)), L = vec3(0.16) + 2.4 * max(dot(n, uSun), 0.0) + 0.5 * max(dot(n, -v), 0.0);
+  c = mix(c * L, vec3(0.9, 0.55, 0.14) * (0.15 + 6.0 * pow(max(dot(reflect(v, n), uSun), 0.0), 40.0)) + galaxy(reflect(v, n), 1.0, 2.0) * 4.0, visor);
+  float m = uMass[0], r = length(o), dim = clamp(sqrt(max(1.0 - 4.0 * m / (r * (1.0 + m / r) * (1.0 + m / r)), 0.0)), 0.52, 1.0);
+  return shift(c, vec2(0.8, 0.2) * dot(c, LUM), dim * min(D, 1.2)) / (dim * dim) * 0.7;
 }
 /** Bennu is a spinning top made of boulders. */
 float bumpy(vec3 n, int i) {
@@ -407,6 +438,17 @@ void main() {
       float b = dot(o, v), disc = b * b - dot(o, o) + uDial.w * uDial.w, t = -b - sqrt(max(disc, 0.0));
       if (disc > 0.0 && t > 0.0 && t <= l && t / l < hit) { hit = t / l; who = ${N}; hn = (o + v * t) / uDial.w; }
     }
+    if (uManOn.w > 0.0) {
+      vec3 o = x - uMan.xyz; float b = dot(o, v), disc = b * b - dot(o, o) + uMan.w * uMan.w;
+#ifdef MAP
+      { vec3 at = o + v * clamp(-b, 0.0, l); if (length(at) < uMan.w + 2.0 * wide * (path + l)) bad = true; }
+#else
+      if (disc > 0.0) {
+        float t = max(-b - sqrt(disc), 0.0), to = min(-b + sqrt(disc), min(hit, 1.0) * l);
+        for (int w = 0; w < 48 && t < to; w++) { vec3 z = x + v * t - uBody[0].xyz; float r = length(z), gap = man(onBody(z)) * r * TALL / FROM; if (gap < 0.25 * pix * (path + t) + 1e-5) { hit = t / l; who = ${N + 1}; hn = z; break; } t += max(0.8 * gap, 0.0004); }
+      }
+#endif
+    }
     // Rings, in the plane of their planet's equator.
     if (uRing >= 0) {
       float ya = x.y - uBody[uRing].y, yb = y.y - uBody[uRing].y;
@@ -464,7 +506,8 @@ void main() {
     }
 #endif
     if (who >= 0) {
-      if (who == ${N}) c += T * dial(hn, v, D, pix * (path + hit * l) / uDial.w);
+      if (who == ${N + 1}) c += T * suit(hn, v, D);
+      else if (who == ${N}) c += T * dial(hn, v, D, pix * (path + hit * l) / uDial.w);
       else if (uDense[who] < 0.99) c += T * surface(who, hn, v, D);
       T = 0.0; seen = min(seen, path + hit * l); done = true;
       break;
@@ -607,7 +650,7 @@ export class Space {
       uSky: { value: new Matrix3() }, uGlow: { value: 0.34 }, uWay: { value: null }, uStars: { value: null }, uEarth: { value: null }, uNight: { value: null }, uMoon: { value: null }, uCloud: { value: null },
       uBody: vec4s(N + FAR), uMass: { value: new Float32Array(N + FAR) }, uDense: { value: new Float32Array(N + FAR) }, uKind: { value: new Int32Array(N + FAR) }, uRing: { value: -1 }, uOrb: vec4s(2), uDial: { value: new Vector4() }, uDialV: { value: new Vector3() }, uDialRate: { value: 1 }, uDialHand: { value: new Vector3() },
       uEye: { value: new Vector3() }, uVel: { value: new Vector3() }, uSun: { value: new Vector3(0, 1, 0) }, uTurn: { value: new Matrix3() }, uView: { value: new Vector4(-1, 1, -1, 1) },
-      uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uTurned: { value: new Float32Array(N + FAR) }, uTwist: { value: new Vector3() }, uDrag: { value: new Vector3() }, uSoft: { value: 0 }, uLamp: { value: new Vector4() }, uSteps: { value: 90 }, uWarp: { value: 0 }, uPart: { value: new Vector2(0, 1) }, uIn: { value: new Vector4() }, uMap0: { value: null }, uMap1: { value: null }, uMap2: { value: null }, uMap3: { value: null }, uCell0: { value: null }, uCell1: { value: null }, uCell2: { value: null }, uCell3: { value: null },
+      uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uTurned: { value: new Float32Array(N + FAR) }, uTwist: { value: new Vector3() }, uDrag: { value: new Vector3() }, uSoft: { value: 0 }, uLamp: { value: new Vector4() }, uMan: { value: new Vector4() }, uManOut: { value: new Vector4() }, uManOn: { value: new Vector4() }, uSteps: { value: 90 }, uWarp: { value: 0 }, uPart: { value: new Vector2(0, 1) }, uIn: { value: new Vector4() }, uMap0: { value: null }, uMap1: { value: null }, uMap2: { value: null }, uMap3: { value: null }, uCell0: { value: null }, uCell1: { value: null }, uCell2: { value: null }, uCell3: { value: null },
     };
     this.material = new ShaderMaterial({ uniforms: this.uniforms, vertexShader: FULL, fragmentShader: TRACE, depthTest: false, depthWrite: false });
     const quad = new Mesh(triangle(), this.material);
@@ -670,7 +713,7 @@ void main() {
     const s = STOPS[i];
     this.x = R.add(s.at, s.from);
     this.u = [0, 0, 0];
-    this.probe.clear(); this.inside = null;
+    this.probe.clear(); this.inside = this.watch = null;
     // Face it.
     const to = new Vector3(...s.from).negate().normalize();
     this.turn = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(new Vector3(), to, new Vector3(0, 1, 0)));
@@ -793,6 +836,22 @@ void main() {
   }
   /** Over the horizon. From here on x stays where it was: that map ends there, and inside goes on. */
   cross(b) { this.inside = { ...this.beside(b), t: 0, all: ((2 / 3) * b.rs * b.unit) / this.c }; this.u = [0, 0, 0]; this.probe.clear(); }
+  /** Out of oneself, to see from a distance how one falls in. */
+  leave() {
+    const { b, n } = this.inside, a = new Vector3(...n), side = new Vector3(0, 1, 0).cross(a); if (side.lengthSq() < 0.05) side.set(1, 0, 0).cross(a);
+    this.inside = null; this.u = [0, 0, 0]; this.watch = { b, n, t: 0, q: 4.6 ** 1.5, side: side.normalize() }; this.outside(0);
+  }
+  get lost() { return this.inside || this.watch; }
+  /** One's middle falls as R^3/2 shrinks evenly, and ever slower as the feet come to the edge. `still`: the eye stays in one place. */
+  outside(dt, still) {
+    const w = this.watch, { b, n, side } = w, k = 1.5 * Math.sqrt(MAN.from) * MAN.tall, at = (q) => R.isotropic(Math.max(q, 1.001) ** (2 / 3) * b.rs, b.m);
+    w.t += dt; w.q = Math.max(1.03 + k, w.q - 1.5 * dt * (1 - 1 / Math.max(w.q - k, 1.03) ** (2 / 3)));
+    const [feet, mid, head] = [at(w.q - 1.1 * k), at(w.q), at(w.q + 1.1 * k)], z = still ? 1 : Math.min(1, w.t / 4.5), far = (1.5 + 3.6 * z * z * (3 - 2 * z)) * b.rs, up = new Vector3(...n);
+    const to = up.clone().multiplyScalar(mid * (1 - 0.35 * z)), eye = side.clone().addScaledVector(up, 0.22).normalize().multiplyScalar(far).add(to), over = up.clone().applyAxisAngle(side, 0.42);
+    this.x = R.add(b.x, eye.toArray()); this.turn.setFromRotationMatrix(_m.lookAt(eye, to, over));
+    const U = this.uniforms, middle = (feet + head) / 2; w.front = side.clone().addScaledVector(up, -side.dot(up)).normalize();
+    U.uMan.value.set(...R.mul(n, middle), (head - feet) / 2 + 0.12 * b.rs); U.uManOut.value.set(...n, w.q); U.uManOn.value.set(...w.front.toArray(), 1);
+  }
   /** On the way in. By one's own clock it goes ever faster; so it is shown ever slower, and never gets to the end. */
   sink(dt) {
     const i = this.inside, was = i.R;
@@ -849,7 +908,8 @@ void main() {
       if (this.dark && !k) U.uBody.value[k].w = 0; else if (b.kind === 0 && k < 2) U.uRing.value = k;
     });
     if (!this.heavy) { U.uBody.value[2].w = 0; U.uMass.value[2] = 0; }
-    const orbs = this.dark ? [] : this.orbs();
+    if (!this.watch) U.uManOn.value.w = 0;
+    const orbs = this.dark || this.watch ? [] : this.orbs();
     [0, 1].forEach((k) => { const o = orbs[k]; if (o) U.uOrb.value[k].set(...from(o.x), 1 + 0.25 * Math.sin(U.uClock.value * 3 + k)); else U.uOrb.value[k].w = 0; });
     const p = this.probe.seen;
     U.uDial.value.w = 0;

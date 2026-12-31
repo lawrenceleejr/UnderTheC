@@ -17,4 +17,5 @@ for (const [n, r] of [['a', 1.2], ['b', 0.36], ['c', 0.28]]) { await page.evalua
 await page.evaluate(() => { const s = game.space, b = s.bodies[0]; s.x = b.x.map((v, i) => v + (s.x[i] - v) * 0.95); });
 await until(() => game.space.inside); await shot('d');
 for (const [n, t] of [['e', 2], ['f', 5.5], ['g', 10]]) { await until((q) => game.space.inside.t > q, t); await shot(n); }
+for (const [n, t] of [['h', 0.4], ['i', 2.5], ['j', 5], ['k', 8.5]]) { await until((q) => game.space.watch?.t > q, t); await shot(n); }
 await browser.close(); await server.close(); process.exit(0);

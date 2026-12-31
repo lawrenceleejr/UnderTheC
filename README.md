@@ -79,6 +79,7 @@ Whatever spins drags space around with it, and the metric shows this as numbers 
 - In space, each pixel is a ray traced through the metric around bodies with their real masses and sizes. Anything more compact than 8/9 of its Schwarzschild radius collapses.
 - A launched clock follows a geodesic, and you see it with the delay of its light.
 - Inside a black hole the fall is shown in ever slower motion, so it never ends. Your clock shows the true time.
+- Seen from outside, you are stretched the way loose dust would be. A real body this small next to so large a hole would feel little of it at the edge, and its light would be too faint to see.
 
 Approximations:
 

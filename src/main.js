@@ -17,7 +17,7 @@ import { BARN, BARN_LIGHT, LADDER, ladder, slam } from './barn.js';
 import { LAB, train } from './lab.js';
 import { LEVELS, TABLE, ahead as nextLevel, forget, keep, waits, way as path } from './levels.js';
 import { BELL, BELL_LIGHT, FRONT, REAR, along, last as wayEnd, measure } from './bell.js';
-import { BARN_NOTES, BELL_NOTES, LONG, TRACKS, WALK_NOTES, FLY_NOTES, HOLE, BACK, SAY, SYNC } from './notes.js';
+import { BARN_NOTES, BELL_NOTES, LONG, TRACKS, WALK_NOTES, FLY_NOTES, HOLE, THREAD, NEVER, BACK, SAY, SYNC } from './notes.js';
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -132,7 +132,7 @@ function count(found = false) {
   if (game.mode === 'fly') [...$('ways').children].forEach((b, i) => b.lastElementChild.style.setProperty('--left', space.left[i].filter(Boolean).length));
 }
 function tune(s, now = false) {
-  if (space.inside && game.mode === 'fly' && !now) s = game.s; // in there it would not help
+  if (space.lost && game.mode === 'fly' && !now) s = game.s; // in there it would not help
   game.s = Math.max(0, Math.min(limit(), s));
   game.aim = lightAt(list(), game.s); if (now) game.c = game.aim;
   slider.value = game.s; slider.ariaValueText = speed(game.aim);
@@ -159,7 +159,7 @@ function next() {
 }
 /** The engines take you there. */
 function sail(i) {
-  if (game.mode !== 'fly' || turning || space.inside) return;
+  if (game.mode !== 'fly' || turning || space.lost) return;
   game.goal = i; fly.course = i; sound.click(); if (!asked) quiet();
   if (headset.session) say(`To ${STOPS[i].body.name}.`, { hold: 2600 });
 }
@@ -403,7 +403,7 @@ function act(what, own = false) {
   if (what === 'go' && asked) { const a = asked; quiet(); sound.click(); a.run(); return; }
   if (game.mode === 'title') return;
   if (game.mode === 'end') { if (what === 'go' || what === 'stay') goHome(); return; }
-  if ((what === 'go' || what === 'launch') && game.mode === 'fly' && !space.inside && !turning && !game.options && (own || game.step === null || game.level?.steps[game.step].launch)) {
+  if ((what === 'go' || what === 'launch') && game.mode === 'fly' && !space.lost && !turning && !game.options && (own || game.step === null || game.level?.steps[game.step].launch)) {
     space.launch(new Vector3(0, 0, -1).applyQuaternion(headset.session ? headset.look : camera.quaternion)); game.told = false;
     sound.launch(); headset.knock(0.6, 50); navigator.vibrate?.(12);
   }
@@ -841,20 +841,23 @@ function aboard(run, dt, look, vr, was) {
   const engines = fly.assist || fly.course !== null;
   space.pace(game.c, engines);
   if (run && !ending) {
-    const event = fly.step(run, look, input.move, input.boost, !vr);
+    if (space.watch) space.outside(run, vr || calm.matches);
+    const event = space.watch ? null : fly.step(run, look, input.move, input.boost, !vr);
     if (event === 'horizon') { quiet(); sound.collapse(1.6); headset.knock(1, 300); navigator.vibrate?.(200); fly.course = null; game.sunk = false; }
     if (space.inside && space.inside.t > 4.5 && !game.sunk && !turning) {
-      game.sunk = true;
-      say(HOLE, { action: { label: 'Magic Way Out', run: () => cut(wayOut) } });
+      game.sunk = true; say(HOLE, { hold: 5000 });
     }
+    // Then one sees oneself from outside, and only then there is a way out.
+    if (space.inside && space.inside.t > 10.5 && !turning) cut(() => { space.leave(); game.sunk = false; say(THREAD, { hold: 9000 }); });
+    if (space.watch && space.watch.t > 8 && !game.sunk && !turning) { game.sunk = true; say(NEVER, { action: { label: 'Magic Way Out', run: () => cut(wayOut) } }); }
     if (event === 'ground' && game.bump !== true) { sound.thud(); headset.knock(0.8, 80); }
     game.bump = event === 'ground';
-    if (!space.inside) for (const b of space.collapse(run)) if (b === space.you || b.id === space.place.id) sound.collapse(b === space.you ? 7 : 3, b === space.you);
-    if (!space.inside) if (game.aim !== was || Object.values(space.fallen).some((f) => f > 0 && f < 1)) space.clear();
+    if (!space.lost) for (const b of space.collapse(run)) if (b === space.you || b.id === space.place.id) sound.collapse(b === space.you ? 7 : 3, b === space.you);
+    if (!space.lost) if (game.aim !== was || Object.values(space.fallen).some((f) => f > 0 && f < 1)) space.clear();
     space.pace(game.c, engines);
 
     const orb = space.orbs()[0];
-    if (orb && R.len(R.add(orb.x, space.x, -1)) < 0.55 && !turning) {
+    if (orb && !space.watch && R.len(R.add(orb.x, space.x, -1)) < 0.55 && !turning) {
       space.left[orb.i][orb.k] = false; game.since = 0;
       const got = space.got, [where, note] = FLY_NOTES[got] ?? [];
       path.sky.push(orb.i * 5 + orb.k); keep();
@@ -867,7 +870,7 @@ function aboard(run, dt, look, vr, was) {
     game.goal = game.level ? game.level.stop : fly.course ?? next();
     // All orbs of a place taken: the way to the next.
     if (game.on !== null && (game.on += run) > 5.5) { game.on = null; if (game.goal !== space.order[0] && !asked) say(`${SAY[hands()].next.replace('its number', game.goal + 1)} to fly on to ${STOPS[game.goal].body.name}.`, { hint: true }); }
-    if (space.fallen.me >= 1 && !turning && !space.inside) cut(end, 3);
+    if (space.fallen.me >= 1 && !turning && !space.lost) cut(end, 3);
   }
   const { probe } = space;
   if (probe.done && !game.told) {
@@ -877,15 +880,15 @@ function aboard(run, dt, look, vr, was) {
     else if (probe.done.why === 'ground' && light > 0.06 * hit) say(`It hit ${probe.done.name} at ${reading(hit)}. The light took another ${reading(light)} to reach you.`);
   }
   if (probe.done && probe.after > 1.5) probe.clear();
-  fly.shine(); fly.board.visible = vr;
+  fly.shine(); fly.board.visible = vr; if (space.watch && !vr) fly.cabin.visible = false;
   space.grid = set.mesh ? 1 : 0;
   rel.uBeta.value.set(0, 0, 0); rel.uGamma.value = 1; rel.uSee.value = 1; rel.uMesh.value = 0;
 
   const l = pace.now, here = space.here();
   /** Where a place on the map is seen from the ship. */
   const see = (x, out) => out.set(...R.unit(R.seen(R.sight(space.x, x, space.heavy ? space.all : space.bodies), R.mul(space.u, 1 / here.g)))).applyQuaternion(_e.copy(space.turn).invert());
-  const orb = !ending && fly.course === null && space.near < 11 && space.orbs()[0];
-  const to = orb ? see(orb.x, _v) : ending || space.inside ? null : see(STOPS[game.goal].at, _v);
+  const orb = !ending && !space.watch && fly.course === null && space.near < 11 && space.orbs()[0];
+  const to = orb ? see(orb.x, _v) : ending || space.lost ? null : see(STOPS[game.goal].at, _v);
   if (vr) {
     rig.position.copy(headset.seat).negate(); rig.updateMatrixWorld();
     space.renderWide(renderer, headset.look, headset.view, ...eyes.now, run);
@@ -906,7 +909,7 @@ function aboard(run, dt, look, vr, was) {
     const t2 = t * camera.aspect;
     STOPS.forEach((s, i) => {
       const el = names.children[i], away = R.len(R.add(s.at, space.x, -1)), q = _h;
-      let on = !ending && !space.inside && away > 10 && game.dark > 0.9 && !game.options;
+      let on = !ending && !space.lost && away > 10 && game.dark > 0.9 && !game.options;
       if (on) { see(s.at, q).applyQuaternion(_q); on = q.z < 0 && Math.abs(q.x / q.z) < t2 * 0.96 && Math.abs(q.y / q.z) < t * 0.96; }
       el.hidden = !on;
       if (!on) return;
