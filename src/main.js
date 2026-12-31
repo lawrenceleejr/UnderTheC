@@ -409,7 +409,7 @@ const today = () => { const d = new Date(); return d.getHours() * 3600 + d.getMi
 const still = () => (onGround() ? walk.w.length() < 0.06 : R.len(space.u) * space.speed < 0.08);
 const input = new Input($('gl'), act);
 const headset = new Headset(renderer, act);
-game.input = input; game.headset = headset; game.act = act; game.set = show; game.cut = cut; game.goFly = goFly; game.goWalk = goWalk; game.goBarn = goBarn; game.goBell = goBell; game.enter = enter; game.path = path; game.tour = tour; game.explore = explore; game.tune = tune;
+game.input = input; game.headset = headset; game.act = act; game.set = show; game.cut = cut; game.goFly = goFly; game.goWalk = goWalk; game.goBarn = goBarn; game.goBell = goBell; game.enter = enter; game.levels = LEVELS; game.path = path; game.tour = tour; game.explore = explore; game.tune = tune;
 rig.add(headset.tools);
 headset.tools.visible = false;
 

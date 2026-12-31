@@ -24,14 +24,15 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-color: rgba(255,
 h1 { font: 300 clamp(44px, 9vw, 76px)/1 'Inter Tight', Inter, sans-serif; letter-spacing: -0.03em; }
 h1 i { color: #ffc46b; padding-right: 0.06em; }
 .row { display: flex; flex-wrap: wrap; gap: 12px; }
-body.title::before { content: ''; position: fixed; inset: 0; pointer-events: none; background: linear-gradient(75deg, rgba(10, 8, 7, 0.78), rgba(10, 8, 7, 0.55) 35%, rgba(10, 8, 7, 0) 72%); }
-@media (max-width: 720px) and (min-height: 481px) { body.title::before { background: linear-gradient(0deg, rgba(10, 8, 7, 0.80), rgba(10, 8, 7, 0.62) 45%, rgba(10, 8, 7, 0) 76%); } }
+#card::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(75deg, rgba(10, 8, 7, 0.78), rgba(10, 8, 7, 0.55) 35%, rgba(10, 8, 7, 0) 72%); }
+@media (max-width: 720px) and (min-height: 481px) { #card::before { background: linear-gradient(0deg, rgba(10, 8, 7, 0.80), rgba(10, 8, 7, 0.62) 45%, rgba(10, 8, 7, 0) 76%); } }
 /* The end: black, one last text, and then the credits go by. */
 #end { position: fixed; inset: 0; z-index: 3; background: #000; overflow: hidden; text-align: center; animation: dawn 2.5s; }
 #roll { position: absolute; left: 50%; top: 0; width: min(40ch, calc(100% - 48px)); transform: translate(-50%, 0); padding: 50vh 0; }
 #roll > p { font-size: 21px; line-height: 1.55; text-wrap: balance; transform: translateY(-50%); }
 #cast { margin-top: 42vh; font-size: 16px; } #cast h3 { display: none; } #cast p { margin: 0 0 32px; text-wrap: pretty; } #cast h1 { margin-bottom: 40px; } #cast #nsf, #cast #nsf img { width: 96px; height: 96px; margin: 24px auto 0; }
-#e-home { position: absolute; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity 1.5s; background: #1c1a19; }
+#end::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 150px; background: linear-gradient(0deg, #000 50%, transparent); pointer-events: none; }
+#e-home { position: absolute; z-index: 1; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity 1.5s; background: #1c1a19; }
 #end.late #e-home { opacity: 1; pointer-events: auto; }
 @keyframes dawn { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #end { overflow-y: auto; } #roll { padding: 30vh 0 120px; } #cast { margin-top: 48px; } }

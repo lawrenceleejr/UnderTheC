@@ -28,6 +28,21 @@ async function open(options, before) {
 const until = (page, f, arg) => page.waitForFunction(f, arg, { timeout: process.env.CI ? 180000 : 50000, /* the machines there are slow */ polling: 60 });
 const small = { viewport: { width: 480, height: 270 } };
 
+/** What must have been seen at some steps, before one goes on. */
+const shown = { '4.1': () => game.breaks >= 1, '6.2': () => game.tears >= 1, '7.2': () => game.space.probe.now, '9.1': () => game.space.bodies[0].gone };
+/** Through level n, always with the first button. */
+const go = async (page, n) => {
+  await until(page, (q) => game.level === game.levels[q], n);
+  const steps = await page.evaluate(() => game.level.steps.length);
+  for (let k = 0; k < steps; k++) {
+    await until(page, (q) => game.step === q && game.dark > 0.9, k); await page.frames(2);
+    assert((await page.textContent('#say p')).length > 5);
+    if (shown[`${n}.${k}`]) await until(page, shown[`${n}.${k}`]);
+    await page.keyboard.press('Enter');
+  }
+  await until(page, (q) => game.step === null && game.path.done.length === q + 1, n);
+};
+
 const tests = {
   async 'a walk through all orbs'() {
     const page = await open(small);
@@ -322,31 +337,34 @@ const tests = {
     const rows = () => page.$$eval('#levels button', (l) => l.map((b) => [b.disabled, b.lastChild.textContent]));
     let list = await rows(); assert.equal(list.length, 10); assert(!list[0][0] && list[1][0] && list[9][0], 'only the first is open');
     await page.click('#levels li:first-child button'); await until(page, () => game.mode === 'lab' && game.dark > 0.9 && game.step === 0);
-    /** Through a level, always with the first button. */
-    const through = async (n) => {
-      const steps = await page.evaluate(() => game.level.steps.length);
-      for (let k = 0; k < steps; k++) {
-        await until(page, (q) => game.step === q && game.dark > 0.9, k); await page.frames(2);
-        assert((await page.textContent('#say p')).length > 5); await page.keyboard.press('Enter');
-      }
-      await until(page, (q) => game.step === null && game.path.done.length === q + 1, n);
-    };
-    await through(0);
+    await go(page, 0);
     assert.match(await page.textContent('#say p'), /4 more orbs/); // the next one waits for them
     await page.keyboard.press('Enter'); await until(page, () => game.mode === 'walk' && game.dark > 0.9);
     for (let i = 0; i < 4; i++) { await page.evaluate((k) => { const o = game.town.orbs[k]; game.walk.x.set(o.x.x, 0, o.x.z); }, i); await until(page, (k) => game.orbs === k, i + 1); }
     assert.equal(await page.evaluate(() => game.s), 4); assert.match(await page.textContent('#say p'), /level 1/);
-    await page.keyboard.press('Enter'); await until(page, () => game.mode === 'lab' && game.dark > 0.9); await through(1);
+    await page.keyboard.press('Enter'); await until(page, () => game.mode === 'lab' && game.dark > 0.9); await go(page, 1);
     await page.click('#stay'); assert(await page.evaluate(() => !document.pointerLockElement)); await page.click('#t-home'); await until(page, () => game.mode === 'title' && game.dark > 0.9);
     list = await rows(); assert.deepEqual(list.slice(0, 4), [[false, '✓'], [false, '✓'], [false, '3 more orbs'], [true, '']]);
     await page.click('#walk'); await until(page, () => game.mode === 'walk' && game.dark > 0.9); assert.equal(await page.evaluate(() => game.orbs), 4, 'orbs are kept');
-    await page.evaluate(() => game.home()); await until(page, () => game.mode === 'title' && game.dark > 0.9); await page.evaluate(() => game.set('open', true));
-    for (let n = 2; n < 10; n++) {
-      await page.evaluate((k) => { game.path.done.length = Math.min(game.path.done.length, k); game.cut(() => game.enter(k)); }, n);
-      await through(n);
-    }
-    assert(await page.evaluate(() => game.breaks >= 1), 'the doors broke');
-    await page.reload(); await page.waitForFunction('window.game?.ready'); assert.equal((await rows()).filter((r) => r[1] === '✓').length, 10);
+    return page;
+  },
+
+  async 'levels 2 to 4'() {
+    const page = await open(small);
+    for (let n = 2; n <= 4; n++) { await page.evaluate((k) => { game.path.done = game.levels.slice(0, k).map((l) => l.id); game.cut(() => game.enter(k)); }, n); await go(page, n); }
+    return page;
+  },
+
+  async 'levels 5 to 6'() {
+    const page = await open(small);
+    for (let n = 5; n <= 6; n++) { await page.evaluate((k) => { game.path.done = game.levels.slice(0, k).map((l) => l.id); game.cut(() => game.enter(k)); }, n); await go(page, n); }
+    return page;
+  },
+
+  async 'levels 7 to 9'() {
+    const page = await open(small);
+    for (let n = 7; n <= 9; n++) { await page.evaluate((k) => { game.path.done = game.levels.slice(0, k).map((l) => l.id); game.cut(() => game.enter(k)); }, n); await go(page, n); }
+    await page.reload(); await page.waitForFunction('window.game?.ready'); assert.equal(await page.$$eval('#levels .done', (l) => l.length), 10);
     return page;
   },
 
