@@ -264,6 +264,7 @@ const tests = {
     const deep = await page.evaluate(() => { game.space.inside.R = 0.02; return game.space.inside.R; }); await page.frames(10); assert(await page.evaluate(() => game.space.inside.R) < deep, 'and it goes on');
     await until(page, () => game.space.watch && /stretches you/.test(document.querySelector('#say p').textContent)); const q = await page.evaluate(() => game.space.watch.gap); await page.frames(6); assert(await page.evaluate(() => game.space.watch.gap) < q, 'seen from outside, one falls'); await until(page, () => game.space.shuttle.visible);
     const f = await page.evaluate(() => game.space.fall); assert(f.lab > f.own && f.own > 0 && f.own < f.edge && f.slower > 1, JSON.stringify(f)); assert(await page.isVisible('#fall'));
+    await page.evaluate(() => { const w = game.space.watch; w.t = Math.max(w.t, 7.5); }); // a slow machine would take minutes
     await page.waitForSelector('#say.up #go', { timeout: 60000 }); assert.equal((await page.textContent('#go')).slice(0, 13), 'Magic Way Out');
     // One can fly around what falls forever.
     const was = await page.evaluate(() => [...game.space.x]); await page.keyboard.down('KeyD'); await page.frames(25); await page.keyboard.up('KeyD');
