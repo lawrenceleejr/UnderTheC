@@ -21,7 +21,7 @@ async function open(options, before) {
   await page.goto(url);
   await page.waitForFunction('window.game?.ready || document.getElementById("error").textContent', null, { timeout: 60000 });
   // Small and plain: a processor draws this.
-  await page.evaluate(() => { game.pace.level = 6; game.pace.tick = () => false; game.eyes.tick = () => {}; Object.defineProperty(game.eyes, 'now', { value: [260, 3] }); });
+  await page.evaluate((l) => { game.pace.level = l; game.pace.tick = () => false; game.eyes.tick = () => {}; Object.defineProperty(game.eyes, 'now', { value: [260, 3] }); }, process.env.CI ? 8 : 6);
   page.frames = (n) => page.evaluate((k) => new Promise((r) => { const to = game.frames + k, f = () => (game.frames >= to ? r() : setTimeout(f, 8)); f(); }), n);
   return page;
 }
@@ -260,7 +260,7 @@ const tests = {
     // The metric in there is that of someone who falls: the number for time has changed its sign, and time and space mix. One can read about it in peace.
     const m = await page.evaluate(() => game.metric(game.state())); assert(m[0][0].startsWith('−') && m[1][1] === '−1' && m[1][2] === '0' && [1, 2, 3].some((i) => m[0][i] !== '0' && m[0][i] === m[i][0]), JSON.stringify(m));
     await page.keyboard.press('Slash'); assert.match(await page.textContent('#say p'), /someone who falls in/); await page.evaluate(() => { game.space.inside.t = 20; }); await page.frames(6); assert(await page.evaluate(() => !!game.space.inside && !!game.lit)); 
-    for (let i = 0; i < 4; i++) { await page.keyboard.press('Enter'); await page.frames(2); } assert(await page.evaluate(() => !game.lit)); await page.evaluate(() => { game.space.inside.t = 6; });
+    await page.evaluate(() => { game.space.inside.t = 6; }); for (let i = 0; i < 4; i++) { await page.keyboard.press('Enter'); await page.frames(2); } assert(await page.evaluate(() => !game.lit));
     const deep = await page.evaluate(() => { game.space.inside.R = 0.02; return game.space.inside.R; }); await page.frames(10); assert(await page.evaluate(() => game.space.inside.R) < deep, 'and it goes on');
     await until(page, () => game.space.watch && /stretches you/.test(document.querySelector('#say p').textContent)); const q = await page.evaluate(() => game.space.watch.q); await page.frames(6); assert(await page.evaluate(() => game.space.watch.q) < q, 'seen from outside, one falls');
     await page.waitForSelector('#say.up #go'); assert.equal((await page.textContent('#go')).slice(0, 13), 'Magic Way Out');
@@ -386,7 +386,7 @@ const tests = {
   async 'who has the mouse'() {
     const page = await open(small), held = () => !!document.pointerLockElement, shown = () => !document.getElementById('grab').hidden;
     assert(await page.isHidden('#t-home')); // there is no way home from home
-    await page.click('#walk'); await until(page, held); assert(await page.isVisible('#esc')); assert(await page.isHidden('#grab'));
+    await page.click('#walk'); await until(page, held); await page.waitForSelector('#esc'); assert(await page.isHidden('#grab'));
     await page.evaluate(() => document.exitPointerLock()); // as a browser does at Esc
     await until(page, () => game.options); assert(await page.isVisible('#o-home')); assert(await page.isHidden('#grab'));
     await page.waitForTimeout(400); await page.keyboard.press('Escape'); await until(page, () => !game.options);
