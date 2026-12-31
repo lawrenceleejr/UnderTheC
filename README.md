@@ -22,11 +22,11 @@ After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-
 | Frame (chapters) | 1, 2, 3, or N | its name | menu | Back |
 | Launch a clock (space) | click or L | clock button | right trigger | A |
 | Watch and ruler | T | watch | right hand; dashboard of the ship | cross up |
-| Synchronize clocks (at rest) | R | button on the watch | X on the ground, or the menu | cross down |
+| Synchronize clocks (at rest) | R | button on the watch | X | cross down |
 | Mesh and metric | M | net | A | Y |
-| Seen, or measured by rulers (on the ground) | V | eye | press right stick | X |
-| Engines on, off (space) | F | rocket | X | B |
-| Up, down, roll (space) | Space, C, Q, E | | left grip: down; right grip and stick: roll | triggers, bumpers |
+| Seen, or measured by rulers (on the ground) | V | eye | B | X |
+| Engines on, off (space) | F | rocket | B | B |
+| Up, down, roll (space) | Space, C, Q, E | | left grip: down; right grip: up | triggers, bumpers |
 | Stay when asked to go on | K; 1 or 2 answers a question | button | button | B |
 | Full screen | G | in the options | | |
 | Clear view | U | | press left stick | |

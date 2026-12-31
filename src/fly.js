@@ -1,6 +1,6 @@
 // In the ship: how it steers, and the cockpit around you. The cockpit is at rest with you; only
 // the light that falls into it has gone through your motion and through gravity.
-import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Group, Matrix4, Mesh, Quaternion, ShaderMaterial, TubeGeometry, Vector3 } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CatmullRomCurve3, CylinderGeometry, Euler, ExtrudeGeometry, Group, Matrix4, Mesh, Path, Quaternion, ShaderMaterial, Shape, SphereGeometry, TubeGeometry, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rel, COLOUR } from './glsl.js';
 import * as R from './relativity.js';
@@ -26,6 +26,10 @@ void main() {
   float p = max(0.5 + 0.5 * dot(n, uPlanet), 0.0), q = pow(max(dot(reflect(-v, n), uPlanet), 0.0), 6.0);
   L += c * uGlow * (p * p + 1.6 * q * f);
   L += c * vec3(0.004, 0.005, 0.009) * (1.2 + n.y) + c * vec3(0.030, 0.014, 0.004) * max(-n.y * 0.5 + 0.5, 0.0) * smoothstep(0.3, -0.5, vP.y); // starlight, and the glow of the dials
+  if (vC.a > 0.2) { // the dashboard, in the light of its own screens and of the strip above them
+    vec3 h = normalize(v + vec3(0.0, 0.8, 0.35));
+    L += c * (vec3(0.10, 0.085, 0.070) * (0.35 + 0.65 * max(n.y, 0.0)) + vec3(0.040, 0.055, 0.060) * max(n.z, 0.0)) + c * f * vec3(1.0, 0.72, 0.45) * 0.10 * ggx(max(dot(n, h), 0.0), 0.06);
+  }
   gl_FragColor = develop(L);
 }`,
 });
@@ -60,7 +64,49 @@ function cockpit() {
   return m;
 }
 
+/** The screens of a dashboard, for a headset (xr.js draws them): m from the eyes; rad. */
+export const SCREENS = {
+  left: { x: -0.53, y: -0.383, z: -0.815, yaw: 0.50, tilt: -0.36, w: 0.52, h: 0.186 },
+  mid: { x: 0, y: -0.383, z: -0.945, yaw: 0, tilt: -0.36, w: 0.45, h: 0.174 },
+  right: { x: 0.53, y: -0.383, z: -0.815, yaw: -0.50, tilt: -0.36, w: 0.52, h: 0.186 },
+};
+/** What holds them: bezels with screws, a hood against glare with a strip of light under it, switches between. */
+function dashboard() {
+  const [STEEL, DARK, BLACK] = [[0.30, 0.31, 0.33], [0.075, 0.078, 0.085], [0.028, 0.028, 0.031]], parts = [];
+  const rounded = (s, w, h, r) => { const [x, y] = [w / 2, h / 2]; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.absarc(x - r, -y + r, r, -Math.PI / 2, 0); s.lineTo(x, y - r); s.absarc(x - r, y - r, r, 0, Math.PI / 2); s.lineTo(-x + r, y); s.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI); s.lineTo(-x, -y + r); s.absarc(-x + r, -y + r, r, Math.PI, 1.5 * Math.PI); return s; };
+  for (const { x, y, z, yaw, tilt, w, h } of Object.values(SCREENS)) {
+    const at = new Matrix4().makeRotationFromQuaternion(new Quaternion().setFromEuler(new Euler(tilt, yaw, 0, 'YXZ'))).setPosition(x, y, z);
+    const put = (g, c, e, dx = 0, dy = 0, dz = 0) => { parts.push(paint(g.translate(dx, dy, dz).applyMatrix4(at), c, e)); };
+    const ring = (out, r, depth, bevel) => { const s = rounded(new Shape(), w + 2 * out, h + 2 * out, r); s.holes.push(rounded(new Path(), w - 0.006, h - 0.006, 0.010)); return new ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 4, curveSegments: 8 }); };
+    put(ring(0.024, 0.026, 0.016, 0.004), DARK, 0.3, 0, 0, -0.008);
+    put(ring(0.004, 0.012, 0.014, 0.0025), STEEL, 0.3, 0, 0, 0.004); // a brighter lip round the glass
+    put(new BoxGeometry(w + 0.045, h + 0.045, 0.07), BLACK, 0.3, 0, 0, -0.047);
+    for (const i of [-1, 1]) for (const j of [-1, 1]) { const [a, b] = [i * (w / 2 + 0.0135), j * (h / 2 + 0.0135)]; put(new CylinderGeometry(0.0046, 0.0052, 0.003, 18).rotateX(Math.PI / 2), STEEL, 0.3, a, b, 0.0135); put(new BoxGeometry(0.0075, 0.0011, 0.001), BLACK, 0.3, a, b, 0.0152); }
+  }
+  // The hood follows the tops of the screens.
+  const over = (u) => [0.93 * u, -0.262 - 0.030 * u * u, -1.012 + 0.44 * u * u];
+  parts.push(paint(surface(72, 18, (s, t) => { const u = s * 2 - 1, [x, y, z] = over(u), a = t * 2 * Math.PI, [p, q] = [Math.cos(a), Math.sin(a)]; const n = [0.88 * u, 0, 0.9], l = Math.hypot(...n), d = 0.062 * p; return [x - (d * n[0]) / l * 0.75, y + 0.0085 * q * (1 - 0.35 * p) - 0.010 * p, z + (d * n[2]) / l]; }), DARK, 0.3));
+  const strip = (y, d, r, c, e, k = 0.86) => parts.push(paint(bar(Array.from({ length: 9 }, (_, i) => { const u = k * (i / 4 - 1), [x, h, z] = over(u), l = Math.hypot(0.88 * u, 0.9); return [x - (d * 0.66 * u) / l, h + y, z + (d * 0.9) / l]; }), r), c, e));
+  strip(-0.0155, 0.040, 0.0016, [1.0, 0.50, 0.14], 0.7);
+  // Between the screens: switches, their lamps, a knob.
+  for (const s of [-1, 1]) {
+    const at = new Matrix4().makeRotationFromQuaternion(new Quaternion().setFromEuler(new Euler(-0.36, -s * 0.25, 0, 'YXZ'))).setPosition(s * 0.262, -0.383, -0.905);
+    const put = (g, c, e, x, y, z) => { parts.push(paint(g.translate(x, y, z).applyMatrix4(at), c, e)); };
+    put(new BoxGeometry(0.052, 0.205, 0.03), BLACK, 0.3, 0, 0, -0.018);
+    for (let i = 0; i < 4; i++) {
+      const y = 0.066 - i * 0.034, up = (i + (s > 0 ? 1 : 0)) % 3 !== 0;
+      put(new CylinderGeometry(0.0075, 0.0082, 0.004, 6).rotateX(Math.PI / 2), STEEL, 0.3, 0.006, y, -0.001);
+      put(new CapsuleGeometry(0.0026, 0.015, 4, 10).translate(0, 0.009, 0).rotateX(up ? 0.95 : 2.2), STEEL, 0.3, 0.006, y, 0.001);
+      put(new SphereGeometry(0.0024, 12, 8), up ? [0.10, 0.75, 0.70] : [0.55, 0.20, 0.05], 0.7, -0.014, y, -0.002);
+    }
+    put(new CylinderGeometry(0.0125, 0.0145, 0.014, 28).rotateX(Math.PI / 2), STEEL, 0.3, 0, -0.076, 0.004); put(new BoxGeometry(0.0016, 0.010, 0.002), [1.0, 0.9, 0.75], 0.7, 0, -0.070, 0.0115);
+  }
+  const m = new Mesh(mergeGeometries(parts), METAL); m.frustumCulled = false; m.visible = false;
+  return m;
+}
+
 export class Fly {
+  board = dashboard();
   spin = new Vector3(); // rad/s
   push = new Vector3();
   lean = new Vector3(); leanV = new Vector3(); // the head against the seat

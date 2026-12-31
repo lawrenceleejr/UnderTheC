@@ -298,3 +298,25 @@ void placeMoving(vec3 X, vec3 b) {
   put(r);
 }
 `;
+
+/** The face of the Swiss railway clock (Hans Hilfiker, 1944), for Einstein, who worked in Bern. q: within 1; turns: of the
+ *  hour, minute and second hand, in rounds; e: half a pixel. Returns how much is black, and how much red. */
+export const FACE = /* glsl */ `
+float bar(vec2 q, float turn, float a, float b, float wa, float wb, float e) { // from a to b along the hand, and this wide there
+  float s = sin(turn * 6.2831853), c = cos(turn * 6.2831853);
+  vec2 r = vec2(q.x * c - q.y * s, q.x * s + q.y * c);
+  return smoothstep(e, -e, max(abs(r.x) - mix(wa, wb, clamp((r.y - a) / (b - a), 0.0, 1.0)), max(a - r.y, r.y - b)));
+}
+vec2 face(vec2 q, vec3 turns, float e) {
+  float r = length(q), a = atan(q.x, q.y) / 6.2831853;
+  float h = floor(a * 12.0 + 0.5) / 12.0, m = floor(a * 60.0 + 0.5) / 60.0;
+  float ink = max(bar(q, h, 0.72, 0.96, 0.035, 0.035, e), bar(q, m, 0.89, 0.96, 0.014, 0.014, e));
+  ink = max(ink, max(bar(q, turns.x, -0.24, 0.64, 0.064, 0.052, e), bar(q, turns.y, -0.24, 0.92, 0.052, 0.036, e)));
+  if (turns.z < 0.0) return vec2(ink, 0.0);
+  float s = turns.z * 6.2831853;
+  float red = max(bar(q, turns.z, -0.33, 0.60, 0.014, 0.014, e), max(smoothstep(e, -e, length(q - 0.62 * vec2(sin(s), cos(s))) - 0.105), smoothstep(e, -e, r - 0.03)));
+  return vec2(ink, red);
+}
+/** The hands at a time of day, in s. The red one goes round in 58.5 s and waits at the top; then the minute hand jumps. */
+vec3 handsAt(float now) { float m = floor(now / 60.0); return vec3(fract(m / 720.0), fract(m / 60.0), min((now - 60.0 * m) / 58.5, 1.0)); }
+`;

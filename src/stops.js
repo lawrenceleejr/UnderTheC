@@ -8,15 +8,16 @@ export const BUCHDAHL = 8 / 9; // nothing at rest can be more compact than this:
 
 export const KIND = { saturn: 0, earth: 1, moon: 2, bennu: 3, ball: 4, you: 5 };
 const SATURN = { name: 'Saturn', kind: KIND.saturn, M: 5.683e26, R: 5.8232e7 };
-const EARTH = { name: 'Earth', kind: KIND.earth, M: 5.972e24, R: 6.371e6 };
-const MOON = { name: 'the Moon', kind: KIND.moon, M: 7.342e22, R: 1.7374e6 };
-const BENNU = { name: 'Bennu', kind: KIND.bennu, M: 7.329e10, R: 245 };
-const BALL = { name: 'the bowling ball', kind: KIND.ball, M: 7.26, R: 0.1085 };
+const EARTH = { name: 'Earth', kind: KIND.earth, M: 5.972e24, R: 6.371e6, size: 0.9 };
+const MOON = { name: 'the Moon', kind: KIND.moon, M: 7.342e22, R: 1.7374e6, size: 0.75 };
+const BENNU = { name: 'Bennu', kind: KIND.bennu, M: 7.329e10, R: 245, size: 0.58 };
+const BALL = { name: 'the bowling ball', kind: KIND.ball, M: 7.26, R: 0.1085, size: 0.1085 / YOU.R };
 
 export const escape = ({ M, R }) => Math.sqrt((2 * G * M) / R);
 
-/* One map holds them all. Everything on it is magnified to the same size: one unit is the radius of
-   the thing, or that of its horizon once this is larger. The metric only knows GM/Rc², so each looks
+/* One map holds them all, each magnified by its own factor. Its radius on the map is `size`, or 1 for Saturn
+   and for you: what is smaller is drawn smaller, and the bowling ball and you are to scale. When the
+   horizon would be larger than the thing, it is the horizon that has this size. The metric only knows GM/Rc², so each looks
    and bends light exactly as it would. What the map leaves out is how far they are apart.
    `at`: place on the map. `u`: how compact the thing is with each of its orbs, which gives the speed
    of light that the orb unlocks. `orbit`: of its orbs, distance and rise. */
@@ -25,7 +26,7 @@ export const STOPS = [
   { id: 'earth', title: 'Earth', body: EARTH, at: [24, 3, -13], from: [2.6, 0.9, 5.4], u: [0.14, 0.25, 0.45, 0.70, 0.93], orbit: [3.7, 0.9], note: 'A hundredth of the mass. Light must be slower still.' },
   { id: 'moon', title: 'The Moon', body: MOON, at: [36, -2, 5], from: [-1.8, 0.7, 5.4], u: [0.10, 0.22, 0.45, 0.70, 0.93], orbit: [3.6, 0.8], note: 'You could jump six times as high here.' },
   { id: 'bennu', title: 'Asteroid Bennu', body: BENNU, at: [58, 4, -12], from: [-1.5, 0.8, 5.2], u: [0.01, 0.08, 0.30, 0.60, 0.93], orbit: [3.5, 0.9], note: 'A pile of rubble, half a kilometre wide.' },
-  { id: 'you', title: 'A bowling ball', body: BALL, heavy: YOU, at: [78, 1, 22], from: [-1.4, 0.5, 5.2], u: [0.03, 0.15, 0.40, 0.70, 0.93], orbit: [3.0, 0.7], note: 'A bowling ball, and you: 150 lb. You are the heavier one.' },
+  { id: 'you', title: 'A bowling ball', body: BALL, heavy: YOU, at: [78, 1, 22], from: [-1.1, 0.45, 4.4], u: [0.03, 0.15, 0.40, 0.70, 0.93], orbit: [2.7, 0.6], note: 'A bowling ball, and you: 150 lb. You are the heavier one.' },
 ];
 export const EACH = 5; // orbs to a thing
 export const SUNWARD = [0.70, 0.34, 0.50];

@@ -9,7 +9,7 @@ import {
   BufferAttribute, BufferGeometry, Camera, DataTexture, FloatType, GLSL3, HalfFloatType, LinearMipmapLinearFilter, NearestFilter, Matrix3, Matrix4, Mesh, Quaternion, RGBAFormat, RepeatWrapping, Scene, ShaderMaterial,
   TextureLoader, Vector2, Vector3, Vector4, WebGLRenderTarget,
 } from 'three';
-import { rel, day, COLOUR } from './glsl.js';
+import { rel, day, COLOUR, FACE } from './glsl.js';
 import * as R from './relativity.js';
 import { Probe, SIZE } from './probe.js';
 import { STOPS, EACH, YOU, BUCHDAHL, SUNWARD, orbAt } from './stops.js';
@@ -29,7 +29,7 @@ uniform int uRing; // which one has rings
 uniform float uMass[${N + FAR}], uDense[${N + FAR}]; // GM/2c²; 2GM/Rc²
 uniform int uKind[${N + FAR}];
 uniform vec4 uOrb[2];
-uniform vec4 uDial; uniform vec3 uDialV; uniform float uDialRate; uniform vec2 uDialHand; // a clock that was thrown
+uniform vec4 uDial; uniform vec3 uDialV; uniform float uDialRate; uniform vec3 uDialHand; // a clock that was thrown
 uniform vec3 uEye, uVel, uSun;
 uniform mat3 uTurn; // from the picture to the frame at rest
 uniform vec4 uView; // tangents: left, right, bottom, top
@@ -207,17 +207,25 @@ vec3 surface(int i, vec3 n, vec3 k, float D) {
   if (glow.r > 0.0) out_ += thermal(2700.0, D * a_e) * glow; // lamps down there do lose energy on the way up
   return out_;
 }
-/** The thrown clock, a lamp with a face that is turned to you. v: along the ray. */
-float stroke(vec2 q, float turn, float l, float w) { vec2 a = vec2(sin(turn), cos(turn)); float t = clamp(dot(q, a), -0.12, l); return smoothstep(w + 0.03, w, length(q - a * t)); }
-vec3 dial(vec3 n, vec3 v, float D) {
+/** The thrown clock: the face of those in town, lit from behind, in a case of steel, and turned to you. v: along the ray; e: half a pixel. */
+${FACE}
+vec3 dial(vec3 n, vec3 v, float D, float e) {
   vec3 r = normalize(cross(v, uTurn[1])), up = cross(r, v);
   vec2 q = vec2(dot(n, r), dot(n, up));
-  float l = length(q), turn = atan(q.x, q.y) / (2.0 * PI) * 12.0, ink = 0.0;
-  ink = max(ink, smoothstep(0.62, 0.65, l) * smoothstep(0.83, 0.80, l) * smoothstep(0.10, 0.06, abs(fract(turn + 0.5) - 0.5) * l * 0.52));
-  ink = max(ink, max(stroke(q, uDialHand.y, 0.42, 0.065), stroke(q, uDialHand.x, 0.70, 0.04)));
-  // Its lamp is as hot as a blue star, so that some of the light is still seen when it flees.
+  float l = length(q);
   float d = D * uDialRate / (1.0 + dot(uDialV, v));
-  return mix(thermal(20000.0, d) * mix(1.0, 0.03, ink), thermal(9000.0, d), smoothstep(0.86, 0.89, l)) * 0.55 * (1.0 - 0.35 * l * l);
+  // The case: a round rim, a groove, and a bevel down to the glass.
+  float t = l > 0.88 ? (l - 0.94) / 0.062 : (l - 0.88) / 0.05 * 0.9;
+  vec3 m = normalize((r * q.x + up * q.y) / max(l, 1e-4) * clamp(t, -0.97, 0.97) - v * sqrt(1.0 - min(t * t, 0.94))), to = reflect(v, m);
+  float sun = max(dot(m, uSun), 0.0), shine = pow(max(dot(to, uSun), 0.0), 60.0);
+  vec3 steel = vec3(0.62, 0.64, 0.67) * (0.06 + 1.7 * sun + 26.0 * shine + 0.35 * max(dot(to, -v), 0.0) + 0.22 * smoothstep(-0.2, 0.9, dot(to, up))) + galaxy(to, 1.0, 3.0) * 3.0;
+  steel *= mix(1.0, 0.15, smoothstep(0.02 + e, 0.0, abs(l - 0.88)));
+  vec2 ink = face(q / 0.83, vec3(uDialHand.y, uDialHand.x, uDialHand.z), e / 0.83);
+  vec3 c = vec3(1.0, 0.985, 0.95) * (0.95 - 0.22 * l * l + 0.5 * sun);
+  c = mix(mix(c, vec3(0.012), ink.x), vec3(1.1, 0.03, 0.025), ink.y);
+  c += 0.16 * smoothstep(0.02, -0.02, dot(q - vec2(-0.25, 0.42), vec2(-0.35, -0.94)) ) * smoothstep(0.83, 0.70, l) * smoothstep(-0.4, 0.8, q.y); // the glass
+  c = mix(c, steel, smoothstep(0.83 - e, 0.83 + e, l));
+  return c * thermal(6500.0, d) * 1.3; // lit by a white lamp: orange and then red when it flees
 }
 /** Bennu is a spinning top made of boulders. */
 float bumpy(vec3 n) {
@@ -443,7 +451,7 @@ void main() {
     }
 #endif
     if (who >= 0) {
-      if (who == ${N}) c += T * dial(hn, v, D);
+      if (who == ${N}) c += T * dial(hn, v, D, pix * (path + hit * l) / uDial.w);
       else if (uDense[who] < 0.99) c += T * surface(who, hn, v, D);
       T = 0.0; seen = min(seen, path + hit * l); done = true;
       break;
@@ -583,7 +591,7 @@ export class Space {
     this.uniforms = {
       uSpec: rel.uSpec, uColour: rel.uColour, uBeam: rel.uBeam, uExposure: { value: 1 }, uPost: { value: 1 }, uGrain: day.uGrain,
       uSky: { value: new Matrix3() }, uGlow: { value: 0.34 }, uWay: { value: null }, uStars: { value: null }, uEarth: { value: null }, uNight: { value: null }, uMoon: { value: null }, uCloud: { value: null },
-      uBody: vec4s(N + FAR), uMass: { value: new Float32Array(N + FAR) }, uDense: { value: new Float32Array(N + FAR) }, uKind: { value: new Int32Array(N + FAR) }, uRing: { value: -1 }, uOrb: vec4s(2), uDial: { value: new Vector4() }, uDialV: { value: new Vector3() }, uDialRate: { value: 1 }, uDialHand: { value: new Vector2() },
+      uBody: vec4s(N + FAR), uMass: { value: new Float32Array(N + FAR) }, uDense: { value: new Float32Array(N + FAR) }, uKind: { value: new Int32Array(N + FAR) }, uRing: { value: -1 }, uOrb: vec4s(2), uDial: { value: new Vector4() }, uDialV: { value: new Vector3() }, uDialRate: { value: 1 }, uDialHand: { value: new Vector3() },
       uEye: { value: new Vector3() }, uVel: { value: new Vector3() }, uSun: { value: new Vector3(0, 1, 0) }, uTurn: { value: new Matrix3() }, uView: { value: new Vector4(-1, 1, -1, 1) },
       uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uSpin: { value: 0 }, uSteps: { value: 90 }, uWarp: { value: 0 }, uPart: { value: new Vector2(0, 1) }, uIn: { value: new Vector4() }, uMap0: { value: null }, uMap1: { value: null }, uMap2: { value: null }, uMap3: { value: null }, uCell0: { value: null }, uCell1: { value: null }, uCell2: { value: null }, uCell3: { value: null },
     };
@@ -669,9 +677,9 @@ void main() {
   measure(c) {
     this.c = c;
     const of = (b, id, x) => {
-      const u = (2 * R.G * b.M) / (b.R * c * c), f = this.fallen[id];
-      const rs = Math.min(u, 1), unit = b.R * Math.max(u, 1); // on the map; and m, what one of its units is there
-      const surface = 1 - f + rs * 1.0001 * f, m = rs / 4; // areal
+      const u = (2 * R.G * b.M) / (b.R * c * c), f = this.fallen[id], size = b.size ?? 1;
+      const rs = size * Math.min(u, 1), unit = (b.R * Math.max(u, 1)) / size; // on the map; and m, what one of its units is there
+      const surface = size * (1 - f) + rs * 1.0001 * f, m = rs / 4; // areal
       return { ...b, id, x, m, rs, u, unit, dense: Math.min(rs / surface, 0.9999), r: R.isotropic(surface, m), gone: f >= 1 || u >= 1 };
     };
     const away = STOPS.map((s) => R.len(R.add(this.x, s.at, -1)));
@@ -827,7 +835,7 @@ void main() {
     if (p) {
       const G = Math.sqrt(1 + R.dot(p.u, p.u)), turn = ((p.tau * this.probe.scale) / 3600) * 2 * Math.PI;
       U.uDial.value.set(...from(p.x), SIZE); U.uDialV.value.set(...R.mul(p.u, 1 / G)); U.uDialRate.value = Math.max(p.alpha, 1e-3) / G;
-      U.uDialHand.value.set(turn % (2 * Math.PI), (turn / 12) % (2 * Math.PI)); // once round in an hour, and in twelve
+      U.uDialHand.value.set((turn / 2 / Math.PI) % 1, (turn / 24 / Math.PI) % 1, this.probe.scale > 15 ? -1 : (turn * 30 / Math.PI) % 1); // rounds: once in an hour, in twelve, and in a minute, unless that is a blur
     }
     U.uSun.value.set(...SUNWARD).normalize();
     U.uAura.value = this.bodies[0].kind === 1 && !this.bodies[0].gone ? 1 - this.fallen.earth : 0;

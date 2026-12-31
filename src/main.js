@@ -34,7 +34,7 @@ const [town, space] = [new Piazza(), new Space()];
 const [walk, fly] = [new Walk(town), new Fly(space)];
 const scenes = { walk: new Scene(), fly: new Scene() };
 scenes.walk.add(town.group);
-scenes.fly.add(space.dome, fly.cabin);
+scenes.fly.add(space.dome, fly.cabin, fly.board);
 
 const game = window.game = {
   mode: 'title', // title, walk, fly, lab, barn, bell, end
@@ -524,7 +524,7 @@ headset.lamp = () => { const n = list().length - 1; return { label: 'Speed of li
 headset.rows = () => {
   const go = (f) => () => { headset.toggle(false); quiet(); cut(f); }, does = (what) => () => { headset.toggle(false); act(what); };
   const tick = (label, k, on = set[k]) => ({ label, tick: 1, on, run: () => { show(k, !set[k]); sound.click(); } });
-  const rows = [{ cols: 3, buttons: [{ label: 'Home', on: page === 'play', run: () => { page = 'play'; } }, { label: 'Options', on: page === 'options', run: () => { page = 'options'; } }, { label: 'Close', run: shut }] }];
+  const rows = [{ cols: 4, buttons: [{ label: 'Home', on: page === 'play', run: () => { page = 'play'; } }, { label: 'Options', on: page === 'options', run: () => { page = 'options'; } }, { label: 'Controls', on: page === 'controls', run: () => { page = 'controls'; } }, { label: 'Close', run: shut }] }];
   if (page === 'play') {
     if (game.mode !== 'end') rows.push({ slider: headset.lamp() });
     if (diagram() && game.step === null) rows.push({ title: 'Point of view' }, { cols: 3, buttons: [...$('frames').children].map((b, i) => ({ label: b.lastChild.textContent, on: i === game.frame, run: does(`to${i}`) })) });
@@ -532,6 +532,10 @@ headset.rows = () => {
     rows.push({ cols: 2, buttons: [{ label: 'Walk around town', run: go(goWalk) }, { label: 'Fly in space', run: go(goSky) }] }, { title: 'Chapters' });
     rows.push({ cols: 2, size: 36, buttons: LEVELS.map((l, i) => { const w = set.open || path.done.includes(l.id) ? null : waits(i); return { left: 1, label: i ? `${i}  ${l.title}` : l.title, on: game.level === l, off: !!w, note: w ? (w.after ? 'After the one before' : `Find ${orbsMore(w)}`) : '', run: go(() => enter(i)) }; }) });
     rows.push({ cols: 2, size: 36, buttons: [{ label: 'Synchronize clocks', run: does('sync') }, { label: 'Leave VR', run: () => headset.session.end() }] });
+  } else if (page === 'controls') {
+    const ship = game.mode === 'fly';
+    rows.push({ title: 'Left hand' }, { pairs: [['Stick', ship ? 'Fly' : 'Walk'], ['Trigger', ship ? 'Fly faster' : 'Run'], ...(ship ? [['Grip', 'Down']] : []), ['X', 'Set the clocks, when you stand still'], ['Y', 'Menu'], ['Click the stick', 'Clear view']] },
+      { title: 'Right hand' }, { pairs: [['Stick', ship ? 'Steer' : 'Left, right: turn. Up, down: speed of light'], ['Trigger', ship ? 'Press a button, or launch a clock' : 'Press a button'], ...(ship ? [['Grip', 'Up']] : []), ['A', 'Mesh'], ['B', ship ? 'Engines on, off' : 'Delay of light on, off']] });
   } else {
     rows.push({ cols: 2, size: 36, buttons: [tick('Mesh', 'mesh'), tick('Delay of light', 'see'), tick('Doppler shift of colours', 'colour'), tick('Doppler shift of brightness', 'beam'), tick('Hints', 'hints'), tick('Engines cancel gravity', 'assist'), tick('Turn in steps of 30°', 'steps'), tick('My head\'s own motion counts', 'head'), tick('All chapters, all of light', 'open'),
       { label: `Metric signs ${set.sign === '+' ? '+ − − −' : '− + + +'}`, run: () => { show('sign', set.sign === '+' ? '-' : '+'); sound.click(); } }] });
@@ -871,7 +875,7 @@ function aboard(run, dt, look, vr, was) {
     else if (probe.done.why === 'ground' && light > 0.06 * hit) say(`It hit ${probe.done.name} at ${reading(hit)}. The light took another ${reading(light)} to reach you.`);
   }
   if (probe.done && probe.after > 1.5) probe.clear();
-  fly.shine();
+  fly.shine(); fly.board.visible = vr;
   space.grid = set.mesh ? 1 : 0;
   rel.uBeta.value.set(0, 0, 0); rel.uGamma.value = 1; rel.uSee.value = 1; rel.uMesh.value = 0;
 

@@ -2,7 +2,8 @@
 // No blur, no flares, no swaying of the head in here: one's own eyes and neck do that.
 import { CapsuleGeometry, ConeGeometry, CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, TorusGeometry, Vector3, Vector4 } from 'three';
 import { chart, matrix, paint, race, watch } from './hud.js';
-import { face, meets, menu, sheet as plane, words as write } from './sheet.js';
+import { SCREENS } from './fly.js';
+import { face, meets, menu, pane, sheet as plane, words as write } from './sheet.js';
 
 /** A dark sheet to write on. */
 function back({ g, canvas }, h) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, canvas.width, canvas.height); g.fillStyle = 'rgba(14,12,11,0.84)'; g.beginPath(); g.roundRect(0, 0, canvas.width, h, 40); g.fill(); }
@@ -20,7 +21,7 @@ export class Headset {
   constructor(renderer, act) {
     this.renderer = renderer; this.act = act;
     this.wrist = plane(0.30, 0.2, 1380, 920); // readings, at the right hand
-    this.dash = { left: plane(0.56, 0.202, 1380, 498), mid: plane(0.50, 0.190, 1000, 380), right: plane(0.56, 0.202, 1380, 498) }; // and in the ship
+    this.dash = Object.fromEntries(Object.entries(SCREENS).map(([k, { w, h }]) => { const m = plane(w, h, k === 'mid' ? 1000 : 1380, Math.round(((k === 'mid' ? 1000 : 1380) * h) / w)); m.material.depthTest = true; m.renderOrder = 30; m.glass = true; return [k, m]; })); // and in the ship, behind the bezels of its dashboard
     this.race = plane(1.15, 0.38, 1380, 456);
     this.chart = plane(0.62, 0.56, 1000, 903);
     this.words = plane(1.5, 0.64, 1500, 640);
@@ -28,7 +29,7 @@ export class Headset {
     this.tab = plane(0.30, 0.114, 1000, 380); // at the left hand: the speed of light, and the menu
     this.ray = new Mesh(new CylinderGeometry(0.0014, 0.0022, 1, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.5), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.8, depthTest: false, toneMapped: false })); this.ray.renderOrder = 43;
     this.dot = new Mesh(new SphereGeometry(0.008, 16, 12), new MeshBasicMaterial({ color: 0xffffff, depthTest: false, toneMapped: false, transparent: true })); this.dot.renderOrder = 44;
-    this.hands = { left: controller('X  Engines', 'Click stick  Clear view'), right: controller('A  Mesh', 'Stick up, down  Light') };
+    this.hands = { left: controller('X  Set clocks', 'Click stick  Clear view'), right: controller() };
     this.words.material.opacity = 0;
     this.pointer = new Mesh(new ConeGeometry(0.018, 0.07, 4), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.85, depthTest: false }));
     this.pointer.geometry.rotateX(-Math.PI / 2);
@@ -80,8 +81,14 @@ export class Headset {
       const press = (i, what) => { const k = `${s.handedness}${i}`, now = !!pad.buttons[i]?.pressed; if (now && !this.was[k]) { if (typeof what === 'string') this.act(what); else what(); } this.was[k] = now; };
       if (s.handedness === this.hand && on(0) > 0.5) this.held = true;
       // The right stick steers the ship; on foot, up and down is for the speed of light.
-      if (s.handedness === 'left') { if (this.menu.visible) press(0, () => this.pick('left')); this.move.x += x; this.move.z += y; this.boost ||= on(0) > 0.5; this.move.y -= on(1); press(3, () => { this.clear = !this.clear; this.tick = 1; this.knock(0.3, 20); }); press(4, this.ship ? 'assist' : 'sync'); press(5, 'menu'); }
-      else { if (this.ship) { if (on(1) > 0.5) this.move.roll -= x; else { this.turn.x += x; this.turn.y += y; } } else if (Math.abs(y) > Math.abs(x)) this.light = y; else this.turn.x += x; press(0, () => this.pick('right')); press(3, 'see'); press(4, 'mesh'); press(5, 'menu'); }
+      if (s.handedness === 'left') {
+        this.move.x += x; this.move.z += y; this.boost ||= on(0) > 0.5; if (this.ship) this.move.y -= on(1);
+        if (this.menu.visible) press(0, () => this.pick('left'));
+        press(3, () => { this.clear = !this.clear; this.tick = 1; this.knock(0.3, 20); }); press(4, 'sync'); press(5, 'menu');
+      } else {
+        if (this.ship) { this.move.y += on(1); this.turn.x += x; this.turn.y += y; } else if (Math.abs(y) > Math.abs(x)) this.light = y; else this.turn.x += x;
+        press(0, () => this.pick('right')); press(4, 'mesh'); press(5, this.ship ? 'assist' : 'see');
+      }
     }
     return true;
   }
@@ -118,7 +125,11 @@ export class Headset {
     return aim;
   }
   /** The speed of light, and the way to the menu. */
-  lever(slider) { const keys = !!this.grips.left; return this.clear ? [{ slider }, { title: 'Click the left stick to show everything again' }, ...(this.ship ? [{ cols: 1, high: 92, buttons: [{ label: keys ? 'Hit Y for a menu' : 'Menu', run: () => this.act('menu') }] }] : [])] : [{ slider }, ...(keys && !this.ship ? [{ title: 'Right stick, up or down' }] : []), { cols: 1, high: 92, buttons: [{ label: keys ? 'Hit Y for a menu' : 'Menu', run: () => this.act('menu') }] }]; }
+  /** What the left hand's panel, or the middle screen of the ship, offers. With controllers Y is the one way to the menu; bare hands need a button. */
+  lever(slider) {
+    const keys = !!this.grips.left, menu = keys ? { title: 'Hit Y for a menu' } : { cols: 1, high: 92, buttons: [{ label: 'Menu', run: () => this.act('menu') }] };
+    return [{ slider }, ...(keys && !this.ship && !this.clear ? [{ title: 'Right stick, up or down' }] : []), ...(this.clear ? [{ title: 'Click the left stick to show everything again' }] : []), ...(this.ship || !this.clear || !keys ? [menu] : [])];
+  }
   /** Lasers, buttons, controllers. */
   show(dt) {
     const aim = this.point(), over = this.on?.zone?.id ?? null, open = this.menu.visible;
@@ -132,7 +143,7 @@ export class Headset {
     this.ray.visible = lit; this.dot.visible = lit && !!this.on;
     if (lit) { this.ray.position.copy(aim[0]); this.ray.quaternion.setFromUnitVectors(_v.set(0, 0, -1), aim[1]); this.ray.scale.set(1, 1, this.on?.d ?? 2.5); if (this.on) this.dot.position.copy(aim[0]).addScaledVector(aim[1], this.on.d); }
     for (const k of ['left', 'right']) { const h = this.hands[k], t = this.grips[k]; h.visible = !!t && (!this.clear || open); if (!h.visible) { h.label.visible = false; continue; } h.position.copy(t.position); h.quaternion.copy(t.orientation); h.label.visible = true; h.label.position.copy(h.position).add(_v.set(0, -0.115, -0.03)); face(h.label, this.head); }
-    if (this.named !== this.ship) { this.named = this.ship; this.hands.left.write(this.ship ? 'X  Engines' : 'X  Set clocks', 'Click stick  Clear view'); this.hands.right.write('A  Mesh', this.ship ? 'Stick  Steer' : 'Stick up, down  Light'); }
+    if (this.named !== this.ship) { this.named = this.ship; this.hands.right.write('A  Mesh', this.ship ? 'B  Engines' : 'B  Delay of light'); }
   }
 
   /** The tools live in the frame of the floor one stands on, as the head does. */
@@ -145,15 +156,15 @@ export class Headset {
     const bare = open || this.clear; wrist.visible = !ship && !bare;
     if (this.right) { const { position: p } = this.right; wrist.position.set(p.x, p.y + 0.155, p.z - 0.02); face(wrist, this.head); } // it turns to you, however you hold it
     else { wrist.position.copy(this.head).add(_v.set(0, -0.52, -0.62)); wrist.quaternion.setFromAxisAngle(_v.set(1, 0, 0), -0.75); } // no hand: at the waist
-    for (const [k, x, z, yaw] of [['left', -0.54, -0.83, 0.48], ['mid', 0, -0.965, 0], ['right', 0.54, -0.83, -0.48]]) { const m = dash[k]; m.visible = ship && !open; m.position.copy(this.seat).add(_v.set(x, -0.42, z)); m.rotation.set(-0.38, yaw, 0, 'YXZ'); }
+    for (const k in dash) { const m = dash[k], { x, y, z, yaw, tilt } = SCREENS[k]; m.visible = ship; m.position.copy(this.seat).add(_v.set(x, y, z)); m.rotation.set(tilt, yaw, 0, 'YXZ'); }
     if (this.tick > 0.12) {
       this.tick = 0;
       const light = this.lamp();
       if (this.tab.visible) menu(this.tab, this.lever(light), this.over);
       if (ship) {
         const { left, mid, right } = dash;
-        back(left, 498); paint(left.g, watch, state, 3, 60, 62, false); left.map.needsUpdate = true;
-        back(right, 498); paint(right.g, matrix, state, 3.7, 80, 90, false); right.map.needsUpdate = true;
+        pane(left); paint(left.g, watch, state, 2.94, 74, 74, false); left.map.needsUpdate = true;
+        pane(right); paint(right.g, matrix, state, 3.7, 92, 92, false); right.map.needsUpdate = true;
         menu(mid, this.lever(light), this.over);
       } else {
         const { g } = wrist;

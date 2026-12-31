@@ -10,7 +10,7 @@ import {
   Vector2, Vector3, WebGLRenderTarget,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { day, rel, REL, COLOUR, DAY, PLACE } from './glsl.js';
+import { day, rel, REL, COLOUR, DAY, FACE, PLACE } from './glsl.js';
 import * as S from './daylight.js';
 
 const VERT = `${REL}${PLACE}`;
@@ -283,34 +283,19 @@ void main() {
 varying vec2 vQ;
 varying vec3 vN;
 varying float vRad;
-const float TAU = 6.2831853;
-float hand(vec2 q, float turn, float a, float b, float w) {
-  float s = sin(turn), c = cos(turn);
-  vec2 r = vec2(q.x * c - q.y * s, q.x * s + q.y * c);
-  float e = fwidth(length(q)) + 1e-4;
-  return smoothstep(e, -e, max(abs(r.x) - w, max(a - r.y, r.y - b)));
-}
+${FACE}
 void main() {
   float r = length(vQ), e = fwidth(r) + 1e-4;
   if (r > 1.0) discard;
   vec3 eye = eyeAt(), p = eye + vR;
   float t = when(vR); // when this light left the clock
   float now = t + uDay + (t < uZero.x ? uZero.y : 0.0); // the time of day; all were set at one instant of the town; the news of it comes with the light
-  float a = atan(vQ.x, vQ.y) / TAU;
-  float k = abs(fract(a * 12.0 + 0.5) - 0.5) / 12.0 * TAU * r;
-  float m = abs(fract(a * 60.0 + 0.5) - 0.5) / 60.0 * TAU * r;
-  float q3 = abs(fract(a * 4.0 + 0.5) - 0.5) / 4.0 * TAU * r;
-  float ink = smoothstep(e, -e, max(k - 0.014, abs(r - 0.86) - 0.055));
-  ink = max(ink, smoothstep(e, -e, max(q3 - 0.026, abs(r - 0.84) - 0.075)));
-  ink = max(ink, 0.6 * smoothstep(e, -e, max(m - 0.004, abs(r - 0.90) - 0.015)));
-  ink = max(ink, hand(vQ, fract(now / 43200.0) * TAU, -0.14, 0.52, 0.040));
-  ink = max(ink, hand(vQ, fract(now / 3600.0) * TAU, -0.14, 0.78, 0.026));
-  float red = max(hand(vQ, fract(now / 60.0) * TAU, -0.2, 0.88, 0.014), smoothstep(e, -e, r - 0.055));
+  vec2 ink = face(vQ / 0.97, handsAt(now), e);
   vec3 g = ambient(vN) + echo(p, vN, t);
   float glow = 1.15 - 0.45 * r * r;
-  vec3 c = vec3(0.90, 0.84, 0.70) * (g * 0.7 + 1.3 * glow * vec3(1.0, 0.80, 0.52) + KEY * max(dot(vN, SUN), 0.0) * 0.8 * shadow(p + vN * 0.12));
-  c = mix(c, vec3(0.02, 0.018, 0.016), ink);
-  c = mix(c, vec3(1.3, 0.10, 0.03), red);
+  vec3 c = vec3(0.90, 0.89, 0.85) * (g * 0.7 + 1.3 * glow * vec3(1.0, 0.92, 0.78) + KEY * max(dot(vN, SUN), 0.0) * 0.8 * shadow(p + vN * 0.12));
+  c = mix(c, vec3(0.012), ink.x);
+  c = mix(c, vec3(1.25, 0.035, 0.03), ink.y);
   gl_FragColor = finish(c, vec2(0.9, 0.2) * dot(c, LUM));
 }`);
 

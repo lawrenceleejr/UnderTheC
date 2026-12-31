@@ -28,14 +28,22 @@ function button(g, z, x, y, w, h, hover, size = 40) {
   else { g.textAlign = 'center'; g.fillText(z.label, x + w / 2, m, w - 30); }
   g.globalAlpha = 1; g.textBaseline = 'alphabetic';
 }
+/** The black glass of a screen in the ship. */
+export function pane({ g, canvas: { width: w, height: h } }) {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#050709'; g.fillRect(0, 0, w, h);
+  const s = g.createLinearGradient(0, 0, w * 0.6, h); s.addColorStop(0, 'rgba(150,190,210,0.10)'); s.addColorStop(0.45, 'rgba(150,190,210,0.03)'); s.addColorStop(0.451, 'rgba(0,0,0,0)'); g.fillStyle = s; g.fillRect(0, 0, w, h);
+}
 /** A menu of rows: { title }, { cols, buttons, high } or { slider: { label, text, v, max, set } }. Returns nothing, but leaves its zones on the sheet. */
 export function menu(m, rows, hover) {
   const { g, canvas } = m, [W, P] = [canvas.width, 56]; let y = 48; m.zones = [];
-  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, canvas.height);
-  const tall = rows.reduce((s, r) => s + (r.title ? 62 : r.slider ? 112 : Math.ceil(r.buttons.length / r.cols) * ((r.high ?? 88) + 16) + 14), 0) + 76;
-  g.fillStyle = 'rgba(16,13,12,0.93)'; box(g, 0, 0, W, tall, 44); g.fill();
+  if (m.glass) { pane(m); y = Math.max(20, (canvas.height - rows.reduce((s, r) => s + (r.title ? 62 : r.slider ? 112 : 122), 0)) / 2); } else { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, canvas.height); }
+  const tall = rows.reduce((s, r) => s + (r.title ? 62 : r.pairs ? 40 + r.pairs.length * 62 : r.slider ? 112 : Math.ceil(r.buttons.length / r.cols) * ((r.high ?? 88) + 16) + 14), 0) + 76;
+  if (!m.glass) { g.fillStyle = 'rgba(16,13,12,0.93)'; box(g, 0, 0, W, tall, 44); g.fill(); }
   for (const r of rows) {
-    if (r.title) { g.fillStyle = DIM; g.font = '400 32px Inter, sans-serif'; g.textAlign = 'left'; g.fillText(r.title, P + 4, y + 40); y += 62; } else if (r.slider) {
+    if (r.title) { g.fillStyle = DIM; g.font = '400 32px Inter, sans-serif'; g.textAlign = 'left'; g.fillText(r.title, P + 4, y + 40); y += 62; } else if (r.pairs) { // what each control does
+      for (const [what, does] of r.pairs) { g.textAlign = 'left'; g.font = '400 36px Inter, sans-serif'; g.fillStyle = GOLD; g.fillText(what, P + 4, y + 42, 520); g.fillStyle = INK; g.fillText(does, P + 560, y + 42, W - 2 * P - 560); y += 62; }
+      y += 40;
+    } else if (r.slider) {
       const { label, text, v, max = 1, set, n } = r.slider, id = `s${label}`, [a, b, t] = [P + 20, W - P - 20, y + 76];
       g.font = '400 34px Inter, sans-serif'; g.textAlign = 'left'; g.fillStyle = INK; g.fillText(label, P + 4, y + 34); g.textAlign = 'right'; g.fillStyle = GOLD; g.fillText(text, W - P - 4, y + 34);
       g.lineCap = 'round'; g.lineWidth = 6; g.strokeStyle = 'rgba(255,255,255,0.22)'; g.beginPath(); g.moveTo(a, t); g.lineTo(b, t); g.stroke();
