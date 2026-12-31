@@ -1,6 +1,6 @@
 // In a headset: both hands, the instruments on the left wrist, and words that keep in front of you.
 // No blur, no flares, no swaying of the head in here: one's own eyes and neck do that.
-import { CanvasTexture, ConeGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3, Vector4 } from 'three';
+import { CanvasTexture, ConeGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3, Vector4 } from 'three';
 import { matrix, paint, race, watch } from './hud.js';
 
 const plane = (w, h, px, py) => {
@@ -99,10 +99,9 @@ export class Headset {
     const { wrist, words, pointer } = this;
     this.tick = (this.tick ?? 0) + dt;
     if (this.left) {
-      const { position: p, orientation: o } = this.left;
-      _q.set(o.x, o.y, o.z, o.w);
-      wrist.position.set(p.x, p.y, p.z).add(_v.set(0.02, 0.10, -0.03).applyQuaternion(_q));
-      wrist.quaternion.copy(_q).multiply(_t.setFromAxisAngle(_v.set(1, 0, 0), -0.9));
+      const { position: p } = this.left;
+      wrist.position.set(p.x, p.y + 0.12, p.z);
+      wrist.quaternion.setFromRotationMatrix(_m.lookAt(this.head, wrist.position, _v.set(0, 1, 0))); // it turns to you, however you hold it
     } else { // no controller: at the waist
       wrist.position.copy(this.head).add(_v.set(0, -0.52, -0.62)); wrist.quaternion.setFromAxisAngle(_v.set(1, 0, 0), -0.75);
     }
@@ -138,5 +137,4 @@ export class Headset {
   }
 }
 const _v = new Vector3();
-const _q = new Quaternion();
-const _t = new Quaternion();
+const _m = new Matrix4();

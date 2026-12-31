@@ -76,6 +76,7 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
 @media (max-height: 480px) {
   #say, .watching #say { bottom: 18px; width: calc(100% - 400px); min-width: 300px; left: 50%; right: auto; transform: translateX(-50%); font-size: 15px; }
   #panels { width: 330px; right: auto; gap: 8px; } #panels #metric { width: 210px; } #panels #race { width: 230px; }
+  #panels #watch { position: fixed; left: calc(50% - 165px); bottom: 14px; width: 330px; } .watching #say { bottom: 146px; }
   #launch { bottom: 172px; }
   #card { bottom: 16px; width: min(620px, calc(100% - 48px)); } #card p { margin-top: 8px; } h1 { font-size: 40px; }
 }
