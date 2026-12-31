@@ -267,7 +267,7 @@ function tour(n) {
   if (SETTLE[l.mode] && frame !== game.frame) SETTLE[l.mode](frame);
   PREPARE[l.mode](s);
   const go = (right) => () => { if (s.ask) game.guess = right; if (l.steps[n + 1]) pass(n + 1); else done(); };
-  const no = () => { if (s.ask) go(false)(); else if (s.table) readTable(() => tour(n)); else pass(0); };
+  const no = () => { if (s.ask) go(false)(); else if (s.table) readTable(() => tour(n), 1); else pass(0); };
   say(s.text ?? (game.guess ? s.yes : s.no), { formula: s.formula, action: { ask: s.ask, label: s.go, stay: s.stay, run: go(true), no: s.stay && no } });
 }
 /** From one step to another; through the dark, if the frame changes. */
@@ -293,11 +293,11 @@ function explore(silent) {
   if (mode === 'fly' && game.level) show('assist', true);
 }
 /** How to read the metric, number by number; then on with `back`. */
-function readTable(back) {
+function readTable(back, from = 0) { // from 1: a chapter has said the first of them
   const TABLE = space.inside ? INSIDE : OUTSIDE;
   if (!set.mesh) show('mesh', true);
   const go = (n) => { const s = TABLE[n], end = () => { game.lit = null; quiet(); back?.(); }; game.lit = s.on; say(s.text, { action: { label: s.go, stay: n < TABLE.length - 1 && 'Enough', run: () => (TABLE[n + 1] ? go(n + 1) : end()), no: end } }); };
-  quiet(); go(back ? 1 : 0); // a chapter has said the first of them
+  quiet(); go(from);
 }
 /** The diagram explained, wherever one is; and back to that level. */
 function readChart() { const back = game.level; quiet(); cut(() => { enter(0); game.back = back; }); }
