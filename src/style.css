@@ -123,6 +123,8 @@ h3 { font: 400 15px/1.5 Inter, sans-serif; color: #c9c0b7; }
 #options label small { margin-left: auto; font-size: 13px; }
 #options .slide { justify-content: space-between; }
 #options .small p { font-size: 13.5px; margin: 6px 0 8px; color: #ddd5cc; }
+#nsf, #nsf img { display: block; width: 64px; height: 64px; }
+#nsf { margin: 18px 0 4px; }
 #places { display: flex; flex-wrap: wrap; column-gap: 18px; }
 #places button { font-size: 15px; padding: 8px 0; }
 input[type='checkbox'] { appearance: none; -webkit-appearance: none; flex: none; width: 18px; height: 18px; border: 1.5px solid rgba(245, 238, 230, 0.6); border-radius: 5px; display: grid; place-items: center; cursor: pointer; }

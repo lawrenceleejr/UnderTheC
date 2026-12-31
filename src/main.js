@@ -328,7 +328,7 @@ $('bell').onclick = () => begin(goBell);
 $('go').onclick = () => { act('go'); if (input.active) input.lock(); };
 $('stay').onclick = () => { act('stay'); if (input.active) input.lock(); };
 $('close').onclick = () => openOptions(false);
-$('t-options').onclick = () => openOptions(!game.options);
+$('t-options').onclick = $('setup').onclick = () => openOptions(!game.options);
 $('t-watch').onclick = () => act('watch');
 $('sync').onclick = () => act('sync');
 $('launch').onclick = () => act('launch');
@@ -336,7 +336,7 @@ $('t-mesh').onclick = () => act('mesh');
 $('t-see').onclick = () => act('see');
 $('t-assist').onclick = () => act('assist');
 $('gl').tabIndex = -1;
-addEventListener('keydown', (e) => { if (e.code === 'Escape' && !document.pointerLockElement && game.mode !== 'title') openOptions(!game.options); });
+addEventListener('keydown', (e) => { if (e.code === 'Escape' && !document.pointerLockElement && (game.mode !== 'title' || game.options)) openOptions(!game.options); });
 for (const k of Object.keys(set)) { const box = $(`o-${k}`); if (box?.type === 'checkbox') box.onchange = () => show(k, box.checked); show(k, set[k]); }
 $('o-sign').onchange = (e) => show('sign', e.target.value);
 $('o-turn').value = set.turn; $('o-turn').oninput = (e) => show('turn', +e.target.value);

@@ -105,4 +105,7 @@ live link.
 
 ## Credits
 
-Earth, Moon and star maps: NASA. Rendering: [three.js](https://threejs.org). Type: Inter and IBM Plex Mono.
+Made by [Lawrence Lee](https://cern.ch/larry) (UTK), with [Claude](https://claude.com/claude-code). Earth, Moon and star maps: NASA. Rendering: [three.js](https://threejs.org). Type: Inter and IBM Plex Mono.
+
+The NSF logo (`public/logos/nsf.png`) is the official file from [nsf.gov](https://www.nsf.gov/policies/brand), only made
+smaller. It must not be altered, and is there only to acknowledge NSF's support.
