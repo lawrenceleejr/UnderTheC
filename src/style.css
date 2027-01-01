@@ -107,6 +107,7 @@ kbd { display: none; font: 400 12px/1 'IBM Plex Mono', monospace; color: #ddd5cc
 #anew { pointer-events: auto; position: fixed; z-index: 4; left: max(8px, env(safe-area-inset-left)); bottom: max(4px, calc(env(safe-area-inset-bottom) - 14px)); display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border-radius: 99px; font-size: 13px; text-decoration: none; color: #ddd5cc; text-shadow: 0 0 4px rgba(8, 6, 4, 0.9); } #anew[hidden] { display: none; }
 #anew svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; } #anew kbd { display: none; } .keys #anew kbd { display: inline; }
 #anew.sure { background: #ffc46b; color: #1c1714; text-shadow: none; font-weight: 500; } .title #anew { left: auto; right: max(8px, env(safe-area-inset-right)); }
+@media (max-width: 720px) and (min-height: 481px) { #anew { min-height: 26px; } .kiosk #say { margin-bottom: 14px; } .kiosk #chart { margin-bottom: 10px; } } /* room for it below the text and the diagram */
 #grab { position: fixed; z-index: 1; left: 50%; top: 42%; transform: translate(-50%, -50%); padding: 14px 22px; border-radius: 12px; background: rgba(16, 13, 12, 0.72); font-size: 17px; pointer-events: none; white-space: nowrap; }
 body.title #tools > :not(#t-full) { display: none; }
 #t-full .off, .full #t-full .on { display: none; } .full #t-full .off { display: inline; }

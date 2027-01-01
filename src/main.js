@@ -684,7 +684,7 @@ let kiosk = null;
 function exhibit(on) {
   kiosk = on ? { set: { ...FIRST, open: set.open, ...Object.fromEntries(KEPT.map((k) => [k, set[k]])) }, volume: sound.volume } : null;
   try { if (on) localStorage.setItem(KIOSK, JSON.stringify(kiosk)); else localStorage.removeItem(KIOSK); } catch { /* private window */ }
-  $('o-kiosk').checked = on; $('anew').hidden = !on;
+  $('o-kiosk').checked = on; $('anew').hidden = !on; document.body.classList.toggle('kiosk', on);
 }
 /** For the next visitor: nothing is found, learned or changed yet. Nothing loads again, so that a headset stays in VR and a screen stays full. */
 function anew() {
@@ -713,7 +713,7 @@ function puton(now, ms) {
   if (!away) return; headset.off = 0; if (kiosk && away > 1500) anew();
 }
 try { kiosk = JSON.parse(localStorage.getItem(KIOSK)); } catch { /* private window */ }
-if (kiosk) { $('o-kiosk').checked = true; $('anew').hidden = false; } else if (/[?&]kiosk\b/.test(location.search)) exhibit(true);
+if (kiosk) { $('o-kiosk').checked = true; $('anew').hidden = false; document.body.classList.add('kiosk'); } else if (/[?&]kiosk\b/.test(location.search)) exhibit(true);
 game.exhibit = exhibit; game.anew = anew;
 /** Moving without moving makes many people sick, less so when they sit. */
 function sit() {
