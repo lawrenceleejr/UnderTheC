@@ -14,7 +14,7 @@ void main() {
   vec3 b = aWay * aKind.x / (uC * g), X = uFrom.xyz + b * uC * (eyeTime() - uFrom.w);
   placeMoving(X, b);
   float len = length(vR), age = (eyeTime() - len / uC - uFrom.w) / g, left = 1.0 - age / (${LAST.toFixed(1)} * aKind.w); // by its own clock
-  vT = mix(1900.0, 2800.0 + 1300.0 * aKind.z, clamp(left, 0.0, 1.0));
+  vT = mix(1900.0, 2600.0 + 1000.0 * aKind.z, clamp(left, 0.0, 1.0));
   float px = aKind.y * projectionMatrix[1][1] * uView.y * 0.5 / max(length(boost(vR)), 0.05);
   vA = age < 0.0 || left <= 0.0 ? 0.0 : left * left * smoothstep(0.15, 0.5, len) * min(1.0, px * px / 4.0);
   gl_PointSize = clamp(px * 5.0, 2.0, 46.0);
@@ -24,7 +24,7 @@ const FRAG = /* glsl */ `
 varying float vT, vA;
 void main() {
   float r = length(gl_PointCoord - 0.5) * 2.0, k = smoothstep(0.22, 0.12, r) + 0.10 * max(1.0 - r, 0.0) * max(1.0 - r, 0.0);
-  vec3 c = thermal(vT, dopplerOf(vR / length(vR)) * vOwn) * k * vA * 650.0;
+  vec3 c = thermal(vT, dopplerOf(vR / length(vR)) * vOwn) * k * vA * 520.0;
   gl_FragColor = vec4(uPost > 0.5 ? c : tone(c * uExposure), 1.0);
 }`;
 

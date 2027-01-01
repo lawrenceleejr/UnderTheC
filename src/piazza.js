@@ -76,7 +76,7 @@ void main() {
     float gravel = max(bed, max(pave * 0.8, smoothstep(24.5, 22.5, length(p.xz - vec2(0.0, -42.0)) + 1.5 * (b.r - 0.5))));
     c = mix(c, mix(vec3(0.40, 0.34, 0.26), vec3(0.60, 0.53, 0.43), e.b) * (0.75 + 0.5 * b.g), gravel);
     float straw = texture2D(uGrain, p.xz * vec2(1.9, 0.63) + 0.2 * b.rg).g; // short grass, combed by the wind
-    m = bump(n, relief(p, n, 0.47, near * vec2(0.035 * (1.0 - gravel), 0.0)) + relief(p, n, 2.7, near * vec2(0.007 * (1.0 - gravel), 0.009 * gravel)));
+    m = bump(n, relief(p, n, 0.47, near * vec2(0.022 * (1.0 - gravel), 0.0)) + relief(p, n, 2.7, near * vec2(0.007 * (1.0 - gravel), 0.009 * gravel)));
     c *= mix(0.60 + 0.52 * straw + 0.35 * smoothstep(0.55, 0.75, straw) * (1.0 - smoothstep(12.0, 50.0, dist)), 0.70 + 0.55 * e.b, gravel);
   } else if (vMat == 1) { // travertine: veins, holes and weather
     vec4 a = tri(p, n, 0.11), b = tri(p * vec3(1.0, 1.9, 1.0), n, 0.73); // its beds lie flat, and so do its holes

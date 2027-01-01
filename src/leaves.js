@@ -32,7 +32,7 @@ varying vec4 vK;
 void main() {
   vec3 p = eyeAt() + vR, n = normalize(vN), d = normalize(vR); if (dot(n, d) > 0.0) n = -n;
   float t = eyeTime() - length(vR) / uC, k = dot(n, SUN), sh = shade1(p + SUN * 0.16);
-  vec3 c = vC * (0.40 + 1.1 * vK.z * vK.z) * mix(vec3(1.0), vec3(1.7, 1.15, 0.6), 0.35 * vK.z * vK.x);
+  vec3 c = vC * (${broad ? '0.40 + 1.1' : '0.30 + 0.7'} * vK.z * vK.z) * mix(vec3(1.0), vec3(1.7, 1.15, 0.6), 0.35 * vK.z * vK.x);
   // Deep between them it is dark, and the sun shines through those that stand before it.
   vec3 e = vG * (${broad ? '0.45 + 0.75 * vK.x' : '0.25 + 0.95 * vK.x'}) * (0.8 + 0.35 * n.y) + KEY * sh * (max(k, 0.0) * ${broad ? '1.0' : '(0.35 + 0.65 * vK.x)'} + max(-k, 0.0) * 0.55 * vec3(1.1, 1.25, 0.45)) + echo(p, n, t);
 ${broad ? `
