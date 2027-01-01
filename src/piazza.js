@@ -345,7 +345,7 @@ void main() {
   float swirl = texture2D(uGrain, q * 0.27 + vec2(0.03, 0.05) * vT).r * texture2D(uGrain, q.yx * 0.40 - vec2(0.04, 0.02) * vT).a * 1.25;
   float T = 2480.0 + 320.0 * k * k + 2000.0 * swirl * swirl; // cool enough to have a color: gold, with fire in it
   float len = length(vR);
-  vec3 c = thermal(T, dopplerOf(d)) * 190.0;
+  vec3 c = thermal(T, dopplerOf(d)) * (190.0 + 1100.0 * swirl * swirl * swirl);
   gl_FragColor = develop(c * exp(-0.004 * len));
 }`);
 const HALO = make(/* glsl */ `${BOB}
