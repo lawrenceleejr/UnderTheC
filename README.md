@@ -88,7 +88,7 @@ Whatever spins drags space around with it, and the metric shows this as numbers 
 Approximations:
 
 - The curvature from the town's own gravity is ignored.
-- One body has the exact Schwarzschild metric. The size of a shadow is right to 0.6%. Two bodies together are correct to first post-Newtonian order. Spin is correct to first order, as in the slow limit of Kerr, and light follows that metric exactly. At the fastest spin here, the edges of the shadow are within 1% of those of Kerr. Bodies are drawn as spheres, though spin would flatten them.
+- One body has the exact Schwarzschild metric. The size of a shadow is right to 0.6%. Two bodies together are correct to first post-Newtonian order. Spin is correct to first order, as in the slow limit of Kerr, and light follows that metric exactly. At the fastest spin here, the edges of the shadow are within 1% of those of Kerr. Bodies are drawn as spheres, though spin would flatten them, and their equators are kept below 3/4 of the speed of light, which matters for Saturn and Bennu just before they collapse.
 - The mesh in space shows the curvature of the plane of the equator (Flamm's paraboloid). Distances outward along it are right to 3%. Its circles are drawn narrower than rulers would find them, up to 4 times at the edge of a hole.
 - What the shiny parts of a moving thing reflect is drawn as if they stood still.
 - Your own mass is a ball of water, and it does not move you.
