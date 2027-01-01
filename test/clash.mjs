@@ -21,7 +21,7 @@ function look() { // in the page
   if (game.options) all('#options', true); else {
     all('#say > p:first-child', false, () => 'words'); all('#formula', true); all('#say button', true, (e) => `answer ${word(e)}`); all('#panels > .glass', true, (e) => `panel ${e.id}`); all('#grab', true);
     all('#ways button, #frames button', false, (e) => `way ${word(e)}`); all('#light', true); all('#launch', true); all('#names button', false, (e) => `name ${word(e)}`); all('#esc', false);
-    document.querySelectorAll('.stick').forEach((e) => { if (!e.hidden) { const q = e.getBoundingClientRect(); items.push({ name: `stick ${e.id}`, e, r: [new DOMRect(q.x - 58, q.y - 58, 116, 116)] }); } });
+    document.querySelectorAll('.stick').forEach((e) => { if (!e.hidden && getComputedStyle(e).visibility !== 'hidden') { const q = e.getBoundingClientRect(); items.push({ name: `stick ${e.id}`, e, r: [new DOMRect(q.x - 58, q.y - 58, 116, 116)] }); } });
   }
   all('#count > p', false, () => 'speed'); all('#tools > .icon', true, (e) => `icon ${e.id.slice(2)}`); all('#card h1, #card > p:not(#start), #start button, #levels button', false, (e) => `home ${word(e)}`);
   for (const a of items) for (const q of a.r) if (!a.name.startsWith('name') && (q.left < -1 || q.top < -1 || q.right > W + 1 || q.bottom > H + 1)) { out.push(`${a.name} leaves the screen: ${[q.left, q.top, q.right, q.bottom].map(Math.round)}`); break; }

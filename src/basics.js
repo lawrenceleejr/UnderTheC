@@ -1,0 +1,34 @@
+// The first minutes: one thing to try at a time, and on once it is done. {light} and the like are the keys in notes.js.
+// of: what is added up, need: how much of it is enough. show: what lights up on the screen; at: the same on a controller.
+export const BASICS = {
+  walk: [
+    { of: 'turned', need: 1.1, show: '#right', keys: 'Move the mouse to look around.', touch: 'Slide the right stick to look around.', pad: 'Push the right stick to look around.', xr: 'Turn your head to look around.' },
+    { of: 'spun', need: 0.6, at: ['right', 'stick'], xr: 'Push the right stick left or right to turn around.' },
+    { of: 'gone', need: 3, show: '#left', at: ['left', 'stick'], keys: 'Press W, A, S and D to walk.', touch: 'Slide the left stick to walk.', pad: 'Push the left stick to walk.', xr: 'Push the left stick to walk.' },
+    { of: 'ran', need: 0.8, show: '#left', at: ['left', 'trigger'], keys: 'Hold Shift while you walk to run.', touch: 'Push the left stick all the way to run.', pad: 'Press the left stick in while you walk to run.', xr: 'Hold the left trigger while you walk to run.' },
+    { of: 'orbs', need: 1, orb: true, all: 'Now walk into the gold orb. It makes light slower.' },
+    { of: 'light', need: 0.5, lit: true, show: '#light', at: ['right', 'stick'], all: '{light} to change the speed of light.' },
+    { of: 'watch', need: 1, rest: 2.6, show: '#t-watch', all: '{watch} for your watch and ruler.', xr: 'Your watch, ruler and the metric are beside your right hand. Look at them.' },
+    { of: 'see', need: 1, rest: 2.6, show: '#t-see', at: ['right', 'high'], all: '{see} to switch between what you see and what rulers measure.' },
+    { of: 'mesh', need: 1, rest: 2.6, show: '#t-mesh', at: ['right', 'low'], all: '{mesh} for a mesh of spacetime and the metric.', xr: '{mesh} for a mesh of spacetime.' },
+    { of: 'clear', need: 2, at: ['left', 'stick'], xr: 'Click the left stick to hide everything, and again to bring it back.' },
+    { of: 'menu', need: 1, show: '#t-options', at: ['left', 'high'], keys: 'Press Esc for the options, and again to close them.', touch: 'Tap the sliders at the top for the options, then close them.', pad: 'Press Start for the options, and again to close them.', xr: 'Hit Y for the menu, and again to close it.' },
+    { go: 'Start', show: '#t-home', keys: 'Press H to go home, where the chapters are. This tutorial is also in the options.', touch: 'The house takes you home, where the chapters are. This tutorial is also in the options.', pad: 'The house takes you home, where the chapters are. This tutorial is also in the options.', xr: 'The chapters are in the menu. This tutorial is there too, under Options.' },
+  ],
+  fly: [
+    { of: 'turned', need: 0.7, show: '#right', at: ['right', 'stick'], keys: 'Move the mouse to steer.', touch: 'Slide the right stick to steer.', pad: 'Push the right stick to steer.', xr: 'Push the right stick to steer.' },
+    { of: 'gone', need: 0.9, show: '#left', at: ['left', 'stick'], keys: 'Hold W to fly forward.', touch: 'Slide the left stick up to fly forward.', pad: 'Push the left stick forward to fly.', xr: 'Push the left stick forward to fly.' },
+    { of: 'ran', need: 0.7, show: '#left', at: ['left', 'trigger'], keys: 'Hold Shift as well to fly faster.', touch: 'Push the left stick all the way to fly faster.', pad: 'Press the left stick in to fly faster.', xr: 'Hold the left trigger as well to fly faster.' },
+    { of: 'rose', need: 0.7, at: ['right', 'grip'], keys: 'Hold Space to go up and C to go down.', pad: 'Hold the right trigger to go up and the left one to go down.', xr: 'Hold the right grip to go up and the left grip to go down.' },
+    { of: 'rolled', need: 0.5, keys: 'Hold Q or E to roll.', pad: 'Hold a shoulder button to roll.' },
+    { of: 'sailed', need: 1, rest: 2, show: '#ways', at: ['left', 'high'], keys: 'Press a number from 1 to 5 to fly to that place.', touch: 'Tap a name at the top to fly there.', pad: 'Press Back to fly to the next place.', xr: 'Hit Y and pick a place to fly to.' },
+    { of: 'launched', need: 1, rest: 2.6, show: '#launch', at: ['right', 'trigger'], all: '{launch} to launch a clock.' },
+    { of: 'assist', need: 1, rest: 3, show: '#t-assist', at: ['right', 'high'], all: '{assist} to turn off the engines. Then you fall.' },
+    { go: 'Start', all: 'Pick up the orbs around each place to make light slower.' },
+  ],
+};
+const KEY = 'under-the-c-basics';
+let known = [];
+try { known = JSON.parse(localStorage.getItem(KEY)) ?? []; } catch { /* private window */ }
+export const knows = (key) => known.includes(key);
+export function learnt(key) { if (!knows(key)) known.push(key); try { localStorage.setItem(KEY, JSON.stringify(known)); } catch { /* private window */ } }

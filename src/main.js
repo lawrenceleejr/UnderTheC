@@ -8,6 +8,7 @@ import { Fly } from './fly.js';
 import { Input, STICK } from './input.js';
 import { Eyes, Pace } from './pace.js';
 import { Sound } from './audio.js';
+import { BASICS, knows, learnt } from './basics.js';
 import { covers, overlap } from './sheet.js';
 import { Headset } from './xr.js';
 import { metric, Panel, chart, fall, length, matrix, race, reading, speed, time, watch } from './hud.js';
@@ -56,24 +57,25 @@ try { const old = JSON.parse(localStorage.getItem('under-the-c')); for (const k 
 let how = touch ? 'touch' : 'keys';
 const hands = () => (headset.session ? 'xr' : input.used === 'touch' ? 'touch' : input.used === 'pad' ? 'pad' : how);
 document.body.classList.toggle('keys', !touch); // under each button its key
-let hush = 0, asked = null;
+let hush = 0, asked = null, lesson = null;
 function say(text, { action = null, hold = 0, hint = false, formula = false } = {}) {
   if (hint && !set.hints) return;
   if (asked && !action) return; // a question stays until it is answered
   text = text.replace(/\{(\w+)\}/g, (_, k) => (k === 'light' && headset.session && game.mode === 'fly' ? 'Hit Y and move the slider' : SAY[hands()][k]));
   $('say').firstElementChild.textContent = text;
   $('formula').hidden = !formula;
-  $('go').hidden = !action;
+  $('go').hidden = !action?.label;
   $('stay').hidden = !action?.stay;
   // A question is answered with 1 or 2. `second`: the second answer is the right one.
   const keys = hands() === 'keys', put = (el, label, no, key) => { el.textContent = keys && !action.ask ? `${label}  ${key}` : label; if (keys && action.ask) { const b = document.createElement('b'); b.textContent = no; el.prepend(b); } };
   if (action?.ask) action.swap = !!action.second;
   $('say').classList.toggle('swap', !!action?.swap);
-  if (action) put($('go'), action.label, action.swap ? 2 : 1, '↵');
+  if (action?.label) put($('go'), action.label, action.swap ? 2 : 1, '↵');
   if (action?.stay) put($('stay'), action.stay, action.swap ? 1 : 2, 'K');
+  $('stay').classList.toggle('plain', !!action?.lesson);
   asked = action; document.body.classList.toggle('asks', !!action && !action.lesson);
   $('say').classList.add('up'); fit();
-  const answers = action ? [{ label: action.label, run: () => act('go', true) }, action.stay && { label: action.stay, run: () => act('stay', true) }].filter(Boolean) : [];
+  const answers = action ? [action.label && { label: action.label, run: () => act('go', true) }, action.stay && { label: action.stay, run: () => act('stay', true) }].filter(Boolean) : [];
   headset.say(text, action?.swap ? answers.reverse() : answers, !!action?.ask, formula);
   hush = action ? Infinity : performance.now() + (hold || 1900 + text.length * 55);
 }
@@ -93,6 +95,7 @@ function changeOver(dt) {
   lens.cut();
 }
 function toMode(mode) {
+  if (lesson) { unteach(); lesson = null; }
   // A level shows what it is about: what rulers find, mostly. Afterwards all is as you had it.
   if (game.saw) { for (const k in game.saw) show(k, game.saw[k]); game.saw = null; }
   if (game.level || ['lab', 'barn', 'bell'].includes(mode)) { game.saw = { see: set.see, mesh: set.mesh }; show('see', mode === 'fly' ? set.see : false); }
@@ -282,7 +285,7 @@ function done() {
   const n = i + 1, w = n < LEVELS.length && waits(n);
   if (n >= LEVELS.length) return say(l.slider, { hold: 6000 });
   if (w && path.done.includes(LEVELS[n].id)) return;
-  say(w ? `The next chapter needs slower light. Find ${orbsMore(w)}.` : 'Go on to the next chapter, or stay here.', { action: { label: w ? 'Find them' : 'Go on', stay: 'Stay here', run: () => cut(w ? (w.sky ? () => goSky() : goWalk) : () => enter(n)), no: () => say(l.slider, { hint: true }) } });
+  say(w ? `The next chapter needs slower light. Find ${orbsMore(w)}.` : 'Go on to the next chapter, or stay here.', { action: { label: w ? 'Find them' : 'Go on', stay: 'Stay here', run: () => cut(w ? (w.sky ? toSpace : toTown) : () => toLevel(n)), no: () => say(l.slider, { hint: true }) } });
 }
 const orbsMore = (w) => `${w.orbs} more ${w.orbs === 1 ? 'orb' : 'orbs'} from ${w.sky ? 'space' : 'the town'}`;
 /** Free to look around: all frames, the slider, one's own feet. */
@@ -304,12 +307,66 @@ function readTable(back, from = 0) { // from 1: a chapter has said the first of 
 function readChart() { const back = game.level; quiet(); cut(() => { enter(0); game.back = back; }); }
 /** To the ship, where one had stopped. */
 const goSky = () => { game.level = null; goFly(nearest()); };
+
+/* ---------- the basics, on the first day ---------- */
+/** Where one goes: to the basics first, if one has never played. The controllers of a headset are another thing to learn. */
+function first(kind, go) {
+  const xr = !!headset.session, old = !xr && (kind === 'walk' ? path.town.length + path.done.length : path.sky.length) > 0;
+  if (old || knows(kind + (xr ? '-xr' : '')) || (xr && !headset.grips?.left)) go(); else teach(kind, go === goWalk || go === goSky ? null : go);
+}
+const toTown = () => first('walk', goWalk), toSpace = () => first('fly', goSky), toLevel = (i) => first(LEVELS[i].sky ? 'fly' : 'walk', () => enter(i));
+/** Through the basics, and then to `after`, or on from there. */
+function teach(kind, after = null) {
+  if (kind === 'walk') goWalk(); else goSky();
+  const saw = Object.fromEntries(['see', 'mesh', 'watch', 'assist'].map((k) => [k, set[k]])), steps = BASICS[kind].filter((s) => (s[hands()] ?? s.all) && !(s.orb && game.orbs >= WALK.orbs) && !(headset.session && s.of === 'watch' && !headset.right));
+  lesson = { key: kind + (headset.session ? '-xr' : ''), after, saw, steps }; game.lesson = lesson; teachStep(0);
+}
+const again = () => cut(() => teach(game.mode === 'fly' ? 'fly' : 'walk'));
+function unteach() {
+  document.querySelector('.teach')?.classList.remove('teach'); headset.ringAt(null); game.lesson = null;
+  for (const k in lesson.saw) if (set[k] !== lesson.saw[k]) show(k, lesson.saw[k]);
+}
+function teachStep(n) {
+  const l = lesson, s = l.steps[n]; unteach(); game.lesson = l;
+  Object.assign(l, { n, done: 0, sum: {}, was: null });
+  if (s.show) document.querySelector(s.show).classList.add('teach'); if (headset.session) headset.ringAt(s.at);
+  tell('');
+}
+/** What a step says. */
+function tell(mark) {
+  const s = lesson.steps[lesson.n]; lesson.hands = hands();
+  say(mark + (s[lesson.hands] ?? s.all ?? s.keys), { action: s.go ? { lesson: true, label: s.go, run: untaught } : { lesson: true, stay: 'Skip tutorial', no: untaught } });
+}
+/** Through, or enough of it. */
+function untaught() { const { key, after } = lesson; learnt(key); unteach(); lesson = null; quiet(); if (after) cut(after); }
+/** Once a frame: how much of it one has done. */
+function learn(dt) {
+  const { steps, n, sum, was, saw } = lesson, s = steps[n], vr = !!headset.session, open = vr ? headset.menu.visible : game.options, sky = game.mode === 'fly', { move: m } = input;
+  if (lesson.hands !== hands()) tell('');
+  if (!s.of) return;
+  const now = { yaw: walk.yaw, pitch: walk.pitch, rig: rig.rotation.y, look: (vr && !sky ? headset.look : space.turn).clone(), x: walk.x.clone(), s: game.s, open, clear: headset.clear, orbs: game.orbs, probe: !!space.probe.now };
+  const add = (k, v) => { sum[k] = (sum[k] ?? 0) + v; };
+  if (was && !lesson.done) {
+    if (was.open && !open) add('menu', 1);
+    if (now.clear !== was.clear) add('clear', 1);
+    add('orbs', now.orbs - was.orbs); add('light', Math.abs(now.s - was.s));
+    add('turned', sky || vr ? was.look.angleTo(now.look) : Math.abs(now.yaw - was.yaw) + Math.abs(now.pitch - was.pitch)); add('spun', Math.abs(now.rig - was.rig));
+    const go = Math.hypot(now.x.x - was.x.x, now.x.z - was.x.z), on = Math.hypot(m.x, m.z) > 0.3;
+    add('gone', sky ? (m.z < -0.3 ? dt : 0) : go); add('ran', input.boost && on ? dt : 0); add('rose', Math.abs(m.y) > 0.3 ? dt : 0); add('rolled', Math.abs(m.roll) > 0.3 ? dt : 0);
+    if (fly.course !== null) add('sailed', 1);
+    if (now.probe && !was.probe) add('launched', 1);
+    for (const k of ['see', 'mesh', 'assist']) if (set[k] !== saw[k]) sum[k] = 1;
+    if (vr) add('watch', _v.copy(headset.wrist.position).sub(headset.head).normalize().dot(_d.set(0, 0, -1).applyQuaternion(headset.look)) > 0.86 ? dt : 0); else if (set.watch !== saw.watch) sum.watch = 1;
+  }
+  lesson.was = now;
+  if (lesson.done) { if (!open && (lesson.done -= dt) <= 0) teachStep(n + 1); } else if ((sum[s.of] ?? 0) >= s.need) { lesson.done = s.rest ?? 0.9; sound.click(); headset.knock(0.3, 30); tell('✓ '); }
+}
 const nearest = () => Math.max(0, space.left.findIndex((l) => l.some(Boolean)));
 /** Has this orb opened a level? */
 function opens(sky) {
   const i = nextLevel(), l = LEVELS[i];
-  if (i < 0 || !!l.sky !== sky || l.need !== (sky ? path.sky : path.town).length) return null;
-  return { action: { label: 'Go', stay: 'Later', run: () => cut(() => enter(i)) }, text: `Light is slow enough now for chapter ${i}, ${l.title}.` };
+  if (lesson || i < 0 || !!l.sky !== sky || l.need !== (sky ? path.sky : path.town).length) return null;
+  return { action: { label: 'Go', stay: 'Later', run: () => cut(() => toLevel(i)) }, text: `Light is slow enough now for chapter ${i}, ${l.title}.` };
 }
 /** From where to where the ladder runs. In its own frame the slams are apart in time, and one waits for both. */
 function reach() {
@@ -399,11 +456,11 @@ function act(what, own = false) {
   if (what === 'full') return full();
   if (what === 'how') { if (!$('learn').hidden && !$('chart').hidden) readChart(); else if (!$('read').hidden && !$('metric').hidden) $('read').click(); return; }
   if (what === 'click') what = game.level && game.step !== null && asked && !asked.stay ? 'go' : 'launch'; // held, a click goes on where there is only one way
-  if (asked?.stay && what === 'assist' && hands() === 'pad') what = 'stay';
+  if (asked?.stay && what === (asked.lesson ? 'sync' : 'assist') && hands() === 'pad') what = 'stay'; // the tutorial needs that button
   if (asked?.ask && (what === 'to0' || what === 'to1')) { what = (what === 'to0') !== asked.swap ? 'go' : 'stay'; own = true; }
   if (asked?.ask && !own && hands() === 'keys' && (what === 'go' || what === 'stay')) return; // that would give it away
   if (what === 'stay') { if (asked?.stay) { const { no } = asked; quiet(); sound.click(); if (no) no(); else say('You can go to space from the home screen at any time.'); } return; }
-  if (what === 'go' && asked) { const a = asked; quiet(); sound.click(); a.run(); return; }
+  if (what === 'go' && asked?.run) { const a = asked; quiet(); sound.click(); a.run(); return; }
   if (game.mode === 'title') return;
   if (game.mode === 'end') { if (what === 'go' || what === 'stay') goHome(); return; }
   if ((what === 'go' || what === 'launch') && game.mode === 'fly' && !space.lost && !turning && !game.options && (own || game.step === null || game.level?.steps[game.step].launch)) {
@@ -443,8 +500,8 @@ rig.add(headset.tools);
 headset.tools.visible = false;
 
 const begin = (go) => { sound.start(); sound.click(); cut(go); };
-$('walk').onclick = () => begin(goWalk);
-$('fly').onclick = () => begin(goSky);
+$('walk').onclick = () => begin(toTown);
+$('fly').onclick = () => begin(toSpace);
 ['Barn', 'Ladder', 'You'].forEach((name, i) => {
   const b = document.createElement('button');
   b.innerHTML = `${touch ? '' : `<small>${i + 1}</small>`}${name}`;
@@ -512,7 +569,7 @@ function home() {
     no.textContent = i || ''; name.textContent = l.title; what.textContent = is ? '✓' : !w ? '' : w.after ? '' : `${w.orbs} more ${w.orbs === 1 ? 'orb' : 'orbs'}`;
     b.className = is ? 'done' : w ? (w.after ? 'shut' : 'near') : i === here ? 'here' : '';
     b.disabled = !!w?.after && !is; if (b.disabled) b.title = `Do "${LEVELS[i - 1].title}" first`; else if (w && !is) b.title = `First find ${orbsMore(w)}`;
-    b.onclick = () => begin(is || !w ? () => enter(i) : w.sky ? goSky : goWalk);
+    b.onclick = () => begin(is || !w ? () => toLevel(i) : w.sky ? toSpace : toTown);
     li.append(b); return li;
   }));
 }
@@ -534,7 +591,7 @@ headset.rows = () => {
     if (game.mode !== 'end') rows.push({ slider: headset.lamp() });
     if (diagram() && game.step === null) rows.push({ title: 'Point of view' }, { cols: 3, buttons: [...$('frames').children].map((b, i) => ({ label: b.lastChild.textContent, on: i === game.frame, run: does(`to${i}`) })) });
     if (game.mode === 'fly' && !game.level) rows.push({ title: 'Fly to' }, { cols: 5, size: 34, buttons: [...ways.children].map((b, i) => ({ label: b.childNodes[touch ? 0 : 1].textContent, on: i === space.order[0], run: does(`to${i}`) })) });
-    rows.push({ cols: 2, buttons: [{ label: 'Walk around town', run: go(goWalk) }, { label: 'Fly in space', run: go(goSky) }] }, { title: 'Chapters' });
+    rows.push({ cols: 2, buttons: [{ label: 'Walk around town', run: go(toTown) }, { label: 'Fly in space', run: go(toSpace) }] }, { title: 'Chapters' });
     rows.push({ cols: 2, size: 36, buttons: LEVELS.map((l, i) => { const w = set.open || path.done.includes(l.id) ? null : waits(i); return { left: 1, label: i ? `${i}  ${l.title}` : l.title, on: game.level === l, off: !!w, note: w ? (w.after ? 'After the one before' : `Find ${orbsMore(w)}`) : '', run: go(() => enter(i)) }; }) });
     rows.push({ cols: 2, size: 36, buttons: [{ label: 'Synchronize clocks', run: does('sync') }, { label: 'Leave VR', run: () => headset.session.end() }] });
   } else if (page === 'reset') {
@@ -548,7 +605,7 @@ headset.rows = () => {
       { label: `Metric signs ${set.sign === '+' ? '+ − − −' : '− + + +'}`, run: () => { show('sign', set.sign === '+' ? '-' : '+'); sound.click(); } }] });
     if (game.mode === 'fly') rows.push({ title: `Space is drawn ${space.target.width} × ${space.target.height}, at ${Math.round(eyes.fps) || '…'} frames a second.` });
     rows.push({ slider: { label: 'Volume', text: `${Math.round(sound.volume * 100)}%`, v: sound.volume, set: (v) => { sound.set(v); $('o-volume').value = v; } } }, { slider: { label: 'Turning speed', text: `${set.turn.toFixed(1)}×`, v: (set.turn - 0.4) / 1.6, set: (v) => { show('turn', 0.4 + 1.6 * v); $('o-turn').value = set.turn; } } });
-    rows.push({ cols: 2, buttons: [{ label: 'Set my height again', run: () => { headset.toggle(false); cut(() => { headset.fresh = true; }); } }, { label: 'Reset game', run: () => { page = 'reset'; } }] });
+    rows.push({ cols: 2, buttons: [{ label: 'Set my height again', run: () => { headset.toggle(false); cut(() => { headset.fresh = true; }); } }, { label: 'Tutorial', run: () => { headset.toggle(false); again(); } }, { label: 'Reset game', run: () => { page = 'reset'; } }] });
   }
   rows.push({ title: 'Hit Y to open or close this menu.' });
   return rows;
@@ -564,12 +621,13 @@ async function reset() {
   location.reload();
 }
 const ask = (on) => { $('sure').hidden = !on; $('options').classList.toggle('asks', on); };
+$('o-teach').onclick = () => { sound.start(); openOptions(false); again(); };
 $('o-reset').onclick = () => { ask(true); $('o-keep').focus(); };
 $('o-keep').onclick = () => { ask(false); $('o-reset').focus(); };
 $('o-clear').onclick = reset;
 /** Moving without moving makes many people sick, less so when they sit. */
 function sit() {
-  say('Please sit down. This is more comfortable in a chair.', { action: { label: 'Ready', run: () => cut(() => { headset.fresh = true; headset.toggle(true); }) } });
+  say('Please sit down. This is more comfortable in a chair.', { action: { label: 'Ready', run: () => cut(() => { headset.fresh = true; if (game.mode === 'walk' && !game.level && !knows('walk-xr') && headset.grips.left) teach('walk'); else headset.toggle(true); }) } });
 }
 $('vr').onclick = async () => {
   sound.start();
@@ -656,6 +714,7 @@ function frame(now, xrFrame) {
   if (vr) { Object.assign(input.move, headset.move); input.boost = headset.boost; }
   const f = game.mode === 'walk' ? onFoot : game.mode === 'barn' || game.mode === 'lab' ? beside : game.mode === 'bell' ? astern : game.mode === 'title' ? opening : aboard;
   f(run, dt, look, vr, was);
+  if (lesson && !turning && game.dark > 0.9) learn(dt);
 }
 
 function opening(run, dt) {
@@ -835,11 +894,11 @@ function onFoot(run, dt, look, vr) {
       path.town.push(i); keep();
       const open = opens(false);
       if (open) say(open.text, open);
-      else if (WALK_NOTES[game.orbs]) say(WALK_NOTES[game.orbs], done ? { action: { label: 'Fly', stay: 'Keep walking', run: () => cut(goSky) } } : { hint: true });
+      else if (WALK_NOTES[game.orbs]) say(WALK_NOTES[game.orbs], done ? { action: { label: 'Fly', stay: 'Keep walking', run: () => cut(toSpace) } } : { hint: true });
     } else if (d < best) { best = d; near = o; }
   });
   const to = near && _v.set(...R.seen([near.x.x - head.x, near.x.y - head.y, near.x.z - head.z], walk.beta.toArray())).normalize();
-  if (vr) { const aim = to && game.since > 6 ? to.clone().applyAxisAngle(UP, -rig.rotation.y) : null; headset.place(state(), dt, aim); } else mark(game.since > 5 && to ? _d.copy(to).applyQuaternion(_q.copy(camera.quaternion).invert()) : null, false);
+  if (vr) { const aim = to && (game.since > 6 || lesson?.steps[lesson.n].orb) ? to.clone().applyAxisAngle(UP, -rig.rotation.y) : null; headset.place(state(), dt, aim); } else mark((game.since > 5 || lesson?.steps[lesson.n].orb) && to ? _d.copy(to).applyQuaternion(_q.copy(camera.quaternion).invert()) : null, false);
 
   sound.hear({ wind: Math.min(1, walk.w.length() / 9), thrust: thrust(), ship: game.mode === 'bell' });
   if (vr) {
@@ -990,9 +1049,9 @@ function state() {
 /** On a phone: how large the panels may be, so that all of them find room above the words and the thumbs. */
 const narrow = matchMedia('(max-width: 720px), (max-height: 480px)');
 function fit() {
-  const box = $('panels'), all = narrow.matches ? [...box.children].filter((e) => !e.hidden && getComputedStyle(e).position === 'relative') : []; if (!all.length) return;
+  const box = $('panels'), all = narrow.matches ? [...box.children].filter((e) => e.offsetHeight && getComputedStyle(e).position === 'relative') : []; if (!all.length) return;
   let low = innerHeight - (document.body.classList.contains('asks') && innerHeight > 480 && innerHeight < 621 ? 0 : 168); if (!$('launch').hidden && innerHeight > 480) low = Math.min(low, $('launch').getBoundingClientRect().top);
-  if ($('say').classList.contains('up')) low = Math.min(low, $('say').getBoundingClientRect().top);
+  const said = $('say').getBoundingClientRect(); if ($('say').classList.contains('up') && said.left < box.getBoundingClientRect().left + 232) low = Math.min(low, said.top);
   const was = +(box.style.getPropertyValue('--fit') || 1), room = low - 10 - box.getBoundingClientRect().top; let [pad, tall] = [(all.length - 1) * 10, 0];
   for (const e of all) { const h = e.firstElementChild.getBoundingClientRect().height; tall += h; pad += e.offsetHeight - h; }
   const k = Math.max(0.42, Math.min(1, ((room - pad) / tall) * was)); if (Math.abs(k - was) > 0.01) box.style.setProperty('--fit', k.toFixed(3));

@@ -120,6 +120,9 @@ export class Headset {
     }
   }
 
+  /** A gold ring round the thing on a controller that one is to use: [hand, 'stick', 'low', 'high', 'trigger' or 'grip'], or null. */
+  ringAt(at) { for (const k of ['left', 'right']) { const { ring } = this.hands[k]; ring.visible = at?.[0] === k; if (ring.visible) { const [x, y, z, r] = { stick: [0, 0.030, -0.030, 1.9], low: [-0.011, 0.026, -0.009, 0.9], high: [0.009, 0.026, -0.015, 0.9], trigger: [0, -0.012, -0.046, 1.5], grip: [0, -0.014, 0.020, 2] }[at[1]]; ring.position.set(x, y, z); ring.size = r; } } }
+
   /** How coarse the edge of the view may be, 0 to 1. In space the picture is cheap to show, so all of it can be fine. */
   edge(f) { if (f !== this.sharp) { this.sharp = f; this.renderer.xr.setFoveation?.(f); } }
 
@@ -232,6 +235,7 @@ function controller(...names) {
   const c = new Group(), [dark, pale] = [0x1d1a19, 0x8f867c].map((color) => new MeshBasicMaterial({ color, toneMapped: false })), put = (g, m, x, y, z) => { const p = new Mesh(g, m); p.position.set(x, y, z); p.frustumCulled = false; c.add(p); return p; };
   put(new CapsuleGeometry(0.0165, 0.075, 6, 16).rotateX(1.25), dark, 0, -0.004, 0.02); put(new CylinderGeometry(0.026, 0.024, 0.016, 24), dark, 0, 0.014, -0.026); put(new TorusGeometry(0.026, 0.0016, 8, 28).rotateX(Math.PI / 2), pale, 0, 0.022, -0.026);
   put(new CylinderGeometry(0.0075, 0.009, 0.012, 16), pale, 0, 0.028, -0.032); for (const x of [-0.011, 0.009]) put(new CylinderGeometry(0.0048, 0.0048, 0.005, 14), pale, x, 0.023, -0.012 - x * 0.3);
+  const ring = c.ring = put(new TorusGeometry(0.011, 0.0013, 8, 32).rotateX(Math.PI / 2), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, depthTest: false, toneMapped: false }), 0, 0, 0); ring.visible = false; ring.renderOrder = 42; ring.onBeforeRender = () => { ring.scale.setScalar(ring.size * (1 + 0.14 * Math.sin(performance.now() / 180))); ring.updateMatrixWorld(); };
   const label = c.label = plane(0.16, 0.052, 640, 208), { g } = label;
   c.write = (...rows) => { g.clearRect(0, 0, 640, 208); g.fillStyle = 'rgba(16,13,12,0.72)'; g.beginPath(); g.roundRect(0, 0, 640, 208, 36); g.fill(); g.fillStyle = '#f5eee6'; g.font = '400 54px Inter, sans-serif'; rows.forEach((t, i) => g.fillText(t, 36, 84 + 78 * i, 575)); label.map.needsUpdate = true; };
   c.write(...names);

@@ -7,7 +7,7 @@ const server = await preview({ preview: { port: 4300 + Math.floor(Math.random() 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ deviceScaleFactor: +(process.env.DSF ?? 1), ...view });
 page.on('console', (m) => { if (m.type() === 'error') console.log(m.text().slice(0, 700)); }); page.on('pageerror', (e) => console.log(e.stack));
-await page.goto(server.resolvedUrls.local[0]);
+await page.addInitScript(() => localStorage.setItem('under-the-c-basics', '["walk","fly","walk-xr","fly-xr"]')); await page.goto(server.resolvedUrls.local[0]);
 await page.waitForFunction('window.game?.ready || document.getElementById("error").textContent', null, { timeout: 60000 });
 await page.evaluate((l) => { game.pace.level = l; game.pace.tick = () => false; }, +(process.env.LEVEL ?? 5));
 const wait = (f, a) => page.waitForFunction(f, a, { timeout: 60000, polling: 50 });

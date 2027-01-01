@@ -8,7 +8,7 @@ const page = await browser.newPage({ viewport: { width: +(process.env.W ?? 900),
 page.on('pageerror', (e) => console.log(e.stack)); page.on('console', (m) => { if (m.type() === 'error') console.log(m.text().slice(0, 900)); });
 await page.addInitScript({ path: fileURLToPath(new URL('../node_modules/iwer/build/iwer.min.js', import.meta.url)) });
 await page.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.stereoEnabled = false; d.fovy = 1.62; d.position.set(0, 1.2, 0); for (const [k, x] of [['left', -0.22], ['right', 0.22]]) { const c = d.controllers[k]; c.position.set(x, 0.95, -0.42); c.quaternion.set(0.25, 0, 0, 0.968); } });
-await page.goto(server.resolvedUrls.local[0]);
+await page.addInitScript(() => localStorage.setItem('under-the-c-basics', '["walk","fly","walk-xr","fly-xr"]')); await page.goto(server.resolvedUrls.local[0]);
 await page.waitForFunction('window.game?.ready', null, { timeout: 40000 });
 await page.evaluate((n) => { game.eyes.tick = () => {}; Object.defineProperty(game.eyes, 'now', { value: [n, 3] }); }, +(process.env.SIZE ?? 1250));
 const frames = (n) => page.evaluate((k) => new Promise((r) => { const to = game.frames + k, f = () => (game.frames >= to ? r() : setTimeout(f, 8)); f(); }), n);
