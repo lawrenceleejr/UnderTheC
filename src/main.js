@@ -764,7 +764,7 @@ ride.drives = {
   light(s, now) { if (s !== undefined) tune(s, now); return game.s; },
   happened: (what) => !turning && (what === 'inside' ? !!space.inside : what === 'outside' ? !!space.watch : space.fallen.me >= 1),
   cue({ say: line, screen, go, turn, mesh, push, orbit, spin, swing, stars, offer }) {
-    if (line) { const name = (!headset.session && screen) || line; ride.speaks = true; say(WORDS[name], offer ? { action: { on: true, label: 'Keep exploring', run: () => ride.stay() } } : { hold: reads(WORDS[name]) * 1000 + 1200 }); ride.offer = !!offer; ride.speaks = false; }
+    if (line) { const name = (!headset.session && screen) || line; sound.tick(); ride.speaks = true; say(WORDS[name], offer ? { action: { on: true, label: 'Keep exploring', run: () => ride.stay() } } : { hold: reads(WORDS[name]) * 1000 + 1200 }); ride.offer = !!offer; ride.speaks = false; }
     if (go !== undefined) ride.go = go;
     if (turn !== undefined) ride.turn = turn;
     if (mesh !== undefined) show('mesh', mesh);

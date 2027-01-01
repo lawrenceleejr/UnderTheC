@@ -156,6 +156,15 @@ export class Sound {
   }
   launch() { this.burst(0.22, 2400, 300, 0.45, { type: 'bandpass', wet: 0.5 }); }
   thud() { this.burst(0.5, 160, 45, 0.5); }
+  /** A new line to read: the knock of the ride through MAIA (foley.js there), and as loud. No two of its tones are in a simple ratio, so it is no note of the music. */
+  tick(loud = 0.46) {
+    const { ctx } = this; if (!ctx) return;
+    if (this.knock?.sampleRate !== ctx.sampleRate) {
+      const rate = ctx.sampleRate, d = (this.knock = new AudioBuffer({ length: Math.round(0.2 * rate), sampleRate: rate })).getChannelData(0);
+      for (let i = 0; i < d.length; i++) { const t = i / rate; for (const [f, a, fade] of [[1180, 0.55, 48], [1990, 0.3, 90], [590, 0.45, 32], [3350, 0.2, 500]]) d[i] += a * Math.sin(2 * Math.PI * f * t) * Math.exp(-fade * t); d[i] *= Math.min(1, i / (0.0003 * rate)); }
+    }
+    const s = new AudioBufferSourceNode(ctx, { buffer: this.knock }); s.connect(new GainNode(ctx, { gain: loud })).connect(this.out); s.start(ctx.currentTime + 0.005);
+  }
   click() { if (this.ctx) this.note(this.ctx.currentTime, 84, 0.03, { release: 0.15 }); }
   /** Something falls in on itself. */
   collapse(time, mine) {
