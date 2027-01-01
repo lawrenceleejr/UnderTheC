@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { chart, fall, matrix, metric, paint, race, watch } from './hud.js';
 import { SCREENS } from './cabin.js';
 import { controller } from './controller.js';
+import { Tips } from './tips.js';
 import { covers, face, meets, menu, overlap, pane, sheet as plane, words as write } from './sheet.js';
 
 /** The arrow of the whole game, in rods, along x. */
@@ -36,14 +37,15 @@ export class Headset {
     this.credits = plane(1.1, 0.88, 1400, 1120, 0.9); this.credits.visible = false; this.cast = false; // at the end of the ride
     this.ray = new Mesh(new CylinderGeometry(0.0014, 0.0022, 1, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.5), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.8, depthTest: false, toneMapped: false })); this.ray.renderOrder = 43;
     this.dot = new Mesh(new SphereGeometry(0.008, 16, 12), new MeshBasicMaterial({ color: 0xffffff, depthTest: false, toneMapped: false, transparent: true })); this.dot.renderOrder = 44;
-    this.hands = { left: controller('left', 'Y  Menu', 'X  Set clocks', 'Trigger  Faster light'), right: controller('right') };
+    this.hands = { left: controller('left', 'Y  Menu', 'X  Light travel time', 'Trigger  Faster light'), right: controller('right') };
+    this.tips = { left: new Tips('left', this.hands.left), right: new Tips('right', this.hands.right) };
     this.words.material.opacity = 0;
     this.pointer = new Mesh(arrow(), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.85, depthTest: false }));
     this.pointer.renderOrder = 41;
     this.star = ['one star', 'the same star'].map((name) => { // rings around two places in the sky
       const m = plane(3, 2, 384, 256), { g } = m; g.strokeStyle = g.fillStyle = '#ffc46b'; g.lineWidth = 3; g.beginPath(); g.arc(192, 128, 48, 0, 6.2832); g.stroke(); g.font = '400 30px Inter, sans-serif'; g.textAlign = 'center'; g.fillText(name, 192, 58); m.map.needsUpdate = true; m.visible = false; return m;
     });
-    this.tools.add(...this.star, this.wrist, this.words, this.race, this.fall, this.chart, this.pointer, this.menu, this.tab, this.bar, this.credits, this.ray, this.dot, this.hands.left, this.hands.right, this.hands.left.label, this.hands.right.label, ...Object.values(this.dash));
+    this.tools.add(...this.star, this.wrist, this.words, this.race, this.fall, this.chart, this.pointer, this.menu, this.tab, this.bar, this.credits, this.ray, this.dot, this.hands.left, this.hands.right, this.hands.left.label, this.hands.right.label, this.tips.left, this.tips.right, ...Object.values(this.dash));
   }
 
   async supported() { try { return !!(await navigator.xr?.isSessionSupported('immersive-vr')); } catch { return false; } }
@@ -102,12 +104,12 @@ export class Headset {
       // The triggers are for light: the right one slows it down, the left one speeds it up. The first thing a trigger does is press what the laser is on.
       const trigger = (way) => { if (on(0) < 0.1) this.busy[s.handedness] = false; else if (!this.busy[s.handedness] && !this.menu.visible && !this.must) this.light += (way * (on(0) - 0.1)) / 0.9; };
       if (s.handedness === 'left') {
-        this.move.x += x; this.move.z += y; this.boost ||= on(1) > 0.5;
+        this.move.x += x; this.move.z += y;
         press(0, () => { if (this.menu.visible) { this.busy.left = true; this.pick('left'); } }); trigger(-1);
-        press(3, () => { this.clear = !this.clear; this.tick = 1; this.knock(0.3, 20); }); press(4, 'sync'); press(5, 'menu');
+        press(3, () => { this.clear = !this.clear; this.tick = 1; this.knock(0.3, 20); }); press(4, 'see'); press(5, 'menu');
       } else {
         this.turn.x += x; if (this.ship) { this.turn.y += y; press(1, 'launch'); }
-        press(0, () => { if (this.pick('right', true)) this.busy.right = true; }); trigger(1); press(4, 'mesh'); press(5, this.ship ? 'assist' : 'see');
+        press(0, () => { if (this.pick('right', true)) this.busy.right = true; }); trigger(1); this.boost ||= !!pad.buttons[4]?.pressed; press(5, 'mesh');
       }
     }
     return true;
@@ -142,11 +144,13 @@ export class Headset {
   giveWay(dt) {
     const { words, chart, race, fall, menu: open, wrist, tab, hands } = this, seen = (m) => covers(m, this.head, this.look), ease = 1 - Math.exp(-dt * 9);
     const shown = [[wrist, this.up.right], [tab, this.up.left]].filter(([m]) => m.visible).map(([m, up]) => { m.material.opacity += ((up ? 1 : 0) - m.material.opacity) * ease; return up ? seen(m) : null; }).filter(Boolean);
+    for (const k of ['left', 'right']) if (this.tips[k].visible && this.up[k]) shown.push(seen(this.tips[k].text));
     const said = words.want ? seen(words) : null; words.aside = !!said && shown.some((a) => overlap(a, said) > (words.aside ? -0.05 : 0));
     for (const m of [chart, race, fall]) if (m.visible) { const b = seen(m), off = !!b && shown.some((a) => overlap(a, b) > 0); m.material.opacity += ((off ? 0.08 : 1) - m.material.opacity) * ease; }
     const first = [...[chart, race, fall, open].filter((m) => m.visible).map(seen), words.visible && !words.aside ? said : null, ...shown].filter(Boolean);
     for (const m of [hands.left.label, hands.right.label]) {
       if (!m.visible) continue;
+      if (this.tips[m === hands.left.label ? 'left' : 'right'].visible) { m.visible = false; m.material.opacity = 0; continue; } // each name stands at its button now
       const a = seen(m), gap = m.away ? 0.05 : 0; // rad: it does not flicker at the edge
       m.away = !!a && first.some((b) => overlap(a, b) > -gap);
       m.material.opacity += ((m.away ? 0 : 1) - m.material.opacity) * ease; m.visible = m.material.opacity > 0.03;
@@ -156,7 +160,7 @@ export class Headset {
   /** A gold ring round the thing on a controller that one is to use: [hand, 'stick', 'low', 'high', 'trigger' or 'grip'], or null. The hand can be 'both'. */
   ringAt(at) { for (const k of ['left', 'right']) this.hands[k].point(at?.[0] === k || at?.[0] === 'both' ? at[1] : null); }
 
-  /** How coarse the edge of the view may be, 0 to 1. In space the picture is cheap to show, so all of it can be fine. */
+  /** How coarse the edge of the view may be, 0 to 1. The cockpit costs the most there, and much of it is at the edge. */
   edge(f) { if (f !== this.sharp) { this.sharp = f; this.renderer.xr.setFoveation?.(f); } }
 
   /** The menu, in front of you and then where it is. `rows()` tells what is on it. */
@@ -200,7 +204,8 @@ export class Headset {
     this.ray.visible = lit; this.dot.visible = lit && !!this.on;
     if (lit) { this.ray.position.copy(aim[0]); this.ray.quaternion.setFromUnitVectors(_v.set(0, 0, -1), aim[1]); this.ray.scale.set(1, 1, this.on?.d ?? 2.5); if (this.on) this.dot.position.copy(aim[0]).addScaledVector(aim[1], this.on.d); }
     for (const k of ['left', 'right']) { const h = this.hands[k], t = this.grips[k]; h.visible = !!t && !this.bare && (!this.clear || open); if (!h.visible) { h.label.visible = false; continue; } h.position.copy(t.position); h.quaternion.copy(t.orientation); h.label.visible = true; this.at(h.label, t, 0, -0.10); }
-    const b = this.eye ? '' : this.ship ? 'B  Engines' : 'B  Delay of light'; if (this.named !== b) { this.named = b; this.hands.right.write('A  Mesh', b, 'Trigger  Slower light'); }
+    for (const k of ['left', 'right']) this.tips[k].show(dt, this.up[k] > 0 && !open, this.head, { ship: this.ship, eye: this.eye });
+    const a = this.ship ? 'A  Fly faster' : 'A  Run'; if (this.named !== a) { this.named = a; this.hands.right.write(a, 'B  Mesh', 'Trigger  Slower light'); }
   }
 
   /** The sheets that change. Each has its own pace, only one of them is drawn in a frame, and none that would look the same. */
@@ -249,7 +254,9 @@ export class Headset {
     const bare = open || this.clear || this.bare;
     this.star.forEach((m, i) => { const d = this.twins?.[i]; m.visible = !!d && ship && !open && !this.clear; if (m.visible) { m.position.copy(this.head).addScaledVector(d, 12); face(m, this.head); } });
     for (const k in dash) { const m = dash[k], { x, y, z, yaw, tilt } = SCREENS[k]; m.visible = ship && !state.eye && !this.cast; m.position.copy(this.seat).add(_v.set(x, y, z)); m.rotation.set(tilt, yaw, 0, 'YXZ'); }
-    this.bar.visible = this.bare && !open && !this.cast && (!ship || !!state.eye); // the dashboard has one
+    // The slider of light, in front of you: all the time on the ride, where the dashboard has none, and for a moment when a trigger moves it. Not twice, though.
+    this.tuned = Math.max(0, (this.tuned ?? 0) - dt); const pops = !this.bare && this.tuned > 0 && !(this.tab.visible && this.up?.left) && !(ship && !state.eye && words.want), still = this.bare && (!ship || !!state.eye);
+    const { material: glass } = this.bar; glass.opacity = still ? 1 : Math.max(0, Math.min(1, glass.opacity + (pops ? dt / 0.12 : -dt / 0.35))); this.bar.visible = !open && !this.cast && (still || pops || (!this.bare && glass.opacity > 0.02)); if (!this.bar.visible) glass.opacity = 0;
     this.names(dt);
     this.redraw(state, ship, dt);
     // Words follow the head, but late, and stay level.
@@ -260,7 +267,7 @@ export class Headset {
     this.yaw += d * (1 - Math.exp(-dt * (Math.abs(d) > 0.5 ? 3 : 0.6)));
     words.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.6, ship ? Math.max(-0.47, 0.64 * (words.used?.[1] ?? 0) - 0.80) : -0.56, -Math.cos(this.yaw) * 1.6) /* in the ship, above its dashboard */);
     words.rotation.set(-0.22, this.yaw, 0, 'YXZ');
-    this.bar.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.6, -0.63, -Math.cos(this.yaw) * 1.6)); this.bar.rotation.copy(words.rotation);
+    this.bar.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.6, ship && !state.eye ? -0.30 : words.want && !this.bare ? Math.min(-0.63, words.position.y - this.head.y + 0.32 - 0.64 * (words.used?.[1] ?? 0.3) - 0.17) : -0.63, -Math.cos(this.yaw) * 1.6)); this.bar.rotation.copy(words.rotation);
     this.chart.visible = !!state.chart && !bare; // to the right, clear of the words and of what a hand holds
     { const a = this.yaw - 0.59; this.chart.position.copy(this.head).add(_v.set(-Math.sin(a) * 1.6, -0.16, -Math.cos(a) * 1.6)); this.chart.rotation.set(-0.10, a, 0, 'YXZ'); } // it turns with you, as the words do: who follows a rocket with the eyes must not lose it
     this.race.visible = !!state.race && !bare;
