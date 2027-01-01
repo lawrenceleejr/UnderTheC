@@ -11,8 +11,8 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { day, rel, REL, COLOUR, DAY, FACE, PLACE } from './glsl.js';
-import { lit, relight, LIT_BY } from './sunlit.js';
 import * as S from './daylight.js';
+import { lit, relight, LIT_BY } from './sunlit.js';
 
 const VERT = `${REL}${PLACE}`;
 const FRAG = `${REL}${COLOUR}${DAY}
