@@ -786,7 +786,7 @@ ride.drives = {
 game.ride = ride;
 Object.assign(ride, { steer: null, tilt: null, speaks: false, pause: 0, stars: false, offer: false, free: false });
 /** rad that one sees to the side, and up or down. */
-const lift = () => (headset.session || space.dark || camera.aspect < 1 ? 0 : 0.11), room = () => (headset.session ? [1, 0.8] : [sides(), (camera.fov * Math.PI) / 360]);
+const lift = () => (headset.session ? 0.13 : camera.aspect < 1 ? 0 : 0.11), room = () => (headset.session ? [1, 0.8] : [sides(), (camera.fov * Math.PI) / 360]);
 /** Somebody wants to play: now everything is as in the game. */
 ride.stay = () => { if (!headset.session) return void (ride.quit = 'play'); cut(() => { title(); ride.free = true; goWalk(); if (!knows('walk-xr') && headset.grips.left) teach('walk'); else headset.toggle(true); }); };
 const RIDES = {
@@ -1148,7 +1148,7 @@ function aboard(run, dt, look, vr, was) {
   const engines = fly.assist || fly.course !== null;
   space.pace(game.c, engines);
   if (run && !ending) {
-    if (space.watch) space.outside(run, vr || calm.matches);
+    if (space.watch) space.outside(run, vr || calm.matches, ride.on);
     const w = space.watch, { x, y, z } = input.move; if (w && (w.t > 9 || (w.t > 1 && Math.hypot(x, y, z) > 0.2))) w.free = true;
     const event = w && !w.free ? null : fly.step(run, look, input.move, input.boost, !vr);
     if (event === 'horizon') { quiet(); sound.collapse(1.6); headset.knock(1, 300); navigator.vibrate?.(200); fly.course = null; game.sunk = false; space.shuttle.build(renderer); }

@@ -17,7 +17,7 @@ function fly(room, dt = 1 / 30) {
   const to = (i, v, dark) => { light(v, true); space.hide(false); space.arrive(i, c); space.arrive(i, c); if (dark) space.hide(true, room[0]); for (const k of [ship.spin, ship.push]) k.set(0, 0, 0); };
   const there = { earth: () => to(1, 0), saturn: () => to(0, 0), dark: () => to(0, 4, true), hole: () => to(0, 4), ball: () => to(4, 20) };
   ride.drives = {
-    place(name, go) { if (!there[name]) { ride.on = false; return; } there[name](); steer = new Steer(space, room); go(); }, light: (v, now) => { if (v !== undefined) light(v, now); return s; },
+    place(name, go) { if (!there[name]) { ride.on = false; return; } there[name](); steer = new Steer(space, room, 0.11); go(); }, light: (v, now) => { if (v !== undefined) light(v, now); return s; },
     happened: (what) => (what === 'inside' ? !!space.inside : what === 'outside' ? true : space.fallen.me >= 1), over() {},
     cue({ near, over, orbit, behind, dive }) { if (near) steer.near(near, over); if (orbit !== undefined) steer.orbit(orbit); if (behind) steer.behind(behind); if (dive) steer.dive(); },
   };

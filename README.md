@@ -132,11 +132,11 @@ The nine questions after the last chapter use the same ideas in new situations, 
 
 Turn on *Kiosk mode* in the options, or add `?kiosk` to the address. Every visitor then starts from the beginning, with the settings you had when you turned it on. On a screen there is a small *Start over* button in the corner (or Backspace), which has to be pressed twice. This loads the page again, unless the network is down, when it starts over in place. A headset starts over by itself when it has been off for more than 2 seconds, and stays in VR without loading the page again. If the headset has left VR in the meantime, *Enter VR* has to be pressed once, as browsers do not let a page do this alone.
 
-*Auto ride* on the title screen, or in the menu of a headset, shows everything in four minutes on a computer, a phone or a headset. Press twice to stop it. Add `?ride` to the address to start with it, or `?ride=hole` to start at one of its scenes: `town`, `earth`, `saturn`, `dark`, `hole`, `ball`, `credits`. In a headset it then starts after *Enter VR*.
+*Auto ride* on the title screen, or in the menu of a headset, shows everything in four minutes on a computer, a phone or a headset. Drag to look around, and press twice to stop it. Add `?ride` to the address to start with it, or `?ride=hole` to start at one of its scenes: `town`, `earth`, `saturn`, `dark`, `hole`, `ball`, `credits`. In a headset it then starts after *Enter VR*.
 
 For an exhibition, where visitors may never have held a controller, the ride can also start again for each of them: turn it on in the options, or add `?kiosk=ride` to the address. Press *Enter VR* once. From then on a visitor only puts the headset on. After a moment the ride starts, and short subtitles say what there is to see: the town as light slows down, the Earth, Saturn, a star seen twice around something dark, and the way into a black hole and out of it. At the end light is so slow that the visitor becomes a black hole. It takes about four minutes, turns nobody around, and ignores the other buttons of the controllers. Visitors without controllers see their own hands. Short credits follow. Whoever presses any button then can go on and play; otherwise the ride starts again. With a controller, Y brings up the menu at any time, and the ride waits until it is closed or stopped. On a screen it starts when nobody has touched it for a while, and ends when somebody does.
 
-The scenes are in `src/ride.js` and the words in `src/words.json`.
+The scenes are in `src/ride.js` and the words in `src/words.json`. `src/steer.js` flies the ship on the ride; `npm test` flies it on four kinds of screen and checks that what the words speak of stays in view.
 
 ## Working on it
 
