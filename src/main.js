@@ -503,10 +503,7 @@ function act(what, own = false) {
   if (what === 'anew') { if (kiosk) return startOver(); what = 'home'; }
   if (what === 'home') return goHome();
   if (ride.offer && asked) { ride.offer = false; const { run } = asked; quiet(); sound.click(); run(); return; }
-  if (ride.on && headset.session && !headset.menu.visible) { // hands off; but who knows it can press Y three times to have the menu
-    if (what !== 'menu') return;
-    const now = performance.now(); ride.ys = [...(ride.ys ?? []), now].slice(-3); if (ride.ys.length < 3 || now - ride.ys[0] > 1600) return; ride.ys = [];
-  }
+  if (ride.on && headset.session && !headset.menu.visible && what !== 'menu') return; // hands off; but the menu is always there, and the ride waits
   if (ride.on && !headset.session && !['options', 'freed', 'full'].includes(what)) return;
   if (what === 'menu') { sound.click(); headset.toggle(); if (!headset.menu.visible) shut(); return; }
   if (what === 'options') return openOptions(!game.options);
@@ -641,13 +638,16 @@ function goHome() {
 /** The menu of a headset: a page for where to go, and one for options. */
 let page = 'play', told = null;
 /** The first time it closes: how to move, and how to open it again. */
-const shut = () => { headset.toggle(false); if (told !== headset.session && !asked) { told = headset.session; say('Left stick to move, right stick to turn. The right trigger slows light down, the left one speeds it up. Hit Y for a menu. Raise a hand to your face to see its panel.', { hold: 9000 }); } };
+const shut = () => { headset.toggle(false); if (!ride.on && told !== headset.session && !asked) { told = headset.session; say('Left stick to move, right stick to turn. The right trigger slows light down, the left one speeds it up. Hit Y for a menu. Raise a hand to your face to see its panel.', { hold: 9000 }); } };
 headset.lamp = () => { const n = list().length - 1; return { label: 'Speed of light, c', text: speed(game.aim), v: game.s / n, max: limit() / n, n, set: (v) => tune(v * n) }; };
 headset.rows = () => {
   const go = (f) => () => { headset.toggle(false); quiet(); cut(f); }, does = (what) => () => { headset.toggle(false); act(what); };
   const tick = (label, k, on = set[k]) => ({ label, tick: 1, on, run: () => { show(k, !set[k]); sound.click(); } });
   const rows = [{ cols: 4, buttons: [{ label: 'Home', on: page === 'play', run: () => { page = 'play'; } }, { label: 'Options', on: page === 'options', run: () => { page = 'options'; } }, { label: 'Controls', on: page === 'controls', run: () => { page = 'controls'; } }, { label: 'Close', run: shut }] }];
-  if (page === 'play') {
+  if (page === 'play' && ride.on) {
+    rows.push({ title: 'The ride waits for you.', head: 1 }, { cols: 1, high: 104, buttons: [{ label: 'Go on with the ride', run: shut }, { label: 'Stop the ride and explore by yourself', run: () => { headset.toggle(false); ride.stay(); } }] });
+    rows.push({ cols: 2, buttons: [{ label: 'Start the ride again', run: () => { headset.toggle(false); cut(title); ride.pause = 0; } }, { label: 'Leave VR', run: () => headset.session.end() }] });
+  } else if (page === 'play') {
     if (game.mode !== 'end') rows.push({ slider: headset.lamp() });
     if (diagram() && game.step === null) rows.push({ title: 'Point of view' }, { cols: 3, buttons: [...$('frames').children].map((b, i) => ({ label: b.lastChild.textContent, on: i === game.frame, run: does(`to${i}`) })) });
     if (game.mode === 'fly' && !game.level) rows.push({ title: 'Fly to' }, { cols: 5, size: 34, buttons: [...ways.children].map((b, i) => ({ label: b.childNodes[touch ? 0 : 1].textContent, on: i === space.order[0], run: does(`to${i}`) })) });
@@ -821,7 +821,7 @@ function idle(dt, vr) {
   if (vr && ride.offer && !open && headset.any) act('go');
   if (!vr && ride.soon && !game.options && !turning && game.dark > 0.9) { ride.soon = false; if (kiosk?.tour && !ride.on) { ride.begin(); return; } } // just turned on in the options
   if (!kiosk?.tour || ride.free || (ride.on && !open) || turning || game.dark < 0.9) { worn = 0; return; }
-  worn += dt;
+  worn = vr && open && headset.any ? 0 : worn + dt;
   if (vr) { if (open) { if (worn > 25) { headset.toggle(false); worn = 0; } } else if (worn > Math.max(2.5, ride.pause)) ride.begin(); return; }
   if (game.mode === 'title' && !game.options && worn > 3 && still > 12) ride.begin();
 }

@@ -207,7 +207,7 @@ export class Headset {
     this.ray.visible = lit; this.dot.visible = lit && !!this.on;
     if (lit) { this.ray.position.copy(aim[0]); this.ray.quaternion.setFromUnitVectors(_v.set(0, 0, -1), aim[1]); this.ray.scale.set(1, 1, this.on?.d ?? 2.5); if (this.on) this.dot.position.copy(aim[0]).addScaledVector(aim[1], this.on.d); }
     for (const k of ['left', 'right']) { const h = this.hands[k], t = this.grips[k]; h.visible = !!t && (!this.clear || open); this.own[k].show(dt, !t, this.around ?? [1, 1, 1]); if (!h.visible || this.bare) { h.label.visible = false; continue; } h.position.copy(t.position); h.quaternion.copy(t.orientation); h.label.visible = true; this.at(h.label, t, 0, -0.10); }
-    for (const k of ['left', 'right']) this.tips[k].show(dt, this.up[k] > 0 && !open && !this.bare, this.head, { ship: this.ship, eye: this.eye });
+    for (const k of ['left', 'right']) this.tips[k].show(dt, this.up[k] > 0 && !open && (!this.bare || k === 'left'), this.head, { ship: this.ship, eye: this.eye, ride: this.bare });
     const a = this.ship ? 'A  Fly faster' : 'A  Run'; if (this.named !== a) { this.named = a; this.hands.right.write(a, 'B  Mesh', 'Trigger  Slower light'); }
   }
 

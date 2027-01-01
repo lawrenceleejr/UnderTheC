@@ -7,7 +7,8 @@ const MAX = 5, ROW = 0.0225, W = 0.165, OUT = 0.078, MID = -0.018; // m: from na
 const K = 4400, PX = [W * K, (MAX * ROW + 0.01) * K]; // units of the sheet
 const SPOTS = ['high', 'low', 'stick', 'trigger', 'grip'];
 /** What to write: { spot: [name, and with a click] }. */
-export function names(hand, { ship, eye }) {
+export function names(hand, { ship, eye, ride }) {
+  if (ride) return hand === 'left' ? { high: ['Menu'] } : {}; // it goes by itself
   if (hand === 'left') return { high: ['Menu'], low: ship ? null : ['Light travel time'], stick: [ship ? 'Fly' : 'Walk', 'click: clear view'], trigger: ['Faster light'] };
   return { high: ['Mesh'], low: [ship ? 'Fly faster' : 'Run'], stick: [ship ? 'Look around' : 'Turn'], trigger: ['Slower light'], grip: ship && !eye ? ['Throw a clock'] : null };
 }
