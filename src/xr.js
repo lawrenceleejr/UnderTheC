@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { chart, fall, matrix, metric, paint, race, watch } from './hud.js';
 import { SCREENS } from './cabin.js';
 import { controller } from './controller.js';
+import { hand } from './hands.js';
 import { Tips } from './tips.js';
 import { covers, face, meets, menu, overlap, pane, sheet as plane, words as write } from './sheet.js';
 
@@ -39,13 +40,14 @@ export class Headset {
     this.dot = new Mesh(new SphereGeometry(0.008, 16, 12), new MeshBasicMaterial({ color: 0xffffff, depthTest: false, toneMapped: false, transparent: true })); this.dot.renderOrder = 44;
     this.hands = { left: controller('left', 'Y  Menu', 'X  Light travel time', 'Trigger  Faster light'), right: controller('right') };
     this.tips = { left: new Tips('left', this.hands.left), right: new Tips('right', this.hands.right) };
+    this.own = { left: hand('left'), right: hand('right') }; // without controllers: your hands
     this.words.material.opacity = 0;
     this.pointer = new Mesh(arrow(), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.85, depthTest: false }));
     this.pointer.renderOrder = 41;
     this.star = ['one star', 'the same star'].map((name) => { // rings around two places in the sky
       const m = plane(3, 2, 384, 256), { g } = m; g.strokeStyle = g.fillStyle = '#ffc46b'; g.lineWidth = 3; g.beginPath(); g.arc(192, 128, 48, 0, 6.2832); g.stroke(); g.font = '400 30px Inter, sans-serif'; g.textAlign = 'center'; g.fillText(name, 192, 58); m.map.needsUpdate = true; m.visible = false; return m;
     });
-    this.tools.add(...this.star, this.wrist, this.words, this.race, this.fall, this.chart, this.pointer, this.menu, this.tab, this.bar, this.credits, this.ray, this.dot, this.hands.left, this.hands.right, this.hands.left.label, this.hands.right.label, this.tips.left, this.tips.right, ...Object.values(this.dash));
+    this.tools.add(...this.star, this.wrist, this.words, this.race, this.fall, this.chart, this.pointer, this.menu, this.tab, this.bar, this.credits, this.ray, this.dot, this.hands.left, this.hands.right, this.hands.left.label, this.hands.right.label, this.tips.left, this.tips.right, this.own.left, this.own.right, ...Object.values(this.dash));
   }
 
   async supported() { try { return !!(await navigator.xr?.isSessionSupported('immersive-vr')); } catch { return false; } }
@@ -86,8 +88,9 @@ export class Headset {
     this.view.set(...v.map((t) => t * 1.04));
     this.move = { x: 0, y: 0, z: this.pinch ? -1 : 0, roll: 0 }; this.turn = { x: 0, y: 0 }; this.boost = false; this.light = 0; this.left = this.right = null;
     this.grips = {}; this.busy ??= {}; this.aims = {}; this.held = false;
-    const down = this.pinch || [...this.session.inputSources].some((s) => s.gamepad?.buttons.some((b) => b.pressed)); this.any = down && !this.down; this.down = down; // whether somebody has just pressed something, whatever it is
+    const down = [...this.session.inputSources].some((s) => !s.hand && s.gamepad?.buttons.some((b) => b.pressed)); this.any = down && !this.down; this.down = down; // whether somebody has just pressed something, whatever it is; fingers that touch do not count
     const dead = (x = 0) => (Math.abs(x) < 0.15 ? 0 : (x - Math.sign(x) * 0.15) / 0.85);
+    for (const k of ['left', 'right']) this.own[k].follow([...this.session.inputSources].find((s) => s.hand && s.handedness === k)?.hand, frame, space);
     for (const s of this.session.inputSources) {
       const grip = s.gripSpace && frame.getPose(s.gripSpace, space);
       if (s.handedness === 'left' && grip) this.left = grip.transform;
@@ -198,13 +201,13 @@ export class Headset {
     if (open && (this.drawn === null || this.since > 0.5)) { this.drawn = 1; this.since = 0; menu(this.menu, this.rows(), over); }
     this.raise(dt); const up = (m, t, k) => !open && !this.ship && !this.bare && !!t && (this.up[k] > 0 || (m.visible && m.material.opacity > 0.03));
     this.tab.visible = up(this.tab, this.left, 'left'); this.wrist.visible = !this.clear && up(this.wrist, this.right, 'right'); // only at a raised hand; the ship has a dashboard
-    if (this.tab.visible) this.at(this.tab, this.left, -0.03, 0.12); else this.tab.material.opacity = 0;
-    if (this.wrist.visible) this.at(this.wrist, this.right, 0.03, 0.155); else this.wrist.material.opacity = 0;
+    if (this.tab.visible) this.at(this.tab, this.left, -0.03, this.grips.left ? 0.12 : 0.19); else this.tab.material.opacity = 0;
+    if (this.wrist.visible) this.at(this.wrist, this.right, 0.03, this.grips.right ? 0.155 : 0.225); else this.wrist.material.opacity = 0;
     const lit = !!aim && (open || !!this.on);
     this.ray.visible = lit; this.dot.visible = lit && !!this.on;
     if (lit) { this.ray.position.copy(aim[0]); this.ray.quaternion.setFromUnitVectors(_v.set(0, 0, -1), aim[1]); this.ray.scale.set(1, 1, this.on?.d ?? 2.5); if (this.on) this.dot.position.copy(aim[0]).addScaledVector(aim[1], this.on.d); }
-    for (const k of ['left', 'right']) { const h = this.hands[k], t = this.grips[k]; h.visible = !!t && !this.bare && (!this.clear || open); if (!h.visible) { h.label.visible = false; continue; } h.position.copy(t.position); h.quaternion.copy(t.orientation); h.label.visible = true; this.at(h.label, t, 0, -0.10); }
-    for (const k of ['left', 'right']) this.tips[k].show(dt, this.up[k] > 0 && !open, this.head, { ship: this.ship, eye: this.eye });
+    for (const k of ['left', 'right']) { const h = this.hands[k], t = this.grips[k]; h.visible = !!t && (!this.clear || open); this.own[k].show(dt, !t, this.around ?? [1, 1, 1]); if (!h.visible || this.bare) { h.label.visible = false; continue; } h.position.copy(t.position); h.quaternion.copy(t.orientation); h.label.visible = true; this.at(h.label, t, 0, -0.10); }
+    for (const k of ['left', 'right']) this.tips[k].show(dt, this.up[k] > 0 && !open && !this.bare, this.head, { ship: this.ship, eye: this.eye });
     const a = this.ship ? 'A  Fly faster' : 'A  Run'; if (this.named !== a) { this.named = a; this.hands.right.write(a, 'B  Mesh', 'Trigger  Slower light'); }
   }
 

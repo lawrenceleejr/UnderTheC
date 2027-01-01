@@ -133,7 +133,7 @@ live link.
 | `src/lens.js` | the camera: exposure, focus, motion blur, flares, film |
 | `src/walk.js`, `src/fly.js`, `src/input.js`, `src/xr.js` | feet, ship, hands, headset |
 | `src/pod.js`, `src/shuttle.js` | the ship from inside, and as seen from outside |
-| `src/sheet.js`, `src/controller.js` | the menu, the buttons and the controllers of a headset |
+| `src/sheet.js`, `src/controller.js`, `src/hands.js` | the menu, the buttons, the controllers and your own hands in a headset |
 | `src/pace.js` | how fine the picture can be on this machine |
 | `src/levels.js` | the chapters: their words, their order, what is kept |
 | `src/trolley.js` | the trolley, built from code |
@@ -143,7 +143,7 @@ live link.
 
 ## Credits
 
-The controllers in VR are models of the [WebXR input profiles](https://github.com/immersive-web/webxr-input-profiles) (MIT license, in `public/controllers`).
+The controllers and the hands in VR are models of the [WebXR input profiles](https://github.com/immersive-web/webxr-input-profiles) (MIT license, in `public/controllers`).
 
 Made by [Lawrence Lee](https://cern.ch/larry) (Professor of Physics & Astronomy, UTK), with [Claude](https://claude.com/claude-code). Earth, Moon and star maps: NASA. Rendering: [three.js](https://threejs.org). Type: Inter and IBM Plex Mono.
 

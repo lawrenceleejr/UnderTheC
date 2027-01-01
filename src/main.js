@@ -1235,7 +1235,7 @@ function aboard(run, dt, look, vr, was) {
 
 /** Without a light meter, in a headset: from what the Doppler shift ahead must do. */
 let ev = 1;
-function expose(key, D, dt) { const dark = game.dark * game.dip; ev += (key * Math.max(D, 0.3) ** -1.7 - ev) * (1 - Math.exp(-dt * 2.5)); rel.uExposure.value = ev * dark * dark; }
+function expose(key, D, dt) { const dark = game.dark * game.dip; ev += (key * Math.max(D, 0.3) ** -1.7 - ev) * (1 - Math.exp(-dt * 2.5)); rel.uExposure.value = ev * dark * dark; headset.around = (game.mode === 'fly' && !space.fallen.me ? [0.50, 0.44, 0.40] : [1, 0.97, 0.93]).map((v) => v * dark); }
 function picture(scene, dt, { iris, focus, most, glare = 3, turn = null, cabin = 0 }) {
   const dark = game.dark * game.dip;
   Object.assign(lens, { iris, focus, most, glare, fade: dark * dark * (3 - 2 * dark) });
