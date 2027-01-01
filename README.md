@@ -147,6 +147,8 @@ npm test           # the physics against textbook results
 npm run build      # bakes the light of the town once (minutes), then builds dist/
 npm run icons      # traces the icon: a galaxy behind a black hole (needs ImageMagick)
 npm run test:page  # plays the built game in a browser
+node test/page.mjs 'the barn'  # only the tests with this in their name
+SEED=7,8 node test/page.mjs 'any order'  # presses everything in other odd orders
 node test/clash.mjs  # finds anything on the screen that covers something else, on ten phones, tablets and laptops
 node test/clash-vr.mjs  # the same in a headset
 ```
@@ -171,6 +173,7 @@ live link.
 | `src/lab.js`, `src/train.js`; `src/barn.js`, `src/ladder.js`; `src/bell.js`, `src/rockets.js` | what they are played with |
 | `src/hud.js`, `src/notes.js` | what one reads |
 | `src/main.js` | the game |
+| `src/guard.js` | goes on after a mistake, or says what is wrong |
 
 ## Credits
 

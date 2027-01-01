@@ -1349,7 +1349,7 @@ async function load() {
   if (await vr) $('vr').hidden = false;
   title(); if (kiosk) clean(); else if (lost?.place) back(lost.place); if (direct) { ride.first = Math.max(0, RIDE.findIndex((s) => s.place === direct[1])); ride.soon = !(await vr) || phone.FLAT; } // with a headset it waits until one is in there. Phones with Android say that they can do that, too
   if (!kiosk && /[?&]chapter=\d\b/.test(location.search)) { show('open', true); enter(+/chapter=(\d)/.exec(location.search)[1]); for (const t of ['pointerup', 'keydown']) addEventListener(t, () => sound.start(), { once: true }); } // a link from a teacher
-  game.loop = steady(frame, () => { renderer.setRenderTarget(null); turning = null; title(); game.dark = 1; }, () => broken('Something went wrong. Reload the page to continue.'));
+  game.loop = steady(frame, () => { renderer.setRenderTarget(null); turning = null; title(); if (headset.session) goWalk(); game.dark = 1; }, () => broken('Something went wrong. Reload the page to continue.'));
   renderer.setAnimationLoop(game.loop);
   game.ready = true;
 }
