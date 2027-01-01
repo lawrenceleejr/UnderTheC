@@ -5,6 +5,8 @@ const BAR = 16;
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 const between = (a, b) => a + (b - a) * Math.random();
 const KEY = 'under-the-c-sound';
+/** What is louder than half of all there is gets rounder, and never past 0.9: a slam at full volume must not crackle. */
+const SOFT = Float32Array.from({ length: 1025 }, (_, i) => { const x = i / 512 - 1, a = Math.abs(x); return a < 0.5 ? x : Math.sign(x) * (0.9 - 0.4 * (2 - 2 * a) ** 1.25); });
 /** Sounds that are worked out once: [s, how loud it is at t]. Played faster or slower, all of such a sound is shifted alike, as the Doppler effect does it. */
 const TAU = 2 * Math.PI, RATE = 24000, A = 440;
 const MADE = {
@@ -47,7 +49,7 @@ export class Sound {
     const ctx = this.ctx = new AudioContext({ latencyHint: 'interactive' });
     this.out = new GainNode(ctx, { gain: this.volume ** 2 * 1.3 });
     const cut = new BiquadFilterNode(ctx, { type: 'highpass', frequency: 38 });
-    cut.connect(this.out).connect(new DynamicsCompressorNode(ctx, { threshold: -8, ratio: 8, attack: 0.004 })).connect(ctx.destination);
+    cut.connect(this.out).connect(new DynamicsCompressorNode(ctx, { threshold: -8, ratio: 8, attack: 0.004 })).connect(new WaveShaperNode(ctx, { curve: SOFT })).connect(ctx.destination);
     this.mix = cut;
     const n = Math.round(ctx.sampleRate * 2.6), hall = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: ctx.sampleRate });
     for (let c = 0; c < 2; c++) {
