@@ -589,6 +589,13 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await until(page, () => game.ride.on && game.ride.here); await page.mouse.click(300, 120); await until(page, () => !game.ride.on && game.mode === 'title'); // somebody wants to play
     return page;
   },
+  async 'a ride for whoever wants one'() {
+    const page = await open(small), ride = (f) => page.evaluate(f), plain = () => ride(() => { game.pace.level = 8; game.pace.tick = () => false; game.eyes.tick = () => {}; Object.defineProperty(game.eyes, 'now', { value: [64, 1] }); });
+    await page.click('#tour'); await until(page, () => game.ride.on && game.ride.here && game.mode === 'walk'); assert(await ride(() => !document.body.classList.contains('kiosk') && document.getElementById('anew').hidden), 'without kiosk mode');
+    await page.mouse.click(300, 120); await page.frames(3); assert(await ride(() => game.ride.on && /Press again/.test(document.getElementById('again').textContent)), 'one click is an accident'); await page.mouse.click(300, 120); await until(page, () => !game.ride.on && game.mode === 'title' && game.dark > 0.9); await page.frames(40); assert(await ride(() => !game.ride.on), 'and it does not start again by itself');
+    await page.goto(page.url().replace(/[?#].*/, '') + '?ride=hole'); await page.waitForFunction('window.game?.ready'); await plain(); await until(page, () => game.ride.on && game.ride.n === 4 && game.ride.here && game.mode === 'fly'); // straight to one scene
+    await ride(() => { game.ride.to(9); }); await until(page, () => game.ride.here && game.mode === 'end'); await ride(() => { game.ride.t = 34.8; }); await until(page, () => !game.ride.on && game.mode === 'title' && game.dark > 0.9); return page;
+  },
   async 'the ride, on a phone'() {
     const page = await open({ ...devices['iPhone 14'], deviceScaleFactor: 1 }), ride = (f) => page.evaluate(f); await ride(() => { game.exhibit(true); }); // it was used for something else before
     await page.goto(page.url().replace(/[?#].*/, '') + '?kiosk=ride'); await page.waitForFunction('window.game?.ready'); await ride(() => { game.pace.level = 8; game.pace.tick = () => false; game.eyes.tick = () => {}; Object.defineProperty(game.eyes, 'now', { value: [64, 1] }); });
