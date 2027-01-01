@@ -1,6 +1,7 @@
 // The controllers one holds, as they really look: the models of the WebXR input profiles (MIT license, see public/controllers).
 import { CanvasTexture, Box3, Group, Mesh, MeshBasicMaterial, MeshMatcapMaterial, Quaternion, SRGBColorSpace, TorusGeometry, Vector3 } from 'three';
 import { sheet } from './sheet.js';
+import { file } from './files.js';
 
 const KNOWN = ['meta-quest-touch-plus', 'oculus-touch-v3', 'meta-quest-touch-pro'], UP = new Vector3(0, 1, 0), FLAT = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2), _q = new Quaternion();
 /** Light from above on a dull surface, with a rim of sky. The scenes have lights of their own kind, which these models do not know. */
@@ -24,7 +25,7 @@ export function controller(hand, ...names) {
   /** The model that goes with what the headset says it has. */
   c.load = async (profiles) => {
     const name = profiles.find((p) => KNOWN.includes(p)) ?? KNOWN[0]; if (asked === name) return; asked = name;
-    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), { scene } = await new GLTFLoader().loadAsync(`./controllers/${name}-${hand}.glb`);
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), { scene } = await new GLTFLoader().loadAsync(file(`controllers/${name}-${hand}.glb`));
     c.remove(c.model); c.model = scene; c.add(scene); scene.updateMatrixWorld(true);
     scene.traverse((o) => { part[o.name] = o; if (o.isMesh) { o.renderOrder = 45; o.material = new MeshMatcapMaterial({ matcap: light(), map: o.material.map, toneMapped: false, transparent: true /* drawn late: in front of what there is to read */ }); o.material.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('diffuseColor.rgb * matcapColor.rgb', '(1.25 * diffuseColor.rgb + 0.09) * matcapColor.rgb'); }; /* black plastic shines a little */ o.frustumCulled = false; } });
     const way = (k) => ['value', 'min', 'max'].map((w) => part[`${k}_pressed_${w}`]), [low, high] = hand === 'left' ? ['x_button', 'y_button'] : ['a_button', 'b_button'];

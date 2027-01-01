@@ -20,6 +20,7 @@ import { GOLD, LANE, reads, Ride, RIDE, WORDS } from './ride.js';
 import { Glide, Steer } from './steer.js';
 import { Peek } from './watcher.js';
 import * as R from './relativity.js';
+import { context, crowded, everything, firstPicture, keepGame } from './ready.js';
 import { STOPS, SPACE_LIGHT, kg, WALK, WALK_LIGHT, YOU, BUCHDAHL, escape, lightAt } from './stops.js';
 import { BARN, BARN_LIGHT, LADDER, ladder, slam } from './barn.js';
 import { LAB, train } from './lab.js';
@@ -34,7 +35,7 @@ const touch = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefe
 const EYE = 1.65;
 
 const broken = (text) => { $('load').hidden = true; $('error').textContent = text; document.body.classList.add('title'); };
-const renderer = graphics(() => new WebGLRenderer({ canvas: $('gl'), antialias: !phone.FLAT /* only a headset draws straight to the screen; elsewhere that is memory for nothing */, powerPreference: 'high-performance' }), broken);
+const renderer = graphics(() => new WebGLRenderer({ canvas: $('gl'), context: context($('gl')), antialias: !phone.FLAT /* only a headset draws straight to the screen; elsewhere that is memory for nothing */, powerPreference: 'high-performance' }), broken);
 renderer.xr.enabled = true;
 renderer.info.autoReset = true;
 const lens = new Lens(renderer), pace = new Pace(3), eyes = new Eyes(), sound = new Sound();
@@ -115,6 +116,7 @@ function changeOver(dt) {
   game.dark -= dt / (0.55 * turning.slow);
   if (game.dark > 0) return;
   game.dark = 0;
+  if (!game.ready && turning.change !== toTown) { $('load').hidden = !!game.failed; if (game.failed) turning = null; return; } // the sky is still on its way
   turning.change();
   turning = null;
   lens.cut();
@@ -846,7 +848,7 @@ function idle(dt, vr) {
   if (vr && ride.offer && !open && headset.any) act('go');
   if (!vr && ride.soon && game.options && still > 6) openOptions(false); // turned on, and now somebody waits for it with the options still open
   if (ride.soon && !open && !game.options && !turning && game.dark > 0.9) { ride.soon = false; if (!ride.on) { ride.begin(); return; } } // just turned on in the options, or asked for in the address
-  if (!kiosk?.tour || ride.free || (ride.on && !open) || turning || game.dark < 0.9) { worn = 0; return; }
+  if (!game.ready || !kiosk?.tour || ride.free || (ride.on && !open) || turning || game.dark < 0.9) { worn = 0; return; }
   worn = vr && open && headset.any ? 0 : worn + dt;
   if (vr) { if (open) { if (worn > 25) { headset.toggle(false); worn = 0; } } else if (worn > Math.max(2.5, ride.pause)) ride.begin(); return; }
   if (game.mode === 'title' && !game.options && worn > 3 && still > 12) ride.begin();
@@ -917,13 +919,14 @@ function quality(vr) {
   if (vr) headset.edge(...(game.mode === 'fly' ? [eyes.edge, eyes.size] : [0.67, 1]));
   day.uShafts.value = vr ? 0 : l.shafts; day.uFine.value = vr ? 0 : l.fine;
   space.uniforms.uSteps.value = vr ? 64 : l.steps; space.uniforms.uStride.value = vr ? 0.19 : l.steps > 85 ? 0.15 : 0.19;
-  lens.taps = Math.max(5, l.taps); lens.bokeh = l.bokeh; lens.samples = l.msaa;
+  lens.taps = Math.max(5, l.taps); lens.bokeh = l.bokeh; lens.samples = devicePixelRatio > 2.5 && l.size > 0.8 ? Math.min(2, l.msaa) : l.msaa; /* on a phone the pixels are too small for more, which would take 100 MB */
   lens.shutter = set.shutter && l.taps ? 1 : 0; lens.dof = set.dof && l.bokeh > 0;
 }
 let mesh = 0, see = 1;
 const smooth = { x: 0, y: 0 };
 
 function frame(now, xrFrame) {
+  if (!game.ready && game.mode === 'title' && crowded(now)) return;
   const ms = now - last; last = now;
   const vr = !!headset.session && renderer.xr.isPresenting;
   if (vr) puton(now, ms);
@@ -932,7 +935,7 @@ function frame(now, xrFrame) {
   game.frames++; if (inside) inside(game.mode !== 'title' && !kiosk);
   const dt = Math.min(ride.on ? 0.15 /* the words and the ship keep real time, also where pictures are slow */ : 0.05, Math.max(0.001, ms / 1000)), run = vr ? (headset.menu.visible || headset.paused ? 0 : dt) : game.options ? 0 : dt;
   if (vr && headset.moved(dt)) cut(() => { headset.fresh = true; }); // sat down, or stood up
-  if (!vr) { resize(); pace.at(game.mode === 'fly' ? 'space' : 'ground'); if (pace.tick(ms)) resize(); }
+  if (!vr) { resize(); pace.at(game.mode === 'fly' ? 'space' : 'ground'); if (game.ready && pace.tick(ms)) resize(); }
   if (vr && game.mode === 'fly') {
     const stir = space.inside ? 1 : space.watch || space.probe.on || Math.abs(Math.log(game.aim / game.c)) > 2e-3 || Object.values(space.fallen).some((f) => f > 0 && f < 1) ? 0.2 : 0;
     eyes.full = set.fine && !ride.on; eyes.move(Math.max(stir, (R.len(space.u) * space.speed) / Math.max(space.near ?? 1, 0.3)), dt);
@@ -1359,22 +1362,25 @@ function thumbs() {
 /* ---------- loading ---------- */
 async function load() {
   $('keys').textContent = touch ? 'The left stick moves you, the right one looks around.' : 'W A S D and the mouse, or the arrow keys. Shift to run. Esc for options and home.';
-  const part = { town: 0, sky: 0 }, bar = () => { $('bar').firstElementChild.style.transform = `scaleX(${0.75 * part.town + 0.25 * part.sky})`; $('load').ariaValueNow = Math.round(75 * part.town + 25 * part.sky); };
-  const vr = headset.supported();
-  await Promise.all([town.load((x) => { part.town = x; bar(); }), space.load().then(() => { part.sky = 1; bar(); }), document.fonts?.ready, ...['Inter', 'IBM Plex Mono'].map((f) => document.fonts?.load(`16px '${f}'`, '⁵').catch(() => {}))]);
+  const bar = (x) => { $('bar').firstElementChild.style.transform = `scaleX(${x})`; $('load').ariaValueNow = Math.round(100 * x); }, vr = headset.supported();
+  await town.load(bar);
   resize(true);
   town.prepare(renderer, touch);
   scenes.walk.add(rig);
-  // Shaders are made ready behind the title, not in the middle of a step.
-  await Promise.all([renderer.compileAsync(scenes.walk, camera), renderer.compileAsync(scenes.fly, camera), space.build(renderer)]).catch(() => {});
-  if (!phone.draws(renderer, space.map)) space.quick = false;
-  $('load').hidden = true; $('start').hidden = false;
-  $('o-vr').hidden = !(await vr); if (await vr) $('vr').hidden = false; fly.dawn(renderer, await vr);
-  title(); if (kiosk) clean(); else if (lost?.place) back(lost.place); if (direct && !ride.soon) { ride.first = Math.max(0, RIDE.findIndex((s) => s.place === (direct[1] ?? 'town'))); ride.soon = !(await vr) || phone.HANDHELD; } // with a headset it waits until one is in there; phones with Android also say that they can do that
+  await firstPicture(game, scenes.walk).catch(() => {});
+  $('load').hidden = true; $('start').hidden = false; bar(0);
+  title(); if (kiosk) clean(); else if (lost?.place) back(lost.place);
   if (!kiosk && /[?&]chapter=\d\b/.test(location.search)) { show('open', true); enter(+/chapter=(\d)/.exec(location.search)[1]); for (const t of ['pointerup', 'keydown']) addEventListener(t, () => sound.start(), { once: true }); } // a link from a teacher
   game.loop = steady(frame, () => { renderer.setRenderTarget(null); turning = null; title(); if (headset.session) goWalk(); game.dark = 1; }, () => broken('Something went wrong. Reload the page to continue.'));
   renderer.setAnimationLoop(game.loop);
-  game.ready = true;
+  // One can walk now. The sky, and all programs that are not needed yet, are made ready behind the title.
+  const worn = await vr; $('o-vr').hidden = !worn;
+  const [later] = await Promise.all([everything(game, scenes, worn, bar), document.fonts?.ready, ...['Inter', 'IBM Plex Mono'].map((f) => document.fonts?.load(`16px '${f}'`, '⁵').catch(() => {}))]);
+  if (!phone.draws(renderer, space.map)) space.quick = false;
+  if (worn) $('vr').hidden = false; fly.dawn(renderer, worn);
+  if (direct && !ride.soon) { ride.first = Math.max(0, RIDE.findIndex((s) => s.place === (direct[1] ?? 'town'))); ride.soon = !worn || phone.HANDHELD; } // with a headset it waits until one is in there; phones with Android also say that they can do that
+  $('load').hidden = true; game.ready = true;
+  keepGame(); later?.();
 }
 /* ---------- a phone in the hand ---------- */
 phone.still(); phone.fingers(); phone.insets((px) => { input.inset = px; });
@@ -1389,4 +1395,4 @@ function back({ mode, level, step, s, at, open, ride: n }) {
   if (level !== null) { enter(level); if (step) tour(Math.min(step, game.level.steps.length - 1)); else if (step === null) explore(true); } else if (mode === 'walk') goWalk(); else if (mode === 'fly') goFly(at, s); else return;
   if (step === null) tune(s, true);
 }
-load().catch((e) => { $('load').hidden = true; $('error').textContent = `It did not load: ${e.message}`; console.error(e); });
+load().catch((e) => { game.failed = true; $('load').hidden = true; $('error').textContent = `It did not load: ${e.message}`; console.error(e); });

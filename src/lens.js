@@ -81,11 +81,19 @@ const NEARBY = `${HEAD}${DEPTH} uniform sampler2D uMeter; uniform float uIris; v
   for (int i = 0; i < 4; i++) { vec2 p = vUv + o * vec2(i % 2 == 0 ? -1.0 : 1.0, i < 2 ? -1.0 : 1.0); c = min(c, f - 1.0 / zAt(p)); }
   c *= uIris; c = sign(c) * max(abs(c) - (c < 0.0 ? 0.0016 : 0.0004), 0.0); // a little out of focus is still sharp: one wants to read a clock beside one
   gl_FragColor = vec4(min(texture2D(uTex, vUv).rgb, vec3(300.0)), clamp(c, -0.014, 0.010)); }`;
-const BOKEH = `${HEAD} uniform float uAspect, uWide; uniform int uTaps; void main() {
-  vec4 here = texture2D(uTex, vUv);
-  vec3 s = here.rgb; float w = 1.0, most = uWide, a = 6.2831853 * noise(gl_FragCoord.xy), fuzz = 1e-9 + abs(here.a);
-  for (int i = 0; i < uTaps; i++) {
-    float r = sqrt((float(i) + 0.5) / float(uTaps)) * most;
+/** How much anything in a tile is out of focus, at most. A tile is as large as one thing can spill over another, */
+const TILE = `${HEAD} uniform int uSide; void main() { float m = 0.0; ivec2 at = ivec2(gl_FragCoord.xy) * uSide, end = textureSize(uTex, 0) - 1;
+  for (int j = 0; j < uSide; j++) for (int i = 0; i < uSide; i++) m = max(m, abs(texelFetch(uTex, min(at + ivec2(i, j), end), 0).a)); gl_FragColor = vec4(m); }`;
+/** so the tiles around it say the rest. */
+const AROUND = `${HEAD} void main() { float m = 0.0; ivec2 at = ivec2(gl_FragCoord.xy), end = textureSize(uTex, 0) - 1;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) m = max(m, texelFetch(uTex, clamp(at + ivec2(i, j), ivec2(0), end), 0).r); gl_FragColor = vec4(m); }`;
+const BOKEH = `${HEAD} uniform sampler2D uReach; uniform float uAspect, uWide; uniform int uTaps, uSide; void main() {
+  vec4 here = texture2D(uTex, vUv); float top = texelFetch(uReach, ivec2(gl_FragCoord.xy) / uSide, 0).r;
+  if (top < 0.0008) { gl_FragColor = vec4(here.rgb, abs(here.a)); return; } // all of it is sharp, and the print does not even look here
+  vec3 s = here.rgb; float w = 1.0, most = min(uWide, top + 0.0012), a = 6.2831853 * noise(gl_FragCoord.xy), fuzz = 1e-9 + abs(here.a);
+  int taps = max(int(ceil(float(uTaps) * most / uWide)), min(uTaps, 12)); // a small disk needs fewer
+  for (int i = 0; i < taps; i++) {
+    float r = sqrt((float(i) + 0.5) / float(taps)) * most;
     a += 2.39996323;
     vec2 p = vUv + r * vec2(cos(a) / uAspect, sin(a));
     vec4 c = texture2D(uTex, p);
@@ -187,15 +195,18 @@ export class Lens {
     this.sharp.depthTexture = new DepthTexture(4, 4, UnsignedIntType);
     [this.moved, this.near, this.soft, this.bright, this.streak, this.ghost] = Array.from({ length: 6 }, () => target());
     this.short = target(); this.pick = target(HalfFloatType, LinearMipmapLinearFilter); this.pick.texture.magFilter = LinearFilter; this.pick.texture.generateMipmaps = true;
+    [this.tile, this.around] = [0, 0].map(() => target(HalfFloatType, NearestFilter));
     this.meters = [target(HalfFloatType, NearestFilter), target(HalfFloatType, NearestFilter)];
     this.meters.forEach((m) => m.setSize(1, 1));
     this.chain = Array.from({ length: this.levels }, () => ({ down: target(), up: target() }));
     const depth = { uDepth: { value: this.sharp.depthTexture }, uNearFar: { value: new Vector2(0.05, 2500) }, uTan: { value: new Vector2(1, 1) } };
-    const aspect = { value: 1 }, meter = { value: null }, glare = { value: 3 };
-    this.shared = { ...depth, aspect, meter, glare };
+    const aspect = { value: 1 }, meter = { value: null }, glare = { value: 3 }, side = { value: 8 };
+    this.shared = { ...depth, aspect, meter, glare, side };
+    // Where nothing blinds the film there is no flare, and `flares` are not drawn at all.
+    const flares = `uniform sampler2D uPick; varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; vec3 m = textureLod(uPick, vec2(0.5), 12.0).rgb; gl_Position = m.r + m.g + m.b > 0.0 ? vec4(position.xy, 0.0, 1.0) : vec4(2.0, 2.0, 2.0, 1.0); }`, blind = { uPick: { value: this.pick.texture } };
     const pass = (fragmentShader, uniforms = {}) => new ShaderMaterial({
       uniforms: { uTex: { value: null }, uPx: { value: new Vector2() }, ...uniforms }, fragmentShader, depthTest: false, depthWrite: false,
-      vertexShader: 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      vertexShader: uniforms.uPick ? flares : 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     });
     const v = (value) => ({ value });
     this.pass = {
@@ -203,8 +214,8 @@ export class Lens {
       meter: pass(METER, { ...depth, uWas: v(null), uDt: v(0), uKey: v(1), uFar: v(60), uFocus: v(0), uMost: v(3) }),
       shutter: pass(SHUTTER, { ...depth, uToWorld: v(new Matrix3()), uToView: v(new Matrix3()), uThen: v(new Matrix3()), uBetaNow: v(new Vector3()), uBetaWas: v(new Vector3()), uEyeNow: v(new Vector3()), uEyeWas: v(new Vector3()), uGammas: v(new Vector2(1, 1)), uOpen: v(0.5), uWalk: v(1), uCabin: v(0), uTaps: v(9) }),
       nearby: pass(NEARBY, { ...depth, uMeter: meter, uIris: v(0.01) }),
-      bokeh: pass(BOKEH, { uAspect: aspect, uTaps: v(40), uWide: v(0.014) }),
-      pick: pass(PICK, { uMeter: meter, uFrom: glare }), bright: pass(BRIGHT, { uAspect: aspect }), short: pass(SHORT, { uAspect: aspect }), streak: pass(STREAK, { uAspect: aspect, uPick: v(this.pick.texture) }), ghosts: pass(GHOSTS, { uAspect: aspect }),
+      tile: pass(TILE, { uSide: side }), around: pass(AROUND), bokeh: pass(BOKEH, { uAspect: aspect, uTaps: v(40), uWide: v(0.014), uSide: side, uReach: v(this.around.texture) }),
+      pick: pass(PICK, { uMeter: meter, uFrom: glare }), bright: pass(BRIGHT, { uAspect: aspect, ...blind }), short: pass(SHORT, { uAspect: aspect, ...blind }), streak: pass(STREAK, { uAspect: aspect, ...blind }), ghosts: pass(GHOSTS, { uAspect: aspect, ...blind }),
       print: pass(PRINT, { uMeter: meter, uAspect: aspect, uSpec: rel.uSpec, uColor: v(1), uBeam: v(1), uExposure: v(1), uPost: v(0), uSoft: v(this.soft.texture), uGlow: v(this.chain[0].up.texture), uGhost: v(this.ghost.texture), uStreak: v(this.streak.texture), uGrainTex: day.uGrain, uFlare: v(1), uBloom: v(0.08), uTime: v(0), uFade: v(1), uDof: v(1), uGrade: v(0) }),
     };
     this.quad = new Mesh(triangle);
@@ -223,6 +234,7 @@ export class Lens {
     this.near.setSize(...half); this.soft.setSize(...half);
     this.chain.forEach((l, i) => { for (const t of [l.down, l.up]) t.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))); });
     for (const t of [this.pick, this.short, this.bright, this.streak, this.ghost]) t.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2));
+    const side = this.shared.side.value = Math.max(4, Math.ceil(0.0145 * half[1])); for (const t of [this.tile, this.around]) t.setSize(...half.map((n) => Math.ceil(n / side)));
     this.shared.aspect.value = w / h;
   }
   set samples(n) { if (this.sharp.samples !== n) { this.sharp.samples = n; this.sharp.dispose(); } }
@@ -281,6 +293,7 @@ export class Lens {
     meter.value = next.texture;
     if (this.dof) {
       this.run('nearby', this.near, picture, { uIris: this.iris });
+      this.run('tile', this.tile, this.near.texture); this.run('around', this.around, this.tile.texture);
       this.run('bokeh', this.soft, this.near.texture, { uTaps: this.bokeh, uWide: Math.min(0.014, this.iris * 1.8) /* no wider than anything is blurred, so that all samples count */ });
     }
     this.shared.glare.value = this.glare;

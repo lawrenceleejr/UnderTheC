@@ -8,11 +8,14 @@ import { trolley } from './trolley.js';
 import { Train } from './train.js';
 import {
   AdditiveBlending, CustomBlending, OneFactor, SrcAlphaFactor, ZeroFactor, BufferAttribute, BufferGeometry, DepthTexture, DoubleSide, Group, IcosahedronGeometry, InstancedBufferAttribute,
-  InstancedBufferGeometry, LessEqualCompare, LinearFilter, Matrix4, Mesh, OrthographicCamera, Points, RedFormat, Scene, ShaderMaterial, SphereGeometry, UnsignedIntType,
+  InstancedBufferGeometry, LessEqualCompare, LinearFilter, Matrix4, Mesh, OrthographicCamera, Points, RedFormat, Scene, ShaderMaterial, Sphere, SphereGeometry, UnsignedShortType,
   Vector2, Vector3, WebGLRenderTarget,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { day, rel, REL, COLOUR, DAY, FACE, PLACE } from './glsl.js';
+import { file } from './files.js';
+import { inParts, inView, inViewMoving } from './parts.js';
+import { unpack } from './unpack.js';
 import * as S from './daylight.js';
 import { lit, relight, LIT_BY } from './sunlit.js';
 
@@ -416,6 +419,7 @@ function ribbons(blades, segments) {
     for (let s = 0; s <= segments; s++) for (const e of [-1, 1]) { p.push(0, 0, 0); k.push(s / segments, e, b); }
     for (let s = 0; s < segments; s++) { const a = at + s * 2; i.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   }
+  for (let b = 0; b < blades; b++) { const a = 2 * b * (segments + 1), z = a + 2 * segments; i.push(a, a + 1, z, a + 1, z + 1, z); } // and each once more in one piece, for far away
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3));
   g.setAttribute('aK', new BufferAttribute(new Float32Array(k), 3));
@@ -435,21 +439,17 @@ function bird() {
   return mergeGeometries([wings, body]);
 }
 
-async function unpack(url, progress) {
+async function download(url, progress) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
-  const total = +res.headers.get('content-length') || 3.3e6;
-  let got = 0;
-  const counted = res.body.pipeThrough(new TransformStream({ transform(chunk, to) { got += chunk.length; progress(Math.min(1, got / total)); to.enqueue(chunk); } }));
+  const total = +res.headers.get('content-length') || 2.4e6, reader = res.body.getReader(), chunks = [];
+  for (let got = 0; ;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); progress(Math.min(1, (got += value.length) / total)); }
   // Some servers have unpacked it already on the way.
-  const reader = counted.getReader();
-  const chunks = [];
-  for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); }
-  const blob = new Blob(chunks);
-  const first = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+  const blob = new Blob(chunks), first = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
   if (first[0] !== 0x1f || first[1] !== 0x8b) return blob.arrayBuffer();
   return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
+const breath = () => new Promise((r) => setTimeout(r, 0)); // so that the page does not stand still
 
 export const ORBS = [
   [0, 29], [-2, 23.5], [2, 17.5], [0, 11.5], [9.4, 14.2], [15, 21], [22.5, 13], [18, 3], [10, -3.8], [0, -4],
@@ -462,20 +462,19 @@ export class Piazza {
   way = [-64, 20, 45, -30]; // m, how far along its line each thing is
 
   async load(progress) {
-    const [data, info, map] = await Promise.all([unpack('./world.bin.gz', progress), ...['./world.json', './ground.json'].map((f) => fetch(f).then((r) => r.json()))]);
-    const [nv, ni] = new Uint32Array(data, 0, 2);
-    let at = 8;
-    const take = (T, n) => { const a = new T(data, at, n); at += a.byteLength; return a; };
-    const g = new BufferGeometry();
-    g.setAttribute('aPos', new BufferAttribute(take(Int16Array, nv * 4), 4, true));
-    g.setAttribute('aNor', new BufferAttribute(take(Int8Array, nv * 4), 4, true));
-    g.setAttribute('aCol', new BufferAttribute(take(Uint8Array, nv * 4), 4, true));
-    g.setAttribute('aGi', new BufferAttribute(take(Uint8Array, nv * 4), 4, true));
+    // What is made here is made while the rest is on its way.
+    const coming = download(file('world.pack'), progress); coming.catch(() => {}); await breath();
+    const sun = `vec3(${S.SUN.map((x) => x.toFixed(5))})`, car = trolley(); await breath();
+    this.train = new Train(make, sun, car, TRAM_F, PANE); await breath();
+    this.ladder = new Show(make, sun); this.rockets = new Rockets(make, sun);
+    const { info, map, parts, index, pos, nor, col, gi } = unpack(await coming), g = new BufferGeometry();
+    for (const [k, a] of [['aPos', pos], ['aNor', nor], ['aCol', col], ['aGi', gi]]) g.setAttribute(k, new BufferAttribute(a, 4, true));
     g.setAttribute('position', g.attributes.aPos);
-    g.setIndex(new BufferAttribute(take(Uint32Array, ni), 1));
+    g.setIndex(new BufferAttribute(index, 1)); g.boundingSphere = new Sphere(new Vector3(), 330); // three.js asks for it when it sorts what it draws
+    for (const a of [...Object.values(g.attributes), g.index]) a.onUpload(function () { this.array = null; }); // the graphics chip has it now
     this.info = info;
     const add = (geometry, material, order = 0) => { const m = new Mesh(geometry, material); m.frustumCulled = false; m.renderOrder = order; this.group.add(m); return m; };
-    this.solid = add(g, STATIC);
+    this.solid = add(g, STATIC); this.parts = parts;
     for (const m of leaves(make, g)) this.group.add(m);
     this.sparks = new Sparks(make); this.group.add(this.sparks.mesh);
 
@@ -484,15 +483,14 @@ export class Piazza {
     this.dome = add(quad, DOME, 5);
 
     // Between the points of the map everything is smooth, so that one glides along a round wall.
-    const { G, W, H, X0, Z0, ROOM } = map, bytes = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
-    const heights = new Int16Array(bytes(map.heights).buffer), room = bytes(map.room);
+    const { G, W, H, X0, Z0, ROOM, heights, room } = map;
     const at2 = (a, k, { G, W, H, X0, Z0 } = map) => (x, z) => {
       const u = Math.min(W - 1.001, Math.max(0, (x - X0) / G)), v = Math.min(H - 1.001, Math.max(0, (z - Z0) / G));
       const i = Math.floor(u), j = Math.floor(v), p = u - i, q = v - j, n = j * W + i;
       return ((a[n] * (1 - p) + a[n + 1] * p) * (1 - q) + (a[n + W] * (1 - p) + a[n + W + 1] * p) * q) * k;
     };
     const inside = (x, z) => x > X0 && x < X0 + (W - 1) * G && z > Z0 && z < Z0 + (H - 1) * G;
-    const [near, far, by] = [at2(heights, 0.01), at2(new Int16Array(bytes(map.far.heights).buffer), 0.01, map.far), at2(room, ROOM / 255)];
+    const [near, far, by] = [at2(heights, 0.01), at2(map.far.heights, 0.01, map.far), at2(room, ROOM / 255)];
     this.ground = (x, z) => (inside(x, z) ? near : far)(x, z);
     this.room = (x, z) => { let r = inside(x, z) ? by(x, z) : ROOM; for (const p of map.posts) { const dx = x - p[0], dz = z - p[1], l = p[2] + ROOM; if (dx * dx + dz * dz < l * l) r = Math.min(r, Math.hypot(dx, dz) - p[2]); } return r; };
  // m to the nearest thing in the way, up to half a meter
@@ -510,8 +508,14 @@ export class Piazza {
       const [a, r] = [rnd() * 6.283, span(60, 170)], [cx, cz] = [r * Math.sin(a), r * Math.cos(a) - 10];
       for (let k = 0; k < 13; k++) { const [x, z] = [cx + span(-3, 3) * rnd(), cz + span(-3, 3) * rnd()]; if (paved(x, z)) continue; ka.push(x, this.ground(x, z) - 0.05, z, rnd() * 6.3); ks.push(span(0.35, 0.8), rnd() * 6.3, 0.022, rnd()); }
     }
-    add(instanced(ribbons(4, 3), { iAt: [ka.slice(0, close * 4), 4], iShape: [ks.slice(0, close * 4), 4] }, close), GRASS);
-    add(instanced(ribbons(3, 2), { iAt: [ka.slice(close * 4), 4], iShape: [ks.slice(close * 4), 4] }, ks.length / 4 - close), GRASS);
+    // In patches, so that only what is in view is drawn.
+    const patch = (l, blades, cut) => {
+      const ends = [0, 1, 2].map((c) => l.reduce(([a, b], i) => [Math.min(a, ka[i + c]), Math.max(b, ka[i + c])], [1e9, -1e9])), mid = ends.map(([a, b]) => (a + b) / 2);
+      if (l.length > 450) { const c = ends[0][1] - ends[0][0] > ends[2][1] - ends[2][0] ? 0 : 2; l.sort((p, q) => ka[p + c] - ka[q + c]); patch(l.slice(0, l.length >> 1), blades, cut); patch(l.slice(l.length >> 1), blades, cut); return; }
+      const of = (a) => l.flatMap((i) => a.slice(i, i + 4));
+      inView(add(instanced(blades, { iAt: [of(ka), 4], iShape: [of(ks), 4] }, l.length), GRASS), [...mid, Math.hypot(...ends.map(([a, b], c) => b - mid[c])) + 1.4], cut, 40); // a blade reaches 1.4 m at most
+    };
+    const all = Array.from({ length: ka.length / 4 }, (_, i) => 4 * i); patch(all.slice(0, close), ribbons(4, 3), 4 * 3 * 6); patch(all.slice(close), ribbons(3, 2), 3 * 2 * 6);
 
     // Flocks are 1 to 3; path 0 is the tram's.
     this.lines = [[[0, 0.275, info.track], [1, 0, 0], 6.0, 136], [[4, 13, 4], [-0.6, 0, -1], 7.0, 170], [[-8, 17, -30], [1, 0, 0.45], 8.0, 170], [[10, 11, -20], [-1, 0, 0.3], 6.5, 170]]
@@ -519,14 +523,8 @@ export class Piazza {
     const [fa, fp] = [[], []];
     for (let k = 1; k < PATHS; k++) for (let i = 0; i < [0, 22, 34, 16][k]; i++) { fa.push(span(-6, 6), span(-1.5, 1.5), span(-5, 5), rnd()); fp.push(k); }
     add(instanced(bird(), { iBird: [fa, 4], iPath: [fp, 1] }, fp.length), BIRD);
-    const car = trolley(), sun = `vec3(${S.SUN.map((x) => x.toFixed(5))})`;
-    add(car.body, TRAM); add(car.panes, PANES, 3);
-    this.train = new Train(make, sun, car, TRAM_F, PANE);
-    this.group.add(this.train.group);
-    this.ladder = new Show(make, `vec3(${S.SUN.map((x) => x.toFixed(5))})`);
-    this.group.add(this.ladder.group);
-    this.rockets = new Rockets(make, `vec3(${S.SUN.map((x) => x.toFixed(5))})`);
-    this.group.add(this.rockets.group);
+    for (const m of [add(car.body, TRAM), add(car.panes, PANES, 3)]) inViewMoving(m, paths.uPathAt.value[0], paths.uPathB.value[0], 5.9); // m, from its middle
+    this.group.add(this.train.group, this.ladder.group, this.rockets.group);
 
     const cs = info.clocks;
     const dial = new BufferGeometry();
@@ -573,7 +571,7 @@ export class Piazza {
     /** What the sun sees of `w` × `h` m around the town. */
     const cast = (size, w, h, away) => {
       const target = new WebGLRenderTarget(size, size, { format: RedFormat });
-      target.depthTexture = new DepthTexture(size, size, UnsignedIntType);
+      target.depthTexture = new DepthTexture(size, size, UnsignedShortType); // steps of 3.5 mm near the town
       target.depthTexture.compareFunction = LessEqualCompare;
       target.depthTexture.minFilter = target.depthTexture.magFilter = LinearFilter;
       const camera = new OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 1, 2 * away);
@@ -584,13 +582,15 @@ export class Piazza {
       renderer.setRenderTarget(target);
       renderer.clear();
       renderer.render(scene, camera);
-      return [target.depthTexture, new Matrix4().makeTranslation(0.5, 0.5, 0.5).scale(new Vector3(0.5, 0.5, 0.5)).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse)];
+      const depth = target.depthTexture; target.depthTexture = null; target.dispose(); // only the depth is needed any more
+      return [depth, new Matrix4().makeTranslation(0.5, 0.5, 0.5).scale(new Vector3(0.5, 0.5, 0.5)).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse)];
     };
     [day.uShadow.value, day.uToSun.value] = cast(small ? 2048 : 4096, 112, 88, 115);
     [day.uShadow2.value, day.uToSun2.value] = cast(2048, 470, 300, 330); // and of the country
 
     renderer.setRenderTarget(null);
     renderer.xr.enabled = xr;
+    inParts(this.solid, this.parts); // from now on
   }
 
   /** Move on by dt seconds of the world. */
