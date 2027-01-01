@@ -45,6 +45,8 @@ async function open({ new: fresh, every = 12, ...options }, before) {
   page.frames = (n) => page.evaluate((k) => new Promise((r) => { const to = game.frames + k, f = () => (game.frames >= to ? r() : setTimeout(f, 8)); f(); }), n);
   return page;
 }
+/** Into VR, also for the second time: the emulator puts the canvas back above the buttons, and a mouse would hit that. */
+const enter = (vr) => vr.evaluate(() => document.getElementById('vr').click());
 const until = (page, f, arg) => page.waitForFunction(f, arg, { timeout: 180000, polling: 60 });
 const small = { viewport: { width: 480, height: 270 } };
 /** The mouse turns the head until the tutorial has seen it, however long a picture takes. */
@@ -689,7 +691,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
   },
   async 'anything, in any order, in a headset'() {
     const vr = await open({ ...small, every: 0 }, headset);
-    for (const seed of (process.env.SEED ?? '1,2,3').split(',')) { await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting && game.dark > 0.9); const bad = await vr.evaluate(chaos, { seed: +seed, steps: +(process.env.STEPS ?? 150), vr: true }); if (bad) assert.fail(JSON.stringify(bad, null, 1)); assert.deepEqual(vr.bad, [], `seed ${seed}`); }
+    for (const seed of (process.env.SEED ?? '1,2,3').split(',')) { await enter(vr); await until(vr, () => game.renderer.xr.isPresenting && game.dark > 0.9); const bad = await vr.evaluate(chaos, { seed: +seed, steps: +(process.env.STEPS ?? 150), vr: true }); if (bad) assert.fail(JSON.stringify(bad, null, 1)); assert.deepEqual(vr.bad, [], `seed ${seed}`); }
     return vr;
   },
   async 'a browser that gives little: no WebGL 2, nothing kept, a mistake in one picture'() {
@@ -704,9 +706,9 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
   },
   async 'out of VR at the end, and in the tutorial'() {
     const vr = await open({ ...small, every: 0 }, headset), leave = async () => { await vr.evaluate(() => game.headset.session.end()); await until(vr, () => !game.headset.session && game.dark > 0.9); };
-    await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting && game.mode === 'walk' && /sit down/.test(game.headset.text)); await leave();
+    await enter(vr); await until(vr, () => game.renderer.xr.isPresenting && game.mode === 'walk' && /sit down/.test(game.headset.text)); await leave();
     assert(await vr.evaluate(() => game.options && !document.getElementById('say').classList.contains('up')), 'nobody has to sit down here'); await vr.click('#o-home'); await until(vr, () => game.mode === 'title' && game.dark > 0.9);
-    await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting && game.mode === 'walk' && game.dark > 0.9); await vr.evaluate(() => { game.cut(() => game.end()); }); await until(vr, () => game.mode === 'end' && game.dark > 0.9); await leave();
+    await enter(vr); await until(vr, () => game.renderer.xr.isPresenting && game.mode === 'walk' && game.dark > 0.9); await vr.evaluate(() => { game.cut(() => game.end()); }); await until(vr, () => game.mode === 'end' && game.dark > 0.9); await leave();
     assert(await vr.isVisible('#end') && await vr.isVisible('#e-home'), 'the end has a way home'); await vr.click('#e-home'); await until(vr, () => game.mode === 'title' && game.dark > 0.9);
     return vr;
   },
