@@ -3,6 +3,7 @@
 import { chromium, devices } from 'playwright';
 import { preview } from 'vite';
 import assert from 'node:assert/strict';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { fileURLToPath } from 'node:url';
 import { chaos } from './chaos.mjs';
 
@@ -11,6 +12,8 @@ const url = server.resolvedUrls.local[0];
 const IWER = fileURLToPath(new URL('../node_modules/iwer/build/iwer.min.js', import.meta.url));
 const args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 
+/** The browsers of each test, so that none is left when it fails: one that goes on drawing would slow down all the others. */
+const opened = new AsyncLocalStorage();
 /** In the page, as soon as the game is loaded, and again each time it loads again: coarse pictures, and only one in `every` is drawn.
  *  A processor draws them here. One of the town takes it 0.2 s and one for two eyes more than 1 s, while the rest of the game needs 1 ms.
  *  Between them everything else goes on as always. What is drawn outside of the loop of the game is always drawn. */
@@ -28,7 +31,8 @@ function plain(every) {
 /** As somebody who knows how to walk, unless `new` is set. `every`: see above; 1 is for who looks at what the game itself has drawn. */
 async function open({ new: fresh, every = 12, ...options }, before) {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args });
-  const page = await browser.newPage(options);
+  opened.getStore()?.push(browser);
+  const page = browser.page = await browser.newPage(options);
   page.bad = [];
   page.setDefaultTimeout(process.env.CI ? 60000 : 15000);
   page.on('console', (m) => { if (m.type() === 'error') page.bad.push(m.text().slice(0, 900)); });
@@ -767,12 +771,16 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
 
 const want = process.argv.slice(2), list = Object.entries(tests).filter(([n]) => !want.length || want.some((w) => n.includes(w))).filter((_, i) => !process.env.PART || i % +process.env.PART.split('/')[1] === process.env.PART.split('/')[0] - 1);
 let failed = 0;
-const run = async ([name, f]) => {
-  const t = Date.now();
-  let page;
-  try { page = await f(); assert.deepEqual(page.bad, []); console.log(`ok    ${name} (${((Date.now() - t) / 1000).toFixed(0)} s)`); } catch (e) { failed++; console.log(`FAIL  ${name}\n${e.stack}`); }
-  await page?.context().browser().close();
-};
+/** What was going on when a test failed. */
+const scene = () => { const g = window.game; return g && { mode: g.mode, chapter: g.level?.id, step: g.step, tutorial: g.lesson?.n, ride: g.ride?.on && g.ride.n, dark: g.dark, frames: g.frames, options: g.options, light: g.s, orbs: g.orbs, said: document.querySelector('#say p').textContent, vr: !!g.headset?.session, seconds: Math.round(performance.now() / 1000) }; };
+const run = ([name, f]) => opened.run([], async () => {
+  const t = Date.now(), took = () => `${((Date.now() - t) / 1000).toFixed(0)} s`, mine = opened.getStore();
+  try { const page = await f(); assert.deepEqual(page.bad, []); console.log(`ok    ${name} (${took()})`); } catch (e) {
+    failed++; console.log(`FAIL  ${name} (${took()})\n${e.stack}`);
+    for (const { page } of mine) if (page && !page.isClosed()) console.log('     ', JSON.stringify(await Promise.race([page.evaluate(scene), new Promise((r) => setTimeout(r, 15000, 'no answer'))]).catch((x) => x.message)), page.bad.slice(0, 5).join('\n      '));
+  }
+  await Promise.all(mine.map((b) => b.close().catch(() => {})));
+});
 // As many at a time as there are processors for.
 const queue = [...list], lanes = +process.env.LANES || Math.max(1, Math.min(4, Math.floor((await import('node:os')).availableParallelism() / 2)));
 await Promise.all(Array.from({ length: lanes }, async () => { while (queue.length) await run(queue.shift()); }));
