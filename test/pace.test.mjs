@@ -36,6 +36,6 @@ test('and does not become coarse for what is not its fault', () => {
 });
 test('it is finer while one is at rest, for the same work', () => {
   for (let l = 0; l < EYES.length; l++) for (const h of [0, 1, 2]) { const [size, parts] = shape(l, h); assert((size * size * 0.9) / parts < EYES[l] * 1100, `${l} ${h}: ${size} in ${parts}`); }
-  assert(shape(1, 0)[0] > 1.5 * shape(1, 2)[0] && shape(0, 2)[0] >= 900 && shape(5, 2)[0] >= 1700);
+  assert(shape(1, 0)[0] > 1.5 * shape(1, 2)[0] && shape(0, 2)[0] >= 900 && shape(5, 2)[0] > 1650);
   const e = new Eyes(); for (let i = 0; i < 200; i++) e.move(0, 0.014); assert.equal(e.haste, 0); e.move(0.5, 0.014); assert.equal(e.haste, 2);
 });

@@ -58,7 +58,7 @@ export class Pace {
 
 /** The same for the sky of a headset: how many thousand pixels are drawn in a frame. A picture of it is made in several
  *  frames, and turned with the head in each. While one hardly moves it may take longer, and is finer. */
-export const EYES = [400, 520, 680, 880, 1100, 1400, 1800, 2300];
+export const EYES = [400, 520, 680, 850, 1050, 1300, 1700, 2200];
 const MOST = 2048, FRAMES = [7, 4, 2];
 /** [how many pixels long, in how many frames]; one or two more go to the first rays and the edges. `haste`: 0 at rest, 1, or 2 when what one sees changes fast; `flat`: height over width. */
 export function shape(level, haste, flat = 0.9) {
