@@ -708,7 +708,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     const vr = await open({ ...small, every: 0 }, headset), leave = async () => { await vr.evaluate(() => game.headset.session.end()); await until(vr, () => !game.headset.session && game.dark > 0.9); };
     await enter(vr); await until(vr, () => game.renderer.xr.isPresenting && game.mode === 'walk' && /sit down/.test(game.headset.text)); await leave();
     assert(await vr.evaluate(() => game.options && !document.getElementById('say').classList.contains('up')), 'nobody has to sit down here'); await vr.click('#o-home'); await until(vr, () => game.mode === 'title' && game.dark > 0.9);
-    await enter(vr); await until(vr, () => game.renderer.xr.isPresenting && game.mode === 'walk' && game.dark > 0.9); await vr.evaluate(() => { game.cut(() => game.end()); }); await until(vr, () => game.mode === 'end' && game.dark > 0.9); await leave();
+    await enter(vr); await until(vr, () => game.renderer.xr.isPresenting && game.mode === 'walk' && game.dark > 0.9); await vr.evaluate(() => { game.cut(() => { game.goFly(4, 20); game.end(); }); }); await until(vr, () => game.mode === 'end' && game.dark > 0.9); await leave();
     assert(await vr.isVisible('#end') && await vr.isVisible('#e-home'), 'the end has a way home'); await vr.click('#e-home'); await until(vr, () => game.mode === 'title' && game.dark > 0.9);
     return vr;
   },
