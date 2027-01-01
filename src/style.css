@@ -118,7 +118,7 @@ body.title #tools > :not(#t-full) { display: none; }
 #say.up { opacity: 1; }
 #say::before { content: ''; position: absolute; z-index: -1; inset: -34px -56px -30px; background: radial-gradient(closest-side, rgba(10, 8, 7, 0.62), rgba(10, 8, 7, 0.45) 55%, transparent); } /* white on bright grass is hard to read */
 #where { display: flex; justify-content: center; align-items: center; height: 20px; margin-bottom: 6px; font-size: 14px; color: #ddd5cc; } #where[hidden] { display: none; }
-#say #back { width: 44px; height: 44px; min-width: 0; min-height: 0; padding: 0; margin: 0 -6px 0 -38px; background: none; border: 0; color: inherit; } #back svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; margin: auto; } #back:hover { color: #fff; }
+#say #back { width: 44px; height: 34px; min-width: 0; min-height: 0; padding: 0; margin: 0 -6px 0 -38px; background: none; border: 0; color: inherit; } #back svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; margin: auto; } #back:hover { color: #fff; }
 #formula { font: 400 30px/1.1 'Times New Roman', Tinos, serif; color: #ffc46b; margin: 14px 0 0; } #formula sub, #formula sup { font-size: 0.58em; line-height: 0; }
 #formula span { display: inline-block; vertical-align: middle; font-size: 0.8em; } #formula span b { display: block; font: inherit; padding: 2px 5px; } #formula span b + b { border-top: 1.5px solid; }
 #names i { display: block; font: 400 15px/1 Inter, sans-serif; margin-top: 6px; opacity: 0.9; }

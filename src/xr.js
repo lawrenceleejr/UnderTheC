@@ -225,7 +225,7 @@ export class Headset {
     words.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.6, ship ? Math.max(-0.47, 0.64 * (words.used?.[1] ?? 0) - 0.80) : -0.56, -Math.cos(this.yaw) * 1.6) /* in the ship, above its dashboard */);
     words.rotation.set(-0.22, this.yaw, 0, 'YXZ');
     this.chart.visible = !!state.chart && !bare; // to the right, clear of the words and of what a hand holds
-    { const a = this.yaw - 0.56; this.chart.position.copy(this.head).add(_v.set(-Math.sin(a) * 1.6, -0.16, -Math.cos(a) * 1.6)); this.chart.rotation.set(-0.10, a, 0, 'YXZ'); } // it turns with you, as the words do: who follows a rocket with the eyes must not lose it
+    { const a = this.yaw - 0.63; this.chart.position.copy(this.head).add(_v.set(-Math.sin(a) * 1.6, -0.16, -Math.cos(a) * 1.6)); this.chart.rotation.set(-0.10, a, 0, 'YXZ'); } // it turns with you, as the words do: who follows a rocket with the eyes must not lose it
     this.race.visible = !!state.race && !bare;
     this.fall.visible = !!state.fall && !bare;
     for (const [m, y, off] of [[this.race, 0.66, 0], [this.fall, 0.62, 0.44]]) { const a = this.yaw - off; m.position.copy(this.head).add(_v.set(-Math.sin(a) * 1.9, y, -Math.cos(a) * 1.9)); m.rotation.set(0.32, a, 0, 'YXZ'); } // the second not in front of what one watches
