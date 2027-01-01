@@ -19,37 +19,29 @@ function grain() {
   const N = 256;
   let s = 5;
   const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  // Each layer is a field of n × n random numbers; `steps` says between which two of them every texel lies, and how far.
   const layer = (n) => {
-    const g = Float32Array.from({ length: n * n }, rnd);
-    return (x, y) => {
-      const u = (x * n) / N, v = (y * n) / N, i = Math.floor(u), j = Math.floor(v);
-      const a = u - i, b = v - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b);
-      const at = (k, l) => g[((j + l) % n) * n + ((i + k) % n)];
-      return (at(0, 0) * (1 - p) + at(1, 0) * p) * (1 - q) + (at(0, 1) * (1 - p) + at(1, 1) * p) * q;
-    };
+    const g = Float32Array.from({ length: n * n }, rnd), from = new Int32Array(N), to = new Int32Array(N), part = new Float64Array(N);
+    for (let x = 0; x < N; x++) { const u = (x * n) / N, i = Math.floor(u), a = u - i; from[x] = i % n; to[x] = (i + 1) % n; part[x] = a * a * (3 - 2 * a); }
+    return (x, y) => { const p = part[x], q = part[y], r = from[y] * n, s = to[y] * n, a = from[x], b = to[x]; return (g[r + a] * (1 - p) + g[r + b] * p) * (1 - q) + (g[s + a] * (1 - p) + g[s + b] * p) * q; };
   };
   const sum = (from, count, ridge) => {
     const l = Array.from({ length: count }, (_, i) => layer(from << i));
-    return (x, y) => { let t = 0, a = 0.5, w = 0; for (const h of l) { const n = h(x, y); t += a * (ridge ? 1 - Math.abs(2 * n - 1) : n); w += a; a *= 0.55; } return t / w; };
+    return (x, y) => { let t = 0, a = 0.5, w = 0; for (let i = 0; i < count; i++) { const n = l[i](x, y); t += a * (ridge ? 1 - Math.abs(2 * n - 1) : n); w += a; a *= 0.55; } return t / w; };
   };
-  const cells = Array.from({ length: 700 }, () => [rnd() * N, rnd() * N]);
-  const bucket = Array.from({ length: 1024 }, () => []);
-  for (const c of cells) bucket[Math.floor(c[1] / 8) * 32 + Math.floor(c[0] / 8)].push(c);
-  const pit = (x, y) => {
-    let best = 1e9;
-    const [i, j] = [Math.floor(x / 8), Math.floor(y / 8)];
-    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const c of bucket[((j + b + 32) % 32) * 32 + ((i + a + 32) % 32)]) {
-      const dx = ((x - c[0] + 1.5 * N) % N) - N / 2, dy = ((y - c[1] + 1.5 * N) % N) - N / 2;
-      best = Math.min(best, dx * dx + dy * dy);
-    }
-    return Math.min(1, Math.sqrt(best) / 9);
-  };
+  // How far it is to the nearest pit, up to 9 texels.
+  const pits = new Float64Array(N * N).fill(1e9);
+  for (let k = 0; k < 700; k++) {
+    const [u, v] = [rnd() * N, rnd() * N];
+    for (let b = Math.floor(v) - 9; b <= v + 10; b++) for (let a = Math.floor(u) - 9; a <= u + 10; a++) { const x = (a + N) % N, y = (b + N) % N, dx = ((x - u + 1.5 * N) % N) - N / 2, dy = ((y - v + 1.5 * N) % N) - N / 2, i = y * N + x; pits[i] = Math.min(pits[i], dx * dx + dy * dy); }
+  }
+  const pit = (x, y) => Math.min(1, Math.sqrt(pits[y * N + x]) / 9);
   const [broad, fine, vein] = [sum(4, 5), sum(32, 3), sum(5, 4, true)];
   const data = new Uint8Array(N * N * 4), slope = new Uint8Array(N * N * 4);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) data.set([broad(x, y) * 255, fine(x, y) * 255, pit(x, y) * 255, vein(x, y) * 255], (y * N + x) * 4);
+  for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++) { data[i++] = broad(x, y) * 255; data[i++] = fine(x, y) * 255; data[i++] = pit(x, y) * 255; data[i++] = vein(x, y) * 255; }
   // How steep the fine grain and the pits are, per texel: for relief without steps.
-  const at = (x, y, k) => data[(((y + N) % N) * N + ((x + N) % N)) * 4 + k] / 255;
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) slope.set([1, 2].flatMap((k) => [at(x + 1, y, k) - at(x - 1, y, k), at(x, y + 1, k) - at(x, y - 1, k)]).map((d) => Math.max(0, Math.min(255, 128 + d * 255))), (y * N + x) * 4);
+  const at = (x, y, k) => data[(((y + N) % N) * N + ((x + N) % N)) * 4 + k] / 255, put = (d) => Math.max(0, Math.min(255, 128 + d * 255));
+  for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++) for (let k = 1; k < 3; k++) { slope[i++] = put(at(x + 1, y, k) - at(x - 1, y, k)); slope[i++] = put(at(x, y + 1, k) - at(x, y - 1, k)); }
   return [data, slope].map((d) => tile(d, N));
 }
 function tile(data, N) {
@@ -250,7 +242,12 @@ void through(inout vec3 c, inout vec2 x, vec3 eye, vec3 d, float len) {
   float sum = 0.0;
   if (uShafts > 0) {
     float reach = min(len, 60.0), dt = reach / float(uShafts), at = dt * dither();
-    for (int i = 0; i < uShafts; i++) { sum += shade1(eye + d * at) * dt; at += dt; }
+    vec3 a = (uToSun * vec4(eye, 1.0)).xyz, da = mat3(uToSun) * d, b = (uToSun2 * vec4(eye, 1.0)).xyz, db = mat3(uToSun2) * d; // a straight line is one on the maps of shadows, too
+    for (int i = 0; i < uShafts; i++) {
+      vec3 s = a + da * at; bool out_ = max(abs(s.x - 0.5), abs(s.y - 0.5)) > 0.499; if (out_) s = b + db * at;
+      sum += !out_ ? texture(uShadow, s) : max(abs(s.x - 0.5), abs(s.y - 0.5)) > 0.499 ? 1.0 : texture(uShadow2, s - vec3(0.0, 0.0, 0.0009)); at += dt;
+    }
+    sum *= dt;
   } else sum = min(len, 60.0) * 0.7;
   vec3 rays = KEY * g * 0.0030 * sum;
   c = c * T + w * (1.0 - T) + rays;
