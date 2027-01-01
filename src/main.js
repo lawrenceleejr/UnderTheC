@@ -785,7 +785,7 @@ ride.drives = {
 };
 game.ride = ride;
 Object.assign(ride, { steer: null, tilt: null, speaks: false, pause: 0, stars: false, offer: false, free: false });
-/** rad that one sees to the side, and up or down. */
+/** rad: how far above the middle the thing stands, as there are words under it; and what one sees to the side, and up or down. */
 const lift = () => (headset.session ? 0.13 : camera.aspect < 1 ? 0 : 0.11), room = () => (headset.session ? [1, 0.8] : [sides(), (camera.fov * Math.PI) / 360]);
 /** Somebody wants to play: now everything is as in the game. */
 ride.stay = () => { if (!headset.session) return void (ride.quit = 'play'); cut(() => { title(); ride.free = true; goWalk(); if (!knows('walk-xr') && headset.grips.left) teach('walk'); else headset.toggle(true); }); };
@@ -1073,7 +1073,7 @@ function onFoot(run, dt, look, vr) {
     smooth.x += look.x; smooth.y += look.y;
     const [dx, dy] = [smooth.x * k, smooth.y * k];
     smooth.x -= dx; smooth.y -= dy;
-    if (ride.on) { walk.yaw = ride.face(dt) + peek.yaw; walk.pitch = peek.pitch; }
+    if (ride.on) { walk.yaw = ride.face(run) + peek.yaw; walk.pitch = peek.pitch; }
     if (run) { walk.yaw -= dx; walk.pitch = Math.max(-1.45, Math.min(1.45, walk.pitch - dy)); }
     walk.sway(run, -dx / dt, !set.sway || calm.matches);
     yaw = walk.yaw;
@@ -1149,7 +1149,7 @@ function aboard(run, dt, look, vr, was) {
   if (run && !ending) {
     if (space.watch) space.outside(run, vr || calm.matches, ride.on);
     const w = space.watch, { x, y, z } = input.move; if (w && (w.t > 9 || (w.t > 1 && Math.hypot(x, y, z) > 0.2))) w.free = true;
-    const event = w && !w.free ? null : ride.on ? ride.steer?.sail(run, fly, turning, !vr) : fly.step(run, look, input.move, input.boost, !vr);
+    const event = w && !w.free ? null : ride.on ? ride.steer?.sail(run, fly, !vr) : fly.step(run, look, input.move, input.boost, !vr);
     if (event === 'horizon') { quiet(); sound.collapse(1.6); headset.knock(1, 300); navigator.vibrate?.(200); fly.course = null; game.sunk = false; space.shuttle.build(renderer); }
     if (space.inside && space.inside.t > 4.5 && !game.sunk && !game.lit && !turning) {
       game.sunk = true; say(HOLE, { hold: 5000 });

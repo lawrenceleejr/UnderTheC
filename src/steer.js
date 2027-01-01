@@ -38,9 +38,9 @@ export class Steer {
   /** Into it, ever faster. */
   dive() { this.falls = 0; this.rate.go(0, 2.5); }
   /** Flies on, in small steps where pictures are slow: just above a horizon everything goes fast. Returns what it came to. */
-  sail(dt, fly, hold, face) {
+  sail(dt, fly, face) {
     const n = Math.ceil(dt / 0.05);
-    for (let i = 0; i < n; i++) { const [x, y, z] = hold || this.space.lost ? [0, 0, 0] : this.step(dt / n), event = fly.step(dt / n, { x: 0, y: 0 }, { x, y, z, roll: 0 }, false, face); if (event === 'horizon' || i === n - 1) return event; }
+    for (let i = 0; i < n; i++) { const [x, y, z] = this.space.lost ? [0, 0, 0] : this.step(dt / n), event = fly.step(dt / n, { x: 0, y: 0 }, { x, y, z, roll: 0 }, false, face); if (event === 'horizon' || i === n - 1) return event; }
   }
   /** What the engines do now, in the axes of the ship, −1..1 as from a stick. */
   step(dt) {
