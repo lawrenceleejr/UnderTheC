@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { chart, fall, matrix, metric, paint, race, watch } from './hud.js';
 import { SCREENS } from './cabin.js';
 import { controller } from './controller.js';
+import { Tips } from './tips.js';
 import { covers, face, meets, menu, overlap, pane, sheet as plane, words as write } from './sheet.js';
 
 /** The arrow of the whole game, in rods, along x. */
@@ -37,13 +38,14 @@ export class Headset {
     this.ray = new Mesh(new CylinderGeometry(0.0014, 0.0022, 1, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.5), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.8, depthTest: false, toneMapped: false })); this.ray.renderOrder = 43;
     this.dot = new Mesh(new SphereGeometry(0.008, 16, 12), new MeshBasicMaterial({ color: 0xffffff, depthTest: false, toneMapped: false, transparent: true })); this.dot.renderOrder = 44;
     this.hands = { left: controller('left', 'Y  Menu', 'X  Set clocks', 'Trigger  Faster light'), right: controller('right') };
+    this.tips = { left: new Tips('left', this.hands.left), right: new Tips('right', this.hands.right) };
     this.words.material.opacity = 0;
     this.pointer = new Mesh(arrow(), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.85, depthTest: false }));
     this.pointer.renderOrder = 41;
     this.star = ['one star', 'the same star'].map((name) => { // rings around two places in the sky
       const m = plane(3, 2, 384, 256), { g } = m; g.strokeStyle = g.fillStyle = '#ffc46b'; g.lineWidth = 3; g.beginPath(); g.arc(192, 128, 48, 0, 6.2832); g.stroke(); g.font = '400 30px Inter, sans-serif'; g.textAlign = 'center'; g.fillText(name, 192, 58); m.map.needsUpdate = true; m.visible = false; return m;
     });
-    this.tools.add(...this.star, this.wrist, this.words, this.race, this.fall, this.chart, this.pointer, this.menu, this.tab, this.bar, this.credits, this.ray, this.dot, this.hands.left, this.hands.right, this.hands.left.label, this.hands.right.label, ...Object.values(this.dash));
+    this.tools.add(...this.star, this.wrist, this.words, this.race, this.fall, this.chart, this.pointer, this.menu, this.tab, this.bar, this.credits, this.ray, this.dot, this.hands.left, this.hands.right, this.hands.left.label, this.hands.right.label, this.tips.left, this.tips.right, ...Object.values(this.dash));
   }
 
   async supported() { try { return !!(await navigator.xr?.isSessionSupported('immersive-vr')); } catch { return false; } }
@@ -142,11 +144,13 @@ export class Headset {
   giveWay(dt) {
     const { words, chart, race, fall, menu: open, wrist, tab, hands } = this, seen = (m) => covers(m, this.head, this.look), ease = 1 - Math.exp(-dt * 9);
     const shown = [[wrist, this.up.right], [tab, this.up.left]].filter(([m]) => m.visible).map(([m, up]) => { m.material.opacity += ((up ? 1 : 0) - m.material.opacity) * ease; return up ? seen(m) : null; }).filter(Boolean);
+    for (const k of ['left', 'right']) if (this.tips[k].visible && this.up[k]) shown.push(seen(this.tips[k].text));
     const said = words.want ? seen(words) : null; words.aside = !!said && shown.some((a) => overlap(a, said) > (words.aside ? -0.05 : 0));
     for (const m of [chart, race, fall]) if (m.visible) { const b = seen(m), off = !!b && shown.some((a) => overlap(a, b) > 0); m.material.opacity += ((off ? 0.08 : 1) - m.material.opacity) * ease; }
     const first = [...[chart, race, fall, open].filter((m) => m.visible).map(seen), words.visible && !words.aside ? said : null, ...shown].filter(Boolean);
     for (const m of [hands.left.label, hands.right.label]) {
       if (!m.visible) continue;
+      if (this.tips[m === hands.left.label ? 'left' : 'right'].visible) { m.visible = false; m.material.opacity = 0; continue; } // each name stands at its button now
       const a = seen(m), gap = m.away ? 0.05 : 0; // rad: it does not flicker at the edge
       m.away = !!a && first.some((b) => overlap(a, b) > -gap);
       m.material.opacity += ((m.away ? 0 : 1) - m.material.opacity) * ease; m.visible = m.material.opacity > 0.03;
@@ -200,6 +204,7 @@ export class Headset {
     this.ray.visible = lit; this.dot.visible = lit && !!this.on;
     if (lit) { this.ray.position.copy(aim[0]); this.ray.quaternion.setFromUnitVectors(_v.set(0, 0, -1), aim[1]); this.ray.scale.set(1, 1, this.on?.d ?? 2.5); if (this.on) this.dot.position.copy(aim[0]).addScaledVector(aim[1], this.on.d); }
     for (const k of ['left', 'right']) { const h = this.hands[k], t = this.grips[k]; h.visible = !!t && !this.bare && (!this.clear || open); if (!h.visible) { h.label.visible = false; continue; } h.position.copy(t.position); h.quaternion.copy(t.orientation); h.label.visible = true; this.at(h.label, t, 0, -0.10); }
+    for (const k of ['left', 'right']) this.tips[k].show(dt, this.up[k] > 0 && !open, this.head, { ship: this.ship, eye: this.eye });
     const b = this.eye ? '' : this.ship ? 'B  Engines' : 'B  Delay of light'; if (this.named !== b) { this.named = b; this.hands.right.write('A  Mesh', b, 'Trigger  Slower light'); }
   }
 
