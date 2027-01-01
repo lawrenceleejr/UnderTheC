@@ -124,7 +124,7 @@ export class Headset {
     const shown = [[wrist, this.up.right], [tab, this.up.left]].filter(([m]) => m.visible).map(([m, up]) => { m.material.opacity += ((up ? 1 : 0) - m.material.opacity) * ease; return up ? seen(m) : null; }).filter(Boolean);
     const said = words.want ? seen(words) : null; words.aside = !!said && shown.some((a) => overlap(a, said) > (words.aside ? -0.05 : 0));
     for (const m of [chart, race, fall]) if (m.visible) { const b = seen(m), off = !!b && shown.some((a) => overlap(a, b) > 0); m.material.opacity += ((off ? 0.08 : 1) - m.material.opacity) * ease; }
-    const first = [chart, race, fall, open].filter((m) => m.visible).map(seen).concat(words.visible && !words.aside ? said : [], shown).filter(Boolean);
+    const first = [...[chart, race, fall, open].filter((m) => m.visible).map(seen), words.visible && !words.aside ? said : null, ...shown].filter(Boolean);
     for (const m of [hands.left.label, hands.right.label]) {
       if (!m.visible) continue;
       const a = seen(m), gap = m.away ? 0.05 : 0; // rad: it does not flicker at the edge
