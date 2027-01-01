@@ -255,8 +255,8 @@ test('the clocks of a fall: mine ends at the edge, that of the lab never does', 
 /* ---------- the shaders themselves, run as numbers: see glsl.mjs ---------- */
 const { shader } = await import('./glsl.mjs');
 const { REL, PLACE, rel } = await import('../src/glsl.js');
-const { Space, spun: turning } = await import('../src/space.js');
-const { STOPS, BUCHDAHL, FROM, YOU, escape } = await import('../src/stops.js');
+const { Space } = await import('../src/space.js');
+const { STOPS, BUCHDAHL, FROM, YOU, equator, escape } = await import('../src/stops.js');
 const { FLAT } = await import('../src/ladder.js');
 const { lightOn } = await import('../src/sunlit.js');
 const S = await import('../src/daylight.js'), { train, relative, strikes, doppler: bells } = await import('../src/lab.js'), { metric } = await import('../src/hud.js');
@@ -354,7 +354,7 @@ test('an invisible mass: the circles are where the picture has the star, also th
 });
 
 test('a planet that turns: one side comes, the other goes', () => {
-  near(turning({ R: 6.378e6, day: 86164, dense: 0 }, R.C0) * R.C0, 465.1, 0.2, 'm/s at the equator of the Earth');
+  near(equator({ R: 6.378e6, day: 86164, dense: 0 }, R.C0) * R.C0, 465.1, 0.2, 'm/s at the equator of the Earth');
   const { t } = rays(2, 0.3, 12), v = 0.3, k = [0, 0, -1], sun = t.get('uSun'), spin = (x) => t.set({ uSpin: t.get('uSpin').map((_, j) => (j ? 0 : x)) });
   t.set({ uColor: 1, uBeam: 0 }); // the color alone
   for (const n of [[1, 0, 0], [0.6, 0, 0.8]]) {

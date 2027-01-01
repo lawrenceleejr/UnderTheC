@@ -17,6 +17,9 @@ const BENNU = { name: 'Bennu', kind: KIND.bennu, M: 7.329e10, R: 245, J: -7.15e1
 const BALL = { name: 'the bowling ball', kind: KIND.ball, M: 7.26, R: 0.1085, size: 0.1085 / YOU.R };
 
 export const kg = (M) => { const e = Math.round(Math.log10(M)); return `~${e < 3 ? 10 ** e : `10${String(e).replace(/\d/g, (k) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[k])}`} kg`; }; // the nearest power of ten
+/** v/c of the equator of b, for those who stand still there and count with their own slow clocks (`dense`: rs/R). Kept below 3/4. */
+export const equator = (b, c) => Math.max(-0.75, Math.min(0.75, (2 * Math.PI * b.R) / (b.day * c * Math.sqrt(Math.max(1 - b.dense, 1e-4)))));
+export const SOFT = 0.5; // how far an invisible mass is spread out, squared
 export const escape = ({ M, R }) => Math.sqrt((2 * G * M) / R);
 
 /* One map holds them all, each magnified by its own factor. Its radius on the map is `size`, or 1 for Saturn

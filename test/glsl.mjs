@@ -48,19 +48,19 @@ const write = (v, s, x) => { [...s].forEach((c, i) => { v[LETTERS[c]] = s.length
 const vec = (n, whole) => (...a) => { let v = a.flat(2); if (v.length === 1) v = Array(n).fill(v[0]); v = v.slice(0, n).map(Number); return whole ? v.map(Math.trunc) : v; };
 const mat = (n) => (...a) => { if (a.length === 1 && isMat(a[0])) return a[0].slice(0, n).map((c) => c.slice(0, n)); const v = a.flat(2); return Array.from({ length: n }, (_, i) => (v.length === 1 ? Array.from({ length: n }, (_, j) => (i === j ? v[0] : 0)) : v.slice(i * n, i * n + n))); };
 const BUILT = {
-  vec2: vec(2), vec3: vec(3), vec4: vec(4), ivec2: vec(2, true), ivec3: vec(3, true), mat2: mat(2), mat3: mat(3), mat4: mat(4), float: Number, int: (x) => Math.trunc(Number(x)), bool: Boolean,
+  vec2: vec(2), vec3: vec(3), vec4: vec(4), ivec2: vec(2, true), ivec3: vec(3, true), uvec2: vec(2, true), uvec3: vec(3, true), uvec4: vec(4, true), mat2: mat(2), mat3: mat(3), mat4: mat(4), float: Number, int: (x) => Math.trunc(Number(x)), uint: (x) => Math.trunc(Number(x)) >>> 0, bool: Boolean,
   ...Object.fromEntries(['sin', 'cos', 'tan', 'asin', 'acos', 'sinh', 'asinh', 'exp', 'log', 'log2', 'sqrt', 'abs', 'floor', 'ceil', 'sign', 'pow', 'min', 'max'].map((k) => [k, each(Math[k])])),
   atan: each((y, x) => (x === undefined ? Math.atan(y) : Math.atan2(y, x))), exp2: each((x) => 2 ** x), inversesqrt: each((x) => 1 / Math.sqrt(x)), fract: each((x) => x - Math.floor(x)), mod: each((a, b) => a - b * Math.floor(a / b)),
   clamp, mix: each((a, b, k) => a * (1 - k) + b * k), step: each((e, x) => (x < e ? 0 : 1)), smoothstep: each((a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }),
   dot, length, distance: (a, b) => length(op['-'](a, b)), normalize: (a) => times(a, 1 / length(a)), cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
   reflect: (i, n) => op['-'](i, times(n, 2 * dot(n, i))), transpose, fwidth: (x) => times(x, 0), dFdx: (x) => times(x, 0), dFdy: (x) => times(x, 0),
 };
-const TYPES = new Set(['void', 'float', 'int', 'bool', 'vec2', 'vec3', 'vec4', 'ivec2', 'ivec3', 'ivec4', 'mat2', 'mat3', 'mat4', 'sampler2D', 'sampler2DShadow', 'sampler3D']);
-const ZERO = { float: '0', int: '0', bool: 'false', vec2: '[0,0]', vec3: '[0,0,0]', vec4: '[0,0,0,0]', ivec2: '[0,0]', ivec3: '[0,0,0]', mat3: '[[1,0,0],[0,1,0],[0,0,1]]', mat4: '[[1,0,0,0],[0,1,0,0],[0,0,1,0],[0,0,0,1]]' };
+const TYPES = new Set(['void', 'float', 'int', 'uint', 'bool', 'vec2', 'vec3', 'vec4', 'ivec2', 'ivec3', 'ivec4', 'uvec2', 'uvec3', 'uvec4', 'mat2', 'mat3', 'mat4', 'sampler2D', 'sampler2DShadow', 'sampler3D']);
+const ZERO = { float: '0', int: '0', uint: '0', uvec4: '[0,0,0,0]', bool: 'false', vec2: '[0,0]', vec3: '[0,0,0]', vec4: '[0,0,0,0]', ivec2: '[0,0]', ivec3: '[0,0,0]', mat3: '[[1,0,0],[0,1,0],[0,0,1]]', mat4: '[[1,0,0,0],[0,1,0,0],[0,0,1,0],[0,0,0,1]]' };
 const SKIP = new Set(['const', 'highp', 'mediump', 'lowp', 'flat', 'uniform', 'varying', 'attribute', 'in']);
 
 function translate(src) {
-  const tokens = src.match(/\d+\.\d*(?:e[-+]?\d+)?|\.\d+(?:e[-+]?\d+)?|\d+(?:e[-+]?\d+)?|[A-Za-z_]\w*|[-+*/<>=!&|]=|&&|\|\||\+\+|--|>>|<<|[^\s\w]/g);
+  const tokens = src.match(/\d+u\b|\d+\.\d*(?:e[-+]?\d+)?|\.\d+(?:e[-+]?\d+)?|\d+(?:e[-+]?\d+)?|[A-Za-z_]\w*|[-+*/<>=!&|]=|&&|\|\||\+\+|--|>>|<<|[^\s\w]/g);
   let at = 0;
   const peek = (k = 0) => tokens[at + k], next = () => tokens[at++], is = (t) => (peek() === t ? (at++, true) : false), want = (t) => { const g = next(); if (g !== t) throw new Error(`${t} expected, not ${g}, in: ${tokens.slice(at - 12, at + 6).join(' ')}`); };
   const functions = new Map(), scopes = [new Map()], globals = [], J = (name) => `$${name}`;
@@ -71,7 +71,7 @@ function translate(src) {
   const primary = () => {
     const t = next();
     if (t === '(') { const e = expression(); want(')'); return E(`(${e.js})`, e.type); }
-    if (/^[\d.]/.test(t)) return E(String(Number(t)), /^\d+$/.test(t) ? 'int' : '?');
+    if (/^[\d.]/.test(t)) return E(String(parseFloat(t)), /^\d+u?$/.test(t) ? 'int' : '?');
     if (t === 'true' || t === 'false') return E(t, 'bool');
     if (peek() !== '(') return E(J(t), look(t) ?? '?', (v) => `${J(t)} = ${v}`);
     at++; const args = []; while (!is(')')) { args.push(assignment()); is(','); }

@@ -14,7 +14,7 @@ import * as R from './relativity.js';
 import { Probe, SIZE } from './probe.js';
 import { Shuttle } from './shuttle.js';
 import { POD } from './pod.js';
-import { STOPS, EACH, YOU, BUCHDAHL, FROM, SUNWARD, orbAt } from './stops.js';
+import { STOPS, EACH, YOU, BUCHDAHL, FROM, SUNWARD, SOFT, equator, orbAt } from './stops.js';
 
 const MAN = { tall: 0.42, from: 7, at: 4.6 }; // half as long as the ship looks at this distance from a hole, in its rs: far too large, like the clock
 const HOLD = 1.6; // L/s²: what the engines can do against gravity. Within a tenth of rs of a horizon it is not enough.
@@ -642,9 +642,6 @@ void main() {
 const FULL = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
 const CUBE = FOVEA / (1 - FOVEA);
-const SOFT = 0.5; // how far an invisible mass is spread out, squared
-/** v/c of the equator of b, for those who stand still there and count with their own slow clocks. It spins as long as it is no hole. */
-export const spun = (b, c) => Math.max(-0.75, Math.min(0.75, (2 * Math.PI * b.R) / (b.day * c * Math.sqrt(Math.max(1 - b.dense, 1e-4)))));
 const triangle = () => { const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); return g; };
 
 export class Space {
@@ -967,7 +964,7 @@ void main() {
       U.uBody.value[k].set(...from(b.x), size);
       U.uMass.value[k] = b.m; U.uDense.value[k] = b.gone ? 0.9999 : b.dense; U.uKind.value[k] = b.kind;
       U.uTurned.value[k] = b.day ? (-this.turned / b.day) % 1 * 2 * Math.PI : 0; // to the east
-      U.uSpin.value[k] = b.day ? spun(b, this.c) : 0;
+      U.uSpin.value[k] = b.day ? equator(b, this.c) : 0;
       if (this.dark && !k) U.uBody.value[k].w = 0; else if (b.kind === 0 && k < 2) U.uRing.value = k;
     });
     if (!this.heavy) { U.uBody.value[2].w = 0; U.uMass.value[2] = 0; }
