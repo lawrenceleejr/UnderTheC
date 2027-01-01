@@ -252,15 +252,15 @@ body:not(.bare, .ride)::after { content: ''; position: fixed; z-index: 0; inset:
 #levels .shut, #levels .near span { color: #cfc6bd; }
 /* Small windows, and a page zoomed to 200% and more, with keys. */
 @media (max-width: 1100px) and (min-width: 721px) and (min-height: 481px) { .diagram #watch { left: 24px; width: min(456px, calc(100% - 328px)); } }
-@media (max-width: 660px) and (min-height: 481px) { #k-light { display: none !important; } }
-@media (max-height: 620px) { .asks.diagram #watch { display: none; } .asks.diagram.watching #say { bottom: max(12vh, 60px); } }
+@media (max-width: 660px) and (min-height: 481px) { #k-light { display: none !important; } #esc { top: 100px; } }
+@media (max-height: 620px) and (min-width: 721px), (max-height: 480px) { .asks.diagram #watch { display: none; } .asks.diagram.watching #say { bottom: max(12vh, 60px); } }
 @media (max-height: 480px) {
   #card::before { background: linear-gradient(90deg, rgba(10, 8, 7, 0.78), rgba(10, 8, 7, 0.62) 60%, rgba(10, 8, 7, 0.3)); }
-  .keys.watching:not(.diagram):has(#metric:not([hidden])) #say { left: calc(50% + 145px); width: calc(100% - 310px); min-width: 0; } /* beside the metric, or that would shrink to nothing */
   .keys #panels #race, .keys #panels #fall { top: 100px; } .keys.diagram:not(.feet) #say { left: calc(50% - 96px); width: calc(100% - 216px); min-width: 0; } /* between the edge and the diagram */
   .kiosk.keys #panels #watch { bottom: 38px; } .kiosk.keys.watching #say { bottom: 168px; } .kiosk.keys.diagram:not(.feet) #say { bottom: 40px; }
   .asks.diagram.watching #say { bottom: 18px; } .asks.diagram.feet.watching #say { bottom: 156px; }
 }
+@media (max-height: 480px) and (min-width: 401px) { .keys.watching:not(.diagram):has(#metric:not([hidden])) #say { left: calc(50% + 145px); width: calc(100% - 310px); min-width: 0; } /* beside the metric, or that would shrink to nothing */ }
 @media (max-width: 400px) and (max-height: 480px) { /* words first, and what does not fit scrolls */
   #card { top: 0; bottom: 0; left: 0; width: 100%; padding: 16px 24px; overflow-y: auto; touch-action: pan-y; } #levels { grid-template-columns: 1fr; } #k-light, #esc, .asks #panels, .watching #metric { display: none !important; } #panels #watch { left: 4px; width: calc(100% - 8px); }
   #count { top: 72px; left: 16px; } #light { --w: calc(100vw - 32px); } #panels { top: 160px; } .asks #count { display: none; } #say, .diagram #say, .watching #say, .asks.diagram.watching #say { left: 50%; bottom: 8px; width: calc(100% - 24px); min-width: 0; }
