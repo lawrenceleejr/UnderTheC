@@ -288,7 +288,7 @@ void inked(vec2 p, float far, float steep, inout vec3 c, inout float T) {
   c += T * ink * o * 0.8; T *= 1.0 - 0.6 * o;
 }
 
-/* For a headset most rays are not followed one by one. MAP follows one in 16 or more and writes down where each ends:
+/* Most rays are not followed one by one. MAP follows one in 16 or more and writes down where each ends:
    its way out and its place there, the glow of orbs, and where it crossed rings or the sheet. CELLS looks at the 16
    around each gap. Where all of them met the same and change evenly, a curve between them is as good as a ray, and
    in EASY only the sky, the surface, the rings or the sheet are worked out for the pixel itself. HARD follows the rest. */
@@ -547,13 +547,13 @@ void main() {
   if (uWarp > 0.5) { // uView: angles
     ivec2 tile = ivec2(gl_FragCoord.xy) >> 4;
     go = (tile.x + 2 * tile.y) % uPart.y == uPart.x;
-#ifdef HARD
-    if (go) { ivec2 n = textureSize(uMap0, 0); go = int(texelFetch(uCell0, clamp(ivec2(floor(vUv * vec2(n) - 0.5)), ivec2(1), n - 3), 0).w + 0.5) == 0; }
-#endif
     vec2 v = vUv * 2.0 - 1.0, a = 0.5 * (uView.xz + uView.yw) + 0.5 * (uView.yw - uView.xz) * v * (FOVEA + (1.0 - FOVEA) * v * v);
     pix *= FOVEA + 3.0 * (1.0 - FOVEA) * max(v.x * v.x, v.y * v.y);
     q = normalize(vec3(tan(a), -1.0));
   } else q = normalize(vec3(mix(uView.x, uView.y, vUv.x), mix(uView.z, uView.w, vUv.y), -1.0));
+#ifdef HARD
+  if (go) { ivec2 n = textureSize(uMap0, 0); go = int(texelFetch(uCell0, clamp(ivec2(floor(vUv * vec2(n) - 0.5)), ivec2(1), n - 3), 0).w + 0.5) == 0; }
+#endif
   if (go) wall = hidden(q);
 #ifdef MAP
   if (wall) o0 = o1 = o2 = o3 = vec4(0.0);
@@ -653,7 +653,7 @@ export class Space {
     this.scene = new Scene();
     this.scene.add(quad);
     this.quad = quad;
-    // For a headset: one ray in 16 first, and then the pixels between them.
+    // One ray in 16 first, and then the pixels between them.
     const make = (defines, more) => new ShaderMaterial({ uniforms: this.uniforms, defines, vertexShader: FULL, fragmentShader: TRACE, depthTest: false, depthWrite: false, ...more });
     this.whole = this.material; this.few = make({ MAP: 1 }, { glslVersion: GLSL3 }); this.easy = make({ EASY: 1 }); this.hard = make({ HARD: 1 }); // the few that are left are traced, by a program of their own, so that the other stays small
     this.sort = new ShaderMaterial({ uniforms: this.uniforms, glslVersion: GLSL3, vertexShader: FULL, fragmentShader: CELLS, depthTest: false, depthWrite: false });
@@ -962,6 +962,12 @@ void main() {
     const [xr, to] = [renderer.xr.enabled, renderer.getRenderTarget()]; renderer.xr.enabled = false;
     renderer.setRenderTarget(this.smooth); renderer.render(this.edges, this.camera); renderer.setRenderTarget(to); renderer.xr.enabled = xr;
   }
+  /** All programs, built side by side while the game loads. */
+  async build(renderer) {
+    const to = renderer.getRenderTarget(), all = [];
+    for (const [m, t] of [[this.whole, this.target], [this.easy, this.target], [this.hard, this.target], [this.few, this.map], [this.sort, this.cells]]) { this.quad.material = m; renderer.setRenderTarget(t); all.push(renderer.compileAsync(this.scene, this.camera)); }
+    this.quad.material = this.whole; renderer.setRenderTarget(to); await Promise.all(all);
+  }
   /** Builds all that a headset needs before it is needed: later it would be felt. */
   warm(renderer) {
     this.size(8, 8); this.map.setSize(8, 8); this.cells.setSize(8, 8); this.uniforms.uIn.value.w = 0; if (!this.bodies) return;
@@ -976,7 +982,14 @@ void main() {
     U.uView.value.copy(view); B.uView.value.copy(view); U.uWarp.value = B.uWarp.value = 0; this.part = 0; this.shown = null;
     U.uPix.value = (view.w - view.z) / h;
     B.uFrom.value.setFromMatrix4(_m.makeRotationFromQuaternion(look)).transpose(); B.uMap.value = this.smooth.texture;
-    this.quad.material = this.whole; this.draw(renderer);
+    this.mapped = this.quick !== false && !this.inside && renderer.extensions.has('EXT_color_buffer_float');
+    if (this.mapped) { U.uPart.value.set(0, 1); this.sketch(renderer); for (const m of [this.easy, this.hard]) { this.quad.material = m; this.draw(renderer, m === this.hard); } this.quad.material = this.whole; } else { this.quad.material = this.whole; this.draw(renderer); }
+  }
+  /** The first few rays, and where the picture between them is plain. */
+  sketch(renderer) {
+    const { width: w, height: h } = this.target, cell = this.uniforms.uCell.value = Math.max(4, Math.max(w, h) / RAYS); this.map.setSize(Math.ceil(w / cell), Math.ceil(h / cell));
+    this.quad.material = this.few; this.draw(renderer, false, this.map);
+    this.cells.setSize(this.map.width, this.map.height); this.quad.material = this.sort; this.draw(renderer, false, this.cells);
   }
   /** For a headset: one picture, `size` pixels long, in `parts` frames, each of which draws some of its tiles. It is of
    *  one moment and holds a little more than the eyes see; in every frame it is turned with the head and the ship. */
@@ -998,11 +1011,7 @@ void main() {
     // First the few rays, then the tiles, and at the end the edges: about the same work in each frame.
     if (!this.part) {
       this.mapped = this.quick !== false && !this.inside && renderer.extensions.has('EXT_color_buffer_float'); this.part = 1;
-      if (this.mapped) {
-        const cell = U.uCell.value = Math.max(4, this.target.width / RAYS); this.map.setSize(Math.ceil(this.target.width / cell), Math.ceil(this.target.height / cell)); U.uPart.value.set(0, 1);
-        this.quad.material = this.few; this.draw(renderer, false, this.map);
-        this.cells.setSize(this.map.width, this.map.height); this.quad.material = this.sort; this.draw(renderer, false, this.cells);
-      }
+      if (this.mapped) { U.uPart.value.set(0, 1); this.sketch(renderer); }
     } else {
       if (this.part <= this.parts) {
         U.uPart.value.set(this.part - 1, this.parts);

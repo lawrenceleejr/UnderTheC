@@ -80,7 +80,7 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
 #sync:disabled { opacity: 0; pointer-events: none; }
 .watching #say { bottom: 206px; }
 @media (min-width: 721px) { #fall { left: auto; right: 24px; top: 84px; } } /* not in front of what falls */
-@media (max-width: 1240px) and (min-width: 721px) and (min-height: 481px) { /* no room beside the text: up, below the slider */
+@media (max-width: 1380px) and (min-width: 721px) and (min-height: 481px) { /* no room beside the text: up, below the slider */
   #metric { bottom: auto; top: 112px; }
   #race, #fall { left: auto; right: 24px; top: 84px; width: min(420px, calc(100% - 460px)); }
 }
@@ -144,6 +144,7 @@ body.title #tools > :not(#t-full) { display: none; }
   #sync { right: 12px; top: 8px; width: 96px; font-size: 13px; }
 }
 @media (max-width: 720px) and (min-height: 481px) { /* a phone held upright: the diagram lies on the grass */
+  #light { margin-top: 16px; } #panels { top: calc(max(12px, env(safe-area-inset-top)) + 136px); } body #options { top: calc(max(10px, env(safe-area-inset-top)) + 96px); }
   #panels #chart { position: fixed; left: calc(50% - 130px); bottom: 24px; width: 260px; } .diagram #say { bottom: 258px; }
   .diagram.feet #panels #chart { left: calc(50% - 98px); bottom: 168px; width: 196px; padding: 8px 12px; } .diagram.feet #say { bottom: 342px; }
 }

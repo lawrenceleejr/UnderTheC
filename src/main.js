@@ -64,9 +64,9 @@ function say(text, { action = null, hold = 0, hint = false, formula = false } = 
   $('formula').hidden = !formula;
   $('go').hidden = !action;
   $('stay').hidden = !action?.stay;
-  // A question is answered with 1 or 2, and which of them is right is up to chance.
+  // A question is answered with 1 or 2. `second`: the second answer is the right one.
   const keys = hands() === 'keys', put = (el, label, no, key) => { el.textContent = keys && !action.ask ? `${label}  ${key}` : label; if (keys && action.ask) { const b = document.createElement('b'); b.textContent = no; el.prepend(b); } };
-  if (action?.ask) action.swap = Math.random() < 0.5;
+  if (action?.ask) action.swap = !!action.second;
   $('say').classList.toggle('swap', !!action?.swap);
   if (action) put($('go'), action.label, action.swap ? 2 : 1, '↵');
   if (action?.stay) put($('stay'), action.stay, action.swap ? 1 : 2, 'K');
@@ -268,7 +268,7 @@ function tour(n) {
   PREPARE[l.mode](s);
   const go = (right) => () => { if (s.ask) game.guess = right; if (l.steps[n + 1]) pass(n + 1); else done(); };
   const no = () => { if (s.ask) go(false)(); else if (s.table) readTable(() => tour(n), 1); else pass(0); };
-  say(s.text ?? (game.guess ? s.yes : s.no), { formula: s.formula, action: { ask: s.ask, label: s.go, stay: s.stay, run: go(true), no: s.stay && no } });
+  say(s.text ?? (game.guess ? s.yes : s.no), { formula: s.formula, action: { ask: s.ask, second: s.second, label: s.go, stay: s.stay, run: go(true), no: s.stay && no } });
 }
 /** From one step to another; through the dark, if the frame changes. */
 function pass(n) { if (((game.level.steps[n].frame ?? 0) === game.frame && !(headset.session && !!game.level.steps[n].rise !== !!game.rise)) || game.level.mode === 'fly') tour(n); else cut(() => tour(n), 0.6); }
@@ -411,7 +411,7 @@ function act(what, own = false) {
   }
   if (diagram() && (what === 'next' || what.startsWith('to'))) {
     const i = what === 'next' ? (game.frame + 1) % 3 : +what[2];
-    if (i < 3 && i !== game.frame && !turning && game.step === null) { sound.click(); cut(() => SETTLE[game.mode](i, true), 0.6); }
+    if (i < 3 && i !== game.frame && !turning && game.step === null) { sound.click(); cut(() => SETTLE[game.mode]?.(i, true), 0.6); }
     return;
   }
   if (game.level && (what === 'next' || what.startsWith('to'))) return;
@@ -937,7 +937,7 @@ function aboard(run, dt, look, vr, was) {
     STOPS.forEach((s, i) => {
       const el = names.children[i], away = R.len(R.add(s.at, space.x, -1)), q = _h;
       let on = !ending && !space.lost && away > 10 && game.dark > 0.9 && !game.options;
-      if (on) { see(s.at, q).applyQuaternion(_q); on = q.z < 0 && Math.abs(q.x / q.z) < t2 * 0.96 && Math.abs(q.y / q.z) < t * 0.96; }
+      if (on) { see(s.at, q).applyQuaternion(_q); on = q.z < 0 && Math.abs(q.x / q.z) < t2 * 0.96 && Math.abs(q.y / q.z) < t * 0.96 && q.y / -q.z > -0.46; } // nor behind the dashboard
       el.hidden = !on;
       if (!on) return;
       el.classList.toggle('goal', i === game.goal);
@@ -1024,7 +1024,7 @@ async function load() {
   town.prepare(renderer, touch);
   scenes.walk.add(rig);
   // Shaders are made ready behind the title, not in the middle of a step.
-  await Promise.all([renderer.compileAsync(scenes.walk, camera), renderer.compileAsync(scenes.fly, camera), renderer.compileAsync(space.scene, space.camera)]).catch(() => {});
+  await Promise.all([renderer.compileAsync(scenes.walk, camera), renderer.compileAsync(scenes.fly, camera), space.build(renderer)]).catch(() => {});
   $('load').hidden = true; $('start').hidden = false;
   if (await vr) $('vr').hidden = false;
   title();

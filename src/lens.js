@@ -5,7 +5,7 @@
 // where it was seen a frame ago, with the head and the velocity of then: so what smears when you
 // break into a run is aberration, too.
 import {
-  BufferAttribute, BufferGeometry, Camera, DepthTexture, HalfFloatType, LinearFilter, Matrix3, Matrix4, Mesh, NearestFilter, RGBAFormat, Scene, ShaderMaterial, UnsignedIntType,
+  BufferAttribute, BufferGeometry, Camera, DepthTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix3, Matrix4, Mesh, NearestFilter, RGBAFormat, Scene, ShaderMaterial, UnsignedIntType,
   Vector2, Vector3, WebGLRenderTarget,
 } from 'three';
 import { rel, day, COLOUR } from './glsl.js';
@@ -80,9 +80,9 @@ const NEARBY = `${HEAD}${DEPTH} uniform sampler2D uMeter; uniform float uIris; v
   vec2 o = uPx * 0.5;
   for (int i = 0; i < 4; i++) { vec2 p = vUv + o * vec2(i % 2 == 0 ? -1.0 : 1.0, i < 2 ? -1.0 : 1.0); c = min(c, f - 1.0 / zAt(p)); }
   gl_FragColor = vec4(min(texture2D(uTex, vUv).rgb, vec3(300.0)), clamp(c * uIris, -0.014, 0.010)); }`;
-const BOKEH = `${HEAD} uniform float uAspect; uniform int uTaps; void main() {
+const BOKEH = `${HEAD} uniform float uAspect, uWide; uniform int uTaps; void main() {
   vec4 here = texture2D(uTex, vUv);
-  vec3 s = here.rgb; float w = 1.0, most = 0.014, a = 6.2831853 * noise(gl_FragCoord.xy), fuzz = 1e-9 + abs(here.a);
+  vec3 s = here.rgb; float w = 1.0, most = uWide, a = 6.2831853 * noise(gl_FragCoord.xy), fuzz = 1e-9 + abs(here.a);
   for (int i = 0; i < uTaps; i++) {
     float r = sqrt((float(i) + 0.5) / float(uTaps)) * most;
     a += 2.39996323;
@@ -96,28 +96,31 @@ const BOKEH = `${HEAD} uniform float uAspect; uniform int uTaps; void main() {
 }`;
 
 /** Only what blinds the film flares; and a lamp that comes at you does. */
-const BRIGHT = `${HEAD} uniform sampler2D uMeter; uniform float uAspect, uFrom; void main() {
-  float e = texture2D(uMeter, vec2(0.5)).r; vec3 s = vec3(0.0);
-  // Through six blades: every light becomes a hexagon.
+const PICK = `${HEAD} uniform sampler2D uMeter; uniform float uFrom; void main() {
+  vec3 c = texture2D(uTex, vUv).rgb * texture2D(uMeter, vec2(0.5)).r;
+  gl_FragColor = vec4(min(c * smoothstep(uFrom, uFrom * 4.5, lum(c)), vec3(2000.0)), 1.0); }`;
+/** Through six blades: every light becomes a hexagon. It adds up copies of the picture, each of them soft enough to reach the next. */
+const BRIGHT = `${HEAD} uniform float uAspect; void main() {
+  vec3 s = vec3(0.0); float soft = log2(max(0.01125 / uPx.y, 1.0)) + 0.5;
   for (int j = -4; j <= 4; j++) for (int i = -4; i <= 4; i++) {
     vec2 q = vec2(float(i) + 0.5 * float(j), 0.8660254 * float(j)) / 4.0;
     if (abs(i + j) > 4) continue;
-    vec3 c = texture2D(uTex, vUv + q * 0.045 * vec2(1.0 / uAspect, 1.0)).rgb * e;
-    s += c * smoothstep(uFrom, uFrom * 4.5, lum(c));
+    s += textureLod(uTex, vUv + q * 0.045 * vec2(1.0 / uAspect, 1.0), soft).rgb;
   }
   gl_FragColor = vec4(min(s / 61.0, vec3(30.0)), 1.0); }`;
-const STREAK = `${HEAD} uniform sampler2D uMeter; uniform float uAspect, uFrom; void main() {
-  float e = texture2D(uMeter, vec2(0.5)).r; vec3 s = vec3(0.0);
-  float j = noise(gl_FragCoord.xy);
-  for (int k = 0; k < 3; k++) {
-    float a = 0.32 + float(k) * 1.0471976; vec2 d = vec2(cos(a) / uAspect, sin(a));
-    for (int i = -20; i <= 20; i++) {
-      float x = (float(i) + (i < 0 ? -j : j)) / 20.0;
-      vec3 c = texture2D(uTex, vUv + d * x * abs(x) * 0.36).rgb * e;
-      s += c * smoothstep(uFrom, uFrom * 4.5, lum(c)) * exp(-6.0 * abs(x)) * mix(vec3(1.0), vec3(1.25, 0.95, 0.80), abs(x));
-    }
-  }
-  gl_FragColor = vec4(min(s / 26.0, vec3(30.0)), 1.0); }`;
+/** And a star of six rays, in two goes: first short ones, in r, g and b; then long ones from those. */
+const WAYS = `uniform float uAspect; const float REACH = 0.36, N = 16.0; vec2 way(int k) { float a = 0.32 + float(k) * 1.0471976; return vec2(cos(a) / uAspect, sin(a)) * REACH / N; }`;
+const SHORT = `${HEAD} ${WAYS} void main() {
+  vec3 s = vec3(0.0);
+  for (int k = 0; k < 3; k++) { vec2 d = way(k); for (int i = -5; i <= 5; i++) { float x = float(i) / 6.0; s[k] += lum(texture2D(uTex, vUv + d * x).rgb) * (1.0 - abs(x)) / 6.0; } }
+  gl_FragColor = vec4(min(s, vec3(4000.0)), 1.0); }`;
+const STREAK = `${HEAD} ${WAYS} uniform sampler2D uPick; void main() {
+  vec3 s = vec3(0.0), tint = textureLod(uPick, vec2(0.5), 12.0).rgb; tint /= max(lum(tint), 1e-6); float most = max(tint.r, max(tint.g, tint.b)); tint /= max(1.0, 0.5 * most);
+  for (int k = 0; k < 3; k++) { vec2 d = way(k); for (int i = -16; i <= 16; i++) {
+    float x = abs(float(i)), in_ = sqrt(max(x - 0.5, 0.0) / N), out_ = sqrt(min(x + 0.5, N) / N);
+    s += texture2D(uTex, vUv + d * float(i))[k] * (exp(-6.0 * in_) - exp(-6.0 * out_)) * 3.3333 * (i == 0 ? 2.0 : 1.0) * mix(vec3(1.0), vec3(1.25, 0.95, 0.80), out_);
+  } }
+  gl_FragColor = vec4(min(s * tint / 75.0, vec3(12.0)), 1.0); }`;
 /** Light that goes back and forth between the elements before it reaches the film. */
 const GHOSTS = `${HEAD} uniform float uAspect; 
 vec3 at(vec2 p, float spread) { vec2 e = p - 0.5; return vec3(texture2D(uTex, 0.5 + e * (1.0 + spread)).r, texture2D(uTex, p).g, texture2D(uTex, 0.5 + e * (1.0 - spread)).b) * smoothstep(0.75, 0.35, max(abs(e.x), abs(e.y))); }
@@ -133,7 +136,7 @@ void main() {
   vec2 a = e * vec2(uAspect, 1.0); float r = length(a); vec2 u = a / max(r, 1e-4) / vec2(uAspect, 1.0);
   vec3 ring = vec3(texture2D(uTex, vUv - u * 0.43).r, texture2D(uTex, vUv - u * 0.41).g, texture2D(uTex, vUv - u * 0.39).b);
   s += ring * vec3(0.045, 0.038, 0.050) * smoothstep(0.10, 0.45, r);
-  gl_FragColor = vec4(s * 0.55, 1.0); }`;
+  gl_FragColor = vec4(s * 0.15, 1.0); }`;
 const PRINT = `${COLOUR} ${HEAD.replace('precision highp float;', '')}
 uniform sampler2D uSoft, uGlow, uGhost, uStreak, uMeter, uGrainTex; uniform float uFlare, uBloom, uAspect, uTime, uFade, uEye, uDof;
 void main() {
@@ -179,6 +182,7 @@ export class Lens {
     this.sharp = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 });
     this.sharp.depthTexture = new DepthTexture(4, 4, UnsignedIntType);
     [this.moved, this.near, this.soft, this.bright, this.streak, this.ghost] = Array.from({ length: 6 }, () => target());
+    this.short = target(); this.pick = target(HalfFloatType, LinearMipmapLinearFilter); this.pick.texture.magFilter = LinearFilter; this.pick.texture.generateMipmaps = true;
     this.meters = [target(HalfFloatType, NearestFilter), target(HalfFloatType, NearestFilter)];
     this.meters.forEach((m) => m.setSize(1, 1));
     this.chain = Array.from({ length: this.levels }, () => ({ down: target(), up: target() }));
@@ -195,8 +199,8 @@ export class Lens {
       meter: pass(METER, { ...depth, uWas: v(null), uDt: v(0), uKey: v(1), uFar: v(60), uFocus: v(0), uMost: v(3) }),
       shutter: pass(SHUTTER, { ...depth, uToWorld: v(new Matrix3()), uToView: v(new Matrix3()), uThen: v(new Matrix3()), uBetaNow: v(new Vector3()), uBetaWas: v(new Vector3()), uEyeNow: v(new Vector3()), uEyeWas: v(new Vector3()), uGammas: v(new Vector2(1, 1)), uOpen: v(0.5), uWalk: v(1), uCabin: v(0), uTaps: v(9) }),
       nearby: pass(NEARBY, { ...depth, uMeter: meter, uIris: v(0.01) }),
-      bokeh: pass(BOKEH, { uAspect: aspect, uTaps: v(40) }),
-      bright: pass(BRIGHT, { uMeter: meter, uAspect: aspect, uFrom: glare }), streak: pass(STREAK, { uMeter: meter, uAspect: aspect, uFrom: glare }), ghosts: pass(GHOSTS, { uAspect: aspect }),
+      bokeh: pass(BOKEH, { uAspect: aspect, uTaps: v(40), uWide: v(0.014) }),
+      pick: pass(PICK, { uMeter: meter, uFrom: glare }), bright: pass(BRIGHT, { uAspect: aspect }), short: pass(SHORT, { uAspect: aspect }), streak: pass(STREAK, { uAspect: aspect, uPick: v(this.pick.texture) }), ghosts: pass(GHOSTS, { uAspect: aspect }),
       print: pass(PRINT, { uMeter: meter, uAspect: aspect, uSpec: rel.uSpec, uColour: v(1), uBeam: v(1), uExposure: v(1), uPost: v(0), uSoft: v(this.soft.texture), uGlow: v(this.chain[0].up.texture), uGhost: v(this.ghost.texture), uStreak: v(this.streak.texture), uGrainTex: day.uGrain, uFlare: v(1), uBloom: v(0.08), uTime: v(0), uFade: v(1), uDof: v(1) }),
     };
     this.quad = new Mesh(triangle);
@@ -214,7 +218,7 @@ export class Lens {
     this.sharp.setSize(w, h); this.moved.setSize(w, h);
     this.near.setSize(...half); this.soft.setSize(...half);
     this.chain.forEach((l, i) => { for (const t of [l.down, l.up]) t.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))); });
-    for (const t of [this.bright, this.streak, this.ghost]) t.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2));
+    for (const t of [this.pick, this.short, this.bright, this.streak, this.ghost]) t.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2));
     this.shared.aspect.value = w / h;
   }
   set samples(n) { if (this.sharp.samples !== n) { this.sharp.samples = n; this.sharp.dispose(); } }
@@ -273,12 +277,13 @@ export class Lens {
     meter.value = next.texture;
     if (this.dof) {
       this.run('nearby', this.near, picture, { uIris: this.iris });
-      this.run('bokeh', this.soft, this.near.texture, { uTaps: this.bokeh });
+      this.run('bokeh', this.soft, this.near.texture, { uTaps: this.bokeh, uWide: Math.min(0.014, this.iris * 1.8) /* no wider than anything is blurred, so that all samples count */ });
     }
     this.shared.glare.value = this.glare;
     if (this.flare > 0) {
-      this.run('bright', this.bright, this.chain[1].down.texture);
-      this.run('streak', this.streak, this.chain[1].down.texture);
+      this.run('pick', this.pick, this.chain[1].down.texture);
+      this.run('bright', this.bright, this.pick.texture);
+      this.run('short', this.short, this.pick.texture); this.run('streak', this.streak, this.short.texture);
       this.run('ghosts', this.ghost, this.bright.texture);
     }
     this.time = ((this.time ?? 0) + dt) % 100;

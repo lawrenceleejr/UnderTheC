@@ -39,7 +39,8 @@ export class Pace {
     }
     // At the rate of the screen nobody can tell how much time is left; then it just tries.
     const next = LEVELS[this.level - 1];
-    this.easy = next && (mean < 18 || cost(next) < ROOM) ? this.easy + w.t || 600 : 0;
+    const capped = Math.abs(mean - 1000 / 30) < 1.2 && w.worst < 45; // a telephone that saves power shows 30 a second, however little there is to do
+    this.easy = next && (mean < 18 || capped || cost(next) < ROOM) ? this.easy + w.t || 600 : 0;
     if (!next || this.easy < this.wait) return false;
     this.easy = this.since = 0;
     this.level--;

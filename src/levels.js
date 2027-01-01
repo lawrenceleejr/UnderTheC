@@ -38,7 +38,7 @@ export const LEVELS = [
   {
     id: 'time', title: 'Time dilation', mode: 'lab', need: 10, slider: 'With slower light, the zigzag gets longer.', steps: [
       { s: 7, frame: 0, has: { clocks: true, car: false }, slow: 0.45, show: ['platform', 'train', 'now', 'ticks'], text: 'This clock is a flash of light bouncing between two mirrors. It ticks at each bounce. An identical one is on the train.', go: 'Go on' },
-      { frame: 0, has: { clocks: true, car: false }, slow: 0.45, show: ['platform', 'train', 'now', 'ticks'], text: 'On the train the flash follows a zigzag, which is a longer path at the same speed of light. What happens to its ticks?', go: 'They slow down', stay: 'No change', ask: true },
+      { frame: 0, has: { clocks: true, car: false }, slow: 0.45, show: ['platform', 'train', 'now', 'ticks'], text: 'On the train the flash follows a zigzag, which is a longer path at the same speed of light. What happens to its ticks?', go: 'They slow down', stay: 'No change', second: true, ask: true },
       { frame: 0, has: { clocks: true, car: false }, slow: 0.45, show: ['platform', 'train', 'now', 'ticks'], yes: 'Right, they slow down. So does everything else on the train, including heartbeats.', no: 'They slow down. So does everything else on the train, including heartbeats.', go: 'What about the rider?' },
       { frame: 1, has: { clocks: true, car: false }, slow: 0.45, show: ['platform', 'train', 'now', 'ticks'], text: "For the rider, the train's flash goes straight up and down. The platform's clock has the zigzag and runs slow.", go: 'Explore', stay: 'Again' },
     ],
@@ -48,7 +48,7 @@ export const LEVELS = [
       { s: 0, frame: 0, text: 'A 14 m ladder flies through a 12 m barn. Light has its real speed.', go: 'Slam both doors' },
       { frame: 0, force: true, text: 'The ladder is too long. It sticks out at both ends and breaks the doors.', go: 'Slow down light' },
       { s: 9, frame: 0, text: 'A moving ladder is shorter. Now it fits, and both doors slam with the whole ladder inside.', go: 'But wait...' },
-      { frame: 1, text: 'Now ride with the ladder. The barn is moving, so the barn is shorter. The ladder is 14 m and the barn is 6 m. Do the doors break?', go: 'No, they hold', stay: 'Yes, they break', ask: true },
+      { frame: 1, text: 'Now ride with the ladder. The barn is moving, so the barn is shorter. The ladder is 14 m and the barn is 6 m. Do the doors break?', go: 'No, they hold', stay: 'Yes, they break', second: true, ask: true },
       { frame: 1, yes: 'They hold. In this frame they slam at different times. The front door opens again before the ladder reaches it, and the back door slams after the ladder is in.', no: 'They hold. In this frame they slam at different times. The front door opens again before the ladder reaches it, and the back door slams after the ladder is in.', go: 'Who is right?' },
       { frame: 0, text: 'They both are. In the barn the two slams, the white dots, happen together. For the ladder they do not, so it never fits inside.', go: 'Explore', stay: 'Again' },
     ],
@@ -86,7 +86,7 @@ export const LEVELS = [
   },
   {
     id: 'hole', title: 'Black holes', mode: 'fly', need: 9, sky: true, stop: 2, slider: 'That was the last chapter. There may still be orbs to find.', steps: [
-      { s: 3, text: 'To escape the Moon you need 2.4 km/s. What happens when light is slower than that?', go: 'It cannot escape', stay: 'It escapes late', ask: true },
+      { s: 3, text: 'To escape the Moon you need 2.4 km/s. What happens when light is slower than that?', go: 'It cannot escape', stay: 'It escapes late', second: true, ask: true },
       { s: 5, yes: 'Right. The Moon also cannot hold itself up any more, so it collapses.', no: 'It never escapes. The Moon also cannot hold itself up any more, so it collapses.', go: 'What do I see?' },
       { text: 'You see its shadow, which is 2.6 times as wide as the hole. Any light that comes closer than that falls in.', go: 'Throw a clock in' },
       { launch: true, text: 'You never see it arrive. It slows down and turns redder as it gets close to the edge.', go: 'What does the clock see?' },
