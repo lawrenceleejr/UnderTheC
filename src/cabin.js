@@ -32,7 +32,7 @@ const look = () => new ShaderMaterial({
   vertexShader: `${LIT} attribute vec4 aCol, aUv; varying vec3 vN, vP; varying vec4 vC, vL, vU; flat varying vec3 vSun; uniform float uSunD, uSunOn; ${COLOUR.split('float dither')[0]}
 void main() { vSun = thermal(5800.0, uSunD) * uSunOn; vN = normal; vP = position; vC = aCol; vU = aUv; vL = lit(); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `${COLOUR}
-uniform vec3 uSun, uPlanet, uGlow; uniform float uThrust; uniform sampler2D uFine; varying vec3 vN, vP; varying vec4 vC, vL, vU; flat varying vec3 vSun;
+uniform vec3 uSun, uPlanet, uGlow; uniform float uThrust, uSunOn; uniform sampler2D uFine; varying vec3 vN, vP; varying vec4 vC, vL, vU; flat varying vec3 vSun;
 ${POD}
 ${AROUND}
 float ggx(float h, float a) { a *= a; float d = h * h * (a - 1.0) + 1.0; return a / (3.14159 * d * d); }
@@ -80,14 +80,15 @@ void main() {
   // The strips under the hood and under the padded edge.
   L += vec3(1.0, 0.60, 0.28) * 7.0 * vU.w * (0.6 + 0.8 * max(dot(n, vec3(0.0, 0.8, 0.6)), 0.0)) * nook;
   // What comes in through the window.
-  float open = vL.a, facing = dot(n, uSun), seen_ = uSun.z < 0.05 ? framed(vP + flat_ * 0.004, uSun) * smoothstep(-0.02, 0.10, dot(flat_, uSun)) * (flat_.y > 0.25 || vP.z < -0.6 || !dashed(vP + flat_ * 0.02, uSun) ? 1.0 : 0.0) * (vP.z > ${(-0.42).toFixed(2)} ? smoothstep(0.0, 0.1, opening(vP, uSun)) : 1.0) : 0.0;
+  float open = vL.a, facing = dot(n, uSun), seen_ = 0.0;
+  if (uSun.z < 0.05 && facing > 0.0 && uSunOn > 0.0) { seen_ = smoothstep(-0.02, 0.10, dot(flat_, uSun)) * (vP.z > ${(-0.42).toFixed(2)} ? smoothstep(0.0, 0.1, opening(vP, uSun)) : 1.0); if (seen_ > 0.0) seen_ *= framed(vP + flat_ * 0.004, uSun) * (flat_.y > 0.25 || vP.z < -0.6 || !dashed(vP + flat_ * 0.02, uSun) ? 1.0 : 0.0); }
   float hang = smoothstep(-0.30, -0.27, vP.y); seen_ *= max(hang, smoothstep(-0.34, -0.40, vP.y) * step(0.2, flat_.y)); // the hood keeps the sun off the screens
   L += vSun * (0.60 * max(facing, 0.0) * seen_ + 0.05 * open) + uGlow * (0.5 + 0.5 * dot(n, uPlanet)) * (0.5 + 1.6 * open) + vec3(0.010, 0.013, 0.021) * (0.4 + open);
   c *= L;
   // And what it mirrors.
   vec3 r = reflect(-v, n), F = F0 + (max(vec3(1.0 - rough), F0) - F0) * pow(1.0 - max(dot(n, v), 0.0), 5.0);
   c += F * around(vP, r, rough) * nook * (0.25 + 0.75 * smoothstep(0.0, 0.25, dot(vL.rgb, vec3(0.33)) + open));
-  c += F * vSun * ggx(max(dot(n, normalize(uSun + v)), 0.0), rough) * max(facing, 0.0) * seen_ * 0.5;
+  if (seen_ > 0.0) c += F * vSun * ggx(max(dot(n, normalize(uSun + v)), 0.0), rough) * max(facing, 0.0) * seen_ * 0.5;
   gl_FragColor = develop(c);
 }`,
 });

@@ -17,7 +17,7 @@ function light() {
 
 /** One hand: its model, a ring for the button one is to use, and what its buttons do beside it. */
 export function controller(hand, ...names) {
-  const c = new Group(), part = {}, spots = {}; let asked = null, moves = [];
+  const c = new Group(), part = {}, spots = c.spots = {}; let asked = null, moves = [];
   const ring = c.ring = new Mesh(new TorusGeometry(1, 0.11, 8, 36).rotateX(Math.PI / 2), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, depthTest: false, toneMapped: false }));
   ring.visible = false; ring.renderOrder = 42; ring.frustumCulled = false; c.add(ring);
   ring.onBeforeRender = (r, s, camera) => { if (ring.faces) ring.quaternion.setFromRotationMatrix(c.matrixWorld).invert().multiply(_q.setFromRotationMatrix(camera.matrixWorld)).multiply(FLAT); ring.scale.setScalar(ring.size * (1 + 0.14 * Math.sin(performance.now() / 180))); ring.updateMatrixWorld(); };

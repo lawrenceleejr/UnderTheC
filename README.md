@@ -17,23 +17,25 @@ The first time you play, a short tutorial shows how to look and move. Later cont
 |---|---|---|---|---|
 | Move | W A S D | left stick | left stick | left stick |
 | Look, steer | mouse | right stick | head; right stick left, right turns | right stick |
-| Run, boost | Shift | left stick to its edge | left grip | press left stick |
+| Run, boost | Shift | left stick to its edge | hold A | press left stick |
 | Change the speed of light | scroll, or [ and ] | slider | right trigger: slower; left trigger: faster | cross left, right |
 | Fly to a thing (space) | 1 to 5, or N | its name | menu | Back |
 | Home | H, or the house | house | menu: Y | |
 | Frame (chapters) | 1, 2, 3, or N | its name | menu | Back |
 | Launch a clock (space) | click or L | clock button | right grip | A |
 | Watch and ruler | T | watch | raise your right hand to your face; dashboard of the ship | cross up |
-| Synchronize clocks (at rest) | R | button on the watch | X | cross down |
-| Mesh and metric | M | net | A | Y |
-| Seen, or measured by rulers (on the ground) | V | eye | B | X |
-| Engines on, off (space) | F | rocket | B | B |
+| Synchronize clocks (at rest) | R | button on the watch | menu: Y | cross down |
+| Mesh and metric | M | net | B | Y |
+| Light travel time, or what rulers measure (on the ground) | V | eye | X | X |
+| Engines on, off (space) | F | rocket | menu: Y | B |
 | Up, down, roll (space) | Space, C, Q, E | | steer | triggers, bumpers |
 | Stay when asked to go on | K; 1 or 2 answers a question | button | button | B |
 | One step back (chapters) | B | arrow | | |
 | Full screen | G | in the options | | |
 | Clear view | U | | press left stick | |
 | Options, and the mouse back | Esc (or O) | sliders | menu | Start |
+
+On a phone the screen stays on while you play or watch. The back button closes the options, then goes to the home screen. If the phone runs out of memory and drops the graphics, the page loads again and goes on where you were, with a slightly coarser picture.
 
 Each orb extends the light slider and moves it to the new slowest speed. You can go back to a faster speed at any time. The town lies in open country, 100 m and more to walk each way. In space five things
 stand in one sky, from Saturn to a bowling ball, and the engines fly you to each. What you unlock in space
@@ -57,7 +59,7 @@ unlocks everything.
 | 9 | Black holes | 9 in space | the Moon falls in |
 
 Most chapters ask what you expect, let you try it with the slider or a clock, and then explain the result. Each one begins with a question about the chapter before it.
-After each chapter you can keep playing with the slider and the frames. The ? on the diagram and on the metric explains how to read them.
+After each chapter you can keep playing with the slider and the frames. The ? on the diagram and on the metric explains how to read them. After the last chapter there are nine short questions about all of them.
 
 U hides everything but the picture. The signs of the metric are (+ − − −); (− + + +) is in the options.
 
@@ -94,17 +96,45 @@ Approximations:
 - Time in space is sped up, and the clock and orbs are drawn larger than they could be.
 - Infrared and ultraviolet colors are guesses.
 
-In a headset, sit down. Point with a controller or a hand, and use the trigger or a pinch to press what the laser is on. Y opens the menu. On foot, raise your right hand to your face for the watch, the ruler and the local metric, and your left hand for the speed of light. In the ship they are on the dashboard. The game puts your eyes at standing height, and does so again if you sit down or get up later.
+In a headset, sit down. Hold a controller up to your face to see what each button does. Point with a controller or a hand, and use the trigger or a pinch to press what the laser is on. Y opens the menu. On foot, raise your right hand to your face for the watch, the ruler and the local metric, and your left hand for the speed of light. In the ship they are on the dashboard. The game puts your eyes at standing height, and does so again if you sit down or get up later.
 
 The picture is as fine as your screen allows, and gets coarser only below 24 frames a second. A headset keeps its
 own rate, and does not trace what the walls and the dashboard of the ship hide. In space its picture is finest while you
 hardly move. The options there show its size, and can keep it fine.
 
+### For teachers
+
+Add `?chapter=` and a number from 0 to 9 to the address, and the game opens at that chapter with everything unlocked:
+[?chapter=3](https://lawrenceleejr.github.io/UnderTheC/?chapter=3) is time dilation, and 0 is how to read a diagram. Nothing has to be
+installed, and nobody has to sign in. A chapter has six to nine steps, and students set the pace. The chapters need no math.
+It works best when two students share a screen and have to agree on an answer before they press it.
+
+| | Before they start, ask | A common mistake | What shows it in the game |
+|---|---|---|---|
+| 1 | If you see two flashes together, did they happen together? | "At the same time" is only about when light reaches the eye | The rider is as far from both strikes, and still finds them 0.97 s apart |
+| 2 | Would the riders feel the train getting shorter? | Motion squeezes things | On the train it is the platform that is shorter |
+| 3 | How would you find out that a clock that flies past runs slow? | One of the two clocks is the one that is really slow | The platform's clock is the slow one when you ride along |
+| 4 | Can something fit for one person and not for another? | One of the two views has to be wrong | The doors hold in both frames, and only the order of the slams changes |
+| 5 | Why does a siren change its pitch as it passes? | The lamp itself changes color | The crests are close together ahead of the train and far apart behind it |
+| 6 | What decides how far apart two cars are? | The space between things contracts as well | A loose thread gets shorter, and the gap does not |
+| 7 | What do you feel when you fall? | Gravity is a force that you can feel | With the engines off there is no force, and the ship moves toward the Earth |
+| 8 | How could you find something that you cannot see? | Light always goes straight | One star stands on both sides of a dark mass |
+| 9 | If the Sun became a black hole of the same mass, would the Earth fall in? | Black holes suck everything in | You can fly around the hole, as around the Moon before |
+
+Two things to talk about afterward:
+
+- What you *see* and what you *measure* are different. The chapters on the ground show what rulers and clocks find, with the delay of light already taken into account. Only the Doppler chapter shows what the eye sees. In the town, V switches between the two.
+- The speed of light is the only thing that is changed. The game slows light down so that the effects become large. At the real speed of light the train would be shorter by about the size of an atomic nucleus.
+
+The nine questions after the last chapter use the same ideas in new situations, and name the chapters worth another look. They work as a short test, and the answers are not stored or sent.
+
 ### For an exhibit
 
 Turn on *Kiosk mode* in the options, or add `?kiosk` to the address. Every visitor then starts from the beginning, with the settings you had when you turned it on. On a screen there is a small *Start over* button in the corner (or Backspace), which has to be pressed twice. This loads the page again, unless the network is down, when it starts over in place. A headset starts over by itself when it has been off for more than 2 seconds, and stays in VR without loading the page again. If the headset has left VR in the meantime, *Enter VR* has to be pressed once, as browsers do not let a page do this alone.
 
-For visitors who have never held a controller there is the *Automatic ride*: turn it on in the options, or add `?kiosk=ride` to the address. Press *Enter VR* once. From then on a visitor only puts the headset on. After a moment the ride starts, and short subtitles say what there is to see: the town as light slows down, the Earth, Saturn, a star seen twice around something dark, and the way into a black hole and out of it. At the end light is so slow that the visitor becomes a black hole. It takes about four minutes, turns nobody around, and ignores the controllers. Short credits follow. Whoever presses any button then can go on and play; otherwise the ride starts again. To get to the menu, press Y three times quickly. On a screen it starts when nobody has touched it for a while, and ends when somebody does.
+*Auto ride* on the title screen, or in the menu of a headset, shows everything in four minutes on a computer, a phone or a headset. Press twice to stop it. Add `?ride` to the address to start with it, or `?ride=hole` to start at one of its scenes: `town`, `earth`, `saturn`, `dark`, `hole`, `ball`, `credits`. In a headset it then starts after *Enter VR*.
+
+For an exhibition, where visitors may never have held a controller, the ride can also start again for each of them: turn it on in the options, or add `?kiosk=ride` to the address. Press *Enter VR* once. From then on a visitor only puts the headset on. After a moment the ride starts, and short subtitles say what there is to see: the town as light slows down, the Earth, Saturn, a star seen twice around something dark, and the way into a black hole and out of it. At the end light is so slow that the visitor becomes a black hole. It takes about four minutes, turns nobody around, and ignores the other buttons of the controllers. Visitors without controllers see their own hands. Short credits follow. Whoever presses any button then can go on and play; otherwise the ride starts again. With a controller, Y brings up the menu at any time, and the ride waits until it is closed or stopped. On a screen it starts when nobody has touched it for a while, and ends when somebody does.
 
 The scenes are in `src/ride.js` and the words in `src/words.json`.
 
@@ -132,10 +162,11 @@ live link.
 | `src/space.js` | the ray tracer for curved spacetime |
 | `src/lens.js` | the camera: exposure, focus, motion blur, flares, film |
 | `src/walk.js`, `src/fly.js`, `src/input.js`, `src/xr.js` | feet, ship, hands, headset |
+| `src/phone.js` | what phones and tablets need: several fingers, the back button, a screen that stays on, lost graphics |
 | `src/pod.js`, `src/shuttle.js` | the ship from inside, and as seen from outside |
-| `src/sheet.js`, `src/controller.js` | the menu, the buttons and the controllers of a headset |
+| `src/sheet.js`, `src/controller.js`, `src/hands.js` | the menu, the buttons, the controllers and your own hands in a headset |
 | `src/pace.js` | how fine the picture can be on this machine |
-| `src/levels.js` | the chapters: their words, their order, what is kept |
+| `src/levels.js`, `src/review.js` | the chapters: their words, their order, what is kept; the questions after the last one |
 | `src/trolley.js` | the trolley, built from code |
 | `src/lab.js`, `src/train.js`; `src/barn.js`, `src/ladder.js`; `src/bell.js`, `src/rockets.js` | what they are played with |
 | `src/hud.js`, `src/notes.js` | what one reads |
@@ -143,7 +174,7 @@ live link.
 
 ## Credits
 
-The controllers in VR are models of the [WebXR input profiles](https://github.com/immersive-web/webxr-input-profiles) (MIT license, in `public/controllers`).
+The controllers and the hands in VR are models of the [WebXR input profiles](https://github.com/immersive-web/webxr-input-profiles) (MIT license, in `public/controllers`).
 
 Made by [Lawrence Lee](https://cern.ch/larry) (Professor of Physics & Astronomy, UTK), with [Claude](https://claude.com/claude-code). Earth, Moon and star maps: NASA. Rendering: [three.js](https://threejs.org). Type: Inter and IBM Plex Mono.
 

@@ -8,7 +8,8 @@ export const WALK_NOTES = {
   5: '{run}. Things look bluer ahead and redder behind.',
   8: '{watch} for your watch and ruler.',
   11: 'Leaves reflect a lot of infrared, and the Doppler shift makes it visible.',
-  13: '{see} to see what rulers measure, without the delay of light.',
+  12: '{watch} after a run. It has fallen behind the town clocks.',
+  13: '{see} to leave out the time light takes to reach you, and see what rulers measure.',
   16: '{mesh} for the mesh and the metric.',
   19: 'Watch the tram. It looks longer as it approaches and shorter as it leaves.',
   22: 'However hard you run, you cannot catch up with light.',
@@ -59,12 +60,12 @@ export const BEWARE = 'A black hole! Don\'t fall in!';
 export const SYNC = { done: 'Clocks synchronized in the lab frame.', not: 'Stand still to synchronize clocks.' };
 /** What lights up with them: on the screen, and on a controller. */
 export const GLOW = {
-  light: ['#light', ['both', 'trigger']], next: ['#ways', ['left', 'high']], launch: ['#launch', ['right', 'grip']], watch: ['#t-watch'], assist: ['#t-assist', ['right', 'high']],
-  mesh: ['#t-mesh', ['right', 'low']], see: ['#t-see', ['right', 'high']], run: ['#left', ['left', 'grip']],
+  light: ['#light', ['both', 'trigger']], next: ['#ways', ['left', 'high']], launch: ['#launch', ['right', 'grip']], watch: ['#t-watch'], assist: ['#t-assist', ['left', 'high']],
+  mesh: ['#t-mesh', ['right', 'high']], see: ['#t-see', ['left', 'low']], run: ['#left', ['right', 'low']],
 };
 export const SAY = {
   keys: { light: 'Scroll (or press [ and ])', next: 'Press its number', launch: 'Click', watch: 'Press T', assist: 'Press F', mesh: 'Press M', see: 'Press V', run: 'Hold Shift to run', go: 'Press Enter' },
   touch: { light: 'Drag the gold knob', next: 'Tap it, or its name', launch: 'Tap the clock', watch: 'Tap the watch', assist: 'Tap the rocket', mesh: 'Tap the net', see: 'Tap the eye', run: 'Push the left stick to its edge to run', go: 'Tap' },
   pad: { light: 'Press left and right on the cross', next: 'Press Back', launch: 'Press A', watch: 'Press up on the cross', assist: 'Press B', mesh: 'Press Y', see: 'Press X', run: 'Press the left stick to run', go: 'Press A' },
-  xr: { light: 'Pull the triggers', next: 'Hit Y and pick it', launch: 'Squeeze the right grip', watch: 'Raise your right hand to your face', assist: 'Press B', mesh: 'Press A', see: 'Press B', run: 'Hold the left grip to run', go: 'Pull the right trigger' },
+  xr: { light: 'Pull the triggers', next: 'Hit Y and pick it', launch: 'Squeeze the right grip', watch: 'Raise your right hand to your face', assist: 'Hit Y and go to Options', mesh: 'Press B', see: 'Press X', run: 'Hold A to run', go: 'Pull the right trigger' },
 };
