@@ -149,7 +149,7 @@ function tune(s, now = false) {
   slider.value = game.s; slider.ariaValueText = speed(game.aim);
   sound.mood = game.s / (list().length - 1);
 }
-slider.oninput = () => { tune(+slider.value); sound.start(); };
+slider.oninput = () => { if (!lesson) glow(); tune(+slider.value); sound.start(); };
 for (const t of ['pointerup', 'pointercancel', 'change']) slider.addEventListener(t, () => slider.blur()); // the keys are for walking
 
 /* ---------- the way ---------- */
@@ -703,7 +703,7 @@ function frame(now, xrFrame) {
   const look = input.read(dt);
   if (input.active) {
     const by = input.light + (vr ? headset.light * dt * 3 : 0);
-    if (by) { tune(game.s + by); if (vr) say(speed(game.aim), { hold: 900 }); }
+    if (by) { if (!lesson) glow(); tune(game.s + by); if (vr) say(speed(game.aim), { hold: 900 }); }
   }
   input.light = 0;
   if (game.mode === 'fly' && !game.level) game.sky = game.s;

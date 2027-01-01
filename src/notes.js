@@ -2,8 +2,8 @@
 // the key, button or gesture that does it.
 export const WALK_NOTES = {
   0: 'Pick up an orb.',
-  1: 'Light is now as fast as a racing car.',
-  2: '{light} to change the speed of light. More orbs let you go slower.',
+  1: 'The slider sets the speed of light. {light} to move it.',
+  2: 'Each orb unlocks more of the slider, so light can get slower.',
   3: 'The far clocks look late because their light takes time to reach you.',
   5: '{run}. Things look bluer ahead and redder behind.',
   8: '{watch} for your watch and ruler.',
@@ -63,7 +63,7 @@ export const GLOW = {
 };
 export const SAY = {
   keys: { light: 'Scroll, or press [ and ],', next: 'Press its number', launch: 'Click', watch: 'Press T', assist: 'Press F', mesh: 'Press M', see: 'Press V', run: 'Hold Shift to run', go: 'Press Enter' },
-  touch: { light: 'Slide along the gold dots', next: 'Tap it, or its name', launch: 'Tap the clock', watch: 'Tap the watch', assist: 'Tap the rocket', mesh: 'Tap the net', see: 'Tap the eye', run: 'Push the left stick to its edge to run', go: 'Tap' },
+  touch: { light: 'Drag the gold knob', next: 'Tap it, or its name', launch: 'Tap the clock', watch: 'Tap the watch', assist: 'Tap the rocket', mesh: 'Tap the net', see: 'Tap the eye', run: 'Push the left stick to its edge to run', go: 'Tap' },
   pad: { light: 'Press left and right on the cross', next: 'Press Back', launch: 'Press A', watch: 'Press up on the cross', assist: 'Press B', mesh: 'Press Y', see: 'Press X', run: 'Press the left stick to run', go: 'Press A' },
   xr: { light: 'Push the right stick up or down', next: 'Hit Y and pick it', launch: 'Pull the right trigger', watch: 'Raise your right hand to your face', assist: 'Press B', mesh: 'Press A', see: 'Press B', run: 'Hold the left trigger to run', go: 'Pull the right trigger' },
 };
