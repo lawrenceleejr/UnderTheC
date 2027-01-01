@@ -1,9 +1,10 @@
 // In a headset: both hands, the instruments on the left wrist, and words that keep in front of you.
 // No blur, no flares, no swaying of the head in here: one's own eyes and neck do that.
-import { CapsuleGeometry, ConeGeometry, CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, TorusGeometry, Vector3, Vector4 } from 'three';
+import { CapsuleGeometry, CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, Vector3, Vector4 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { chart, fall, matrix, metric, paint, race, watch } from './hud.js';
 import { SCREENS } from './fly.js';
+import { controller } from './controller.js';
 import { covers, face, meets, menu, overlap, pane, sheet as plane, words as write } from './sheet.js';
 
 /** The arrow of the whole game, in rods, along x. */
@@ -32,7 +33,7 @@ export class Headset {
     this.tab = plane(0.27, 0.1026, 1000, 380, 0.7); // at the left hand: the speed of light, and the menu
     this.ray = new Mesh(new CylinderGeometry(0.0014, 0.0022, 1, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.5), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.8, depthTest: false, toneMapped: false })); this.ray.renderOrder = 43;
     this.dot = new Mesh(new SphereGeometry(0.008, 16, 12), new MeshBasicMaterial({ color: 0xffffff, depthTest: false, toneMapped: false, transparent: true })); this.dot.renderOrder = 44;
-    this.hands = { left: controller('Y  Menu', 'X  Set clocks'), right: controller() };
+    this.hands = { left: controller('left', 'Y  Menu', 'X  Set clocks'), right: controller('right') };
     this.words.material.opacity = 0;
     this.pointer = new Mesh(arrow(), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.85, depthTest: false }));
     this.pointer.renderOrder = 41;
@@ -82,6 +83,7 @@ export class Headset {
       if (aim) { const { position: a, orientation: b } = aim.transform; this.aims[s.handedness] = [new Vector3(a.x, a.y, a.z), new Vector3(0, 0, -1).applyQuaternion(_q.set(b.x, b.y, b.z, b.w))]; }
       const pad = s.gamepad;
       if (!pad || s.hand) continue;
+      this.hands[s.handedness]?.load(s.profiles).catch(() => {}); this.hands[s.handedness]?.feel(pad);
       const on = (i) => pad.buttons[i]?.value ?? 0, x = dead(pad.axes[2]), y = dead(pad.axes[3]);
       const press = (i, what) => { const k = `${s.handedness}${i}`, now = !!pad.buttons[i]?.pressed; if (now && !this.was[k]) { if (typeof what === 'string') this.act(what); else what(); } this.was[k] = now; };
       if (s.handedness === this.hand && on(0) > 0.5) this.held = true;
@@ -139,7 +141,7 @@ export class Headset {
   }
 
   /** A gold ring round the thing on a controller that one is to use: [hand, 'stick', 'low', 'high', 'trigger' or 'grip'], or null. */
-  ringAt(at) { for (const k of ['left', 'right']) { const { ring } = this.hands[k]; ring.visible = at?.[0] === k; if (ring.visible) { const [x, y, z, r] = { stick: [0, 0.030, -0.030, 1.9], low: [-0.011, 0.026, -0.009, 0.9], high: [0.009, 0.026, -0.015, 0.9], trigger: [0, -0.012, -0.046, 1.5], grip: [0, -0.014, 0.020, 2] }[at[1]]; ring.position.set(x, y, z); ring.size = r; } } }
+  ringAt(at) { for (const k of ['left', 'right']) this.hands[k].point(at?.[0] === k ? at[1] : null); }
 
   /** How coarse the edge of the view may be, 0 to 1. In space the picture is cheap to show, so all of it can be fine. */
   edge(f) { if (f !== this.sharp) { this.sharp = f; this.renderer.xr.setFoveation?.(f); } }
@@ -247,17 +249,6 @@ export class Headset {
       const back = f.multiplyScalar(-1); pointer.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(side, back.clone().cross(side), back));
     }
   }
-}
-/** A controller, plainly, with the names of its two buttons beside it. */
-function controller(...names) {
-  const c = new Group(), [dark, pale] = [0x1d1a19, 0x8f867c].map((color) => new MeshBasicMaterial({ color, toneMapped: false })), put = (g, m, x, y, z) => { const p = new Mesh(g, m); p.position.set(x, y, z); p.frustumCulled = false; c.add(p); return p; };
-  put(new CapsuleGeometry(0.0165, 0.075, 6, 16).rotateX(1.25), dark, 0, -0.004, 0.02); put(new CylinderGeometry(0.026, 0.024, 0.016, 24), dark, 0, 0.014, -0.026); put(new TorusGeometry(0.026, 0.0016, 8, 28).rotateX(Math.PI / 2), pale, 0, 0.022, -0.026);
-  put(new CylinderGeometry(0.0075, 0.009, 0.012, 16), pale, 0, 0.028, -0.032); for (const x of [-0.011, 0.009]) put(new CylinderGeometry(0.0048, 0.0048, 0.005, 14), pale, x, 0.023, -0.012 - x * 0.3);
-  const ring = c.ring = put(new TorusGeometry(0.011, 0.0013, 8, 32).rotateX(Math.PI / 2), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, depthTest: false, toneMapped: false }), 0, 0, 0); ring.visible = false; ring.renderOrder = 42; ring.onBeforeRender = () => { ring.scale.setScalar(ring.size * (1 + 0.14 * Math.sin(performance.now() / 180))); ring.updateMatrixWorld(); };
-  const label = c.label = plane(0.16, 0.052, 640, 208), { g } = label;
-  c.write = (...rows) => { g.clearRect(0, 0, 640, 208); g.fillStyle = 'rgba(16,13,12,0.72)'; g.beginPath(); g.roundRect(0, 0, 640, 208, 36); g.fill(); g.fillStyle = '#f5eee6'; g.font = '400 54px Inter, sans-serif'; rows.forEach((t, i) => g.fillText(t, 36, 84 + 78 * i, 575)); label.map.needsUpdate = true; };
-  c.write(...names);
-  return c;
 }
 const _v = new Vector3(), _q = new Quaternion();
 const _m = new Matrix4();
