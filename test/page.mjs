@@ -31,7 +31,13 @@ const until = (page, f, arg) => page.waitForFunction(f, arg, { timeout: process.
 const small = { viewport: { width: 480, height: 270 } };
 
 /** What must have been seen at some steps, before one goes on. */
-const shown = { '4.1': () => game.breaks >= 1, '6.2': () => game.tears >= 1, '7.3': () => game.space.probe.now, '9.1': () => game.space.bodies[0].gone };
+const shown = { '4.1': () => game.breaks >= 1, '6.2': () => game.tears >= 1, '9.1': () => game.space.bodies[0].gone };
+/** What one has to do oneself, and how: light to some place on the slider, a launch, or some way to the side. */
+const does = { cone: 9, short: 9, close: 2, slow: 10, fits: 6, curve: 3, rings: 2, landed: 'KeyL', thrown: 'KeyL', ring: 'side' };
+const attempt = (page, how) => (how === 'KeyL' ? page.keyboard.press(how) : page.evaluate((h) => {
+  if (h !== 'side') { const i = document.querySelector('#light input'); i.value = h; i.dispatchEvent(new Event('input')); return; }
+  const s = game.space, to = s.bodies[0].x, far = Math.hypot(...to.map((v, k) => v - s.x[k])); s.x = to.map((v, k) => v - far * s.lamp[k]); // where the star is right behind it
+}, how));
 /** Through level n, always with the first button. */
 const go = async (page, n) => {
   await until(page, (q) => game.level === game.levels[q], n);
@@ -39,6 +45,8 @@ const go = async (page, n) => {
   for (let k = 0; k < steps; k++) {
     await until(page, (q) => game.step === q && game.dark > 0.9, k); await page.frames(2);
     assert((await page.textContent('#say p')).length > 5);
+    const task = await page.evaluate(() => game.level.steps[game.step].try);
+    if (task) { assert(await page.isHidden('#go'), 'one has to do it'); await page.frames(12); assert.equal(await page.evaluate(() => game.step), k, `${n}.${k} is not done by itself`); await attempt(page, does[task]); continue; }
     if (shown[`${n}.${k}`]) await until(page, shown[`${n}.${k}`]);
     await page.keyboard.press((await page.textContent('#go')).match(/^[12]/)?.[0] ?? 'Enter');
   }
@@ -429,7 +437,10 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await page.keyboard.press('Enter'); await until(page, () => game.mode === 'walk' && game.dark > 0.9);
     for (let i = 0; i < 4; i++) { await page.evaluate((k) => { const o = game.town.orbs[k]; game.walk.x.set(o.x.x, 0, o.x.z); }, i); await until(page, (k) => game.orbs === k, i + 1); }
     assert.equal(await page.evaluate(() => game.s), 4); assert.match(await page.textContent('#say p'), /chapter 1/);
-    await page.keyboard.press('Enter'); await until(page, () => game.mode === 'lab' && game.dark > 0.9); await go(page, 1);
+    await page.keyboard.press('Enter'); await until(page, () => game.mode === 'lab' && game.dark > 0.9);
+    assert.equal(await page.textContent('#where span'), 'From the last chapter'); await page.keyboard.press('Digit2'); assert.match(await page.textContent('#say p'), /^Right\. Nothing/); await page.keyboard.press('Enter'); // asked again
+    assert.equal(await page.textContent('#where span'), '1 of 8'); assert(await page.isHidden('#back')); await page.keyboard.press('Enter'); await page.keyboard.press('KeyB'); assert.equal(await page.evaluate(() => game.step), 0, 'and back');
+    await go(page, 1);
     await page.keyboard.press('KeyK'); await page.keyboard.press('KeyH'); await until(page, () => game.mode === 'title' && game.dark > 0.9);
     list = await rows(); assert.deepEqual(list.slice(0, 4), [[false, '✓'], [false, '✓'], [false, '3 more orbs'], [true, '']]);
     await page.click('#walk'); await until(page, () => game.mode === 'walk' && game.dark > 0.9); assert.equal(await page.evaluate(() => game.orbs), 4, 'orbs are kept');

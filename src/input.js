@@ -3,7 +3,7 @@ const HELD = {
   KeyW: ['z', -1], ArrowUp: ['z', -1], KeyS: ['z', 1], ArrowDown: ['z', 1], KeyA: ['x', -1], ArrowLeft: ['x', -1], KeyD: ['x', 1], ArrowRight: ['x', 1],
   Space: ['y', 1], KeyC: ['y', -1], KeyQ: ['roll', 1], KeyE: ['roll', -1],
 };
-const PRESS = { Home: 'home', Backspace: 'home', KeyM: 'mesh', KeyV: 'see', KeyF: 'assist', KeyT: 'watch', KeyR: 'sync', KeyL: 'launch', KeyK: 'stay', KeyH: 'home', KeyU: 'hud', Slash: 'how', Enter: 'go', KeyN: 'next', Digit1: 'to0', Digit2: 'to1', Digit3: 'to2', Digit4: 'to3', Digit5: 'to4', KeyO: 'options', KeyG: 'full' };
+const PRESS = { Home: 'home', Backspace: 'home', KeyM: 'mesh', KeyV: 'see', KeyF: 'assist', KeyT: 'watch', KeyR: 'sync', KeyL: 'launch', KeyK: 'stay', KeyH: 'home', KeyU: 'hud', Slash: 'how', Enter: 'go', KeyN: 'next', KeyB: 'back', Digit1: 'to0', Digit2: 'to1', Digit3: 'to2', Digit4: 'to3', Digit5: 'to4', KeyO: 'options', KeyG: 'full' };
 const LIGHT = { BracketLeft: -1, Minus: -1, BracketRight: 1, Equal: 1 };
 export const STICK = 58; // px, how far a stick goes
 

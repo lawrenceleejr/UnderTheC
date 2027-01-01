@@ -61,6 +61,8 @@ export function reading(t, kind) {
 }
 
 const pens = (g) => ({
+  /** On top of lines. */
+  tag: (t, x, y, align = 'left', colour = INK) => { g.font = `400 13px ${SANS}`; g.textAlign = align; g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = 'rgba(28,23,19,0.85)'; g.strokeText(t, x, y); g.fillStyle = colour; g.fillText(t, x, y); },
   text: (t, x, y, font, colour = INK, align = 'left') => { g.font = font; g.fillStyle = colour; g.textAlign = align; g.fillText(t, x, y); },
   line: (colour, width, ...p) => { g.strokeStyle = colour; g.lineWidth = width; g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); },
 });
@@ -155,6 +157,8 @@ function guides(g, { spot, cone = 0, hyper = 0 }, events, w) {
   g.globalAlpha = was;
 }
 
+/** What the two directions are. */
+const names = (g, h) => { const { tag } = pens(g); tag('time ↑', 2, 13, 'left', DIM); tag('space →', 2, h - 5, 'left', DIM); };
 /** Space across, time upwards, in my frame, along the line through the barn: the barn and the ladder as
  *  bands, a slam as a dot, and the moment I have got to. To me what is at rest stands upright. */
 export function chart(g, s) {
@@ -179,11 +183,12 @@ export function chart(g, s) {
   guides(g, { ...s.chart, spot }, fits ? [seenBy(b, -half, 0), seenBy(b, half, 0)] : [], w);
   if (fits) for (const e of [-1, 1]) { g.fillStyle = INK; g.beginPath(); g.arc(...at(e * half, 0), 4.4, 0, TAU); g.fill(); }
   g.restore();
+  names(g, h);
   const F = `400 14px ${SANS}`, y = h + 24;
   text(`barn ${length(barn)}`, 0, y, F, RED); text(`ladder ${length(ladder)}`, w, y, F, TEAL, 'right');
   const apart = Math.abs(seenBy(b, half, 0)[1] - seenBy(b, -half, 0)[1]) / c;
   if (fits) {
-    text(apart < 0.05 ? 'both slam' : `${apart.toFixed(1)} s apart`, w, b > 0.25 ? 14 : h - 6, F, INK, 'right');
+    pens(g).tag(apart < 0.05 ? 'both slam' : `${apart.toFixed(1)} s apart`, w, b > 0.25 ? 14 : h - 6, 'right');
   }
 }
 chart.size = [300, 262];
@@ -208,6 +213,7 @@ function ships(g, s) {
   const from = ([X, T]) => seenBy(b, X - ox, T - ot), [cx, cy] = mine ? [px, py] : at(0, 0);
   guides(g, { ...s.chart, spot: (u, v) => [cx + k * u, cy - kt * v] }, [[REAR, 0], [FRONT, 0], ...(end < top ? [[along(end, REAR, BELL.apart / 2, c), end]] : [])].map(from), w);
   g.restore();
+  names(g, h);
   const F = `400 14px ${SANS}`, y = h + 24, m = measure(b, x, ct, c);
   text(`rockets ${length(m.apart)} apart`, 0, y, F, GOLD); text(`thread ${length(m.loose)}`, w, y, F, TEAL, 'right');
 }
@@ -248,12 +254,13 @@ function rails(g, s) {
     line(DIM, 1.2, [6, 2], [6, h - 6], [w, h - 6]); line(DIM, 1.2, [2, 9], [6, 2], [10, 9]); line(DIM, 1.2, [w - 7, h - 10], [w, h - 6], [w - 7, h - 2]);
     text('space', w - 12, h - 13, F, INK, 'right'); text('time', 16, 16, F, INK);
   }
+  else names(g, h);
   if (on('still')) text('stands still', 0, y, F, GOLD);
   if (on('moving')) text('moves', w, y, F, RED, 'right');
-  if (clocks) { text(`platform ${Math.floor(ticks[0])} ticks`, 0, y, F, GOLD); text(`train ${Math.floor(ticks[1])} ticks`, w, y, F, RED, 'right'); return; }
+  if (clocks) { const n = (k) => `${Math.floor(k)} ${Math.floor(k) === 1 ? 'tick' : 'ticks'}`; text(`platform ${n(ticks[0])}`, 0, y, F, GOLD); text(`train ${n(ticks[1])}`, w, y, F, RED, 'right'); return; }
   if (on('platform')) text(`platform ${length(LAB.long / me)}`, 0, y, F, GOLD);
   if (on('train')) text(`train ${length(LAB.long / own)}`, w, y, F, RED, 'right');
-  if (on('dots')) { const apart = Math.abs(seenBy(b, ...e.hit[1])[1] - seenBy(b, ...e.hit[0])[1]) / c; text(apart < 0.03 ? 'at the same time' : `${digits(apart, 2)} s apart`, w, 14, F, INK, 'right'); }
+  if (on('dots')) { const apart = Math.abs(seenBy(b, ...e.hit[1])[1] - seenBy(b, ...e.hit[0])[1]) / c; pens(g).tag(apart < 0.03 ? 'at the same time' : `${digits(apart, 2)} s apart`, w, 14, 'right'); }
 }
 
 /** One of these on the page. */

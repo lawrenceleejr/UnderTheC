@@ -772,7 +772,7 @@ void main() {
   /** Make the nearest thing invisible: only its gravity is left, and a star almost behind it. */
   hide(on) {
     this.dark = on; if (!on) return;
-    const to = R.unit(R.add(this.bodies[0].x, this.x, -1)), side = new Vector3(1, 0.25, 0).applyQuaternion(this.turn).normalize().toArray();
+    const to = R.unit(R.add(this.bodies[0].x, this.x, -1)), side = new Vector3(1, 0.06, 0).applyQuaternion(this.turn).normalize().toArray();
     this.lamp = R.unit(R.add(to, side, 0.10));
   }
   /** Clock rate, stretch and so on where I am. My own field is counted for what I see and read,

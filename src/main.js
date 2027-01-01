@@ -64,12 +64,13 @@ function glow([show, at] = []) {
   if (show) document.querySelector(show).classList.add('teach');
   headset.ringAt(headset.session ? at : null);
 }
-function say(text, { action = null, hold = 0, hint = false, formula = false, glow: on } = {}) {
+function say(text, { action = null, hold = 0, hint = false, formula = false, glow: on, where = null } = {}) {
   if (hint && !set.hints) return;
   if (asked && !action) return; // a question stays until it is answered
   const names = text.match(/\{(\w+)\}/)?.[1]; glow(on ?? (names === 'light' && headset.session && game.mode === 'fly' ? GLOW.next : GLOW[names]));
   text = text.replace(/\{(\w+)\}/g, (_, k) => (k === 'light' && headset.session && game.mode === 'fly' ? 'Hit Y and move the slider' : SAY[hands()][k]));
-  $('say').firstElementChild.textContent = text;
+  $('say').querySelector('p').textContent = text;
+  $('where').hidden = !where; $('where').lastElementChild.textContent = where ?? ''; $('back').hidden = !action?.back;
   $('formula').hidden = !formula;
   $('go').hidden = !action?.label;
   $('stay').hidden = !action?.stay;
@@ -252,18 +253,22 @@ const SETTLE = { lab: settleLab, barn: settle, bell: settleBell };
 const PLACES = { lab: goLab, barn: goBarn, bell: goBell, fly: () => goFly(game.level.stop, 0) };
 /** Into level i, at its beginning. */
 function enter(i) { game.back = null; game.level = LEVELS[i]; PLACES[game.level.mode](); tour(0); }
+/** As one comes to it in the game. */
+function begins(i) { const last = LEVELS[i - 1]; enter(i); if (last?.recall && path.done.includes(last.id) && !path.done.includes(LEVELS[i].id)) recall(last.recall, () => tour(0)); }
 /** What each step wants to be seen. */
 const PREPARE = {
   lab(s) {
     const { train: t } = town;
     game.has = { car: true, strikes: false, clocks: false, lamp: false, ...s.has }; t.has = game.has;
     game.show = s.show; game.rise = s.rise ? 1 : 0; game.slow = s.slow === true ? 0.22 : s.slow ?? 1;
+    if (s.has?.strikes && t.way > -2) { t.begin(); t.way = -7; } // or one waits for the next one
   },
   barn(s) { town.ladder.force = !!s.force; if (s.force) { town.ladder.way = town.ladder.from; town.ladder.told = [false, false]; } },
   bell(s) { const { rockets: k } = town; k.loose = !!s.loose; if (!!s.run !== k.run) k.reset(town.time, game.c, 1.6); k.run = !!s.run; },
   fly(s) {
     if (space.dark !== !!s.dark) { if (s.dark) space.arrive(game.level.stop, game.aim); space.hide(!!s.dark); }
-    if (s.launch) act('launch', true);
+    if (s.try === 'ring' && TRY.ring()) { space.arrive(game.level.stop, game.aim); space.hide(true); }
+    if (s.try === 'landed' || s.try === 'thrown') space.probe.clear();
     if (fly.assist === !!s.fall) show('assist', !s.fall);
   },
 };
@@ -277,9 +282,29 @@ function tour(n) {
   for (const k of ['see', 'mesh']) if (s[k] !== undefined) show(k, s[k]);
   if (SETTLE[l.mode] && frame !== game.frame) SETTLE[l.mode](frame);
   PREPARE[l.mode](s);
+  if (s.try) { game.tried = { for: 0, off: false }; }
+  const back = n > 0 && (() => pass(n - 1)), where = `${n + 1} of ${l.steps.length}`;
+  if (s.try) return say(s.text, { where, action: { lesson: true, back, stay: 'Skip', no: () => pass(n + 1) } });
   const go = (right) => () => { if (s.ask) game.guess = right; if (l.steps[n + 1]) pass(n + 1); else done(); };
   const no = () => { if (s.ask) go(false)(); else if (s.table) readTable(() => tour(n), 1); else pass(0); };
-  say(s.text ?? (game.guess ? s.yes : s.no), { formula: s.formula, action: { ask: s.ask, second: s.second, label: s.go, stay: s.stay, run: go(true), no: s.stay && no } });
+  say(s.text ?? (game.guess ? s.yes : s.no), { formula: s.formula, where, action: { back, ask: s.ask, second: s.second, label: s.go, stay: s.stay, run: go(true), no: s.stay && no } });
+}
+/** What a step with `try` waits for. */
+const TRY = {
+  cone: () => train(game.c).b > 0.79, short: () => train(game.c).long < 7, close: () => (10 * train(game.c).b) / game.c < 0.1, slow: () => game.s > limit() - 0.05, fits: () => slam(game.c).fits,
+  curve: () => game.s > 2.9, rings: () => game.s > 1.9, landed: () => !!space.probe.done, thrown: () => space.probe.on && (space.probe.mine > 4 || !!space.probe.done),
+  ring: () => space.dark && R.dot(R.unit(R.add(space.bodies[0].x, space.x, -1)), space.lamp) > Math.cos(0.02),
+};
+/** Each frame: has one done it? It must not have been so from the start. */
+function attempt(dt) {
+  const s = game.level?.steps[game.step], t = game.tried; if (!s?.try || !asked || turning || game.options) return;
+  const is = TRY[s.try](); t.off ||= !is; t.for = is && t.off ? t.for + dt : 0;
+  if (t.for > 0.6) { quiet(); sound.orb(12, 24); headset.knock(); pass(game.step + 1); }
+}
+/** A question about the chapter before, when the next one begins: by then one has to remember it. */
+function recall(q, then) {
+  const where = 'From the last chapter', on = (right) => () => say(`${right ? 'Right.' : `The answer is "${q.go}".`} ${q.why}`, { where, action: { label: 'Begin the chapter', run: then } });
+  say(q.text, { where, action: { ask: true, second: q.second, label: q.go, stay: q.stay, run: on(true), no: on(false) } });
 }
 /** From one step to another; through the dark, if the frame changes. */
 function pass(n) { if (((game.level.steps[n].frame ?? 0) === game.frame && !(headset.session && !!game.level.steps[n].rise !== !!game.rise)) || game.level.mode === 'fly') tour(n); else cut(() => tour(n), 0.6); }
@@ -321,7 +346,7 @@ function first(kind, go) {
   const xr = !!headset.session, old = !xr && (kind === 'walk' ? path.town.length + path.done.length : path.sky.length) > 0;
   if (old || knows(kind + (xr ? '-xr' : '')) || (xr && !headset.grips?.left)) go(); else teach(kind, go === goWalk || go === goSky ? null : go);
 }
-const toTown = () => first('walk', goWalk), toSpace = () => first('fly', goSky), toLevel = (i) => first(LEVELS[i].sky ? 'fly' : 'walk', () => enter(i));
+const toTown = () => first('walk', goWalk), toSpace = () => first('fly', goSky), toLevel = (i) => first(LEVELS[i].sky ? 'fly' : 'walk', () => begins(i));
 /** Through the basics, and then to `after`, or on from there. */
 function teach(kind, after = null, all = false) {
   if (kind === 'walk') goWalk(); else goSky();
@@ -374,14 +399,16 @@ function opens(sky) {
   return { action: { label: 'Go', stay: 'Later', run: () => cut(() => toLevel(i)) }, text: `Light is slow enough now for chapter ${i}, ${l.title}.` };
 }
 /** From where to where the ladder runs. In its own frame the slams are apart in time, and one waits for both. */
+/** m: in a chapter a thing of this length comes back as soon as it is out of sight. */
+const wide = (long, z, most) => Math.min(most, Math.max(10, Math.abs(camera.position.z - z) * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect + long / 2 + 2));
 function reach() {
   if (game.mode === 'lab') {
-    const { train: s } = town, { v, g } = s.now, far = game.has?.lamp ? 30 : 19;
+    const { train: s } = town, { v, g } = s.now, far = game.has?.lamp ? 30 : game.step === null ? 19 : wide(s.now.long, LAB.z, 19);
     if (game.frame === 1) { const t = (game.has?.clocks ? 3.4 : 1.9) * LAB.w; s.from = Math.max(-36, -t); s.to = Math.min(36, t + (see * stand() * LAB.w) / game.c); } else { s.from = -far; s.to = Math.min(38, far + (see * v * Math.min(20, Math.abs(camera.position.z - LAB.z))) / game.c); }
     return;
   }
   const { ladder: s } = town, l = ladder(game.c), d = stand();
-  if (game.mode !== 'barn' || game.frame !== 1) { s.from = -18; s.to = 18 + (see * l.v * Math.min(20, Math.abs(camera.position.z - BARN.z))) / game.c; return; }
+  if (game.mode !== 'barn' || game.frame !== 1) { const far = game.mode === 'barn' && game.step !== null ? wide(l.long, BARN.z, 18) : 18; s.from = -far; s.to = far + (see * l.v * Math.min(20, Math.abs(camera.position.z - BARN.z))) / game.c; return; }
   const x = (l.g * BARN.long) / 2, t = (l.b * x) / game.c, late = (see * Math.hypot(x, d)) / game.c, mid = (see * d) / game.c; // s of the ladder's own
   s.from = Math.max(-84, LADDER.w * Math.min(-1.6 + mid, late - t - 1.3)); s.to = Math.min(84, LADDER.w * Math.max(1.6 + mid, late + t + 1.4));
 }
@@ -415,15 +442,21 @@ function end() {
   roll.firstElementChild.textContent = text;
   const name = document.createElement('h1'); name.innerHTML = 'Under the <i>c</i>';
   $('cast').replaceChildren(name, ...[...$('credits').children].map((e) => e.cloneNode(true)));
-  el.className = ''; el.hidden = false; roll.getAnimations().forEach((a) => a.cancel());
-  if (calm.matches) return el.classList.add('late');
-  setTimeout(() => {
-    if (el.hidden) return;
-    el.classList.add('late');
-    // Until the last of it, the logo, stands in the middle.
-    const last = $('cast').lastElementChild, y = last.getBoundingClientRect(), way = y.top + y.height / 2 - innerHeight * 0.45;
-    roll.animate([{ transform: 'translate(-50%, 0)' }, { transform: `translate(-50%, ${-way}px)` }], { duration: (way / 46) * 1000, fill: 'forwards', easing: 'cubic-bezier(0.12, 0.05, 0.6, 1)' });
-  }, 6000);
+  el.className = ''; el.hidden = false; el.scrollTop = 0; el.focus({ preventScroll: true });
+  setTimeout(() => { if (el.hidden) return; el.classList.add('late'); if (!calm.matches) credits(el); }, calm.matches ? 0 : 6000);
+}
+/** The credits go by until the last of them, the logo, stands in the middle; or until one scrolls, and then they are yours. */
+function credits(el) {
+  const last = $('cast').lastElementChild, stop = new AbortController(), mine = () => stop.abort();
+  for (const t of ['wheel', 'touchstart', 'pointerdown', 'keydown']) el.addEventListener(t, mine, { passive: true, signal: stop.signal });
+  let at = el.scrollTop, was = performance.now(); const from = was;
+  const step = (now) => {
+    if (stop.signal.aborted || el.hidden) return mine();
+    const y = last.getBoundingClientRect(), left = y.top + y.height / 2 - innerHeight * 0.45; if (left < 1) return;
+    if (Math.abs(el.scrollTop - at) > 3) return mine(); // moved by something else
+    at += (Math.min(100, now - was) / 1000) * 46 * Math.min(1, (now - from) / 1500, 0.1 + left / 80); was = now; el.scrollTop = at; requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 function title() {
   if (game.mode === 'end') { game.sky = 0; space.fallen.me = 0; }
@@ -465,11 +498,12 @@ function act(what, own = false) {
   if (asked?.stay && what === (asked.lesson ? 'sync' : 'assist') && hands() === 'pad') what = 'stay'; // the tutorial needs that button
   if (asked?.ask && (what === 'to0' || what === 'to1')) { what = (what === 'to0') !== asked.swap ? 'go' : 'stay'; own = true; }
   if (asked?.ask && !own && hands() === 'keys' && (what === 'go' || what === 'stay')) return; // that would give it away
+  if (what === 'back') { if (asked?.back) { const { back } = asked; quiet(); sound.click(); back(); } return; }
   if (what === 'stay') { if (asked?.stay) { const { no } = asked; quiet(); sound.click(); if (no) no(); else say('You can go to space from the home screen at any time.'); } return; }
   if (what === 'go' && asked?.run) { const a = asked; quiet(); sound.click(); a.run(); return; }
   if (game.mode === 'title') return;
   if (game.mode === 'end') { if (what === 'go' || what === 'stay') goHome(); return; }
-  if ((what === 'go' || what === 'launch') && game.mode === 'fly' && !space.lost && !turning && !game.options && (own || game.step === null || game.level?.steps[game.step].launch)) {
+  if ((what === 'go' || what === 'launch') && game.mode === 'fly' && !space.lost && !turning && !game.options && (own || game.step === null || ['landed', 'thrown'].includes(game.level?.steps[game.step].try))) {
     space.launch(new Vector3(0, 0, -1).applyQuaternion(headset.session ? headset.look : camera.quaternion)); game.told = false;
     glow(); sound.launch(); headset.knock(0.6, 50); navigator.vibrate?.(12);
   }
@@ -515,6 +549,7 @@ $('fly').onclick = () => begin(toSpace);
   b.onclick = () => { act(`to${i}`); b.blur(); };
   $('frames').append(b);
 });
+$('back').onclick = () => { act('back', true); input.lock(); };
 $('go').onclick = () => { act('go', true); input.lock(); };
 $('stay').onclick = () => { act('stay', true); input.lock(); };
 $('close').onclick = () => openOptions(false);
@@ -572,7 +607,7 @@ function home() {
   $('levels').replaceChildren(...LEVELS.map((l, i) => {
     const w = set.open ? null : waits(i), is = path.done.includes(l.id), li = document.createElement('li'), b = document.createElement('button');
     b.innerHTML = '<b></b><span></span><small></small>'; const [no, name, what] = b.children;
-    no.textContent = i || ''; name.textContent = l.title; what.textContent = is ? '✓' : !w ? '' : w.after ? '' : `${w.orbs} more ${w.orbs === 1 ? 'orb' : 'orbs'}`;
+    no.textContent = i || ''; name.textContent = l.title; what.textContent = is ? '✓' : !w ? (i === here ? (i ? 'Next' : 'Start here') : '') : w.after ? '' : `${w.orbs} more ${w.orbs === 1 ? 'orb' : 'orbs'}`;
     b.className = is ? 'done' : w ? (w.after ? 'shut' : 'near') : i === here ? 'here' : '';
     b.disabled = !!w?.after && !is; if (b.disabled) b.title = `Do "${LEVELS[i - 1].title}" first`; else if (w && !is) b.title = `First find ${orbsMore(w)}`;
     b.onclick = () => begin(is || !w ? () => toLevel(i) : w.sky ? toSpace : toTown);
@@ -721,6 +756,7 @@ function frame(now, xrFrame) {
   const f = game.mode === 'walk' ? onFoot : game.mode === 'barn' || game.mode === 'lab' ? beside : game.mode === 'bell' ? astern : game.mode === 'title' ? opening : aboard;
   f(run, dt, look, vr, was);
   if (lesson && !turning && game.dark > 0.9) learn(dt);
+  attempt(run);
 }
 
 function opening(run, dt) {

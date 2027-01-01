@@ -27,15 +27,15 @@ h1 i { color: #ffc46b; padding-right: 0.06em; }
 #card::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(75deg, rgba(10, 8, 7, 0.78), rgba(10, 8, 7, 0.55) 35%, rgba(10, 8, 7, 0) 72%); }
 @media (max-width: 720px) and (min-height: 481px) { #card::before { background: linear-gradient(0deg, rgba(10, 8, 7, 0.80), rgba(10, 8, 7, 0.62) 45%, rgba(10, 8, 7, 0) 76%); } }
 /* The end: black, one last text, and then the credits go by. */
-#end { position: fixed; inset: 0; z-index: 3; background: #000; overflow: hidden; text-align: center; animation: dawn 2.5s; }
-#roll { position: absolute; left: 50%; top: 0; width: min(40ch, calc(100% - 48px)); transform: translate(-50%, 0); padding: 50vh 0; }
+#end { position: fixed; inset: 0; z-index: 3; background: #000; overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-y; outline: none; text-align: center; animation: dawn 2.5s; } #end::-webkit-scrollbar { display: none; }
+#roll { width: min(40ch, calc(100% - 48px)); margin: 0 auto; padding: 50vh 0; }
 #roll > p { font-size: 21px; line-height: 1.55; text-wrap: balance; transform: translateY(-50%); }
 #cast { margin-top: 42vh; font-size: 16px; } #cast h3 { display: none; } #cast p { margin: 0 0 32px; text-wrap: pretty; } #cast h1 { margin-bottom: 40px; } #cast #nsf, #cast #nsf img { width: 96px; height: 96px; margin: 24px auto 0; }
-#end::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 150px; background: linear-gradient(0deg, #000 50%, transparent); pointer-events: none; }
-#e-home { position: absolute; z-index: 1; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity 1.5s; background: #1c1a19; }
+#end::after { content: ''; position: fixed; left: 0; right: 0; bottom: 0; height: 150px; background: linear-gradient(0deg, #000 50%, transparent); pointer-events: none; }
+#e-home { position: fixed; z-index: 1; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity 1.5s; background: #1c1a19; }
 #end.late #e-home { opacity: 1; pointer-events: auto; }
 @keyframes dawn { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { #end { overflow-y: auto; } #roll { padding: 30vh 0 120px; } #cast { margin-top: 48px; } }
+@media (prefers-reduced-motion: reduce) { #roll { padding: 30vh 0 120px; } #cast { margin-top: 48px; } }
 #levels { list-style: none; padding: 0; margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: row; column-gap: 28px; pointer-events: auto; }
 #levels button { width: 100%; min-height: 38px; padding: 5px 0; display: flex; align-items: baseline; gap: 10px; text-align: left; font-weight: 400; font-size: 15.5px; text-decoration: none; border-top: 1px solid rgba(245, 238, 230, 0.22); text-shadow: inherit; }
 #levels b { flex: none; width: 1.1em; font: 400 13px 'IBM Plex Mono', monospace; color: #ffc46b; } #levels small { margin-left: auto; font-size: 13px; white-space: nowrap; color: #ffc46b; }
@@ -116,6 +116,9 @@ body.title #tools > :not(#t-full) { display: none; }
 
 #say { position: fixed; left: 50%; bottom: max(12vh, 60px); transform: translateX(-50%); width: min(46ch, calc(100% - 48px)); text-align: center; pointer-events: none; font-size: 19px; line-height: 1.45; text-wrap: balance; text-shadow: 0 0 4px rgba(8, 6, 4, 0.8), 0 0 18px rgba(8, 6, 4, 0.9); opacity: 0; transition: opacity 0.45s; }
 #say.up { opacity: 1; }
+#say::before { content: ''; position: absolute; z-index: -1; inset: -34px -56px -30px; background: radial-gradient(closest-side, rgba(10, 8, 7, 0.62), rgba(10, 8, 7, 0.45) 55%, transparent); } /* white on bright grass is hard to read */
+#where { display: flex; justify-content: center; align-items: center; height: 20px; margin-bottom: 6px; font-size: 14px; color: #ddd5cc; } #where[hidden] { display: none; }
+#say #back { width: 44px; height: 44px; min-width: 0; min-height: 0; padding: 0; margin: 0 -6px 0 -38px; background: none; border: 0; color: inherit; } #back svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; margin: auto; } #back:hover { color: #fff; }
 #formula { font: 400 30px/1.1 'Times New Roman', Tinos, serif; color: #ffc46b; margin: 14px 0 0; } #formula sub, #formula sup { font-size: 0.58em; line-height: 0; }
 #formula span { display: inline-block; vertical-align: middle; font-size: 0.8em; } #formula span b { display: block; font: inherit; padding: 2px 5px; } #formula span b + b { border-top: 1.5px solid; }
 #names i { display: block; font: 400 15px/1 Inter, sans-serif; margin-top: 6px; opacity: 0.9; }
