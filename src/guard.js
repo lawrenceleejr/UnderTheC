@@ -1,5 +1,5 @@
 // When something goes wrong: the game goes on if it can, and if not, it says so.
-/** The graphics, or null where a browser has none that are good enough. */
+/** The graphics. Where a browser has none that are good enough, it says so before it gives up. */
 export function graphics(make, say) {
   try { return make(); } catch (e) { say('This game needs WebGL 2, and this browser does not have it or has turned it off. Try another browser, or update this one.'); throw e; }
 }
