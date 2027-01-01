@@ -8,7 +8,7 @@ export class Peek {
   yaw = 0; pitch = 0; // rad, to the left and up
   want = [0, 0]; rest = 0; held = new Map(); moved = false;
   /** A finger or a button goes down. */
-  down(e) { if (!this.held.size) { this.moved = false; this.at = e.timeStamp; } else this.moved = true; /* two fingers */ this.held.set(e.pointerId, [e.clientX, e.clientY, e.clientX, e.clientY]); }
+  down(e) { if (e.isPrimary) this.held.clear(); /* whatever became of the last one */ if (!this.held.size) { this.moved = false; this.at = e.timeStamp; } else this.moved = true; /* two fingers */ this.held.set(e.pointerId, [e.clientX, e.clientY, e.clientX, e.clientY]); }
   /** `k`: rad for each pixel, so that what one holds stays under the finger. */
   move(e, k) {
     const p = this.held.get(e.pointerId); if (!p) return;
