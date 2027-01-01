@@ -1,7 +1,7 @@
 // A ride through all of it for someone who has never held a controller. One sits; it moves, and a voice tells what to look at.
 // Each scene has a place and cues, `at` s after it comes into view. What a cue can do is in main.js, at `drives`:
 // `say`: a line of words.json; `s`: where the slider of light goes, in `over` s; `go`: m/s along the avenue; `turn`: on a
-// screen, where to look, in rad; `set`: what PREPARE in main.js wants for that place; `mesh`; `push`: of the ship's engines, 'in' is toward the planet.
+// screen, where to look, in rad; `mesh`; `push`: of the ship's engines, 'in' is toward the planet.
 // `swing`: in a headset, the ship turns in the dark until the light is on one side.
 // A scene lasts `long` s, or until something has happened, and then at most `long`.
 import WORDS from './words.json' with { type: 'json' };
@@ -16,14 +16,6 @@ export const RIDE = [
     { at: 1, say: 'hello' }, { at: 6.5, say: 'town' }, { at: 8, go: 1.9 }, { at: 13, say: 'orbs' },
     { at: 28, say: 'ahead' }, { at: 34.5, say: 'behind', turn: 2.9 }, { at: 42.5, turn: 0 }, { at: 43.5, go: 0, say: 'stop' },
   ] },
-  { place: 'train', long: 36, cues: [
-    { at: 0, s: 0, set: { has: {}, show: [] } }, { at: 1, say: 'train' }, { at: 6, say: 'short', s: 9, over: 5 },
-    { at: 17, set: { has: { clocks: true, car: false }, slow: 0.45, show: [] }, say: 'clocks' }, { at: 25, say: 'slow' },
-  ] },
-  { place: 'barn', long: 25, cues: [
-    { at: 0, s: 0, set: { force: true } }, { at: 1, say: 'ladder' }, { at: 11, s: 9, set: {} }, { at: 12.5, say: 'fits' },
-  ] },
-  { place: 'rockets', long: 20, cues: [{ at: 0, s: 8, set: {} }, { at: 1, say: 'rockets' }, { at: 6, set: { run: true }, say: 'snap' }] },
   { place: 'earth', long: 22, cues: [{ at: 1, say: 'earth' }, { at: 6.5, mesh: true, say: 'bend' }, { at: 12.5, s: 8, over: 5, say: 'more' }] },
   { place: 'saturn', long: 29, cues: [
     { at: 1, say: 'saturn' }, { at: 4, push: [0.12, 0.05, 0] }, { at: 6, s: 4, over: 6, say: 'rings' }, { at: 16, s: 5, over: 1, say: 'hole', push: [0, 0, 0] },

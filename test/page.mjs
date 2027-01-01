@@ -581,9 +581,9 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await until(page, () => game.ride.on && game.ride.here); // by itself
     const kept = await ride(() => localStorage.getItem('under-the-c')), to = (n, t) => ride(`{ const r = game.ride; if (r.n !== ${n}) r.to(${n}); ${t ? `r.t = ${t};` : ''} }`);
     await to(0, 7.9); await until(page, () => game.walk.w.length() > 1.5 && game.orbs === 0); await ride(() => { game.walk.x.z = 22.5; }); await until(page, () => game.orbs === 1 && game.s === 7); // it moves, and the orb slows light
-    for (const [n, mode] of [[1, 'lab'], [2, 'barn'], [3, 'bell'], [4, 'fly'], [5, 'fly']]) { await to(n); await page.waitForFunction(([n, mode]) => game.ride.n === n && game.ride.here && game.mode === mode && game.ride.t > 1.1, [n, mode], { timeout: 60000 }); }
-    await to(5, 15.9); await until(page, () => game.space.bodies[0].gone); await to(6); await until(page, () => game.space.inside); await until(page, () => game.ride.n === 7); await until(page, () => game.space.watch && game.ride.n === 8);
-    await to(8, 16.5); await until(page, () => game.ride.n === 9 && game.ride.here && !game.space.watch); await to(9, 23.5); await until(page, () => !game.ride.on && game.mode === 'title' && game.dark > 0.9);
+    for (const [n, mode] of [[1, 'fly'], [2, 'fly']]) { await to(n); await page.waitForFunction(([n, mode]) => game.ride.n === n && game.ride.here && game.mode === mode && game.ride.t > 1.1, [n, mode], { timeout: 60000 }); }
+    await to(2, 15.9); await until(page, () => game.space.bodies[0].gone); await to(3); await until(page, () => game.space.inside); await until(page, () => game.ride.n === 4); await until(page, () => game.space.watch && game.ride.n === 5);
+    await to(5, 16.5); await until(page, () => game.ride.n === 6 && game.ride.here && !game.space.watch); await to(6, 23.5); await until(page, () => !game.ride.on && game.mode === 'title' && game.dark > 0.9);
     assert.equal(await ride(() => localStorage.getItem('under-the-c')) ?? kept, kept, 'the settings are as they were'); assert(await ride(() => game.path.town.length + game.path.sky.length === 0 && game.town.orbs.every((o) => o.left)), 'and nothing is collected');
     await until(page, () => game.ride.on && game.ride.here); await page.mouse.click(300, 120); await until(page, () => !game.ride.on && game.mode === 'title'); // somebody wants to play
     return page;
@@ -598,7 +598,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await vr.evaluate(() => { game.ride.t = 7.9; device.controllers.left.updateAxes('thumbstick', 1, 0); }); await until(vr, () => game.walk.w.length() > 1.5); assert(await vr.evaluate(() => Math.abs(game.walk.w.x) < 0.3 && !Object.values(game.headset.hands).some((h) => h.visible)), 'hands do nothing'); await vr.evaluate(() => device.controllers.left.updateAxes('thumbstick', 0, 0));
     assert(await vr.evaluate(() => { game.act('menu'); return !game.headset.menu.visible; })); assert(await vr.evaluate(() => { game.act('menu'); game.act('menu'); return game.headset.menu.visible; }), 'Y three times is for those who know'); await vr.evaluate(() => game.act('menu')); await until(vr, () => !game.headset.menu.visible && game.headset.bare);
     await wear(false); await vr.waitForFunction(() => game.headset.done, null, { polling: 100 }); await wear(true); await until(vr, () => !game.ride.on && game.mode === 'walk'); await until(vr, () => game.ride.on && game.ride.n === 0 && game.ride.here && game.ride.t < 3); // for the next one
-    await vr.evaluate(() => { game.ride.to(9); }); await until(vr, () => game.ride.here && game.mode === 'fly'); await vr.evaluate(() => { game.ride.t = 23.8; }); await until(vr, () => !game.ride.on && game.mode === 'walk' && /Thank you/.test(game.headset.text)); assert(await vr.evaluate(() => game.renderer.xr.isPresenting));
+    await vr.evaluate(() => { game.ride.to(6); }); await until(vr, () => game.ride.here && game.mode === 'fly'); await vr.evaluate(() => { game.ride.t = 23.8; }); await until(vr, () => !game.ride.on && game.mode === 'walk' && /Thank you/.test(game.headset.text)); assert(await vr.evaluate(() => game.renderer.xr.isPresenting));
     return vr;
   },
   async 'a headset'() {

@@ -752,7 +752,7 @@ ride.drives = {
   place(name, there) { if (!turning) cut(() => { ride.push = null; RIDES[name](); there(); }); },
   light(s, now) { if (s !== undefined) tune(s, now); return game.s; },
   happened: (what) => (what === 'inside' ? !!space.inside : !!space.watch) && !turning,
-  cue({ say: line, screen, go, turn, set: s, mesh, push, swing }) {
+  cue({ say: line, screen, go, turn, mesh, push, swing }) {
     if (line) { const name = (!headset.session && screen) || line; ride.speaks = true; say(WORDS[name], { hold: LASTS[name] * 1000 + 1500 }); ride.speaks = false; sound.tell(name); }
     if (go !== undefined) ride.go = go;
     if (turn !== undefined) ride.turn = turn;
@@ -763,7 +763,6 @@ ride.drives = {
       const n = _v.set(...space.inside.n).applyQuaternion(_q.copy(space.turn).invert()); // in the ship: where all light comes from
       space.turn.multiply(_q.setFromUnitVectors(_d.set(-Math.sin(1.15), 0, -Math.cos(1.15)), n)); // now on one side
     });
-    if (s) { PREPARE[game.mode](s); if (game.mode === 'barn') { town.ladder.way = town.ladder.from; town.ladder.told = [false, false]; } }
   },
   over() { cut(() => { const vr = !!headset.session; if (kiosk) clean(); else title(); if (vr) { goWalk(); say(WORDS.thanks, { hold: 11000 }); ride.pause = 14; } }); }, // who still wears it may ride again
 };
@@ -773,7 +772,6 @@ Object.assign(ride, { go: 0, turn: 0, push: null, speaks: false, pause: 0 });
 const towards = (k) => _v.set(...R.unit(R.add(space.bodies[0].x, space.x, -1))).applyQuaternion(_q.copy(space.turn).invert()).multiplyScalar(k).toArray();
 const RIDES = {
   town() { if (headset.session) headset.center(); goWalk(); ride.go = ride.turn = 0; town.lay(GOLD.map(([z]) => [LANE.x, z])); tune(0, true); walk.x.set(LANE.x, town.ground(LANE.x, LANE.from), LANE.from); },
-  train: goLab, barn: goBarn, rockets: goBell,
   earth() { goFly(1, 0); show('mesh', false); },
   saturn() { goFly(0, 0); show('mesh', false); },
   out() { if (space.watch) wayOut(); else { goFly(0, 5); space.x = R.add(STOPS[0].at, STOPS[0].from, 1.35); } },
