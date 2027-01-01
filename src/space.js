@@ -45,21 +45,26 @@ const BETWEEN = /* glsl */ `
 uniform highp sampler2D uMap0, uMap1, uMap2, uMap3; uniform highp usampler2D uCell0, uCell1, uCell2;
 #define FOUR(m) mix(mix(texelFetch(m, i, 0), texelFetch(m, i + ivec2(1, 0), 0), f.x), mix(texelFetch(m, i + ivec2(0, 1), 0), texelFetch(m, i + 1, 0), f.x), f.y)
 #define CELL ivec2 n = textureSize(uMap0, 0); vec2 p = vUv * vec2(n) - 0.5; ivec2 i = clamp(ivec2(floor(p)), ivec2(1), n - 3); vec2 f = p - vec2(i), bend = 0.5 * f * (f - 1.0)
-/** The direction between four rays. Where gravity makes the sky small, a pixel holds more of it: stars are as wide there, and as much fainter, or they would twinkle. */
-vec3 outward(ivec2 i, vec2 f) {
-  vec3 a = texelFetch(uMap0, i, 0).xyz, b = texelFetch(uMap0, i + ivec2(1, 0), 0).xyz, c = texelFetch(uMap0, i + ivec2(0, 1), 0).xyz, e = texelFetch(uMap0, i + 1, 0).xyz;
-  vec3 up = mix(a, b, f.x), to = mix(c, e, f.x), x = mix(b - a, e - c, f.y), y = to - up; pix = clamp(sqrt(max(dot(x, x), dot(y, y))) / uCell, pix, 0.003);
-  return mix(up, to, f.y);
+/** Between four rays; and how it changes from pixel to pixel, to the side and up. */
+vec4 four(highp sampler2D map, ivec2 i, vec2 f, out vec4 x, out vec4 y) {
+  vec4 a = texelFetch(map, i, 0), b = texelFetch(map, i + ivec2(1, 0), 0), c = texelFetch(map, i + ivec2(0, 1), 0), e = texelFetch(map, i + 1, 0), up = mix(a, b, f.x), to = mix(c, e, f.x);
+  x = mix(b - a, e - c, f.y) / uCell; y = (to - up) / uCell; return mix(up, to, f.y);
 }
+/** Where gravity makes the sky small, a pixel holds more of it: stars are as wide there, and as much fainter, or they would twinkle. */
+float widest(vec3 x, vec3 y) { return clamp(sqrt(max(dot(x, x), dot(y, y))), pix, 0.003); }
+/** How much of the sheet half a pixel covers: else lines that are closer together than pixels break into dots. */
+vec2 spread(vec4 m, vec4 x, vec4 y) { vec2 q = m.xy / m.z, a = x.xy - q * x.z, b = y.xy - q * y.z; return 0.5 * sqrt(a * a + b * b) / abs(m.z); }
 vec4 bent(uvec4 m, vec2 by) { return vec4(unpackHalf2x16(m.x), unpackHalf2x16(m.y)) * by.x + vec4(unpackHalf2x16(m.z), unpackHalf2x16(m.w)) * by.y; }
 vec3 curve(uvec4 m, vec2 by) { vec2 q = unpackHalf2x16(m.z); return vec3(unpackHalf2x16(m.y), q.x) * by.x + vec3(q.y, unpackHalf2x16(m.w)) * by.y; }
+float skyPix; vec2 wide1 = vec2(0.0), wide2 = vec2(0.0);
 void between(out uint code, out vec4 m0, out vec4 m1, out vec4 m2, out vec4 m3) {
+  vec4 x, y; skyPix = pix;
   CELL; uvec4 cell = texelFetch(uCell0, i, 0); code = cell.x; uint end = code & 15u;
   m0 = m1 = m2 = m3 = vec4(0.0);
-  if (uOrb[0].w > 0.0 || code >= 128u) m2 = FOUR(uMap2);
+  if (uOrb[0].w > 0.0 || code >= 128u) { m2 = four(uMap2, i, f, x, y); if (code >> 7 == 3u) wide2 = spread(m2, x, y); }
   if (end != 1u && end != 2u || code >= 128u) m1 = FOUR(uMap1); // where it is matters little for the sky
-  if (end != 2u) { m0 = FOUR(uMap0); vec3 more = curve(cell, bend); if (end >= 10u) m1.xyz += more; else m0.xyz += more; }
-  if (code >= 16u) m3 = FOUR(uMap3) + bent(texelFetch(uCell1, i, 0), bend);
+  if (end != 2u) { m0 = four(uMap0, i, f, x, y); skyPix = widest(x.xyz, y.xyz); vec3 more = curve(cell, bend); if (end >= 10u) m1.xyz += more; else m0.xyz += more; }
+  if (code >= 16u) { m3 = four(uMap3, i, f, x, y); if (((code >> 4) & 7u) == 3u) wide1 = spread(m3, x, y); m3 += bent(texelFetch(uCell1, i, 0), bend); }
   if (code >= 128u) { vec4 more = bent(texelFetch(uCell2, i, 0), bend); m2.xyz += more.xyz; m1.w += more.w; }
 }`;
 /** What shift() does to the light of the Milky Way, for one D: then every pixel has less to do. */
@@ -424,11 +429,6 @@ vec3 air(float low, float sun, float D) {
   return shift(L, vec2(0.0, 0.4) * L.b, D);
 }
 #ifdef EASY
-/** How much of the sheet half a pixel covers, by the four rays around it: else lines that are closer together than pixels break into dots. */
-vec2 spread(highp sampler2D map, vec4 m) {
-  CELL; vec3 a = texelFetch(map, i, 0).xyz, b = texelFetch(map, i + ivec2(1, 0), 0).xyz, c = texelFetch(map, i + ivec2(0, 1), 0).xyz, e = texelFetch(map, i + 1, 0).xyz;
-  vec2 q = m.xy / m.z; vec3 x = mix(b - a, e - c, f.y), y = mix(c - a, e - b, f.x); vec2 dx = x.xy - q * x.z, dy = y.xy - q * y.z; return 0.5 * sqrt(dx * dx + dy * dy) / abs(m.z * uCell);
-}
 /** What lies at a mark: see note(). */
 void passed(uint what, vec4 m, vec2 wide, float D, inout vec3 c, inout float T) {
   if (what == 1u || what == 2u) { vec4 ring = rings(place(m.xy), vec3(m.z, (what == 1u ? -1.0 : 1.0) * sqrt(max(1.0 - dot(m.zw, m.zw), 0.0)), m.w), uRing, D); c += T * ring.rgb; T *= 1.0 - ring.a; }
@@ -464,10 +464,9 @@ void trace(vec3 q) {
   uint code; vec4 m0, m1, m2, m3; between(code, m0, m1, m2, m3);
   easy = true; k = m0.xyz; x = m1.xyz; if (m2.w > 0.0) c = thermal(3000.0, D) * m2.w; f.w = 0.0;
   uint end = code & 15u; if (end == 0u) { discard; return; } // it is not for this one
-  uint one = (code >> 4) & 7u, two = code >> 7; vec4 m4 = vec4(m2.xyz, m1.w);
-  passed(one, m3, one == 3u ? spread(uMap3, m3) : vec2(0.0), D, c, T); passed(two, m4, two == 3u ? spread(uMap2, m4) : vec2(0.0), D, c, T);
+  passed((code >> 4) & 7u, m3, wide1, D, c, T); passed(code >> 7, vec4(m2.xyz, m1.w), wide2, D, c, T);
   if (end >= 10u) c += T * surface(int(end) - 10, normalize(m1.xyz), normalize(k), D);
-  if (end != 1u && end != 3u) { T = 0.0; done = true; } else { CELL; outward(i, f); }
+  if (end != 1u && end != 3u) { T = 0.0; done = true; } else pix = skyPix;
   beside = end == 3u;
 #endif
 #ifdef MAP
@@ -628,7 +627,7 @@ void trace(vec3 q) {
     }
     d = normalize(d + turn);
 #ifndef EASY
-    vec3 right = dFdx(d), up = dFdy(d); pix = clamp(sqrt(max(dot(right, right), dot(up, up))), pix, 0.003); // see outward()
+    vec3 right = dFdx(d), up = dFdy(d); pix = clamp(sqrt(max(dot(right, right), dot(up, up))), pix, 0.003); // see widest()
 #endif
     if (T > 0.0) c += T * sky(d, D, hueOf(D), thermal(5800.0, D));
     if (uAura > 0.0 && !easy) c += T * air(low, dot(lowN, uSun), D);
@@ -666,8 +665,8 @@ uniform vec4 uOrb[2]; uniform float uCell;
 varying vec2 vUv; varying vec4 vSun; varying mat3 vHue;
 ${SKY} ${BETWEEN}
 void main() {
-  way(vUv); CELL;
-  vec3 c = sky(normalize(outward(i, f) + curve(texelFetch(uCell0, i, 0), bend)), vSun.w, vHue, vSun.rgb);
+  way(vUv); CELL; vec4 x, y, o = four(uMap0, i, f, x, y); pix = widest(x.xyz, y.xyz);
+  vec3 c = sky(normalize(o.xyz + curve(texelFetch(uCell0, i, 0), bend)), vSun.w, vHue, vSun.rgb);
   if (uOrb[0].w > 0.0) c += thermal(3000.0, vSun.w) * FOUR(uMap2).w;
   gl_FragColor = vec4(film(c), 1.0);
 }`];
