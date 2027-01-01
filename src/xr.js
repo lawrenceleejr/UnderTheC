@@ -37,7 +37,7 @@ export class Headset {
     this.credits = plane(1.1, 0.88, 1400, 1120, 0.9); this.credits.visible = false; this.cast = false; // at the end of the ride
     this.ray = new Mesh(new CylinderGeometry(0.0014, 0.0022, 1, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.5), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.8, depthTest: false, toneMapped: false })); this.ray.renderOrder = 43;
     this.dot = new Mesh(new SphereGeometry(0.008, 16, 12), new MeshBasicMaterial({ color: 0xffffff, depthTest: false, toneMapped: false, transparent: true })); this.dot.renderOrder = 44;
-    this.hands = { left: controller('left', 'Y  Menu', 'X  Set clocks', 'Trigger  Faster light'), right: controller('right') };
+    this.hands = { left: controller('left', 'Y  Menu', 'X  Light travel time', 'Trigger  Faster light'), right: controller('right') };
     this.tips = { left: new Tips('left', this.hands.left), right: new Tips('right', this.hands.right) };
     this.words.material.opacity = 0;
     this.pointer = new Mesh(arrow(), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.85, depthTest: false }));
@@ -106,7 +106,7 @@ export class Headset {
       if (s.handedness === 'left') {
         this.move.x += x; this.move.z += y;
         press(0, () => { if (this.menu.visible) { this.busy.left = true; this.pick('left'); } }); trigger(-1);
-        press(3, () => { this.clear = !this.clear; this.tick = 1; this.knock(0.3, 20); }); press(4, 'sync'); press(5, 'menu');
+        press(3, () => { this.clear = !this.clear; this.tick = 1; this.knock(0.3, 20); }); press(4, 'see'); press(5, 'menu');
       } else {
         this.turn.x += x; if (this.ship) { this.turn.y += y; press(1, 'launch'); }
         press(0, () => { if (this.pick('right', true)) this.busy.right = true; }); trigger(1); this.boost ||= !!pad.buttons[4]?.pressed; press(5, 'mesh');
