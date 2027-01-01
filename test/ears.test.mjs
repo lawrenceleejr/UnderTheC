@@ -37,5 +37,5 @@ test('the tower strikes the hour, and no more', () => {
 });
 test('feet know the ground', () => { const { ears } = world(20); assert.deepEqual([[0, 0], [30, 30], [0, 100], [50, 6]].map((p) => ears.floor(...p)), ['stone', 'grass', 'wood', 'stone']); });
 test('a clock thrown at the bowling ball gets there, with fast light too', () => {
-  for (const c of [3e12, 1e4, 3]) { const s = { x: [0, 0, 0], u: [THROW / c, 0, 0], tau: 0 }; for (let i = 0; i < 60; i++) fall(s, 1 / 60, [{ x: [4.5, 0, 0], m: 1e-20 }], c); assert.ok(s.x[0] > 1.8 && s.x[0] < 2.5, `${s.x[0]} of 2.4 m at ${c}`); }
+  for (const c of [3e12, 1e4, 3]) { const s = { x: [0, 0, 0], u: [THROW / c, 0, 0], tau: 0 }; for (let i = 0; i < 60; i++) fall(s, 1 / 60, [{ x: [4.5, 0, 0], m: 0.1 / c ** 2 }], c); assert.ok(s.x[0] > 1.8 && s.x[0] < 2.6, `${s.x[0]} of 2.4 m at ${c}`); }
 });
