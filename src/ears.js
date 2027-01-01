@@ -137,6 +137,6 @@ export class Ears {
     this.side = side;
   }
   /** The thrown clock has hit something. */
-  hit({ name }) { const { sound, headset } = this.game; if (/bowling/.test(name)) { sound.pins(); headset.knock(0.6, 60); } else sound.thud(); }
+  hit() { this.game.sound.thud(); }
 }
 const _q = new Quaternion(), _v = new Vector3();

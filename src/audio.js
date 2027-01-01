@@ -247,8 +247,6 @@ export class Sound {
   }
   /** Grains of ice on the hull. */
   ice(loud, n = 1) { for (let i = 0; i < n; i++) { const f = between(2600, 7000); this.burst(loud * between(0.4, 1), f, f * 0.8, between(0.02, 0.05), { type: 'bandpass', Q: 7, attack: 0.001, wet: 0.5, pan: between(-0.9, 0.9), after: Math.random() * 0.06 * n }); } }
-  /** All ten pins. */
-  pins() { for (let i = 0; i < 12; i++) { const f = between(620, 1350); this.burst(6.5 * 0.86 ** i, f, f * 0.96, between(0.07, 0.14), { type: 'bandpass', Q: 9, attack: 0.001, wet: 0.35, pan: between(-0.4, 0.4), after: i ? between(0.01, 0.10) + 0.035 * i : 0 }); } }
   /** Something falls in on itself. */
   collapse(time, mine) {
     if (!this.ctx) return;

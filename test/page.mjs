@@ -541,12 +541,12 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
   },
   async 'sounds for who explores'() {
     const page = await open(small); assert(!await page.evaluate(() => game.sound.ctx), 'no sound before the first touch');
-    await page.evaluate(() => { game.renderer.render = () => {}; game.space.render = () => {}; window.heard = new Set(); for (const k of ['strike', 'tick', 'notch', 'ice', 'pins', 'rest', 'answer']) { const f = game.sound[k]; game.sound[k] = function (...a) { heard.add(k); return f.apply(this, a); }; } });
+    await page.evaluate(() => { game.renderer.render = () => {}; game.space.render = () => {}; window.heard = new Set(); for (const k of ['strike', 'tick', 'notch', 'ice', 'thud', 'rest', 'answer']) { const f = game.sound[k]; game.sound[k] = function (...a) { heard.add(k); return f.apply(this, a); }; } });
     const hears = (k) => until(page, (q) => heard.has(q), k);
     await page.click('#walk'); await until(page, () => game.mode === 'walk' && game.dark > 0.9 && game.sound.ctx); await page.evaluate(() => { game.set('open', true); game.tune(12, true); game.walk.x.x = -3.9; game.walk.x.z = 27.1; });
     await hears('strike'); await hears('tick'); assert.equal(await page.evaluate(() => game.calls), 1); await page.evaluate(() => { game.since = 1; game.tune(5); }); await hears('notch');
     await page.evaluate(() => game.goFly(0, 0)); await page.frames(3); await page.evaluate(() => { game.space.x = [1.7, 0.05, 0]; }); await page.frames(2); await page.evaluate(() => { game.space.x = [1.7, -0.05, 0]; }); await hears('ice');
-    await page.evaluate(() => { game.goFly(4, 0); const s = game.space; s.launch({ applyQuaternion: () => ({ toArray: () => s.bodies[0].x.map((v, k) => v - s.x[k]) }) }); }); await hears('pins'); await page.evaluate(() => game.tune(25)); await hears('rest');
+    await page.evaluate(() => { game.goFly(4, 0); const s = game.space; s.launch({ applyQuaternion: () => ({ toArray: () => s.bodies[0].x.map((v, k) => v - s.x[k]) }) }); }); await hears('thud'); await page.evaluate(() => game.tune(25)); await hears('rest');
     assert(await page.evaluate(() => Object.keys(game.sound.voices).length === 0), 'nothing goes on sounding at the end');
     return page;
   },
