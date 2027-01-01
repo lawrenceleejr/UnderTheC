@@ -264,7 +264,10 @@ void main() {
   float q = max(dot(r, uPlanet), 0.0), q2 = q * q, s = clamp(0.3 - 2.0 * r.z, 0.0, 1.0) * min(0.25 + 3.0 * open, 1.0);
   L += c * (uGlow * (1.1 + 0.9 * dot(n, uPlanet)) + vec3(0.012, 0.015, 0.021) + 0.04 * uSunC) * open + F * s * open * 2.0 * (vec3(0.012, 0.014, 0.020) + uGlow * (1.5 * q2 + 4.0 * q2 * q2 * q2));
   // And the sun, unless something is in its way.
-  float d = dot(n, uSun); if (d > 0.0 && uSunC.g > 0.0) L += uSunC * textureLod(uShade, vS, 0.0) * d * (c * 1.5 + F * min((0.1 + 0.10 * K) * exp2(K * (dot(r, uSun) - 1.0)), 20.0));
+  float d = dot(n, uSun); if (d > 0.0 && uSunC.g > 0.0) {
+    vec2 w = vec2(1.0, 0.4) / 768.0; float sun = 0.25 * (textureLod(uShade, vS + vec3(w, 0.0), 0.0) + textureLod(uShade, vS - vec3(w, 0.0), 0.0) + textureLod(uShade, vS + vec3(w.y, -w.x, 0.0), 0.0) + textureLod(uShade, vS + vec3(-w.y, w.x, 0.0), 0.0));
+    if (sun > 0.0) L += uSunC * sun * d * (c * 1.3 + F * min((0.1 + 0.10 * K) * exp2(K * (dot(r, uSun) - 1.0)), 20.0));
+  }
   gl_FragColor = develop(L);
 }`,
 });
@@ -276,7 +279,7 @@ export function model(make) {
 }
 
 /* ---------- the sun in the window ---------- */
-const S = 512, R = 1.36, CORE = new Vector3(0, 0.05, -0.60); // cells, and m around the window
+const S = 768, R = 1.36, CORE = new Vector3(0, 0.05, -0.60); // cells, and m around the window
 let shade = null; const last = new Vector3();
 /** What stands in the way of the sun, as a picture from there. It is only drawn anew when the sun has moved. */
 export function shadow(renderer, meshes, mark) {
