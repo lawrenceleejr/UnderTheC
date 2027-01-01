@@ -32,6 +32,7 @@ export class Headset {
     this.words = plane(1.5, 0.64, 1500, 640); this.words.renderOrder = 41.5; // over all that a hand holds
     this.menu = plane(1.28, 1.246, 1500, 1460); this.menu.visible = false; this.menu.renderOrder = 42;
     this.tab = plane(0.27, 0.1026, 1000, 380, 0.7); // at the left hand: the speed of light, and the menu
+    this.bar = plane(0.75, 0.285, 1000, 380, 0.8); this.bar.visible = false; // on the ride: the speed of light, under the words
     this.ray = new Mesh(new CylinderGeometry(0.0014, 0.0022, 1, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.5), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.8, depthTest: false, toneMapped: false })); this.ray.renderOrder = 43;
     this.dot = new Mesh(new SphereGeometry(0.008, 16, 12), new MeshBasicMaterial({ color: 0xffffff, depthTest: false, toneMapped: false, transparent: true })); this.dot.renderOrder = 44;
     this.hands = { left: controller('left', 'Y  Menu', 'X  Set clocks', 'Trigger  Faster light'), right: controller('right') };
@@ -41,7 +42,7 @@ export class Headset {
     this.star = ['one star', 'the same star'].map((name) => { // rings around two places in the sky
       const m = plane(3, 2, 384, 256), { g } = m; g.strokeStyle = g.fillStyle = '#ffc46b'; g.lineWidth = 3; g.beginPath(); g.arc(192, 128, 48, 0, 6.2832); g.stroke(); g.font = '400 30px Inter, sans-serif'; g.textAlign = 'center'; g.fillText(name, 192, 58); m.map.needsUpdate = true; m.visible = false; return m;
     });
-    this.tools.add(...this.star, this.wrist, this.words, this.race, this.fall, this.chart, this.pointer, this.menu, this.tab, this.ray, this.dot, this.hands.left, this.hands.right, this.hands.left.label, this.hands.right.label, ...Object.values(this.dash));
+    this.tools.add(...this.star, this.wrist, this.words, this.race, this.fall, this.chart, this.pointer, this.menu, this.tab, this.bar, this.ray, this.dot, this.hands.left, this.hands.right, this.hands.left.label, this.hands.right.label, ...Object.values(this.dash));
   }
 
   async supported() { try { return !!(await navigator.xr?.isSessionSupported('immersive-vr')); } catch { return false; } }
@@ -179,7 +180,7 @@ export class Headset {
   /** What the left hand's panel, or the middle screen of the ship, offers. With controllers Y is the one way to the menu; bare hands need a button. */
   lever(slider) {
     const keys = !!this.grips.left, menu = keys ? { title: 'Hit Y for a menu' } : { cols: 1, high: 92, buttons: [{ label: 'Menu', run: () => this.act('menu') }] };
-    if (this.bare) return [...(this.ship && this.beside ? [{ title: this.beside }] : []), { slider }];
+    if (this.bare) return [...(this.ship && this.beside && !this.eye ? [{ title: this.beside }] : []), { slider }];
     return [...(this.ship && this.beside ? [{ title: this.beside }] : []), { slider }, ...(keys && !this.clear ? [{ title: 'Left trigger: faster. Right: slower.' }] : []), ...(this.clear ? [{ title: 'Click the left stick to show everything again' }] : []), ...(this.ship || !this.clear || !keys ? [menu] : [])];
   }
   /** Lasers, buttons, controllers. */
@@ -206,6 +207,7 @@ export class Headset {
     const buttons = () => JSON.stringify([light.text, light.v, light.max, this.over, rows().map((r) => r.title ?? r.buttons?.length)]), table = () => JSON.stringify([metric(state, state.plus), state.lit, !!state.inside]);
     const all = [
       [tab, 0.1, tab.visible, buttons, () => menu(tab, rows(), this.over)],
+      [this.bar, 0.1, this.bar.visible, buttons, () => menu(this.bar, [{ slider: light }], null)],
       [mid, 0.1, ship && mid.visible, buttons, () => menu(mid, rows(), this.over)],
       [this.race, 0.12, !!state.race, null, () => { back(this.race, 456); paint(this.race.g, race, state, 3, 60, 48, false); }],
       [this.fall, 0.12, !!state.fall, null, () => { back(this.fall, 732); paint(this.fall.g, fall, state, 3, 60, 48, false); }],
@@ -236,6 +238,7 @@ export class Headset {
     const bare = open || this.clear || this.bare;
     this.star.forEach((m, i) => { const d = this.twins?.[i]; m.visible = !!d && ship && !bare; if (m.visible) { m.position.copy(this.head).addScaledVector(d, 12); face(m, this.head); } });
     for (const k in dash) { const m = dash[k], { x, y, z, yaw, tilt } = SCREENS[k]; m.visible = ship && !state.eye; m.position.copy(this.seat).add(_v.set(x, y, z)); m.rotation.set(tilt, yaw, 0, 'YXZ'); }
+    this.bar.visible = this.bare && !open && (!ship || !!state.eye); // the dashboard has one
     this.redraw(state, ship, dt);
     // Words follow the head, but late, and stay level.
     _v.set(0, 0, -1).applyQuaternion(this.look); _v.y = 0;
@@ -245,6 +248,7 @@ export class Headset {
     this.yaw += d * (1 - Math.exp(-dt * (Math.abs(d) > 0.5 ? 3 : 0.6)));
     words.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.6, ship ? Math.max(-0.47, 0.64 * (words.used?.[1] ?? 0) - 0.80) : -0.56, -Math.cos(this.yaw) * 1.6) /* in the ship, above its dashboard */);
     words.rotation.set(-0.22, this.yaw, 0, 'YXZ');
+    this.bar.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.6, -0.63, -Math.cos(this.yaw) * 1.6)); this.bar.rotation.copy(words.rotation);
     this.chart.visible = !!state.chart && !bare; // to the right, clear of the words and of what a hand holds
     { const a = this.yaw - 0.59; this.chart.position.copy(this.head).add(_v.set(-Math.sin(a) * 1.6, -0.16, -Math.cos(a) * 1.6)); this.chart.rotation.set(-0.10, a, 0, 'YXZ'); } // it turns with you, as the words do: who follows a rocket with the eyes must not lose it
     this.race.visible = !!state.race && !bare;
