@@ -727,7 +727,7 @@ function startOver() {
   const calm = () => { b.classList.remove('sure'); t.textContent = 'Start over'; };
   if (b.classList.contains('sure')) { calm(); anew(); } else { b.classList.add('sure'); t.textContent = 'Press again to start over'; b.wait = setTimeout(calm, 3500); }
 }
-$('anew').onclick = startOver; $('o-kiosk').onchange = (e) => exhibit(e.target.checked); $('o-tour').onchange = (e) => { exhibit(true, e.target.checked); ride.soon = e.target.checked; };
+$('anew').onclick = startOver; $('o-kiosk').onchange = (e) => exhibit(e.target.checked); $('o-tour').onchange = (e) => { exhibit(true, e.target.checked); ride.soon = e.target.checked; touched = performance.now(); };
 /** Someone puts the headset on, or wakes the screen: `ms` after the last one looked. */
 let unseen = 0;
 document.addEventListener('visibilitychange', () => { if (document.hidden) unseen = performance.now(); else if (kiosk && !headset.session && unseen && performance.now() - unseen > 3000) anew(); });
@@ -807,6 +807,7 @@ ride.begin = () => {
   ride.had = { ...set }; ride.on = true; for (const k of ['hints', 'watch']) show(k, false); for (const k of ['open', 'assist', 'color', 'beam', 'see']) show(k, true);
   headset.bare = true; headset.clear = false; headset.toggle(false); document.body.classList.add('ride');
   ride.pause = 0; ride.quit = false; walk.glide = true; ride.start();
+  if (touch && !headset.session && sound.ctx?.state !== 'running') chip('Tap for sound', 8000); // it may have started by itself, and then a browser allows none
 };
 ride.end = () => {
   ride.stop(); $('again').hidden = true; tapped = -Infinity; ride.stars = ride.offer = walk.glide = headset.cast = false; $('quick').hidden = true; space.fallen.me = 0; headset.bare = false; document.body.classList.remove('ride'); town.lay(null);
@@ -814,6 +815,8 @@ ride.end = () => {
   for (const k in ride.had) if (set[k] !== ride.had[k]) show(k, ride.had[k]);
   game.flown = false; // what one has found in space counts again
 };
+/** A few words at the top of the screen, for `ms`. */
+function chip(text, ms) { const el = $('again'); el.textContent = text; el.hidden = false; clearTimeout(el.wait); el.wait = setTimeout(() => { el.hidden = true; }, ms); }
 /** In kiosk mode with the ride: it begins when somebody has worn the headset for a moment, and on a screen when nobody touches it. */
 let worn = 0, touched = -Infinity, tapped = -Infinity;
 function idle(dt, vr) {
@@ -833,7 +836,7 @@ for (const t of ['pointerup', 'touchend', 'keydown']) addEventListener(t, () => 
 for (const t of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(t, (e) => {
   touched = performance.now();
   if (ride.on && !headset.session && !game.options && (t === 'pointerdown' ? !e.target.closest?.('#tools, #options, #anew') : t === 'keydown' && /^(Key[A-NP-Z]|Arrow|Space|Enter|Digit)/.test(e.code))) { // somebody wants to play, or only to have sound
-    if (e.pointerType === 'touch' && touched - tapped > 4000) { tapped = touched; $('again').hidden = false; setTimeout(() => { $('again').hidden = true; }, 4000); } else ride.quit = true;
+    if (e.pointerType === 'touch' && !ride.offer && touched - tapped > 4000) { tapped = touched; chip('Tap again to play', 4000); } else ride.quit = true;
   }
 }, { passive: true });
 const greet = () => { if (kiosk?.tour) say('Welcome! The ride starts in a moment.', { hold: 5000 }); else sit(); };
@@ -1340,10 +1343,11 @@ async function load() {
 phone.still(); phone.fingers(); phone.insets((px) => { input.inset = px; });
 phone.awake(() => !headset.session && (ride.on || !!kiosk || (touch && input.active && performance.now() - touched < 240000)));
 const inside = phone.HANDHELD && phone.backs(() => { if (game.options) openOptions(false); else goHome(); });
-const lost = phone.survive($('gl'), () => (ride.on || kiosk || headset.session ? null : { mode: game.mode, level: game.level && LEVELS.indexOf(game.level), step: game.step, s: game.s, at: space.order[0] }),
+const lost = phone.survive($('gl'), () => (ride.on || kiosk || headset.session ? null : { mode: game.mode, level: game.level && LEVELS.indexOf(game.level), step: game.step, s: game.s, at: space.order[0], open: set.open }),
   () => { $('error').textContent = 'The graphics stopped working. Reload the page to continue.'; document.body.classList.add('title'); });
 /** Back to where one was when the graphics were lost. */
-function back({ mode, level, step, s, at }) {
+function back({ mode, level, step, s, at, open }) {
+  if (open) show('open', true);
   if (level !== null) { enter(level); if (step) tour(Math.min(step, game.level.steps.length - 1)); else if (step === null) explore(true); } else if (mode === 'walk') goWalk(); else if (mode === 'fly') goFly(at, s); else return;
   if (step === null) tune(s, true);
 }

@@ -35,6 +35,8 @@ The first time you play, a short tutorial shows how to look and move. Later cont
 | Clear view | U | | press left stick | |
 | Options, and the mouse back | Esc (or O) | sliders | menu | Start |
 
+On a phone the screen stays on while you play or watch. The back button closes the options, then goes to the home screen. If the phone runs out of memory and drops the graphics, the page loads again and goes on where you were, with a slightly coarser picture.
+
 Each orb extends the light slider and moves it to the new slowest speed. You can go back to a faster speed at any time. The town lies in open country, 100 m and more to walk each way. In space five things
 stand in one sky, from Saturn to a bowling ball, and the engines fly you to each. What you unlock in space
 stays until the end of the game.
@@ -132,6 +134,7 @@ live link.
 | `src/space.js` | the ray tracer for curved spacetime |
 | `src/lens.js` | the camera: exposure, focus, motion blur, flares, film |
 | `src/walk.js`, `src/fly.js`, `src/input.js`, `src/xr.js` | feet, ship, hands, headset |
+| `src/phone.js` | what phones and tablets need: several fingers, the back button, a screen that stays on, lost graphics |
 | `src/pod.js`, `src/shuttle.js` | the ship from inside, and as seen from outside |
 | `src/sheet.js`, `src/controller.js` | the menu, the buttons and the controllers of a headset |
 | `src/pace.js` | how fine the picture can be on this machine |
