@@ -3,9 +3,10 @@
 import { AddEquation, BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, LessDepth, Mesh, Vector3, Vector4 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BARN, DOOR, LADDER, slam } from './barn.js';
+import { lit, relight, LIT_BY } from './sunlit.js';
 
 const f = (x) => x.toFixed(4), LANE = 18; // m to either side of the barn
-const uniforms = { uSlam: { value: new Vector3(1e9, 1, 0) }, uBroke: { value: 0 }, uRun: { value: new Vector4(0, 0, 1, 1) } }; // x of its middle, v/c, γ, how thick (it comes out of nothing)
+const uniforms = { uSlam: { value: new Vector3(1e9, 1, 0) }, uBroke: { value: 0 }, uRun: { value: new Vector4(0, 0, 1, 1) }, ...lit() }; // x of its middle, v/c, γ, how thick (it comes out of nothing)
 
 const LIT = /* glsl */ `
 /** The sun, and what of the sky comes in under the roof. */
@@ -30,17 +31,17 @@ ${FLAT}
 void main() {
   vL = position;
   vec3 X = vec3(${f(BARN.x)} + uRun.x + position.x / uRun.z, ${f(BARN.y + 1.35)} + position.y * uRun.w, ${f(BARN.z)} + position.z * uRun.w);
-  vN = normalize(vec3(normal.x * uRun.z, normal.yz));
+  vN = normal;
 #ifdef FLAT
   lay(X, uRun.y);
 #endif
   placeMoving(X, vec3(uRun.y, 0.0, 0.0));
 }`;
-const LADDER_F = `
+const LADDER_F = `${LIT_BY}
 varying vec3 vN, vL;
 ${LIT}
 void main() {
-  vec3 p = eyeAt() + vR, d = normalize(vR), n = normalize(vN);
+  vec3 p = eyeAt() + vR, d = met(normalize(vR)), n = normalize(vN); // as for the ladder itself
   vec4 g = texture2D(uGrain, vec2(vL.x * 0.16, (vL.y + vL.z) * 2.3 + 0.3)), w = texture2D(uGrain, vec2(vL.x * 0.9, (vL.y - vL.z) * 7.0));
   vec3 c = mix(vec3(0.03, 0.34, 0.33), vec3(0.05, 0.50, 0.47), g.r) * (0.72 + 0.5 * w.b); // the color of its band in the diagram
   float rail = step(0.21, abs(vL.y));
@@ -207,6 +208,7 @@ export class Show {
     this.at = time - this.way / l.v; // when it is in the middle, and the doors slam
     const u = uniforms.uSlam.value, end = Math.min(this.way - this.from, this.to - this.way);
     u.set(this.at, l.swing, l.fits || this.force ? 1 : 0); uniforms.uBroke.value = this.broke = this.force && !l.fits ? 1 : 0;
+    if (this.group.visible) relight(uniforms, _b.set(l.b, 0, 0));
     uniforms.uRun.value.set(this.way, l.b, l.g, this.whole ? 1 : Math.min(1, Math.max(0.001, end / 2)));
   }
 
@@ -224,3 +226,4 @@ export class Show {
     return out;
   }
 }
+const _b = new Vector3();

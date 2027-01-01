@@ -1,12 +1,13 @@
 // The railway of the levels: rails, a platform, the train, and what is put on it: lightning at both ends,
 // light clocks, a lamp of one color. Every point is drawn where it was, or is, at the moment I find it at.
-import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Group, LessDepth, Mesh, PlaneGeometry, SphereGeometry, Vector4 } from 'three';
+import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Group, LessDepth, Mesh, PlaneGeometry, SphereGeometry, Vector3, Vector4 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LAB, relative, train } from './lab.js';
 import { DARK, FLAT, many } from './ladder.js';
+import { lit, relight, OWN } from './sunlit.js';
 
 const f = (x) => x.toFixed(4), N = 14; // crests
-const uniforms = { uTrain: { value: new Vector4(0, 0, 1, 1) }, uLab: { value: new Vector4(0, 0, 0, 0) }, uStart: { value: 0 } };
+const uniforms = { uTrain: { value: new Vector4(0, 0, 1, 1) }, uLab: { value: new Vector4(0, 0, 0, 0) }, uStart: { value: 0 }, ...lit() };
 const LINE = (sun = 'vec3(0.0, 1.0, 0.0)') => /* glsl */ `
 #define SUN_ ${sun}
 uniform vec4 uTrain, uLab; // x of its middle, v/c, γ, whether the car is there; when it is at the platform, and whether there are strikes, clocks, a lamp
@@ -31,9 +32,9 @@ void event(vec3 X, float t) {
 /** What stands (iMove 0) or rides (1), as a solid. */
 const SOLID_V = (sun) => `${LINE(sun)}
 attribute vec4 aCol; attribute float aMove;
-varying vec3 vN, vL, vC; varying float vE, vAge0, vAge1;
+varying vec3 vN, vL, vC; varying float vE, vAge0, vAge1, vMove;
 void main() {
-  vN = normalize(vec3(normal.x * mix(1.0, uTrain.z, aMove), normal.yz)); vL = position; vC = aCol.rgb; vE = aCol.a;
+  vN = normal; vMove = aMove; vL = position; vC = aCol.rgb; vE = aCol.a;
   vec3 X = O + vec3(mix(position.x, uTrain.x + position.x / uTrain.z, aMove), position.yz), Y;
   float t = vE > 0.5 ? meet(position, aMove, Y) - uLab.x : 0.0, h = ${f(LAB.long / 2)} / uTrain.z / uC, b = uTrain.y * aMove;
   vAge0 = t - h / (1.0 - b); vAge1 = t - h / (1.0 + b); // since the light from behind, and from ahead, has come here
@@ -42,17 +43,18 @@ void main() {
 #endif
   placeMoving(X, vec3(b, 0.0, 0.0));
 }`;
-const SOLID_F = `
+const SOLID_F = `${OWN}
 uniform vec4 uLab;
-varying vec3 vN, vL, vC; varying float vE, vAge0, vAge1;
+varying vec3 vN, vL, vC; varying float vE, vAge0, vAge1, vMove;
 float lit(float a) { return step(0.0, a) * exp(-1.6 * a); }
 void main() {
-  vec3 p = eyeAt() + vR, d = normalize(vR), n = normalize(vN), c = vC;
+  bool rides = vMove > 0.5;
+  vec3 p = eyeAt() + vR, d = rides ? met(normalize(vR)) : normalize(vR), n = normalize(vN), c = vC; // as for the thing itself
   n = dot(n, d) > 0.0 ? -n : n;
   vec4 g = texture2D(uGrain, (abs(n.y) > 0.5 ? vL.xz : abs(n.z) > 0.5 ? vL.xy : vL.zy) * 0.7);
   c *= 0.75 + 0.5 * g.r;
   if (vE < -0.5) c = mix(c, vec3(0.93, 0.70, 0.30), smoothstep(0.045, 0.035, abs(fract(vL.x + 0.5) - 0.5)) * step(2.9, vL.z)); // a meter each, along the platform
-  vec3 e = ambient(n) + KEY * max(dot(n, SUN), 0.0) * shadow(p + n * 0.04), r = reflect(d, n);
+  vec3 e = (rides ? ownAmbient(n) : ambient(n)) + (rides ? uOwnKey * max(dot(n, uOwnSun), 0.0) : KEY * max(dot(n, SUN), 0.0)) * shadow(p + n * 0.04), r = reflect(d, n);
   vec3 L = c * e + (0.03 + 0.4 * pow(1.0 - max(dot(-d, n), 0.0), 5.0)) * mirror(r) * 0.7;
   if (vE > 0.5) L += uLab.y * vec3(7.0, 5.2, 2.6) * (lit(vAge0) + lit(vAge1)); // a head that light has reached
   gl_FragColor = finish(L, vec2(0.7, 0.2) * dot(e, LUM));
@@ -63,7 +65,7 @@ attribute vec4 aCol;
 varying vec3 vN, vC, vL; varying float vE;
 void main() {
   vec3 X = O + vec3(uTrain.x + position.x / uTrain.z, position.yz);
-  vN = normalize(vec3(normal.x * uTrain.z, normal.yz)); vC = aCol.rgb; vE = aCol.a; vL = position;
+  vN = normal; vC = aCol.rgb; vE = aCol.a; vL = position;
 #ifdef FLAT
   lay(X, uTrain.y);
 #endif
@@ -187,6 +189,7 @@ export class Train {
     this.at = time - this.way / l.v;
     const { car, strikes, clocks, lamp, people } = this.has;
     uniforms.uTrain.value.set(this.way, l.b, l.g, car ? 1 : 0); uniforms.uLab.value.set(this.at, +strikes, +clocks, +lamp); uniforms.uStart.value = time - (this.way - this.from) / l.v;
+    if (this.group.visible) relight(uniforms, _b.set(l.b, 0, 0));
     for (const m of this.people) m.visible = !!(strikes || people);
     for (const m of this.clocks) m.visible = clocks;
   }
@@ -204,3 +207,4 @@ export class Train {
     return out;
   }
 }
+const _b = new Vector3();
