@@ -9,15 +9,16 @@ const FAST = 0.3; // of light: more would turn the sky too much, as light comes 
 const RINGS = 2.3; // of Saturn, as wide as they are
 
 /** From one value to another in some time. */
-class Glide {
-  constructor(v) { this.from = this.to = this.now = v; this.t = this.over = 1; }
+export class Glide {
+  constructor(v, to = v, over = 1) { this.from = this.now = v; this.to = to; this.t = 0; this.over = over; }
   go(to, over) { this.from = this.now; this.to = to; this.t = 0; this.over = over; }
   step(dt) { this.t = Math.min(this.over, this.t + dt); return (this.now = this.from + (this.to - this.from) * soft(this.t / this.over)); }
 }
 
 export class Steer {
-  /** `room`: rad that one sees to the side, and up or down. */
-  constructor(space, room) {
+  /** `room`: rad that one sees to the side, and up or down. `lift`: how far above the middle the thing belongs, as there are words under it. */
+  constructor(space, room, lift = 0) {
+    if (lift) space.turn.multiply(_q.setFromAxisAngle(_v.set(1, 0, 0), -lift)).normalize();
     this.space = space; this.room = room; this.rate = new Glide(0); this.far = new Glide(this.away); this.to = new Glide(0);
     this.at = this.sees().applyQuaternion(_q.copy(space.turn).invert()); // where the thing is, in the ship
   }
@@ -29,11 +30,11 @@ export class Steer {
   orbit(rate, over = 5) { this.rate.go(rate, over); }
   /** To where it reaches `size` rad from its middle, or as much as there is room for. */
   near(size, over) {
-    const { thing: b, room: [side, up] } = this, r = Math.max(b.r, 2.6 * b.rs), fits = Math.min(size, 0.62 * Math.min(side, up)); this.far.now = this.away;
+    const { thing: b, room: [side, up] } = this, r = Math.max(b.r, 2.6 * b.rs), fits = Math.min(size, 0.58 * Math.min(side, up)); this.far.now = this.away;
     this.far.go(Math.max(r / Math.sin(fits), b.kind === 0 && !b.gone ? RINGS / Math.tan(0.86 * side) : 0), over);
   }
   /** To where the lamp is right behind it, in about `over` s. */
-  behind(over) { const { space } = this, b = this.thing.x; this.goal = R.add(b, space.lamp, -this.away); this.way = R.add(this.goal, space.x, -1); this.to = new Glide(0); this.to.go(1, over); }
+  behind(over) { const { space } = this, b = this.thing.x; this.goal = R.add(b, space.lamp, -this.away); this.way = R.add(this.goal, space.x, -1); this.to = new Glide(0, 1, over); }
   /** Into it, ever faster. */
   dive() { this.falls = 0; this.rate.go(0, 2.5); }
   /** What the engines do now, in the axes of the ship, −1..1 as from a stick. */

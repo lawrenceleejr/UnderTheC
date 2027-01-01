@@ -15,7 +15,7 @@ import { Headset } from './xr.js';
 import { metric, Panel, chart, fall, matrix, race, reading, speed, watch } from './hud.js';
 import { rel, day } from './glsl.js';
 import { GOLD, LANE, reads, Ride, RIDE, WORDS } from './ride.js';
-import { Steer } from './steer.js';
+import { Glide, Steer } from './steer.js';
 import { Peek } from './watcher.js';
 import * as R from './relativity.js';
 import { STOPS, SPACE_LIGHT, kg, WALK, WALK_LIGHT, YOU, BUCHDAHL, escape, lightAt } from './stops.js';
@@ -760,10 +760,10 @@ game.exhibit = exhibit; game.anew = anew;
 /* ---------- the ride ---------- */
 ride.drives = {
   /** Goes there in the dark, and calls `there`. */
-  place(name, there) { if (!turning) cut(() => { ride.steer = null; RIDES[name](); if (game.mode === 'fly') ride.steer = new Steer(space, room()); there(); }); },
+  place(name, there) { if (!turning) cut(() => { ride.steer = ride.tilt = null; RIDES[name](); if (game.mode === 'fly') ride.steer = new Steer(space, room(), lift()); there(); }); },
   light(s, now) { if (s !== undefined) tune(s, now); return game.s; },
   happened: (what) => !turning && (what === 'inside' ? !!space.inside : what === 'outside' ? !!space.watch : space.fallen.me >= 1),
-  cue({ say: line, screen, go, turn, mesh, near, over, orbit, behind, dive, swing, stars, offer }) {
+  cue({ say: line, screen, go, turn, mesh, near, over, orbit, behind, dive, tilt, swing, stars, offer }) {
     const { steer } = ride;
     if (line) { const name = (!headset.session && screen) || line; ride.speaks = true; say(WORDS[name], offer ? { action: { on: true, label: 'Keep exploring', run: () => ride.stay() } } : { hold: reads(WORDS[name]) * 1000 + 1200 }); ride.offer = !!offer; ride.speaks = false; }
     if (go !== undefined) ride.go = go;
@@ -773,6 +773,7 @@ ride.drives = {
     if (orbit !== undefined) steer.orbit(orbit);
     if (behind) steer.behind(behind);
     if (dive) steer?.dive();
+    if (tilt) ride.tilt = new Glide(0, tilt, over);
     if (stars !== undefined) ride.stars = stars;
     if (swing && headset.session) cut(() => {
       if (!space.inside) return;
@@ -783,9 +784,9 @@ ride.drives = {
   over() { cut(() => { const vr = !!headset.session; if (kiosk) clean(); else title(); if (!vr) return; goWalk(); if (kiosk) { greet(); ride.pause = 6; } else headset.toggle(true); }); }, // who still wears it may ride again
 };
 game.ride = ride;
-Object.assign(ride, { steer: null, speaks: false, pause: 0, stars: false, offer: false, free: false });
+Object.assign(ride, { steer: null, tilt: null, speaks: false, pause: 0, stars: false, offer: false, free: false });
 /** rad that one sees to the side, and up or down. */
-const room = () => (headset.session ? [1, 0.8] : [sides(), (camera.fov * Math.PI) / 360]);
+const lift = () => (headset.session || space.dark || camera.aspect < 1 ? 0 : 0.11), room = () => (headset.session ? [1, 0.8] : [sides(), (camera.fov * Math.PI) / 360]);
 /** Somebody wants to play: now everything is as in the game. */
 ride.stay = () => { if (!headset.session) return void (ride.quit = 'play'); cut(() => { title(); ride.free = true; goWalk(); if (!knows('walk-xr') && headset.grips.left) teach('walk'); else headset.toggle(true); }); };
 const RIDES = {
@@ -808,7 +809,7 @@ ride.end = () => {
   ride.stop(); $('again').hidden = true; tapped = -Infinity; ride.stars = ride.offer = walk.glide = headset.cast = false; $('quick').hidden = true; space.fallen.me = 0; headset.bare = false; document.body.classList.remove('ride'); town.lay(null);
   if (game.saw) { for (const k in game.saw) show(k, game.saw[k]); game.saw = null; }
   for (const k in ride.had) if (set[k] !== ride.had[k]) show(k, ride.had[k]);
-  peek.clear();
+  peek.clear(); ride.tilt = null;
   game.flown = false; // what one has found in space counts again
 };
 /** A few words at the top of the screen, for `ms`. */
@@ -1220,7 +1221,7 @@ function aboard(run, dt, look, vr, was) {
   } else {
     const k = set.sway && !calm.matches ? 1 : 0;
     camera.position.copy(fly.lean).multiplyScalar(k);
-    camera.rotation.set(-fly.spin.x * 0.030 * k + peek.pitch, -fly.spin.y * 0.030 * k + peek.yaw, -fly.spin.y * 0.020 * k - fly.push.x * 0.012 * k, 'YXZ');
+    camera.rotation.set(-fly.spin.x * 0.030 * k + peek.pitch + (ride.tilt?.step(run) ?? 0), -fly.spin.y * 0.030 * k + peek.yaw, -fly.spin.y * 0.020 * k - fly.push.x * 0.012 * k, 'YXZ');
     camera.updateMatrixWorld();
     const t = Math.tan((camera.fov * Math.PI) / 360);
     space.render(renderer, camera.quaternion, _view.set(-t * camera.aspect, t * camera.aspect, -t, t), Math.round(lens.w * l.trace), Math.round(lens.h * l.trace), run);
