@@ -1337,7 +1337,7 @@ async function load() {
   if (!phone.draws(renderer, space.map)) space.quick = false;
   $('load').hidden = true; $('start').hidden = false;
   if (await vr) $('vr').hidden = false;
-  title(); if (kiosk) clean(); else if (lost?.place) back(lost.place); if (direct && !ride.soon) { ride.first = Math.max(0, RIDE.findIndex((s) => s.place === direct[1])); ride.soon = !(await vr) || phone.HANDHELD; } // with a headset it waits until one is in there; phones with Android also say that they can do that
+  title(); if (kiosk) clean(); else if (lost?.place) back(lost.place); if (direct && !ride.soon) { ride.first = Math.max(0, RIDE.findIndex((s) => s.place === (direct[1] ?? 'town'))); ride.soon = !(await vr) || phone.HANDHELD; } // with a headset it waits until one is in there; phones with Android also say that they can do that
   if (!kiosk && /[?&]chapter=\d\b/.test(location.search)) { show('open', true); enter(+/chapter=(\d)/.exec(location.search)[1]); for (const t of ['pointerup', 'keydown']) addEventListener(t, () => sound.start(), { once: true }); } // a link from a teacher
   game.loop = frame;
   renderer.setAnimationLoop(frame);
