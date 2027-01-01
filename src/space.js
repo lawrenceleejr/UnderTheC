@@ -796,7 +796,8 @@ void main() {
 
   /** Make the nearest thing invisible: only its gravity is left, and a star almost behind it. */
   hide(on, half = 1) {
-    this.dark = on; this.bodies[0].soft = on ? SOFT : 0; if (!on) return;
+    this.dark = on; if (!on) return;
+    this.bodies[0].soft = SOFT;
     // Both pictures of the star have to fit on a narrow screen, which shows `half` rad to each side, and above the words.
     if (half < 0.7) {
       const b = this.bodies[0], d = R.add(this.x, b.x, -1), r = Math.max(R.len(d), (8 * b.m) / (0.72 * half * (0.72 * half - 0.1)));
