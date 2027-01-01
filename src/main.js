@@ -860,10 +860,10 @@ function frame(now, xrFrame) {
   game.frames++;
   const dt = Math.min(0.05, Math.max(0.001, ms / 1000)), run = vr ? (headset.menu.visible ? 0 : dt) : game.options ? 0 : dt;
   if (vr && headset.moved(dt)) cut(() => { headset.fresh = true; }); // sat down, or stood up
-  if (!vr) { resize(); if (pace.tick(ms)) resize(); }
+  if (!vr) { resize(); pace.at(game.mode === 'fly' ? 'space' : 'ground'); if (pace.tick(ms)) resize(); }
   if (vr && game.mode === 'fly') {
-    const stir = space.inside ? 1 : space.watch || space.probe.on || Math.abs(Math.log(game.aim / game.c)) > 2e-3 || Object.values(space.fallen).some((f) => f > 0 && f < 1) ? 0.05 : 0;
-    eyes.full = set.fine; eyes.move(Math.max(stir, (R.len(space.u) * space.speed) / Math.max(space.near ?? 1, 0.3)), dt);
+    const stir = space.inside ? 1 : space.watch || space.probe.on || Math.abs(Math.log(game.aim / game.c)) > 2e-3 || Object.values(space.fallen).some((f) => f > 0 && f < 1) ? 0.2 : 0;
+    eyes.full = set.fine && !ride.on; eyes.move(Math.max(stir, (R.len(space.u) * space.speed) / Math.max(space.near ?? 1, 0.3)), dt);
   }
   if (vr && game.mode === 'fly') eyes.tick(ms, headset.session.frameRate || 72, _d.set(0, 0, -1).applyQuaternion(headset.look).z < -0.75);
   quality(vr);

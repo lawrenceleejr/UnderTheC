@@ -294,7 +294,7 @@ void sheet(vec3 x, vec3 v, float l, float hit, float path, inout float above, in
   for (int i = 0; i < 8 && from < 1.0; i++) {
     float to = i == 7 ? 1.0 : min(1.0, from + max(0.22, 0.55 * abs(above)) / l); vec3 y = x + v * l * to;
     float now = y.y - sheetAt(y.xz);
-    if ((now > 0.0) != (above > 0.0) && length(y.xz) < 13.5) {
+    if ((now > 0.0) != (above > 0.0) && length(y.xz) < 13.6) { // a ray that goes out ends at just 13.5, where the ink has faded
       float lo = from, hi = to, t = 0.5 * (lo + hi);
       for (int w = 0; w < 6; w++) { t = 0.5 * (lo + hi); vec3 z = x + v * l * t; if ((z.y - sheetAt(z.xz) > 0.0) == (above > 0.0)) lo = t; else hi = t; }
       if (t < hit) {
@@ -1037,7 +1037,9 @@ void main() {
     if (!this.part) {
       this.mapped = this.quick !== false && !this.inside && renderer.extensions.has('EXT_color_buffer_float'); this.part = 1;
       if (this.mapped) { U.uPart.value.set(0, 1); this.sketch(renderer); }
-    } else {
+      this.soon = this.parts < 3; // when what one sees changes fast: no frame for the first rays alone
+    }
+    if (this.soon || this.begun) {
       if (this.part <= this.parts) {
         U.uPart.value.set(this.part - 1, this.parts);
         for (const m of this.mapped ? [this.easy, this.hard] : [this.whole]) { this.quad.material = m; this.draw(renderer, false); }
@@ -1047,6 +1049,7 @@ void main() {
         [this.smooth, this.spare] = [this.spare, this.smooth]; this.shown = this.next; B.uMap.value = this.spare.texture; B.uView.value.copy(U.uView.value); B.uWarp.value = 1;
       }
     }
+    this.soon = false; this.begun = this.part > 0;
     this.quad.material = this.whole;
     if (this.shown) B.uFrom.value.setFromMatrix4(_m.makeRotationFromQuaternion(_q.copy(this.shown).invert().multiply(this.turn)));
   }

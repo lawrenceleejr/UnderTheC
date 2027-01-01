@@ -20,8 +20,16 @@ export class Pace {
   window = none(); strikes = 0; easy = 0; wait = 1200; since = Infinity;
   get now() { return LEVELS[this.level]; }
 
+  /** Each place has a level of its own: what the ground leaves time for is too much in space. */
+  at(place) {
+    if (place === this.place) return;
+    if (this.place) { (this.levels ??= {})[this.place] = this.level; this.level = this.levels[place] ?? Math.max(this.level, 4); this.window = none(); this.strikes = this.easy = 0; this.wait = 1200; this.since = Infinity; }
+    this.place = place;
+  }
   /** After each frame, which took `ms`. True when the level has changed. */
   tick(ms) {
+    this.slow = ms > 400 && ms < 5000 ? (this.slow ?? 0) + 1 : 0;
+    if (this.slow > 2) { this.slow = 0; this.window = none(); if (this.level >= LEVELS.length - 1) return false; this.level = Math.min(LEVELS.length - 1, this.level + 3); this.since = Infinity; return true; } // one after the other: it is not asleep but far too slow
     if (ms > 400) { this.window = none(); return false; } // it slept
     this.since += ms;
     const w = this.window;
