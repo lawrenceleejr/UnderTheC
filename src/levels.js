@@ -15,13 +15,13 @@ export const LEVELS = [
       { frame: 0, has: { people: true }, show: ['axes', 'still', 'moving'], text: 'The train is moving, so its line is tilted. How would the line of a faster train look?', go: 'More tilted', stay: 'Closer to vertical', ask: true },
       { frame: 0, has: { people: true }, show: ['axes', 'still', 'moving', 'beam'], yes: 'Right, it gets farther in the same time. Light tilts the most, because nothing is faster.', no: 'It tilts more, because it gets farther in the same time. Light tilts the most, because nothing is faster.', go: 'Go on' },
       { frame: 0, has: { people: true }, show: ['axes', 'still', 'moving', 'cone'], text: 'You can only reach places between the two lines of light. This region is called the light cone.', go: 'Go on' },
-      { s: 6, frame: 0, has: { people: true }, show: ['axes', 'still', 'moving', 'cone'], try: 'cone', text: "In this game, magic orbs change the speed of light. {light} until the train's line almost touches the light cone." },
+      { s: 6, frame: 0, has: { people: true }, show: ['axes', 'still', 'moving', 'cone'], try: 'cone', text: "The speed of light is called c, as in E = mc². In this game, magic orbs change it. {light} until the train's line almost touches the light cone." },
       { s: 9, frame: 0, has: { people: true }, show: ['axes', 'still', 'moving', 'cone'], text: 'The train is almost as fast as light now. Its line can get closer and closer to the edge, and it can never cross it.', go: 'Explore', stay: 'Again' },
     ],
   },
   {
     id: 'train', title: "Einstein's train", recall: { text: 'Bells at both ends of a platform ring at the same time for the people there. What does a passing rider find?', go: 'Different times', stay: 'The same time', why: 'The rider finds different times, even after allowing for the delay of light.' }, mode: 'lab', need: 4, slider: 'With faster light, the two times get closer together.', steps: [
-      { s: 8, frame: 0, has: {}, show: ['platform', 'train', 'now'], text: 'Everyone measures the same speed of light, however they move. All of special relativity follows from this.', go: 'Show me' },
+      { s: 8, frame: 0, has: {}, show: ['platform', 'train', 'now'], text: 'Everyone measures the same speed of light, c, however they move. All of special relativity follows from this.', go: 'Show me' },
       { frame: 0, has: { strikes: true }, slow: true, show: ['platform', 'train', 'now'], text: 'Lightning strikes both ends of a train. One person stands at the middle of the platform. Another rides in the middle of the train.', go: 'Go on' },
       { frame: 0, has: { strikes: true }, slow: true, show: ['platform', 'train', 'light', 'dots', 'now'], text: 'Both flashes reach the person on the platform together. They traveled the same distance, so the strikes happened at the same time.', go: 'What about the rider?' },
       { frame: 0, has: { strikes: true }, slow: true, show: ['platform', 'train', 'light', 'dots', 'now'], text: 'The rider moves toward the front flash and sees it first. Did the front strike also happen first for the rider?', go: 'Yes, it did', stay: 'No, only seen first', ask: true },

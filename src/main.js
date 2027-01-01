@@ -625,7 +625,7 @@ function goHome() {
 let page = 'play', told = null;
 /** The first time it closes: how to move, and how to open it again. */
 const shut = () => { headset.toggle(false); if (told !== headset.session && !asked) { told = headset.session; say('Left stick to move, right stick to turn. Push it up or down to change the speed of light. Hit Y for a menu. Raise a hand to your face to see its panel.', { hold: 9000 }); } };
-headset.lamp = () => { const n = list().length - 1; return { label: 'Speed of light', text: speed(game.aim), v: game.s / n, max: limit() / n, n, set: (v) => tune(v * n) }; };
+headset.lamp = () => { const n = list().length - 1; return { label: 'Speed of light, c', text: speed(game.aim), v: game.s / n, max: limit() / n, n, set: (v) => tune(v * n) }; };
 headset.rows = () => {
   const go = (f) => () => { headset.toggle(false); quiet(); cut(f); }, does = (what) => () => { headset.toggle(false); act(what); };
   const tick = (label, k, on = set[k]) => ({ label, tick: 1, on, run: () => { show(k, !set[k]); sound.click(); } });
@@ -1106,7 +1106,7 @@ function read() {
   const s = input.active ? state() : null;
   const on = { chart: !!s?.chart, race: !!s?.race, fall: !!s?.fall, metric: !!s && set.mesh, watch: !!s && set.watch };
   for (const k in on) { if ($(k).hidden === on[k]) $(k).hidden = !on[k]; if (on[k]) panels[k].draw(s); }
-  if (s) { const t = speed(game.c), el = $('count').firstElementChild; if (el.textContent !== t) el.textContent = t; }
+  if (s) { const t = `c = ${speed(game.c)}`, el = $('count').firstElementChild; if (el.textContent !== t) el.textContent = t; }
   if (game.mode === 'fly') [...ways.children].forEach((b, i) => { b.classList.toggle('here', space.near < 10 && i === space.order[0]); b.classList.toggle('goal', i === fly.course); });
   $('learn').hidden = !(on.chart && game.step === null); $('read').hidden = !!game.lit || !!space.watch;
   if (on.watch) $('sync').disabled = !still();
