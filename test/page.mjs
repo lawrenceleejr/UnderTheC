@@ -596,6 +596,13 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await page.goto(page.url().replace(/[?#].*/, '') + '?ride=hole'); await page.waitForFunction('window.game?.ready'); await plain(); await until(page, () => game.ride.on && game.ride.n === 4 && game.ride.here && game.mode === 'fly'); // straight to one scene
     await ride(() => { game.ride.to(9); }); await until(page, () => game.ride.here && game.mode === 'end'); await ride(() => { game.ride.t = 34.8; }); await until(page, () => !game.ride.on && game.mode === 'title' && game.dark > 0.9); return page;
   },
+  async 'a ride from the menu, in VR'() {
+    const vr = await open(small, async (p) => { await p.addInitScript({ path: IWER }); await p.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.position.set(0, 1.18, 0); }); });
+    await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting && game.mode === 'walk' && game.dark > 0.9); assert(await vr.evaluate(() => !game.ride.on));
+    await vr.evaluate(() => { const h = game.headset; h.toggle(true); h.rows().flatMap((r) => r.buttons ?? []).find((b) => b.label === 'Auto ride').run(); }); await until(vr, () => game.ride.on && game.ride.here && game.mode === 'walk' && game.headset.bare && !game.headset.menu.visible);
+    await vr.evaluate(() => { game.ride.to(9); }); await until(vr, () => game.ride.here && game.mode === 'end'); await vr.evaluate(() => { game.ride.t = 34.8; }); await until(vr, () => !game.ride.on && game.mode === 'walk' && game.headset.menu.visible && game.dark > 0.9); // then the menu, and not the ride again
+    return vr;
+  },
   async 'the ride, on a phone'() {
     const page = await open({ ...devices['iPhone 14'], deviceScaleFactor: 1 }), ride = (f) => page.evaluate(f); await ride(() => { game.exhibit(true); }); // it was used for something else before
     await page.goto(page.url().replace(/[?#].*/, '') + '?kiosk=ride'); await page.waitForFunction('window.game?.ready'); await ride(() => { game.pace.level = 8; game.pace.tick = () => false; game.eyes.tick = () => {}; Object.defineProperty(game.eyes, 'now', { value: [64, 1] }); });
