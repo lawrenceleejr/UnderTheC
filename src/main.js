@@ -71,7 +71,7 @@ function say(text, { action = null, hold = 0, hint = false, formula = false } = 
   if (action?.ask) action.swap = !!action.second;
   $('say').classList.toggle('swap', !!action?.swap);
   if (action?.label) put($('go'), action.label, action.swap ? 2 : 1, '↵');
-  if (action?.stay) put($('stay'), action.stay, action.swap ? 1 : 2, 'K');
+  if (action?.stay) put($('stay'), action.stay, action.swap ? 1 : 2, action.lesson ? '(K)' : 'K');
   $('stay').classList.toggle('plain', !!action?.lesson);
   asked = action; document.body.classList.toggle('asks', !!action && !action.lesson);
   $('say').classList.add('up'); fit();
