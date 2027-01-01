@@ -45,6 +45,12 @@ const BETWEEN = /* glsl */ `
 uniform highp sampler2D uMap0, uMap1, uMap2, uMap3; uniform highp usampler2D uCell0, uCell1, uCell2;
 #define FOUR(m) mix(mix(texelFetch(m, i, 0), texelFetch(m, i + ivec2(1, 0), 0), f.x), mix(texelFetch(m, i + ivec2(0, 1), 0), texelFetch(m, i + 1, 0), f.x), f.y)
 #define CELL ivec2 n = textureSize(uMap0, 0); vec2 p = vUv * vec2(n) - 0.5; ivec2 i = clamp(ivec2(floor(p)), ivec2(1), n - 3); vec2 f = p - vec2(i), bend = 0.5 * f * (f - 1.0)
+/** The direction between four rays. Where gravity makes the sky small, a pixel holds more of it: stars are as wide there, and as much fainter, or they would twinkle. */
+vec3 outward(ivec2 i, vec2 f) {
+  vec3 a = texelFetch(uMap0, i, 0).xyz, b = texelFetch(uMap0, i + ivec2(1, 0), 0).xyz, c = texelFetch(uMap0, i + ivec2(0, 1), 0).xyz, e = texelFetch(uMap0, i + 1, 0).xyz;
+  vec3 up = mix(a, b, f.x), to = mix(c, e, f.x), x = mix(b - a, e - c, f.y), y = to - up; pix = clamp(sqrt(max(dot(x, x), dot(y, y))) / uCell, pix, 0.003);
+  return mix(up, to, f.y);
+}
 vec4 bent(uvec4 m, vec2 by) { return vec4(unpackHalf2x16(m.x), unpackHalf2x16(m.y)) * by.x + vec4(unpackHalf2x16(m.z), unpackHalf2x16(m.w)) * by.y; }
 vec3 curve(uvec4 m, vec2 by) { vec2 q = unpackHalf2x16(m.z); return vec3(unpackHalf2x16(m.y), q.x) * by.x + vec3(q.y, unpackHalf2x16(m.w)) * by.y; }
 void between(out uint code, out vec4 m0, out vec4 m1, out vec4 m2, out vec4 m3) {
@@ -72,7 +78,8 @@ vec3 stars(vec3 d, float D) {
   vec3 a = abs(d), c = vec3(0.0);
   int face = a.x > a.y && a.x > a.z ? (d.x > 0.0 ? 0 : 1) : a.y > a.z ? (d.y > 0.0 ? 2 : 3) : (d.z > 0.0 ? 4 : 5);
   vec2 q = face < 2 ? d.zy / a.x : face < 4 ? d.xz / a.y : d.xy / a.z;
-  float s = max(pix * 0.60, 0.0005), by = 1.0 / ((1.0 + dot(q, q)) * s * s);
+  // In a headset a star is no finer than its screens: there it would twinkle whenever the head turns.
+  float s = uFilm > 0.5 ? max(pix * 0.70, 0.0007) : max(pix * 0.60, 0.0005), by = 1.0 / ((1.0 + dot(q, q)) * s * s);
   vec2 g = (q * 0.5 + 0.5) * 64.0;
   ivec2 i = ivec2(clamp(floor(g), 0.0, 63.0));
   vec4 st = texelFetch(uStars, ivec2(i.x + 64 * face, i.y), 0);
@@ -305,12 +312,12 @@ float well(float r, int i) {
 }
 float sheetAt(vec2 p) { float h = -1.55; for (int i = 0; i < uNear; i++) h += well(length(p - uBody[i].xz), i); return h; }
 
-/** The lines of the sheet at p, seen from far away and this steeply. */
-void inked(vec2 p, float far, float steep, inout vec3 c, inout float T) {
+/** The lines of the sheet at p, seen from far away and this steeply. least: half a pixel there at least, where gravity makes the picture small. */
+void inked(vec2 p, float far, float steep, vec2 least, inout vec3 c, inout float T) {
   float h0 = sheetAt(p);
   vec2 sl = vec2(sheetAt(p + vec2(0.02, 0.0)) - h0, sheetAt(p + vec2(0.0, 0.02)) - h0) / 0.02;
   float w = far * pix / max(steep, 0.06) * 0.5;
-  vec2 e2 = abs(fract(p * 2.0 - 0.5) - 0.5) / 2.0, w2 = vec2(w) * sqrt(1.0 / (1.0 + sl * sl)) + 1e-5;
+  vec2 e2 = abs(fract(p * 2.0 - 0.5) - 0.5) / 2.0, w2 = max(vec2(w) * sqrt(1.0 / (1.0 + sl * sl)), least) + 1e-5;
   vec2 on = (1.0 - smoothstep(vec2(0.6), vec2(1.9), e2 / w2)) * min(vec2(1.0), 0.10 / w2);
   float S = 0.0; for (int j = 0; j < uNear; j++) S += uMass[j] / max(length(p - uBody[j].xz), uMass[j]);
   float rate = clamp((1.0 - S) / (1.0 + S), 0.0, 1.0); // how fast clocks run there
@@ -346,7 +353,7 @@ void sheet(vec3 x, vec3 v, float l, float hit, float path, inout float above, in
 #ifdef MAP
         float far = path + t * l; note(length(z.xz) > 13.3 ? 7 : 3, vec4((z.xz - uEye.xz) / far, 1.0 / far, steep)); // as in perspective: this changes evenly
 #else
-        inked(z.xz, path + t * l, steep, c, T);
+        inked(z.xz, path + t * l, steep, vec2(0.0), c, T);
 #endif
       }
     }
@@ -417,10 +424,15 @@ vec3 air(float low, float sun, float D) {
   return shift(L, vec2(0.0, 0.4) * L.b, D);
 }
 #ifdef EASY
+/** How much of the sheet half a pixel covers, by the four rays around it: else lines that are closer together than pixels break into dots. */
+vec2 spread(highp sampler2D map, vec4 m) {
+  CELL; vec3 a = texelFetch(map, i, 0).xyz, b = texelFetch(map, i + ivec2(1, 0), 0).xyz, c = texelFetch(map, i + ivec2(0, 1), 0).xyz, e = texelFetch(map, i + 1, 0).xyz;
+  vec2 q = m.xy / m.z; vec3 x = mix(b - a, e - c, f.y), y = mix(c - a, e - b, f.x); vec2 dx = x.xy - q * x.z, dy = y.xy - q * y.z; return 0.5 * sqrt(dx * dx + dy * dy) / abs(m.z * uCell);
+}
 /** What lies at a mark: see note(). */
-void passed(uint what, vec4 m, float D, inout vec3 c, inout float T) {
+void passed(uint what, vec4 m, vec2 wide, float D, inout vec3 c, inout float T) {
   if (what == 1u || what == 2u) { vec4 ring = rings(place(m.xy), vec3(m.z, (what == 1u ? -1.0 : 1.0) * sqrt(max(1.0 - dot(m.zw, m.zw), 0.0)), m.w), uRing, D); c += T * ring.rgb; T *= 1.0 - ring.a; }
-  else if (what == 3u) inked(uEye.xz + m.xy / m.z, 1.0 / m.z, m.w, c, T);
+  else if (what == 3u) inked(uEye.xz + m.xy / m.z, 1.0 / m.z, m.w, wide, c, T);
   else if (what == 4u) c += T * air(m.x, m.y, D);
 }
 #endif
@@ -452,9 +464,10 @@ void trace(vec3 q) {
   uint code; vec4 m0, m1, m2, m3; between(code, m0, m1, m2, m3);
   easy = true; k = m0.xyz; x = m1.xyz; if (m2.w > 0.0) c = thermal(3000.0, D) * m2.w; f.w = 0.0;
   uint end = code & 15u; if (end == 0u) { discard; return; } // it is not for this one
-  passed((code >> 4) & 7u, m3, D, c, T); passed(code >> 7, vec4(m2.xyz, m1.w), D, c, T);
+  uint one = (code >> 4) & 7u, two = code >> 7; vec4 m4 = vec4(m2.xyz, m1.w);
+  passed(one, m3, one == 3u ? spread(uMap3, m3) : vec2(0.0), D, c, T); passed(two, m4, two == 3u ? spread(uMap2, m4) : vec2(0.0), D, c, T);
   if (end >= 10u) c += T * surface(int(end) - 10, normalize(m1.xyz), normalize(k), D);
-  if (end != 1u && end != 3u) { T = 0.0; done = true; }
+  if (end != 1u && end != 3u) { T = 0.0; done = true; } else { CELL; outward(i, f); }
   beside = end == 3u;
 #endif
 #ifdef MAP
@@ -614,6 +627,9 @@ void trace(vec3 q) {
       T = 0.0;
     }
     d = normalize(d + turn);
+#ifndef EASY
+    vec3 right = dFdx(d), up = dFdy(d); pix = clamp(sqrt(max(dot(right, right), dot(up, up))), pix, 0.003); // see outward()
+#endif
     if (T > 0.0) c += T * sky(d, D, hueOf(D), thermal(5800.0, D));
     if (uAura > 0.0 && !easy) c += T * air(low, dot(lowN, uSun), D);
   }
@@ -646,12 +662,12 @@ void main() {
 precision highp float;
 ${COLOUR} ${FILM} ${WAY}
 const float PI = 3.14159265;
-uniform vec4 uOrb[2];
+uniform vec4 uOrb[2]; uniform float uCell;
 varying vec2 vUv; varying vec4 vSun; varying mat3 vHue;
 ${SKY} ${BETWEEN}
 void main() {
   way(vUv); CELL;
-  vec3 c = sky(normalize(FOUR(uMap0).xyz + curve(texelFetch(uCell0, i, 0), bend)), vSun.w, vHue, vSun.rgb);
+  vec3 c = sky(normalize(outward(i, f) + curve(texelFetch(uCell0, i, 0), bend)), vSun.w, vHue, vSun.rgb);
   if (uOrb[0].w > 0.0) c += thermal(3000.0, vSun.w) * FOUR(uMap2).w;
   gl_FragColor = vec4(film(c), 1.0);
 }`];
