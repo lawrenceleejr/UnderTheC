@@ -79,7 +79,8 @@ const NEARBY = `${HEAD}${DEPTH} uniform sampler2D uMeter; uniform float uIris; v
   float f = texture2D(uMeter, vec2(0.5)).g, c = 1e9;
   vec2 o = uPx * 0.5;
   for (int i = 0; i < 4; i++) { vec2 p = vUv + o * vec2(i % 2 == 0 ? -1.0 : 1.0, i < 2 ? -1.0 : 1.0); c = min(c, f - 1.0 / zAt(p)); }
-  gl_FragColor = vec4(min(texture2D(uTex, vUv).rgb, vec3(300.0)), clamp(c * uIris, -0.014, 0.010)); }`;
+  c *= uIris; c = sign(c) * max(abs(c) - (c < 0.0 ? 0.0016 : 0.0004), 0.0); // a little out of focus is still sharp: one wants to read a clock beside one
+  gl_FragColor = vec4(min(texture2D(uTex, vUv).rgb, vec3(300.0)), clamp(c, -0.014, 0.010)); }`;
 const BOKEH = `${HEAD} uniform float uAspect, uWide; uniform int uTaps; void main() {
   vec4 here = texture2D(uTex, vUv);
   vec3 s = here.rgb; float w = 1.0, most = uWide, a = 6.2831853 * noise(gl_FragCoord.xy), fuzz = 1e-9 + abs(here.a);
@@ -141,7 +142,7 @@ const PRINT = `${COLOUR} ${HEAD.replace('precision highp float;', '')}
 uniform sampler2D uSoft, uGlow, uGhost, uStreak, uMeter, uGrainTex; uniform float uFlare, uBloom, uAspect, uTime, uFade, uEye, uDof;
 void main() {
   vec3 c = texture2D(uTex, vUv).rgb;
-  if (uDof > 0.5) { vec4 s = texture2D(uSoft, vUv); c = mix(c, s.rgb, smoothstep(0.0009, 0.0026, s.a)); }
+  if (uDof > 0.5) { vec4 s = 0.2 * texture2D(uSoft, vUv); for (int i = 0; i < 4; i++) s += 0.2 * texture2D(uSoft, vUv + 1.6 * uPx * vec2(i % 2 == 0 ? -1.0 : 1.0, i < 2 ? -1.0 : 1.0)); /* it has half the pixels, and grain */ c = mix(c, s.rgb, smoothstep(0.0009, 0.0026, s.a)); }
   float e = texture2D(uMeter, vec2(0.5)).r;
   vec3 g = texture2D(uGlow, vUv).rgb;
   c = mix(c, g, uBloom) * e;

@@ -686,11 +686,22 @@ function exhibit(on) {
   try { if (on) localStorage.setItem(KIOSK, JSON.stringify(kiosk)); else localStorage.removeItem(KIOSK); } catch { /* private window */ }
   $('o-kiosk').checked = on; $('anew').hidden = !on; document.body.classList.toggle('kiosk', on);
 }
-/** For the next visitor: nothing is found, learned or changed yet. Nothing loads again, so that a headset stays in VR and a screen stays full. */
-function anew() {
-  const vr = !!headset.session; quiet(); headset.toggle(false); headset.clear = false; if (game.options) openOptions(false); turning = null;
-  cut(() => { clean(); if (vr) { goWalk(); sit(); } });
+/** For the next visitor: nothing is found, learned or changed yet, and the page loads again. In a headset it does not, or that would leave VR;
+ *  nor where the net is down, or the page would be gone. */
+async function anew() {
+  const vr = !!headset.session, there = vr ? null : fetch(location.href, { cache: 'no-store', signal: AbortSignal.timeout(2500) }).then((r) => r.ok, () => false); quiet(); headset.toggle(false); headset.clear = false; if (game.options) openOptions(false); turning = null;
+  cut(async () => {
+    clean(); if (vr) { goWalk(); sit(); return; }
+    if (!(await there)) return;
+    try { if (document.fullscreenElement) sessionStorage.setItem(FULL, 1); } catch { /* private window */ }
+    location.reload();
+  });
 }
+/** Loading again ends the full screen. The next touch or key brings it back. */
+const FULL = 'under-the-c-full';
+try {
+  if (sessionStorage.getItem(FULL)) { sessionStorage.removeItem(FULL); const on = ['pointerup', 'keydown'], back = (e) => { for (const t of on) removeEventListener(t, back); if (e.target.closest?.('#t-full, #o-full')) return; if (!document.fullscreenElement) full(); }; for (const t of on) addEventListener(t, back); }
+} catch { /* private window */ }
 function clean() {
   try { for (const k of Object.keys(localStorage)) if (k.startsWith('under-the-c') && k !== KIOSK) localStorage.removeItem(k); } catch { /* private window */ }
   Object.assign(path, { done: [], town: [], sky: [] }); unlearn();

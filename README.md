@@ -102,7 +102,7 @@ hardly move. The options there show its size, and can keep it fine.
 
 ### For an exhibit
 
-Turn on *Kiosk mode* in the options, or add `?kiosk` to the address. Every visitor then starts from the beginning, with the settings you had when you turned it on. On a screen there is a small *Start over* button in the corner (or Backspace), which has to be pressed twice. A headset starts over by itself when someone puts it on, and stays in VR. If the headset has left VR in the meantime, *Enter VR* has to be pressed once, as browsers do not let a page do this alone.
+Turn on *Kiosk mode* in the options, or add `?kiosk` to the address. Every visitor then starts from the beginning, with the settings you had when you turned it on. On a screen there is a small *Start over* button in the corner (or Backspace), which has to be pressed twice. This loads the page again, unless the network is down, when it starts over in place. A headset starts over by itself when someone puts it on, and stays in VR without loading the page again. If the headset has left VR in the meantime, *Enter VR* has to be pressed once, as browsers do not let a page do this alone.
 
 ## Working on it
 
