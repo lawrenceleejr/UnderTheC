@@ -249,7 +249,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     assert.equal(await page.evaluate(() => game.space.got), 5);
     await until(page, () => game.space.bodies[0].gone);
     // Faster light, and it stands again.
-    await page.evaluate(() => game.tune(3)); await until(page, () => !game.space.bodies[0].gone && game.space.fallen.saturn === 0);
+    await page.evaluate(() => game.tune(3)); await until(page, () => game.space.bodies[0].u < 8 / 9); await page.frames(1); assert.equal(await page.evaluate(() => game.space.fallen.saturn), 0, 'Saturn is back at once');
     await page.evaluate(() => game.tune(9)); assert.equal(await page.evaluate(() => game.s), 5, 'not further than the orbs go');
     // The way to the next.
     await page.keyboard.press('KeyN');

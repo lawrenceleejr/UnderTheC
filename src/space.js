@@ -899,12 +899,12 @@ void main() {
     this.turned += own;
   }
 
-  /** What is too compact to stand falls in; and out again, if light is made faster. Returns those that begin to fall. */
+  /** What is too compact to stand falls in. Nothing in physics brings it back, so if light is made faster it is there again at once, as it was. Returns those that begin to fall. */
   collapse(dt) {
     const began = [];
     for (const b of this.all) {
       const f = this.fallen[b.id];
-      if (b.u > BUCHDAHL) { if (f === 0) began.push(b); this.fallen[b.id] = Math.min(1, f + dt / (b === this.you ? 16 : 2.8)); } else if (f > 0) this.fallen[b.id] = Math.max(0, f - dt / 1.2);
+      if (b.u > BUCHDAHL) { if (f === 0) began.push(b); this.fallen[b.id] = Math.min(1, f + dt / (b === this.you ? 16 : 2.8)); } else if (f > 0) this.fallen[b.id] = b === this.you ? Math.max(0, f - dt / 1.2) : 0;
     }
     return began;
   }
