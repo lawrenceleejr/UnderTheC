@@ -543,6 +543,27 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await press('Options'); await press('Reset game'); await press('Cancel'); assert(await kept(vr) === 4); await press('Reset game'); await press('Yes, reset everything'); await fresh(vr);
     return vr;
   },
+  async 'kiosk mode, on a screen and in a headset'() {
+    const used = (page) => page.evaluate(() => { game.path.done.push(game.levels[0].id); game.path.town.push(1, 2); game.keep(); game.set('flare', true); game.set('mesh', true); game.sound.set(0.1); localStorage.setItem('under-the-c-basics', '["walk","walk-xr"]'); });
+    const fresh = (page) => page.evaluate(() => game.path.done.length + game.path.town.length === 0 && !document.getElementById('o-flare').checked && !document.getElementById('o-mesh').checked && game.sound.volume === 0.3 && !localStorage.getItem('under-the-c-basics') && game.orbs === 0);
+    const page = await open(small); assert(await page.isHidden('#anew'));
+    await page.evaluate(() => { game.set('flare', false); game.sound.set(0.3); document.getElementById('o-kiosk').click(); }); await used(page);
+    await page.evaluate(() => { game.cut(() => game.goFly(1, 3)); }); await until(page, () => game.mode === 'fly' && game.dark > 0.9); assert(!(await fresh(page)));
+    await page.click('#anew'); await page.waitForTimeout(200); assert(await page.evaluate(() => game.mode === 'fly') && /Press again/.test(await page.textContent('#anew')), 'once is not enough');
+    await page.click('#anew'); await until(page, () => game.mode === 'title' && game.dark > 0.9); assert(await fresh(page), 'nothing of the last visitor is left');
+    await page.click('#walk'); await until(page, () => game.lesson && game.dark > 0.9); // the tutorial again
+    await used(page); await page.keyboard.press('Backspace'); await page.keyboard.press('Backspace'); await until(page, () => game.mode === 'title' && game.dark > 0.9); assert(await fresh(page));
+    await used(page); await page.reload(); await page.waitForFunction('window.game?.ready'); assert(await fresh(page), 'nor after loading again'); assert(await page.isVisible('#anew'));
+    assert.deepEqual(page.bad, []); await page.context().browser().close();
+    const vr = await open(small, async (p) => { await p.addInitScript({ path: IWER }); await p.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.position.set(0, 1.18, 0); }); });
+    await vr.evaluate(() => { game.set('flare', false); game.sound.set(0.3); game.exhibit(true); }); await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting && /sit down/.test(game.headset.text)); await used(vr);
+    await vr.evaluate(() => { game.cut(() => game.goFly(1, 3)); }); await until(vr, () => game.mode === 'fly' && game.dark > 0.9);
+    const wear = (on) => vr.evaluate((w) => { device.visibilityState = w ? 'visible' : 'hidden'; }, on); // IWER: as when one takes it off
+    await wear(false); await vr.waitForTimeout(400); await wear(true); await vr.waitForTimeout(600); assert(await vr.evaluate(() => game.mode === 'fly'), 'only shifted on the head');
+    await wear(false); await vr.waitForTimeout(1900); await wear(true); await until(vr, () => game.mode === 'walk' && game.dark > 0.9 && /sit down/.test(game.headset.text));
+    assert(await fresh(vr) && await vr.evaluate(() => game.renderer.xr.isPresenting), 'ready for the next one, still in VR'); await vr.evaluate(() => game.act('go', true)); await until(vr, () => game.lesson);
+    return vr;
+  },
   async 'a headset'() {
     const page = await open({ viewport: { width: 640, height: 360 } }, async (p) => {
       await p.addInitScript({ path: IWER });

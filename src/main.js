@@ -8,7 +8,7 @@ import { Fly } from './fly.js';
 import { Input, STICK } from './input.js';
 import { Eyes, Pace } from './pace.js';
 import { Sound } from './audio.js';
-import { BASICS, knows, learned } from './basics.js';
+import { BASICS, knows, learned, unlearn } from './basics.js';
 import { covers, overlap } from './sheet.js';
 import { Headset } from './xr.js';
 import { metric, Panel, chart, fall, matrix, race, reading, speed, watch } from './hud.js';
@@ -50,6 +50,7 @@ const game = window.game = {
   renderer, lens, pace, eyes, walk, fly, town, space, rig, camera, sound, rel, frames: 0,
 };
 const set = { open: false, see: true, color: true, beam: true, mesh: false, watch: false, hints: true, sign: '+', shutter: true, dof: true, flare: true, sway: true, assist: true, head: false, steps: false, fine: false, turn: 1, mouse: 1.6 };
+const FIRST = { ...set }; // as it all is for someone new
 const KEPT = ['hints', 'sign', 'shutter', 'dof', 'flare', 'sway', 'turn', 'mouse', 'steps', 'head', 'fine'];
 try { const old = JSON.parse(localStorage.getItem('under-the-c')); for (const k of KEPT) if (k in (old ?? {})) set[k] = old[k]; } catch { /* private window */ }
 
@@ -496,6 +497,7 @@ function openOptions(on) {
   if (on) { input.unlock(); input.still(); } else { $('gl').focus?.(); input.lock(); }
 }
 function act(what, own = false) {
+  if (what === 'anew') { if (kiosk) return startOver(); what = 'home'; }
   if (what === 'home') return goHome();
   if (what === 'menu') { sound.click(); headset.toggle(); if (!headset.menu.visible) shut(); return; }
   if (what === 'options') return openOptions(!game.options);
@@ -650,11 +652,11 @@ headset.rows = () => {
     rows.push({ title: 'Left hand' }, { pairs: [['Stick', ship ? 'Fly' : 'Walk'], ['Trigger', ship ? 'Fly faster' : 'Run'], ...(ship ? [['Grip', 'Down']] : []), ['X', 'Set the clocks, when you stand still'], ['Y', 'Menu'], ['Click the stick', 'Clear view'], ...(ship ? [] : [['Raise it to your face', 'Speed of light']])] },
       { title: 'Right hand' }, { pairs: [['Stick', ship ? 'Steer' : 'Left, right: turn. Up, down: speed of light'], ['Trigger', ship ? 'Press a button, or launch a clock' : 'Press a button'], ...(ship ? [['Grip', 'Up']] : []), ['A', 'Mesh'], ['B', ship ? 'Engines on, off' : 'Delay of light on, off'], ...(ship ? [] : [['Raise it to your face', 'Watch, ruler, metric']])] });
   } else {
-    rows.push({ cols: 2, size: 36, buttons: [tick('Mesh', 'mesh'), tick('Delay of light', 'see'), tick('Doppler shift of colors', 'color'), tick('Doppler shift of brightness', 'beam'), tick('Hints', 'hints'), tick('Engines cancel gravity', 'assist'), tick('Turn in steps of 30°', 'steps'), tick('My head\'s own motion counts', 'head'), tick('All chapters, all of light', 'open'), tick('Always draw space finely', 'fine'),
+    rows.push({ cols: 2, size: 36, buttons: [tick('Mesh', 'mesh'), tick('Delay of light', 'see'), tick('Doppler shift of colors', 'color'), tick('Doppler shift of brightness', 'beam'), tick('Hints', 'hints'), tick('Engines cancel gravity', 'assist'), tick('Turn in steps of 30°', 'steps'), tick('My head\'s own motion counts', 'head'), tick('All chapters, all of light', 'open'), { label: 'Kiosk mode', tick: 1, on: !!kiosk, run: () => { exhibit(!kiosk); sound.click(); } }, tick('Always draw space finely', 'fine'),
       { label: `Metric signs ${set.sign === '+' ? '+ − − −' : '− + + +'}`, run: () => { show('sign', set.sign === '+' ? '-' : '+'); sound.click(); } }] });
     if (game.mode === 'fly') rows.push({ title: `Space is drawn ${space.target.width} × ${space.target.height}, at ${Math.round(eyes.fps) || '…'} frames a second.` });
     rows.push({ slider: { label: 'Volume', text: `${Math.round(sound.volume * 100)}%`, v: sound.volume, set: (v) => { sound.set(v); $('o-volume').value = v; } } }, { slider: { label: 'Turning speed', text: `${set.turn.toFixed(1)}×`, v: (set.turn - 0.4) / 1.6, set: (v) => { show('turn', 0.4 + 1.6 * v); $('o-turn').value = set.turn; } } });
-    rows.push({ cols: 2, buttons: [{ label: 'Set my height again', run: () => { headset.toggle(false); cut(() => { headset.fresh = true; }); } }, { label: 'Tutorial', run: () => { headset.toggle(false); again(); } }, { label: 'Reset game', run: () => { page = 'reset'; } }] });
+    rows.push({ cols: 2, buttons: [{ label: 'Set my height again', run: () => { headset.toggle(false); cut(() => { headset.fresh = true; }); } }, { label: 'Tutorial', run: () => { headset.toggle(false); again(); } }, { label: kiosk ? 'Start over' : 'Reset game', run: () => { if (kiosk) anew(); else page = 'reset'; } }] });
   }
   rows.push({ title: headset.grips?.left || !headset.left ? 'Hit Y to open or close this menu.' : 'Raise your left hand to your face to find this menu again.' });
   return rows;
@@ -671,9 +673,48 @@ async function reset() {
 }
 const ask = (on) => { $('sure').hidden = !on; $('options').classList.toggle('asks', on); };
 $('o-teach').onclick = () => { sound.start(); openOptions(false); again(); };
-$('o-reset').onclick = () => { ask(true); $('o-keep').focus(); };
+$('o-reset').onclick = () => { if (kiosk) return anew(); ask(true); $('o-keep').focus(); };
 $('o-keep').onclick = () => { ask(false); $('o-reset').focus(); };
 $('o-clear').onclick = reset;
+
+/* ---------- for an exhibit ---------- */
+/** In kiosk mode: the settings with which every visitor starts. They are those of the moment when it was turned on. */
+const KIOSK = 'under-the-c-kiosk';
+let kiosk = null;
+function exhibit(on) {
+  kiosk = on ? { set: { ...FIRST, open: set.open, ...Object.fromEntries(KEPT.map((k) => [k, set[k]])) }, volume: sound.volume } : null;
+  try { if (on) localStorage.setItem(KIOSK, JSON.stringify(kiosk)); else localStorage.removeItem(KIOSK); } catch { /* private window */ }
+  $('o-kiosk').checked = on; $('anew').hidden = !on;
+}
+/** For the next visitor: nothing is found, learned or changed yet. Nothing loads again, so that a headset stays in VR and a screen stays full. */
+function anew() {
+  const vr = !!headset.session; quiet(); headset.toggle(false); headset.clear = false; if (game.options) openOptions(false); turning = null;
+  cut(() => { clean(); if (vr) { goWalk(); sit(); } });
+}
+function clean() {
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('under-the-c') && k !== KIOSK) localStorage.removeItem(k); } catch { /* private window */ }
+  Object.assign(path, { done: [], town: [], sky: [] }); unlearn();
+  title(); game.flown = game.sunk = false; game.sky = 0; game.warned = game.falls = told = null; page = 'play';
+  for (const k in FIRST) show(k, kiosk.set[k] ?? FIRST[k]);
+  sound.set(kiosk.volume); $('o-volume').value = kiosk.volume; for (const k of ['mouse', 'turn']) $(`o-${k}`).value = set[k]; home();
+}
+/** The button in the corner wants to be pressed twice. */
+function startOver() {
+  const b = $('anew'), t = b.lastElementChild.previousElementSibling; clearTimeout(b.wait); sound.click();
+  const calm = () => { b.classList.remove('sure'); t.textContent = 'Start over'; };
+  if (b.classList.contains('sure')) { calm(); anew(); } else { b.classList.add('sure'); t.textContent = 'Press again to start over'; b.wait = setTimeout(calm, 3500); }
+}
+$('anew').onclick = startOver; $('o-kiosk').onchange = (e) => exhibit(e.target.checked);
+/** Someone puts the headset on, or wakes the screen: `ms` after the last one looked. */
+let unseen = 0;
+document.addEventListener('visibilitychange', () => { if (document.hidden) unseen = performance.now(); else if (kiosk && !headset.session && unseen && performance.now() - unseen > 3000) anew(); });
+function puton(now, ms) {
+  const away = headset.off ? (headset.session.visibilityState === 'hidden' ? 0 : now - headset.off) : ms > 8000 ? ms : 0; // some sleep without a word
+  if (!away) return; headset.off = 0; if (kiosk && away > 1500) anew();
+}
+try { kiosk = JSON.parse(localStorage.getItem(KIOSK)); } catch { /* private window */ }
+if (kiosk) { $('o-kiosk').checked = true; $('anew').hidden = false; } else if (/[?&]kiosk\b/.test(location.search)) exhibit(true);
+game.exhibit = exhibit; game.anew = anew;
 /** Moving without moving makes many people sick, less so when they sit. */
 function sit() {
   say('Please sit down. This is more comfortable in a chair.', { action: { label: 'Ready', run: () => cut(() => { headset.fresh = true; if (game.mode === 'walk' && !game.level && !knows('walk-xr') && headset.grips.left) teach('walk'); else headset.toggle(true); }) } });
@@ -682,7 +723,7 @@ $('vr').onclick = async () => {
   sound.start();
   try {
     space.warm(renderer); fly.pod.light(renderer, [fly.board]);
-    await headset.start(() => { headset.tools.visible = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); lens.cut(); resize(true); if (input.active) openOptions(true); });
+    await headset.start(() => { if (kiosk) anew(); headset.tools.visible = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); lens.cut(); resize(true); if (input.active && !kiosk) openOptions(true); });
     headset.tools.visible = true;
     if (game.options) openOptions(false);
     if (game.mode === 'title') cut(() => { goWalk(); sit(); }); else sit();
@@ -722,6 +763,7 @@ const smooth = { x: 0, y: 0 };
 function frame(now, xrFrame) {
   const ms = now - last; last = now;
   const vr = !!headset.session && renderer.xr.isPresenting;
+  if (vr) puton(now, ms);
   if (vr && !headset.read(xrFrame)) return;
   if (vr && !headset.tools.visible) headset.tools.visible = true;
   game.frames++;
@@ -1158,7 +1200,7 @@ async function load() {
   await Promise.all([renderer.compileAsync(scenes.walk, camera), renderer.compileAsync(scenes.fly, camera), space.build(renderer)]).catch(() => {});
   $('load').hidden = true; $('start').hidden = false;
   if (await vr) $('vr').hidden = false;
-  title();
+  title(); if (kiosk) clean();
   game.loop = frame;
   renderer.setAnimationLoop(frame);
   game.ready = true;

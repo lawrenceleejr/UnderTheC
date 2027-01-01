@@ -49,6 +49,7 @@ export class Headset {
     const session = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'layers'] });
     this.session = session; this.fresh = true; this.was = {}; this.aims = {}; this.hand = 'right'; this.clear = false; this.toggle(false);
     this.renderer.xr.setReferenceSpaceType('local-floor');
+    this.off = 0; session.addEventListener('visibilitychange', () => { if (session.visibilityState === 'hidden') this.off = performance.now(); }); // nobody wears it
     session.addEventListener('end', () => { this.session = null; ended(); });
     // A hand has no buttons but the pinch: the right one means yes, the left one walks.
     session.addEventListener('select', (e) => { if (e.inputSource.hand && e.inputSource.handedness === 'right') this.pick('right'); });
