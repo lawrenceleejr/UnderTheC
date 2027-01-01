@@ -1,5 +1,7 @@
 // All sound is made here as it plays; there is nothing to download. The music is a slow round of
 // major ninths, as in MAIA. As light slows down it is played lower and darker.
+import { APPLE } from './phone.js';
+
 const ROOTS = [2, 10, 5, 1, 8, 4, 11, 7]; // D B♭ F D♭ A♭ E B G
 const BAR = 16;
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
@@ -11,30 +13,50 @@ export class Sound {
   constructor() {
     try { this.volume = JSON.parse(localStorage.getItem(KEY)) ?? 0.6; } catch { /* private window */ }
     const look = () => this.hush(document.hidden);
-    document.addEventListener('visibilitychange', look); addEventListener('pagehide', () => this.hush(true)); addEventListener('pageshow', look); addEventListener('focus', look);
-    // An iPhone freezes the page soon after it says that it is hidden. It says sooner that it has lost the focus.
-    if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1)) addEventListener('blur', () => this.hush(true));
-    addEventListener('pointerup', look); // and after a call it may want a touch
+    document.addEventListener('visibilitychange', look); addEventListener('pagehide', () => this.hush(true)); document.addEventListener('freeze', () => this.hush(true)); addEventListener('pageshow', look); addEventListener('focus', look);
+    if (APPLE) {
+      addEventListener('blur', () => this.hush(true));
+      // A thumb that the system takes away from the picture: most likely it is on its way to the home screen, and the page hears of that too late.
+      addEventListener('pointercancel', (e) => { if (e.pointerType === 'touch' && e.target.id === 'gl') { this.hush(true); this.hush(document.hidden, 900); } });
+    }
+    // After a call it may want a touch. One that began before the silence is the swipe that leaves the game.
+    let down = 0; addEventListener('pointerdown', () => { down = performance.now(); }, true);
+    for (const t of ['pointerup', 'touchend']) addEventListener(t, () => { if (!document.hidden && !(this.quiet && down < this.quiet)) this.wake(); });
   }
   set(v) {
     this.volume = v;
     try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private window */ }
     if (!this.quiet) this.out?.gain.setTargetAtTime(v * v * 1.3, this.ctx.currentTime, 0.05);
   }
-  /** While nobody looks there is silence. The sound fades first: stopped in the middle of a wave it clicks, or its last moment is heard again. */
-  hush(on) {
-    const { ctx } = this;
-    if (!ctx || (on === !!this.quiet && (on || ctx.state === 'running'))) return;
-    const was = this.quiet, { gain } = this.out, t = ctx.currentTime; this.quiet = on; clearTimeout(this.rest);
-    if (on !== !!was) { gain.cancelScheduledValues(t); gain.setValueAtTime(gain.value, t); gain.linearRampToValueAtTime(on ? 0 : this.volume ** 2 * 1.3, t + (on ? 0.04 : 0.4)); }
-    if (on) this.rest = setTimeout(() => ctx.suspend().catch(() => {}), 120); else ctx.resume().catch(() => {});
+  /** While nobody looks there is silence. An iPhone that stops a page while it still sounds plays the last moment of it again, as a short
+   *  note (WebKit, RemoteAudioDestination: until 2026 it left the old samples in the buffer). So the sound is gone within 12 ms, and only then it stops.
+   *  It comes back once the page has been in view for a while, `after` ms: on the way out it can be seen and unseen again. */
+  hush(on, after = 200) {
+    const { ctx } = this; clearTimeout(this.back);
+    if (!ctx) return;
+    if (!on) { if (this.quiet || ctx.state !== 'running') this.back = setTimeout(() => { if (!document.hidden) this.wake(); }, after); return; }
+    if (this.quiet) return;
+    this.quiet = performance.now(); this.ramp(0, 0.012);
+    // The clock of the sound says when; the timers of a page that is not seen run late.
+    const end = new ConstantSourceNode(ctx, { offset: 0 }), stop = () => { if (this.quiet && this.ctx === ctx) ctx.suspend().catch(() => {}); };
+    end.onended = stop; end.connect(ctx.destination); end.start(); end.stop(ctx.currentTime + 0.05); clearTimeout(this.rest); this.rest = setTimeout(stop, 150);
+  }
+  ramp(to, time) { const { gain } = this.out, t = this.ctx.currentTime, now = gain.value; gain.cancelScheduledValues(0); gain.setValueAtTime(to ? 0 : now, t); gain.linearRampToValueAtTime(to, t + time); }
+  /** Sound again, from nothing. */
+  wake() {
+    const { ctx } = this; clearTimeout(this.back); if (!ctx) return;
+    if (this.stuck) { this.stuck = false; clearInterval(this.timer); clearTimeout(this.rest); ctx.close().catch(() => {}); this.ctx = null; this.quiet = 0; return this.start(); } // it says that it runs, but its clock stands still: a new one
+    if (!this.quiet && ctx.state === 'running') return;
+    if (this.quiet) { this.quiet = 0; clearTimeout(this.rest); this.ramp(this.volume ** 2 * 1.3, 0.4); }
+    ctx.resume().catch(() => {}); // also when it still says that it runs: it may be about to stop
   }
 
   /** From a touch: browsers ask for one. */
   start() {
-    if (this.ctx) { this.hush(false); return; }
+    if (this.ctx) { this.wake(); return; }
     if (!window.AudioContext) return;
     const ctx = this.ctx = new AudioContext({ latencyHint: 'interactive' });
+    ctx.onstatechange = () => { if (ctx.state === 'interrupted' && this.ctx === ctx) { this.quiet ||= performance.now(); ctx.suspend().catch(() => {}); } }; // a call: it must not start again by itself, in the middle of a wave
     this.out = new GainNode(ctx, { gain: this.volume ** 2 * 1.3 });
     const cut = new BiquadFilterNode(ctx, { type: 'highpass', frequency: 38 });
     cut.connect(this.out).connect(new DynamicsCompressorNode(ctx, { threshold: -8, ratio: 8, attack: 0.004 })).connect(ctx.destination);
@@ -72,7 +94,8 @@ export class Sound {
   set mood(slow) { this.dark?.frequency.setTargetAtTime(2600 - 1900 * slow, this.ctx.currentTime, 1.5); this.low = slow; }
   compose() {
     const { ctx } = this;
-    if (ctx.state !== 'running') return;
+    if (ctx.state !== 'running' || document.hidden) { this.was = -1; return; }
+    const now = performance.now(); if (ctx.currentTime !== this.was) { this.was = ctx.currentTime; this.moved = now; } this.stuck = now - this.moved > 2500; if (this.stuck) return;
     if (this.next < ctx.currentTime) this.next = ctx.currentTime + 0.1;
     while (this.next < ctx.currentTime + 3) { this.chord(this.next); this.next += BAR; }
   }

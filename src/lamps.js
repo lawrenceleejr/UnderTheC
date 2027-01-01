@@ -234,7 +234,8 @@ void main() { int i = int(aId + 0.5); ivec2 at = ivec2(i % ${WIDE}, i / ${WIDE})
 /** Shared by everything in the ship. */
 export const shine = {
   uExposure: rel.uExposure, uPost: rel.uPost, uSpec: rel.uSpec, uColor: rel.uColor, uBeam: rel.uBeam,
-  uKey: { value: new Vector4(0, 0, 1, 1000) }, uKeyC: { value: new Vector3() }, uSoft: { value: 1 }, // what falls in: from where, how sharp its mirror image is, how bright, and how blurred its shadows are (cells)
+  uKey: { value: new Vector4(0, 0, 1, 1000) }, uKeyC: { value: new Vector3() }, uSoft: { value: 1 }, // what falls in: from where, how sharp its mirror image is, how bright, and how blurred its shadows are (cells, 1 m from the window)
+  uBlades: { value: 0 }, // 1 for the sun, which the glass holds back
   uSky: { value: new Vector3() }, // what comes in from all over the window
   uThrust: { value: 0 },
   uE: { value: 1 }, // when the eye opens up for a dark sky or closes for a bright one, the lamps follow halfway, so that one can always read the dashboard
@@ -243,13 +244,22 @@ export const shine = {
 };
 /** How much of a light gets here through the window, from the picture of what is in its way. */
 export const SHADE = /* glsl */ `
-uniform highp sampler2DShadow uShade; uniform float uSoft;
-float lets(vec3 p) { if (max(abs(p.x - 0.5), abs(p.y - 0.5)) > 0.49) return 0.0; vec2 w = vec2(1.0, 0.4) * uSoft / 1024.0; return 0.25 * (textureLod(uShade, p + vec3(w, 0.0), 0.0) + textureLod(uShade, p - vec3(w, 0.0), 0.0) + textureLod(uShade, p + vec3(w.y, -w.x, 0.0), 0.0) + textureLod(uShade, p + vec3(-w.y, w.x, 0.0), 0.0)); }`;
+uniform highp sampler2DShadow uShade; uniform float uSoft, uBlades;
+/** Where what falls in on p came through the glass (x, y), and how far from there that is, in m. */
+vec3 through(vec3 p, vec3 key) { float t = (-1.0 - p.z) / min(key.z, -0.04); return vec3(p.xy + key.xy * t, t); }
+/** The glass turns black where the sun burns on it, but for two seams, and those are dirty. The further in, the more blurred. */
+float blades(vec3 h) {
+  if (uBlades < 0.5) return 1.0; if (h.z < 0.0) return 0.0;
+  vec2 d = abs(vec2(dot(h.xy, vec2(0.940, 0.341)) - 0.16, dot(h.xy, vec2(0.985, 0.171)) + 0.47)), w = vec2(0.046, 0.016); float s = 0.003 + 0.009 * h.z, y = h.y;
+  vec2 k = 1.0 - smoothstep(w - min(vec2(s), w), w + s, d); return (k.x + 0.55 * k.y * min(w.y / s, 1.0)) * (0.62 + 0.38 * sin(y * 9.0 + 1.0) * sin(y * 23.0)) * exp(-0.35 * h.z);
+}
+float lets(vec3 p, float far) { if (max(abs(p.x - 0.5), abs(p.y - 0.5)) > 0.49) return 0.0; vec2 w = vec2(1.0, 0.4) * uSoft * clamp(far, 0.4, 2.0) / 1024.0; return 0.25 * (textureLod(uShade, p + vec3(w, 0.0), 0.0) + textureLod(uShade, p - vec3(w, 0.0), 0.0) + textureLod(uShade, p + vec3(w.y, -w.x, 0.0), 0.0) + textureLod(uShade, p + vec3(-w.y, w.x, 0.0), 0.0)); }`;
 export const look = () => new ShaderMaterial({
   uniforms: { ...shine, uLight: { value: null }, uWay: { value: null }, uA: { value: null }, uB: { value: null }, uC: { value: null }, uBlank: { value: new Vector2() } },
   // What has a chart finds all in its maps; for a small thing the corners say it, and the maps add nothing.
   vertexShader: /* glsl */ `
-uniform highp sampler2D uLight, uWay; uniform mat4 uKeyM; uniform vec2 uBlank; uniform float uThrust, uPulse; uniform vec3 uFlick; attribute vec2 aMap; attribute vec4 aCol; varying vec2 vM; varying vec3 vV, vS; varying vec4 vL, vC, vN, vD;
+uniform highp sampler2D uLight, uWay; uniform mat4 uKeyM; uniform vec2 uBlank; uniform float uThrust, uPulse; uniform vec3 uFlick; uniform vec4 uKey; attribute vec2 aMap; attribute vec4 aCol; varying vec2 vM; varying vec3 vV, vS, vH; varying vec4 vL, vC, vN, vD;
+${SHADE}
 void main() {
   ivec2 at = ivec2(gl_VertexID % ${WIDE}, gl_VertexID / ${WIDE}); vec4 way = texelFetch(uWay, at, 0); vD = vec4(way.xyz, length(way.xyz)); vM = aMap; vL = vC = vN = vec4(0.0);
   if (aMap.x < 0.0) {
@@ -257,10 +267,10 @@ void main() {
     if (k > 3.5) { vL.rgb = aCol.rgb * (k > 15.5 ? uFlick.g : k > 11.5 ? uPulse : k > 7.5 ? 0.12 + 1.2 * uThrust : 1.0); vC.rgb = vec3(1.0); vN.z = 1.0; vD = vec4(0.0); } // a lamp
     else { float m = step(1.5, k); vL = texelFetch(uLight, at, 0); vL.rgb += uFlick * way.w; vC = vec4(aCol.rgb, m); vN = vec4(normal, k - 2.0 * m); }
   }
-  vV = cameraPosition - position; vS = (uKeyM * vec4(position + normal * 0.008, 1.0)).xyz * 0.5 + 0.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vV = cameraPosition - position; vS = (uKeyM * vec4(position + normal * 0.008, 1.0)).xyz * 0.5 + 0.5; vH = through(position, uKey.xyz); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`,
   fragmentShader: /* glsl */ `${COLOUR}
-uniform sampler2D uA, uB, uC; uniform vec4 uKey; uniform vec3 uKeyC, uSky, uFlick; uniform float uE; varying vec2 vM; varying vec3 vV, vS; varying vec4 vL, vC, vN, vD;
+uniform sampler2D uA, uB, uC; uniform vec4 uKey; uniform vec3 uKeyC, uSky, uFlick; uniform float uE; varying vec2 vM; varying vec3 vV, vS, vH; varying vec4 vL, vC, vN, vD;
 ${SHADE}
 void main() {
   vec4 A = texture(uA, vM), B = texture(uB, vM), C = texture(uC, vM); A *= A; B.rgb *= B.rgb; B.a *= B.a;
@@ -273,7 +283,7 @@ void main() {
   float s = clamp(0.3 - 2.0 * r.z, 0.0, 1.0) * open;
   L += (c * open + F * s * 2.0) * uSky;
   // And what falls in, unless something is in the way.
-  float d = dot(n, uKey.xyz); if (d > 0.0 && uKeyC.g > 1e-4) { float k = min(K, uKey.w); L += uKeyC * (lets(vS) * d) * (c * 1.1 + F * min((0.1 + 0.10 * k) * exp2(k * (dot(r, uKey.xyz) - 1.0)), 20.0)); }
+  float d = dot(n, uKey.xyz); if (d > 0.0 && uKeyC.g > 1e-4) { float k = min(K, uKey.w); L += uKeyC * (lets(vS, vH.z) * blades(vH) * d) * (c * 1.1 + F * min((0.1 + 0.10 * k) * exp2(k * (dot(r, uKey.xyz) - 1.0)), 20.0)); }
   gl_FragColor = develop(L);
 }`,
 });

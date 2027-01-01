@@ -101,8 +101,8 @@ export class Fly {
     u.uSky.value.copy(STARS).addScaledVector(_sun, 0.02).addScaledVector(_near, 0.5);
     // One of them casts shadows: the sun, or, once that is so far behind that it cannot shine in, what is near.
     _v.set(...R.unit(R.seen(sun, b))).applyQuaternion(_q); let k = Math.max(-1, Math.min(1, (0.2 - _v.z) / 0.1)); if (on === 0) k = -1;
-    if (k > 0) { u.uKeyC.value.copy(_sun).multiplyScalar(k); u.uSoft.value = 2.2; u.uKey.value.set(_v.x, _v.y, _v.z, 1000); }
-    else { _v.set(...R.unit(R.seen(to, b))).applyQuaternion(_q); u.uKeyC.value.copy(_near).multiplyScalar(-k); u.uSoft.value = 1 + 12 * Math.min(1, size); u.uKey.value.set(_v.x, _v.y, _v.z, 2 / Math.max(size, 0.05) ** 2); }
+    if (k > 0) { u.uKeyC.value.copy(_sun).multiplyScalar(k); u.uSoft.value = 1.4; u.uBlades.value = 1; u.uKey.value.set(_v.x, _v.y, _v.z, 1000); }
+    else { _v.set(...R.unit(R.seen(to, b))).applyQuaternion(_q); u.uKeyC.value.copy(_near).multiplyScalar(-k); u.uSoft.value = 1 + 2 * Math.min(1, size); u.uBlades.value = 0; u.uKey.value.set(_v.x, _v.y, _v.z, 2 / Math.max(size, 0.05) ** 2); }
     if (mine[0].geometry.index) shadow(this.renderer, mine, vr ? 'vr' : 'flat');
   }
 }

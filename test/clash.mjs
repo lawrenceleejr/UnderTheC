@@ -64,9 +64,10 @@ async function run(device) {
   await js(() => { game.set('watch', false); game.set('mesh', false); });
   for (let l = 0, n = await js(() => game.levels.length); l < n; l++) {
     const steps = await js((q) => { game.enter(q); game.dark = 1; return game.levels[q].steps.length; }, l);
-    for (let s = 0; s < steps; s++) { if (ONLY && !ONLY.includes(`${l}.${s}`)) continue; await js((q) => { game.guess = true; game.dark = 1; game.tour(q); }, s); await check(`${l}.${s}`); }
+    for (let s = 0; s < steps; s++) { if (ONLY && !ONLY.includes(`${l}.${s}`)) continue; await js((q) => { const { yes, no } = game.level.steps[q]; game.guess = (yes?.length ?? 0) >= (no?.length ?? 0) /* the longer answer */; game.dark = 1; game.tour(q); }, s); await check(`${l}.${s}`); }
     if (!ONLY || ONLY.includes(`${l}.free`)) { await js(() => { game.explore(); game.dark = 1; }); await check(`${l}.free`, 400); await js(() => { if (game.mode !== 'fly') game.act('to2'); }); await page.waitForTimeout(500); await page.waitForFunction(() => game.dark > 0.98); await check(`${l}.free.mine`, 300); }
   }
+  if (!ONLY || ONLY.includes('review')) { await js(() => { game.enter(9); game.tour(6); }); for (let k = 0; k < 21; k++) { await js((w) => { game.dark = 1; game.act(w, true); }, k > 1 && k < 20 && k % 2 === 0 ? 'stay' : 'go'); await check(`review.${k}`); } } // the last questions, all answered wrong
   await page.close();
 }
 const todo = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(DEVICES); await Promise.all([0, 1, 2].map(async () => { while (todo.length) await run(todo.shift()); }));
