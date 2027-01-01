@@ -787,7 +787,7 @@ Object.assign(ride, { steer: null, speaks: false, pause: 0, stars: false, offer:
 /** rad that one sees to the side, and up or down. */
 const room = () => (headset.session ? [1, 0.8] : [sides(), (camera.fov * Math.PI) / 360]);
 /** Somebody wants to play: now everything is as in the game. */
-ride.stay = () => { if (!headset.session) return void (ride.quit = true); cut(() => { title(); ride.free = true; goWalk(); if (!knows('walk-xr') && headset.grips.left) teach('walk'); else headset.toggle(true); }); };
+ride.stay = () => { if (!headset.session) return void (ride.quit = 'play'); cut(() => { title(); ride.free = true; goWalk(); if (!knows('walk-xr') && headset.grips.left) teach('walk'); else headset.toggle(true); }); };
 const RIDES = {
   town() { if (headset.session) headset.center(); goWalk(); town.way[0] = 61; /* the tram crosses well ahead, and is far away when one gets there */ ride.go = ride.going = ride.rate = 0; ride.turnTo(0, true); town.lay(GOLD.map(([z]) => [LANE.x, z])); tune(0, true); walk.x.set(LANE.x, town.ground(LANE.x, LANE.from), LANE.from); },
   earth() { goFly(1, 0); show('mesh', false); },
@@ -816,7 +816,7 @@ function chip(text, ms) { const el = $('again'); el.textContent = text; el.hidde
 /** In kiosk mode with the ride: it begins when somebody has worn the headset for a moment, and on a screen when nobody touches it. */
 let worn = 0, touched = -Infinity, tapped = -Infinity;
 function idle(dt, vr) {
-  if (ride.quit && !turning) { ride.quit = false; if (ride.on) cut(title); }
+  if (ride.quit && !turning) { const play = ride.quit === 'play'; ride.quit = false; if (ride.on) cut(() => { title(); if (play) toTown(); }); }
   const still = (performance.now() - touched) / 1000;
   if (kiosk?.tour && !vr && !turning && still > 120 && (game.options || !(ride.on || game.mode === 'title'))) { touched = performance.now(); anew(); } // somebody has gone away
   const open = vr && headset.menu.visible; headset.bare = ride.on && !open;
@@ -833,7 +833,8 @@ for (const t of ['pointerup', 'touchend', 'keydown']) addEventListener(t, () => 
 const peek = new Peek();
 const stops = (finger) => {
   if (performance.now() - ride.since < 700) return; // still the tap that began it
-  if ((finger || !kiosk) && !ride.offer && touched - tapped > 4000) { tapped = touched; chip(`${finger ? 'Tap' : 'Press'} again to ${kiosk ? 'play' : 'stop the ride'}`, 4000); } else ride.quit = true;
+  if (ride.offer) return ride.stay();
+  if ((finger || !kiosk) && touched - tapped > 4000) { tapped = touched; chip(`${finger ? 'Tap' : 'Press'} again to ${kiosk ? 'play' : 'stop the ride'}`, 4000); } else ride.quit = true;
 };
 for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'keydown', 'wheel']) addEventListener(t, (e) => {
   touched = performance.now(); if (!ride.on || headset.session || game.options) return;

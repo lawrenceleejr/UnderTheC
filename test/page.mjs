@@ -644,6 +644,15 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await ride(() => { game.ride.quit = true; }); await until(page, () => !game.ride.on && game.mode === 'title' && game.dark > 0.9); await ride(() => { const b = document.getElementById('o-tour'); document.getElementById('t-options').click(); b.click(); b.click(); }); await until(page, () => game.ride.on && game.ride.here && !game.options); // and also when one only waits
     return page;
   },
+  async 'the ride, on a phone that also knows headsets'() {
+    const page = await open({ ...devices['Pixel 7'], deviceScaleFactor: 1 }, (p) => p.addInitScript(() => { Object.defineProperty(navigator, 'xr', { value: { isSessionSupported: async () => true, addEventListener() {} } }); })), js = (f, a) => page.evaluate(f, a), plain = () => js(() => { game.pace.level = 8; game.pace.tick = () => false; });
+    await page.goto(page.url().replace(/[?#].*/, '') + '?ride'); await page.waitForFunction('window.game?.ready'); await plain(); await until(page, () => game.ride.on && game.ride.here); // it does not wait for a headset
+    const cdp = await page.context().newCDPSession(page), finger = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y, id]) => ({ x, y, id })) });
+    await js(() => { game.ride.since = 0; }); for (let k = 0; k < 2; k++) { await finger('touchStart', [100, 300, 1]); await finger('touchMove', [150, 300, 1]); await finger('touchMove', [220, 302, 1]); await until(page, () => game.walk.yaw > 0.1); await finger('touchEnd'); }
+    assert(await js(() => game.ride.on && !game.ride.quit && !/again/.test(document.getElementById('again').textContent)), 'who drags looks around, and does not stop it');
+    await finger('touchStart', [100, 300, 1]); await finger('touchStart', [100, 300, 1], [200, 400, 2]); await finger('touchEnd'); await page.frames(2); assert(await js(() => game.ride.on && !game.ride.quit), 'nor does who pinches');
+    await js(() => { game.ride.to(9); }); await until(page, () => game.ride.here && game.mode === 'end'); await js(() => { game.ride.t = 8.9; }); await until(page, () => game.ride.offer); await page.touchscreen.tap(200, 200); await until(page, () => !game.ride.on && game.mode === 'walk' && game.dark > 0.9 && game.lesson); return page; // and who touches it at the end plays at once
+  },
   async 'the ride, in a headset'() {
     const vr = await open(small, async (p) => { await p.addInitScript({ path: IWER }); await p.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.position.set(0.3, 1.18, 0.2); d.quaternion.set(0, Math.sin(0.5), 0, Math.cos(0.5)); }); });
     await vr.evaluate(() => { game.exhibit(true, true); game.ride.pause = 0; const { headset: h } = game, say = h.say; window.said = []; h.say = function (t, ...a) { if (t) said.push([Math.round(performance.now()), t]); return say.call(this, t, ...a); }; }); await vr.click('#vr');
