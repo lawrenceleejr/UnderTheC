@@ -3,6 +3,7 @@
 import { chromium, devices } from 'playwright';
 import { preview } from 'vite';
 import assert from 'node:assert/strict';
+import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const server = await preview({ root: fileURLToPath(new URL('..', import.meta.url)), preview: { port: 4179, strictPort: false }, logLevel: 'error' });
@@ -542,6 +543,27 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     const press = (label) => vr.evaluate((l) => { game.headset.rows().flatMap((r) => r.buttons ?? []).filter((b) => b.label === l).at(-1).run(); }, label);
     await press('Options'); await press('Reset game'); await press('Cancel'); assert(await kept(vr) === 4); await press('Reset game'); await press('Yes, reset everything'); await fresh(vr);
     return vr;
+  },
+  async 'it starts without the net, and a new version is taken at once'() {
+    // A small server that can be down, or have another version: of the page, and of its style, whose address changes with it.
+    const { createServer } = await import('node:http'), dist = new URL('../dist/', import.meta.url); let [down, version, asked] = [false, '', []];
+    const web = createServer(async (q, r) => {
+      if (down) return q.socket.destroy();
+      const path = q.url.split('?')[0].slice(1) || 'index.html'; asked.push(path); let body;
+      try { body = await readFile(new URL(path.endsWith('.css') ? `assets/${(await readdir(new URL('assets/', dist))).find((f) => f.endsWith('.css'))}` : path, dist)); } catch { r.writeHead(404); return r.end(); }
+      if (path === 'index.html') body = body.toString().replace(/<!-- Cloudflare.*?End Cloudflare Web Analytics -->/s, '').replace(/(assets\/index-[\w-]{8})(\.css)/, (_, a, b) => (version ? a.slice(0, -version.length) + version + b : a + b)).replace('<title>', `<title>${version}`);
+      const type = { html: 'text/html', js: 'text/javascript', css: 'text/css' }[path.split('.').pop()] ?? 'application/octet-stream'; r.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'max-age=600' }); r.end(body);
+    }).listen(0); await new Promise((r) => web.once('listening', r));
+    const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args }), page = await browser.newPage(small); page.bad = []; page.on('pageerror', (e) => page.bad.push(e.stack)); page.setDefaultTimeout(60000);
+    const ready = async () => { await page.waitForFunction('window.game?.ready'); await page.evaluate(() => { game.renderer.render = () => {}; }); }, kept = () => page.evaluate(async () => (await (await caches.open('under-the-c')).keys()).map((k) => k.url.replace(location.origin, '')));
+    const wait = async (f, arg, what) => { for (let i = 0; !(await page.evaluate(f, arg)); i++) { assert(i < 200, what); await page.waitForTimeout(100); } }, title = (t) => wait(async (v) => (await (await caches.match(new URL('./', location).href))?.text())?.includes(`<title>${v}Under`), t, `the page is kept: ${t}`);
+    await page.goto(`http://localhost:${web.address().port}/?keep`); await ready(); await title('');
+    const first = await kept(); for (const f of ['world.pack', 'sky/earth.jpg', 'fonts/inter-latin', 'assets/three']) assert(first.some((u) => u.includes(f)), `${f} is kept`);
+    down = true; await page.reload(); await ready(); assert.equal(await page.isVisible('#walk'), true, 'without the net');
+    down = false; asked = []; await page.reload(); await ready(); assert(asked.includes('index.html') && !asked.includes('world.pack') && !asked.some((u) => u.startsWith('assets/')), `only the page is asked for again: ${asked}`);
+    for (version of ['NEWER111', 'NEWER222', 'NEWER333']) { await page.reload(); assert.equal(await page.title(), `${version}Under the c`, 'the new one, at once'); await ready(); await title(version); }
+    await wait(async () => (await (await caches.open('under-the-c')).keys()).filter((k) => k.url.endsWith('.css')).length === 2, null, 'old files go'); assert((await kept()).some((u) => u.includes('NEWER333')), 'the newest stay'); web.close(); web.closeAllConnections();
+    return page;
   },
   async 'kiosk mode, on a screen'() {
     const used = (page) => page.evaluate(() => { game.path.done.push(game.levels[0].id); game.path.town.push(1, 2); game.keep(); game.set('flare', true); game.set('mesh', true); game.sound.set(0.1); localStorage.setItem('under-the-c-basics', '["walk","walk-xr"]'); });

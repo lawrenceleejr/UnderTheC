@@ -140,13 +140,13 @@ void main() {
   I /= float(RAYS);
   gl_FragColor = vec4(L + I * 2.4, open / float(RAYS)); // and once more, as the walls are light
 }`;
-const WIDE = 256;
+const WIDE = 256, baker = (uniforms) => new ShaderMaterial({ uniforms, vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: BAKE, depthTest: false, depthWrite: false });
 /** A texture with the light at each corner of `geometry`: what the lamps give it, and how open it is to the front. */
 function bake(renderer, geometry, desk) {
   const { position: p, normal: n } = geometry.attributes, tall = Math.ceil(p.count / WIDE);
   const table = (a) => { const d = new Float32Array(4 * WIDE * tall); for (let i = 0; i < a.count; i++) { d[4 * i] = a.getX(i); d[4 * i + 1] = a.getY(i); d[4 * i + 2] = a.getZ(i); } const t = new DataTexture(d, WIDE, tall, RGBAFormat, FloatType); t.needsUpdate = true; return t; };
   const [uP, uN] = [table(p), table(n)], to = new WebGLRenderTarget(WIDE, tall, { type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false });
-  const quad = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ uniforms: { uP: { value: uP }, uN: { value: uN }, uDesk: { value: desk ? 1 : 0 } }, vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: BAKE, depthTest: false, depthWrite: false })); quad.frustumCulled = false;
+  const quad = new Mesh(new PlaneGeometry(2, 2), baker({ uP: { value: uP }, uN: { value: uN }, uDesk: { value: desk ? 1 : 0 } })); quad.frustumCulled = false;
   const scene = new Scene().add(quad), was = [renderer.getRenderTarget(), renderer.xr.enabled]; renderer.xr.enabled = false; renderer.setRenderTarget(to); renderer.render(scene, new Camera()); renderer.setRenderTarget(was[0]); renderer.xr.enabled = was[1];
   uP.dispose(); uN.dispose(); quad.geometry.dispose(); quad.material.dispose();
   return to;
@@ -206,6 +206,8 @@ void main() {
 }`,
   }));
   m.frustumCulled = false; m.visible = false;
+  /** Builds the program that works out the light, which takes long, before it is needed. It lasts as long as `spare` does. */
+  m.ready = (renderer) => { m.spare = new Mesh(new PlaneGeometry(2, 2), baker({ uP: { value: null }, uN: { value: null }, uDesk: { value: 0 } })); const to = new WebGLRenderTarget(1, 1), was = renderer.getRenderTarget(); renderer.setRenderTarget(to); const done = renderer.compileAsync(new Scene().add(m.spare), new Camera()); renderer.setRenderTarget(was); return done; };
   m.light = (renderer, others = []) => { if (own.uLight.value) return; m.geometry = build(); m.glow(renderer, ...others, m); };
   m.glow = (renderer, ...all) => { for (const o of all) if (!o.material.uniforms.uLight.value) o.material.uniforms.uLight.value = bake(renderer, o.geometry, o === m).texture; };
   return m;

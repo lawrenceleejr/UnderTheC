@@ -22,6 +22,9 @@ export class Fly {
   /** Works out what the lamps in the ship give, once. `pod`: also for what is behind the seat, which only a headset shows. */
   light(renderer, pod) { if (pod) this.pod.light(renderer, [this.frame, this.board]); else this.pod.glow(renderer, this.frame, this.plain); }
 
+  /** All of that before it is needed, so that nothing stops when one takes off. */
+  async ready(renderer, pod) { await this.pod.ready(renderer); this.light(renderer, pod); }
+
   /** Where the engines push to get there: straight on, but round what is in the way. In L/s². */
   pilot(dt, face) {
     const { space } = this, s = STOPS[this.course], c = space.speed;

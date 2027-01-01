@@ -15,6 +15,7 @@ import { metric, Panel, chart, fall, matrix, race, reading, speed, watch } from 
 import { rel, day } from './glsl.js';
 import { GOLD, LANE, reads, Ride, WORDS } from './ride.js';
 import * as R from './relativity.js';
+import { context, crowded, everything, firstPicture, keepGame } from './ready.js';
 import { STOPS, SPACE_LIGHT, kg, WALK, WALK_LIGHT, YOU, BUCHDAHL, escape, lightAt } from './stops.js';
 import { BARN, BARN_LIGHT, LADDER, ladder, slam } from './barn.js';
 import { LAB, train } from './lab.js';
@@ -26,7 +27,7 @@ const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)');
 const EYE = 1.65;
 
-const renderer = new WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
+const renderer = new WebGLRenderer({ canvas: $('gl'), context: context($('gl')), antialias: true, powerPreference: 'high-performance' });
 renderer.xr.enabled = true;
 renderer.info.autoReset = true;
 const lens = new Lens(renderer), pace = new Pace(3), eyes = new Eyes(), sound = new Sound();
@@ -106,6 +107,7 @@ function changeOver(dt) {
   game.dark -= dt / (0.55 * turning.slow);
   if (game.dark > 0) return;
   game.dark = 0;
+  if (!game.ready && turning.change !== toTown) { $('load').hidden = !!game.failed; if (game.failed) turning = null; return; } // the sky is still on its way
   turning.change();
   turning = null;
   lens.cut();
@@ -820,7 +822,7 @@ function idle(dt, vr) {
   const open = vr && headset.menu.visible; headset.bare = ride.on && !open;
   if (vr && ride.offer && !open && headset.any) act('go');
   if (!vr && ride.soon && !game.options && !turning && game.dark > 0.9) { ride.soon = false; if (kiosk?.tour && !ride.on) { ride.begin(); return; } } // just turned on in the options
-  if (!kiosk?.tour || ride.free || (ride.on && !open) || turning || game.dark < 0.9) { worn = 0; return; }
+  if (!game.ready || !kiosk?.tour || ride.free || (ride.on && !open) || turning || game.dark < 0.9) { worn = 0; return; }
   worn += dt;
   if (vr) { if (open) { if (worn > 25) { headset.toggle(false); worn = 0; } } else if (worn > Math.max(2.5, ride.pause)) ride.begin(); return; }
   if (game.mode === 'title' && !game.options && worn > 3 && still > 12) ride.begin();
@@ -873,13 +875,14 @@ function quality(vr) {
   if (vr) headset.edge(game.mode === 'fly' ? 0.15 : 0.6);
   day.uShafts.value = vr ? 0 : l.shafts; day.uFine.value = vr ? 0 : l.fine;
   space.uniforms.uSteps.value = vr ? 64 : l.steps; space.uniforms.uStride.value = vr ? 0.19 : l.steps > 85 ? 0.15 : 0.19;
-  lens.taps = Math.max(5, l.taps); lens.bokeh = l.bokeh; lens.samples = l.msaa;
+  lens.taps = Math.max(5, l.taps); lens.bokeh = l.bokeh; lens.samples = devicePixelRatio > 2.5 && l.size > 0.8 ? Math.min(2, l.msaa) : l.msaa; /* on a phone the pixels are too small for more, which would take 100 MB */
   lens.shutter = set.shutter && l.taps ? 1 : 0; lens.dof = set.dof && l.bokeh > 0;
 }
 let mesh = 0, see = 1;
 const smooth = { x: 0, y: 0 };
 
 function frame(now, xrFrame) {
+  if (!game.ready && game.mode === 'title' && crowded(now)) return;
   const ms = now - last; last = now;
   const vr = !!headset.session && renderer.xr.isPresenting;
   if (vr) puton(now, ms);
@@ -888,7 +891,7 @@ function frame(now, xrFrame) {
   game.frames++;
   const dt = Math.min(0.05, Math.max(0.001, ms / 1000)), run = vr ? (headset.menu.visible ? 0 : dt) : game.options ? 0 : dt;
   if (vr && headset.moved(dt)) cut(() => { headset.fresh = true; }); // sat down, or stood up
-  if (!vr) { resize(); pace.at(game.mode === 'fly' ? 'space' : 'ground'); if (pace.tick(ms)) resize(); }
+  if (!vr) { resize(); pace.at(game.mode === 'fly' ? 'space' : 'ground'); if (game.ready && pace.tick(ms)) resize(); }
   if (vr && game.mode === 'fly') {
     const stir = space.inside ? 1 : space.watch || space.probe.on || Math.abs(Math.log(game.aim / game.c)) > 2e-3 || Object.values(space.fallen).some((f) => f > 0 && f < 1) ? 0.2 : 0;
     eyes.full = set.fine && !ride.on; eyes.move(Math.max(stir, (R.len(space.u) * space.speed) / Math.max(space.near ?? 1, 0.3)), dt);
@@ -1316,20 +1319,21 @@ function thumbs() {
 /* ---------- loading ---------- */
 async function load() {
   $('keys').textContent = touch ? 'The left stick moves you, the right one looks around.' : 'W A S D and the mouse. Shift to run. Esc for options and home.';
-  const part = { town: 0, sky: 0 }, bar = () => { $('bar').firstElementChild.style.transform = `scaleX(${0.75 * part.town + 0.25 * part.sky})`; };
-  const vr = headset.supported();
-  await Promise.all([town.load((x) => { part.town = x; bar(); }), space.load().then(() => { part.sky = 1; bar(); }), document.fonts?.ready, ...['Inter', 'IBM Plex Mono'].map((f) => document.fonts?.load(`16px '${f}'`, '⁵').catch(() => {}))]);
+  const bar = (x) => { $('bar').firstElementChild.style.transform = `scaleX(${x})`; }, vr = headset.supported();
+  await town.load(bar);
   resize(true);
   town.prepare(renderer, touch);
   scenes.walk.add(rig);
-  // Shaders are made ready behind the title, not in the middle of a step.
-  await Promise.all([renderer.compileAsync(scenes.walk, camera), renderer.compileAsync(scenes.fly, camera), space.build(renderer)]).catch(() => {});
-  $('load').hidden = true; $('start').hidden = false;
-  if (await vr) $('vr').hidden = false;
+  await firstPicture(game, scenes.walk).catch(() => {});
+  $('load').hidden = true; $('start').hidden = false; bar(0);
   title(); if (kiosk) clean();
   game.loop = frame;
   renderer.setAnimationLoop(frame);
-  game.ready = true;
+  // One can walk now. The sky, and all programs that are not needed yet, are made ready behind the title.
+  const worn = await vr, [later] = await Promise.all([everything(game, scenes, worn, bar), document.fonts?.ready, ...['Inter', 'IBM Plex Mono'].map((f) => document.fonts?.load(`16px '${f}'`, '⁵').catch(() => {}))]);
+  if (worn) $('vr').hidden = false;
+  $('load').hidden = true; game.ready = true;
+  keepGame(); later?.();
 }
 $('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); $('error').textContent = 'The graphics stopped working. Reload the page to continue.'; document.body.classList.add('title'); });
-load().catch((e) => { $('load').hidden = true; $('error').textContent = `It did not load: ${e.message}`; console.error(e); });
+load().catch((e) => { game.failed = true; $('load').hidden = true; $('error').textContent = `It did not load: ${e.message}`; console.error(e); });

@@ -121,6 +121,9 @@ node test/clash.mjs  # finds anything on the screen that covers something else, 
 node test/clash-vr.mjs  # the same in a headset
 ```
 
+The browser keeps the game, so after the first visit it starts fast, and without the internet too. The page itself is always asked for from
+the server first, so a new version is there with the next load. `?keep` turns this on without HTTPS, to try it.
+
 Every push to `main` is tested, built and put on GitHub Pages. WebXR needs HTTPS, so for a headset use the
 live link.
 
@@ -129,6 +132,8 @@ live link.
 | `src/relativity.js`, `src/probe.js` | the physics, free of three.js |
 | `src/spectrum.js` | spectra and the Doppler shift of colors |
 | `src/piazza.js`, `src/glsl.js` | the town and its relativistic shaders |
+| `scripts/pack.mjs`, `src/unpack.js`, `src/parts.js` | the town as one small file, and only the parts of it in view |
+| `src/ready.js`, `src/files.js`, `public/sw.js` | what is loaded and built when, and what the browser keeps for the next time |
 | `src/space.js` | the ray tracer for curved spacetime |
 | `src/lens.js` | the camera: exposure, focus, motion blur, flares, film |
 | `src/walk.js`, `src/fly.js`, `src/input.js`, `src/xr.js` | feet, ship, hands, headset |
