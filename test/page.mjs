@@ -543,7 +543,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await press('Options'); await press('Reset game'); await press('Cancel'); assert(await kept(vr) === 4); await press('Reset game'); await press('Yes, reset everything'); await fresh(vr);
     return vr;
   },
-  async 'kiosk mode, on a screen and in a headset'() {
+  async 'kiosk mode, on a screen'() {
     const used = (page) => page.evaluate(() => { game.path.done.push(game.levels[0].id); game.path.town.push(1, 2); game.keep(); game.set('flare', true); game.set('mesh', true); game.sound.set(0.1); localStorage.setItem('under-the-c-basics', '["walk","walk-xr"]'); });
     const fresh = (page) => page.evaluate(() => game.path.done.length + game.path.town.length === 0 && !document.getElementById('o-flare').checked && !document.getElementById('o-mesh').checked && game.sound.volume === 0.3 && !localStorage.getItem('under-the-c-basics') && game.orbs === 0);
     const page = await open(small); assert(await page.isHidden('#anew')); await page.evaluate(() => { window.old = true; });
@@ -558,7 +558,11 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await page.click('#walk'); await until(page, () => game.mode === 'walk' && game.dark > 0.9); await used(page); page.bad.length = 0; await page.context().setOffline(true); await page.evaluate(() => game.anew()); await until(page, () => game.mode === 'title' && game.dark > 0.9);
     assert(await fresh(page) && await page.evaluate(() => window.old), 'without a net: in place'); await page.context().setOffline(false); page.bad.length = 0;
     await used(page); await page.reload(); await page.waitForFunction('window.game?.ready'); assert(await fresh(page), 'nor after loading again'); assert(await page.isVisible('#anew'));
-    assert.deepEqual(page.bad, []); await page.context().browser().close();
+    return page;
+  },
+  async 'kiosk mode, in a headset'() {
+    const used = (page) => page.evaluate(() => { game.path.done.push(game.levels[0].id); game.path.town.push(1, 2); game.keep(); game.set('flare', true); game.set('mesh', true); game.sound.set(0.1); localStorage.setItem('under-the-c-basics', '["walk","walk-xr"]'); });
+    const fresh = (page) => page.evaluate(() => game.path.done.length + game.path.town.length === 0 && !document.getElementById('o-flare').checked && !document.getElementById('o-mesh').checked && game.sound.volume === 0.3 && !localStorage.getItem('under-the-c-basics') && game.orbs === 0);
     const vr = await open(small, async (p) => { await p.addInitScript({ path: IWER }); await p.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.position.set(0, 1.18, 0); }); });
     await vr.evaluate(() => { game.set('flare', false); game.sound.set(0.3); game.exhibit(true); }); await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting && /sit down/.test(game.headset.text)); await used(vr);
     await vr.evaluate(() => { game.cut(() => game.goFly(1, 3)); }); await until(vr, () => game.mode === 'fly' && game.dark > 0.9);
