@@ -19,7 +19,7 @@ import { BARN, BARN_LIGHT, LADDER, ladder, slam } from './barn.js';
 import { LAB, train } from './lab.js';
 import { LEVELS, OUTSIDE, INSIDE, ahead as nextLevel, keep, waits, way as path } from './levels.js';
 import { BELL, BELL_LIGHT, FRONT, REAR, along, last as wayEnd, measure } from './bell.js';
-import { BARN_NOTES, BELL_NOTES, LONG, TRACKS, WALK_NOTES, FLY_NOTES, HOLE, SIGN, THREAD, NEVER, FALLING, SAVED, BACK, SAY, SYNC } from './notes.js';
+import { BARN_NOTES, BELL_NOTES, LONG, TRACKS, WALK_NOTES, FLY_NOTES, HOLE, SIGN, THREAD, NEVER, FALLING, SAVED, BACK, SAY, SYNC, GLOW } from './notes.js';
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -58,9 +58,16 @@ let how = touch ? 'touch' : 'keys';
 const hands = () => (headset.session ? 'xr' : input.used === 'touch' ? 'touch' : input.used === 'pad' ? 'pad' : how);
 document.body.classList.toggle('keys', !touch); // under each button its key
 let hush = 0, asked = null, lesson = null;
-function say(text, { action = null, hold = 0, hint = false, formula = false } = {}) {
+/** Lights up what the words speak of: [on the screen, on a controller], or nothing. */
+function glow([show, at] = []) {
+  document.querySelector('.teach')?.classList.remove('teach');
+  if (show) document.querySelector(show).classList.add('teach');
+  headset.ringAt(headset.session ? at : null);
+}
+function say(text, { action = null, hold = 0, hint = false, formula = false, glow: on } = {}) {
   if (hint && !set.hints) return;
   if (asked && !action) return; // a question stays until it is answered
+  const names = text.match(/\{(\w+)\}/)?.[1]; glow(on ?? (names === 'light' && headset.session && game.mode === 'fly' ? GLOW.next : GLOW[names]));
   text = text.replace(/\{(\w+)\}/g, (_, k) => (k === 'light' && headset.session && game.mode === 'fly' ? 'Hit Y and move the slider' : SAY[hands()][k]));
   $('say').firstElementChild.textContent = text;
   $('formula').hidden = !formula;
@@ -77,9 +84,9 @@ function say(text, { action = null, hold = 0, hint = false, formula = false } = 
   $('say').classList.add('up'); fit();
   const answers = action ? [action.label && { label: action.label, run: () => act('go', true) }, action.stay && { label: action.stay, run: () => act('stay', true) }].filter(Boolean) : [];
   headset.say(text, action?.swap ? answers.reverse() : answers, !!action?.ask, formula);
-  hush = action ? Infinity : performance.now() + (hold || 1900 + text.length * 55);
+  hush = action ? Infinity : performance.now() + (hold || 1900 + text.length * 55 + (names ? 3000 : 0)); // time to try it
 }
-function quiet() { $('say').classList.remove('up'); fit(); headset.say(''); asked = null; document.body.classList.remove('asks'); hush = Infinity; }
+function quiet() { glow(); $('say').classList.remove('up'); fit(); headset.say(''); asked = null; document.body.classList.remove('asks'); hush = Infinity; }
 
 /* ---------- places ---------- */
 /** Go dark, change over, and come back. */
@@ -95,7 +102,7 @@ function changeOver(dt) {
   lens.cut();
 }
 function toMode(mode) {
-  if (lesson) { unteach(); lesson = null; }
+  lesson = game.lesson = null;
   // A level shows what it is about: what rulers find, mostly. Afterwards all is as you had it.
   if (game.saw) { for (const k in game.saw) show(k, game.saw[k]); game.saw = null; }
   if (game.level || ['lab', 'barn', 'bell'].includes(mode)) { game.saw = { see: set.see, mesh: set.mesh }; show('see', mode === 'fly' ? set.see : false); }
@@ -318,49 +325,36 @@ const toTown = () => first('walk', goWalk), toSpace = () => first('fly', goSky),
 /** Through the basics, and then to `after`, or on from there. */
 function teach(kind, after = null) {
   if (kind === 'walk') goWalk(); else goSky();
-  const saw = Object.fromEntries(['see', 'mesh', 'watch', 'assist'].map((k) => [k, set[k]])), steps = BASICS[kind].filter((s) => (s[hands()] ?? s.all) && !(s.orb && game.orbs >= WALK.orbs) && !(headset.session && s.of === 'watch' && !headset.right));
-  lesson = { key: kind + (headset.session ? '-xr' : ''), after, saw, steps, from: game.orbs }; game.lesson = lesson; teachStep(0);
+  lesson = { key: kind + (headset.session ? '-xr' : ''), after, steps: BASICS[kind].filter((s) => s[hands()] ?? s.all) }; game.lesson = lesson; teachStep(0);
 }
 const again = () => cut(() => teach(game.mode === 'fly' ? 'fly' : 'walk'));
-function unteach() {
-  document.querySelector('.teach')?.classList.remove('teach'); headset.ringAt(null); game.lesson = null;
-  for (const k in lesson.saw) if (set[k] !== lesson.saw[k]) show(k, lesson.saw[k]);
-}
 function teachStep(n) {
-  const l = lesson; if (l.steps[n].orb && game.orbs > l.from) n++; // one has run into it already
-  const s = l.steps[n]; unteach(); game.lesson = l;
-  Object.assign(l, { n, done: 0, sum: {} });
-  if (s.show) document.querySelector(s.show).classList.add('teach'); if (headset.session) headset.ringAt(s.at);
-  tell('');
+  if (n >= lesson.steps.length) return untaught();
+  Object.assign(lesson, { n, done: 0, sum: {} }); tell('');
 }
 /** What a step says. */
 function tell(mark) {
   const s = lesson.steps[lesson.n]; lesson.hands = hands();
-  say(mark + (s[lesson.hands] ?? s.all ?? s.keys), { action: s.go ? { lesson: true, label: s.go, run: untaught } : { lesson: true, stay: 'Skip tutorial', no: untaught } });
+  say(mark + (s[lesson.hands] ?? s.all ?? s.keys), { glow: [s.show, s.at], action: s.go ? { lesson: true, label: s.go, run: untaught } : { lesson: true, stay: 'Skip tutorial', no: untaught } });
 }
-/** Through, or enough of it. */
-function untaught() { const { key, after } = lesson; learnt(key); unteach(); lesson = null; quiet(); if (after) cut(after); }
+/** Through, or enough of it. From here the orbs tell the rest. */
+function untaught() { const { key, after } = lesson; learnt(key); lesson = game.lesson = null; quiet(); if (after) cut(after); else if (game.mode === 'walk') say(WALK_NOTES[game.orbs] ?? WALK_NOTES[0], { hint: true }); else say(FLY_NOTES[0][1]); }
 /** Once a frame: how much of it one has done. */
 function learn(dt) {
-  const { steps, n, sum, was, saw } = lesson, s = steps[n], vr = !!headset.session, open = vr ? headset.menu.visible : game.options, sky = game.mode === 'fly', { move: m } = input;
+  const { steps, n, sum, was } = lesson, s = steps[n], vr = !!headset.session, sky = game.mode === 'fly', { move: m } = input;
   if (lesson.hands !== hands()) tell('');
   if (!s.of) return;
-  const now = { yaw: walk.yaw, pitch: walk.pitch, rig: rig.rotation.y, look: (sky ? space.turn : headset.look).clone(), x: walk.x.clone(), s: game.s, open, clear: headset.clear, orbs: game.orbs, probe: !!space.probe.now };
+  const now = { yaw: walk.yaw, pitch: walk.pitch, rig: rig.rotation.y, look: (sky ? space.turn : headset.look).clone(), x: walk.x.clone(), open: vr ? headset.menu.visible : game.options, clear: headset.clear };
   const add = (k, v) => { sum[k] = (sum[k] ?? 0) + v; };
   if (was && !lesson.done) {
-    if (was.open && !open) add('menu', 1);
+    if (was.open && !now.open) add('menu', 1);
     if (now.clear !== was.clear) add('clear', 1);
-    add('orbs', now.orbs - was.orbs); add('light', Math.abs(now.s - was.s));
     add('turned', sky || vr ? was.look.angleTo(now.look) : Math.abs(now.yaw - was.yaw) + Math.abs(now.pitch - was.pitch)); add('spun', Math.abs(now.rig - was.rig));
-    const go = Math.hypot(now.x.x - was.x.x, now.x.z - was.x.z), on = Math.hypot(m.x, m.z) > 0.3;
-    add('gone', sky ? (m.z < -0.3 ? dt : 0) : go); add('ran', input.boost && on ? dt : 0); add('rose', Math.abs(m.y) > 0.3 ? dt : 0); add('rolled', Math.abs(m.roll) > 0.3 ? dt : 0);
-    if (fly.course !== null) add('sailed', 1);
-    if (now.probe && !was.probe) add('launched', 1);
-    for (const k of ['see', 'mesh', 'assist']) if (set[k] !== saw[k]) sum[k] = 1;
-    if (vr) { add('watch', headset.up.right ? dt : 0); add('lever', headset.up.left ? dt : 0); } else if (set.watch !== saw.watch) sum.watch = 1;
+    add('gone', sky ? (m.z < -0.3 ? dt : 0) : Math.hypot(now.x.x - was.x.x, now.x.z - was.x.z)); add('ran', input.boost && Math.hypot(m.x, m.z) > 0.3 ? dt : 0); add('rose', Math.abs(m.y) > 0.3 ? dt : 0); add('rolled', Math.abs(m.roll) > 0.3 ? dt : 0);
+    add('lever', headset.up?.left ? dt : 0);
   }
   lesson.was = now;
-  if (lesson.done) { if (!open && (lesson.done -= dt) <= 0) teachStep(n + 1); } else if ((sum[s.of] ?? 0) >= s.need) { lesson.done = s.rest ?? 0.9; sound.click(); headset.knock(0.3, 30); tell('✓ '); }
+  if (lesson.done) { if (!now.open && (lesson.done -= dt) <= 0) teachStep(n + 1); } else if ((sum[s.of] ?? 0) >= s.need) { lesson.done = s.rest ?? 0.9; sound.click(); headset.knock(0.3, 30); tell('✓ '); }
 }
 const nearest = () => Math.max(0, space.left.findIndex((l) => l.some(Boolean)));
 /** Has this orb opened a level? */
@@ -467,7 +461,7 @@ function act(what, own = false) {
   if (game.mode === 'end') { if (what === 'go' || what === 'stay') goHome(); return; }
   if ((what === 'go' || what === 'launch') && game.mode === 'fly' && !space.lost && !turning && !game.options && (own || game.step === null || game.level?.steps[game.step].launch)) {
     space.launch(new Vector3(0, 0, -1).applyQuaternion(headset.session ? headset.look : camera.quaternion)); game.told = false;
-    sound.launch(); headset.knock(0.6, 50); navigator.vibrate?.(12);
+    glow(); sound.launch(); headset.knock(0.6, 50); navigator.vibrate?.(12);
   }
   if (diagram() && (what === 'next' || what.startsWith('to'))) {
     const i = what === 'next' ? (game.frame + 1) % 3 : +what[2];
@@ -477,14 +471,14 @@ function act(what, own = false) {
   if (game.level && (what === 'next' || what.startsWith('to'))) return;
   if (what.startsWith('to')) return sail(+what[2]);
   if (what === 'next') return sail(game.mode === 'fly' && fly.course === null && next() !== space.order[0] ? next() : ((fly.course ?? space.order[0]) + 1) % STOPS.length);
-  if (what === 'watch') { show('watch', !set.watch); sound.click(); }
+  if (what === 'watch') { show('watch', !set.watch); sound.click(); glow(); }
   if (what === 'sync') {
     if (!still()) return say(SYNC.not);
     const t = onGround() ? { own: walk.own, far: town.time } : { own: space.own, far: space.far };
     if (onGround()) rel.uZero.value.set(t.far, ahead());
     game.zero = t; sound.click(); say(SYNC.done, { hold: 2600 });
   }
-  if (what === 'mesh') { show('mesh', !set.mesh); sound.click(); }
+  if (what === 'mesh') { show('mesh', !set.mesh); sound.click(); glow(); }
   if (what === 'see' && onGround()) { show('see', !set.see); sound.click(); say(set.see ? 'This is what you see.' : 'This is what rulers measure.', { hold: 2600 }); }
   if (what === 'assist' && game.mode === 'fly') { show('assist', !set.assist); sound.click(); say(set.assist ? 'The engines are on.' : 'The engines are off, so you fall.', { hold: 2600 }); }
   if (what === 'hud') document.body.classList.toggle('bare');
@@ -900,7 +894,7 @@ function onFoot(run, dt, look, vr) {
     } else if (d < best) { best = d; near = o; }
   });
   const to = near && _v.set(...R.seen([near.x.x - head.x, near.x.y - head.y, near.x.z - head.z], walk.beta.toArray())).normalize();
-  if (vr) { const aim = to && (game.since > 6 || lesson?.steps[lesson.n].orb) ? to.clone().applyAxisAngle(UP, -rig.rotation.y) : null; headset.place(state(), dt, aim); } else mark((game.since > 5 || lesson?.steps[lesson.n].orb) && to ? _d.copy(to).applyQuaternion(_q.copy(camera.quaternion).invert()) : null, !!lesson?.steps[lesson.n].orb);
+  if (vr) { const aim = to && game.since > 6 && !lesson ? to.clone().applyAxisAngle(UP, -rig.rotation.y) : null; headset.place(state(), dt, aim); } else mark(game.since > 5 && !lesson && to ? _d.copy(to).applyQuaternion(_q.copy(camera.quaternion).invert()) : null, false);
 
   sound.hear({ wind: Math.min(1, walk.w.length() / 9), thrust: thrust(), ship: game.mode === 'bell' });
   if (vr) {

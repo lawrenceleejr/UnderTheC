@@ -56,6 +56,11 @@ export const FALLING = 'Light is so slow now that your own gravity is stronger t
 export const SAVED = 'Now your body can hold itself up again.';
 export const BACK = 'Nobody has ever done that.';
 export const SYNC = { done: 'Clocks synchronized in the lab frame.', not: 'Stand still to synchronize clocks.' };
+/** What lights up with them: on the screen, and on a controller. */
+export const GLOW = {
+  light: ['#light', ['right', 'stick']], next: ['#ways', ['left', 'high']], launch: ['#launch', ['right', 'trigger']], watch: ['#t-watch'], assist: ['#t-assist', ['right', 'high']],
+  mesh: ['#t-mesh', ['right', 'low']], see: ['#t-see', ['right', 'high']], run: ['#left', ['left', 'trigger']],
+};
 export const SAY = {
   keys: { light: 'Scroll, or press [ and ],', next: 'Press its number', launch: 'Click', watch: 'Press T', assist: 'Press F', mesh: 'Press M', see: 'Press V', run: 'Hold Shift to run', go: 'Press Enter' },
   touch: { light: 'Slide along the gold dots', next: 'Tap it, or its name', launch: 'Tap the clock', watch: 'Tap the watch', assist: 'Tap the rocket', mesh: 'Tap the net', see: 'Tap the eye', run: 'Push the left stick to its edge to run', go: 'Tap' },

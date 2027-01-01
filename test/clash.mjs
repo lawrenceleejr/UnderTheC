@@ -50,8 +50,8 @@ async function run(device) {
   for (const kind of ['walk', 'fly']) { // the tutorial, each step; what it asks for is shown
     await js(() => game.home()); await page.waitForFunction(() => game.mode === 'title' && game.dark > 0.3); await js((k) => document.getElementById(k).click(), kind); await page.waitForFunction((k) => game.lesson?.key === k && game.dark > 0.5, kind); await bare();
     for (let n = 0, all = await js(() => game.lesson.steps.length); n < all; n++) {
-      if (n) { await js((k) => { const l = game.lesson; l.n = k - 1; l.done = 0.001; l.from = game.orbs; }, n); await page.waitForFunction((k) => game.lesson.n === k && !game.lesson.done, n); }
-      await check(`${kind}.${n}`, 120); const of = await js(() => game.lesson.steps[game.lesson.n].of); if (['watch', 'mesh'].includes(of)) { await js((k) => game.set(k, true), of); await check(`${kind}.${n}.on`, 160); }
+      if (n) { await js((k) => { const l = game.lesson; l.n = k - 1; l.done = 0.001; }, n); await page.waitForFunction((k) => game.lesson.n === k && !game.lesson.done, n); }
+      await check(`${kind}.${n}`, 120);
     }
     await js(() => game.act('stay')); await page.waitForFunction(() => !game.lesson || (game.act('go'), !game.lesson));
   }

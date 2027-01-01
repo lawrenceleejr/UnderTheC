@@ -13,7 +13,7 @@ await page.evaluate((x) => { game.pace.level = x ? 8 : 3; game.pace.tick = () =>
 const shot = (n) => page.screenshot({ path: `shots/look-basics-${what}-${n}.png`, timeout: 60000 }), to = (n) => page.evaluate((k) => { const l = game.lesson; l.done = 0.01; l.n = k - 1; }, n).then(() => page.waitForFunction((k) => game.lesson.n === k && !game.lesson.done, n)).then(() => page.waitForTimeout(700));
 if (!xr) {
   await page.evaluate(() => document.getElementById('walk').click()); await page.waitForFunction(() => game.lesson && game.dark > 0.98);
-  for (const n of what === 'phone' ? [0, 1, 3, 5, 8] : [0, 3, 5]) { if (n) await to(n); await shot(n); }
+  for (const n of what === 'phone' ? [0, 1, 2, 3] : [0, 2, 3]) { if (n) await to(n); await shot(n); }
 } else {
   await page.click('#vr'); await page.waitForFunction(() => game.renderer.xr.isPresenting && game.mode === 'walk' && game.dark > 0.9, null, { timeout: 60000 });
   await page.evaluate(() => { for (const [k, s] of [['left', -1], ['right', 1]]) { const c = device.controllers[k]; c.position.set(s * 0.22, 0.95, -0.42); c.quaternion.set(0.25, 0, 0, 0.968); } });
@@ -25,17 +25,16 @@ if (!xr) {
   if (process.argv[3] !== 'fly') {
   console.log(...await at()); await page.evaluate(() => { let a = 0; const t = setInterval(() => { a += 0.12; device.quaternion.set(0, Math.sin(Math.sin(a) * 0.5), 0, Math.cos(Math.sin(a) * 0.5)); if (a > 6.28) { clearInterval(t); device.quaternion.set(0, 0, 0, 1); } }, 40); }); await next(1);
   await c('right', 'updateAxes', 'thumbstick', 1, 0); await next(2); await c('right', 'updateAxes', 'thumbstick', 0, 0); await page.waitForTimeout(300); await pic(2);
-  await c('left', 'updateAxes', 'thumbstick', 0, -1); await next(3); await c('left', 'updateButtonValue', 'trigger', 1); await next(4); await c('left', 'updateButtonValue', 'trigger', 0); await c('left', 'updateAxes', 'thumbstick', 0, 0);
-  await pic(4); await page.evaluate(() => { const o = game.town.orbs.find((q) => q.left); game.walk.x.x = o.x.x; game.walk.x.z = o.x.z; game.headset.placed = null; }); await next(5);
-  await c('right', 'updateAxes', 'thumbstick', 0, -1); await next(6); await c('right', 'updateAxes', 'thumbstick', 0, 0); const hand = (h, x, y, z) => page.evaluate(([q, ...p]) => device.controllers[q].position.set(...p), [h, x, y, z]);
-  await hand('left', -0.1, 1.08, -0.36); await page.waitForTimeout(500); await pic(6); await next(7); await hand('left', -0.22, 0.95, -0.42); await hand('right', 0.1, 1.08, -0.36); await page.waitForTimeout(500); await pic(7); await next(8); await hand('right', 0.22, 0.95, -0.42);
-  await press('right', 'b-button'); await next(9); await press('right', 'a-button'); await next(10); await press('left', 'thumbstick'); await press('left', 'thumbstick'); await next(11); await press('left', 'y-button'); await press('left', 'y-button'); await next(12); await pic(12);
+  await c('left', 'updateAxes', 'thumbstick', 0, -1); await next(3); await c('left', 'updateAxes', 'thumbstick', 0, 0);
+  const hand = (h, x, y, z) => page.evaluate(([q, ...p]) => device.controllers[q].position.set(...p), [h, x, y, z]);
+  await hand('left', -0.1, 1.08, -0.36); await page.waitForTimeout(500); await pic(3); await next(4); await hand('left', -0.22, 0.95, -0.42);
+  await press('left', 'thumbstick'); await press('left', 'thumbstick'); await next(5); await press('left', 'y-button'); await press('left', 'y-button'); await next(6);
+  await page.evaluate(() => { game.act('go', true); const o = game.town.orbs.filter((q) => q.left)[3]; game.orbs = 15; game.walk.x.x = o.x.x; game.walk.x.z = o.x.z; game.headset.placed = null; }); await page.waitForFunction(() => game.orbs === 16); await page.waitForTimeout(600); await pic('orb');
   await page.evaluate(() => { game.act('go', true); game.act('menu'); game.headset.rows().flatMap((r) => r.buttons ?? []).find((b) => b.label === 'Controls')?.run(); }); await pic('controls');
   } else {
   await page.evaluate(() => { game.act('stay'); game.space.render = () => {}; }); await page.waitForFunction(() => !game.lesson); await page.evaluate(() => { game.headset.rows().flatMap((r) => r.buttons ?? []).find((b) => b.label === 'Fly in space').run(); }); await page.waitForFunction(() => game.lesson?.key === 'fly-xr' && game.dark > 0.95);
   console.log(...await at()); await c('right', 'updateAxes', 'thumbstick', 1, 0); await next(1); await c('right', 'updateAxes', 'thumbstick', 0, 0); await c('left', 'updateAxes', 'thumbstick', 0, -1); await next(2); await c('left', 'updateButtonValue', 'trigger', 1); await next(3);
-  await c('left', 'updateButtonValue', 'trigger', 0); await c('left', 'updateAxes', 'thumbstick', 0, 0); await c('right', 'updateButtonValue', 'squeeze', 1); await next(4); await c('right', 'updateButtonValue', 'squeeze', 0);
-  await page.evaluate(() => { game.headset.rows().filter((r) => r.cols === 5)[0].buttons[1].run(); }); await next(5); await press('right', 'trigger'); await next(6); await press('right', 'b-button'); await next(7); console.log(await page.evaluate(() => localStorage['under-the-c-basics']));
+  await c('left', 'updateButtonValue', 'trigger', 0); await c('left', 'updateAxes', 'thumbstick', 0, 0); await c('right', 'updateButtonValue', 'squeeze', 1); await next(4); await c('right', 'updateButtonValue', 'squeeze', 0); console.log(await page.evaluate(() => localStorage['under-the-c-basics']));
   }
 }
 await browser.close(); await server.close(); process.exit(0);

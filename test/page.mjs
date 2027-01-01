@@ -52,16 +52,14 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await page.evaluate(() => { game.renderer.render = () => {}; game.space.render = () => {}; }); // what is drawn is for others to see
     await page.click('#walk'); await until(page, () => game.lesson && game.dark > 0.9); assert.match(await page.textContent('#say p'), /mouse to look/); assert(await page.isVisible('#stay')); assert(await page.isHidden('#go'));
     await page.evaluate(() => { for (let i = 0; i < 3; i++) setTimeout(() => { game.input.look.x += 0.5; }, i * 120); }); await step(1);
-    await hold(2, 'KeyW'); await hold(3, 'KeyW', 'ShiftLeft');
-    await page.evaluate(() => { const o = game.town.orbs.find((q) => q.left); game.walk.x.x = o.x.x; game.walk.x.z = o.x.z; }); await step(4);
-    assert(await page.evaluate(() => document.querySelector('#light').classList.contains('teach')), 'the slider lights up'); await hold(5, 'BracketLeft');
-    for (const [key, n, what] of [['KeyT', 6, 'watch'], ['KeyV', 7, 'see'], ['KeyM', 8, 'mesh']]) { const was = await page.evaluate((w) => document.querySelector(`#o-${w}`).checked, what); await k.press(key); await step(n); assert.equal(await page.evaluate((w) => document.querySelector(`#o-${w}`).checked, what), was, `${what} is as before`); }
-    await k.press('Escape'); await until(page, () => game.options); await page.waitForTimeout(400); await k.press('Escape'); await until(page, () => game.lesson?.n === 9);
-    await k.press('Enter'); await until(page, () => !game.lesson); assert.equal(await page.evaluate(() => `${localStorage['under-the-c-basics']} ${game.mode} ${document.querySelectorAll('.teach').length}`), '["walk"] walk 0');
+    await hold(2, 'KeyW'); await k.press('Escape'); await until(page, () => game.options); await page.waitForTimeout(400); await k.press('Escape'); await until(page, () => game.lesson?.n === 3);
+    await k.press('Enter'); await until(page, () => !game.lesson); assert.equal(await page.evaluate(() => `${localStorage['under-the-c-basics']} ${game.mode} ${document.querySelectorAll('.teach').length}`), '["walk"] walk 0'); assert.match(await page.textContent('#say p'), /orb|light/i);
+    // The rest is told by the orbs, and what they speak of lights up until it is used.
+    const lit = (n) => page.evaluate(async (m) => { const o = game.town.orbs.find((q) => q.left); game.orbs = m - 1; game.walk.x.x = o.x.x; game.walk.x.z = o.x.z; while (game.orbs < m) await new Promise((r) => setTimeout(r, 10)); return document.querySelector('.teach')?.id; }, n);
+    for (const [n, id, key] of [[2, 'light'], [8, 't-watch', 'KeyT'], [13, 't-see', 'KeyV'], [16, 't-mesh', 'KeyM'], [22, undefined]]) { assert.equal(await lit(n), id, `orb ${n}`); if (key) { await k.press(key); await page.frames(2); assert.equal(await page.evaluate(() => document.querySelectorAll('.teach').length), 0, `${key} is found`); } }
     await page.evaluate(() => { game.home(); }); await until(page, () => game.mode === 'title' && game.dark > 0.9); await page.click('#fly'); await until(page, () => game.lesson?.key === 'fly' && game.dark > 0.9);
     await page.evaluate(() => { for (let i = 0; i < 3; i++) setTimeout(() => { game.input.look.x += 0.5; }, i * 120); }); await step(1);
-    await hold(2, 'KeyW'); await hold(3, 'KeyW', 'ShiftLeft'); await hold(4, 'Space'); await hold(5, 'KeyQ'); await k.press('Digit3'); await step(6); await k.press('KeyL'); await step(7); await k.press('KeyF'); await until(page, () => game.lesson?.n === 8);
-    await k.press('Enter'); await until(page, () => !game.lesson); assert(await page.evaluate(() => game.fly.assist), 'the engines are on again');
+    await hold(2, 'KeyW'); await hold(3, 'KeyW', 'ShiftLeft'); await hold(4, 'Space'); await k.down('KeyQ'); await until(page, () => !game.lesson); await k.up('KeyQ'); assert.equal(await page.evaluate(() => document.querySelector('.teach')?.id), 'ways'); await k.press('Digit3'); await page.frames(3); assert.equal(await page.evaluate(() => document.querySelectorAll('.teach').length), 0);
     return page;
   },
   async 'the basics, skipped and called again'() {
