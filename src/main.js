@@ -8,6 +8,7 @@ import { Fly } from './fly.js';
 import { Input, STICK } from './input.js';
 import { Eyes, Pace } from './pace.js';
 import { Sound } from './audio.js';
+import * as phone from './phone.js';
 import { BASICS, knows, learned, unlearn } from './basics.js';
 import { covers, overlap } from './sheet.js';
 import { Headset } from './xr.js';
@@ -26,7 +27,7 @@ const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)');
 const EYE = 1.65;
 
-const renderer = new WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
+const renderer = new WebGLRenderer({ canvas: $('gl'), antialias: !phone.HANDHELD /* only a headset draws straight to the screen; elsewhere that is memory for nothing */, powerPreference: 'high-performance' });
 renderer.xr.enabled = true;
 renderer.info.autoReset = true;
 const lens = new Lens(renderer), pace = new Pace(3), eyes = new Eyes(), sound = new Sound();
@@ -159,6 +160,7 @@ function tune(s, now = false) {
   slider.value = game.s; slider.ariaValueText = speed(game.aim);
   sound.mood = game.s / (list().length - 1);
 }
+phone.thumbed(slider);
 slider.oninput = () => { if (!lesson) glow(); tune(+slider.value); sound.start(); };
 for (const t of ['pointerup', 'pointercancel', 'change']) slider.addEventListener(t, () => slider.blur()); // the keys are for walking
 
@@ -617,6 +619,7 @@ function hold() {
 }
 for (const k of Object.keys(set)) { const box = $(`o-${k}`); if (box?.type === 'checkbox') box.onchange = () => show(k, box.checked); show(k, set[k]); }
 $('o-sign').onchange = (e) => show('sign', e.target.value);
+for (const k of ['turn', 'mouse', 'volume']) phone.thumbed($(`o-${k}`), { edge: 9 });
 for (const k of ['turn', 'mouse']) { $(`o-${k}`).value = set[k]; $(`o-${k}`).oninput = (e) => show(k, +e.target.value); }
 $('o-mouse').parentElement.hidden = touch;
 $('o-volume').value = sound.volume; $('o-volume').oninput = (e) => { sound.start(); sound.set(+e.target.value); };
@@ -819,13 +822,14 @@ function idle(dt, vr) {
   if (kiosk?.tour && !vr && !turning && still > 120 && (game.options || !(ride.on || game.mode === 'title'))) { touched = performance.now(); anew(); } // somebody has gone away
   const open = vr && headset.menu.visible; headset.bare = ride.on && !open;
   if (vr && ride.offer && !open && headset.any) act('go');
+  if (!vr && ride.soon && game.options && still > 6) openOptions(false); // turned on, and now somebody waits for it with the options still open
   if (!vr && ride.soon && !game.options && !turning && game.dark > 0.9) { ride.soon = false; if (kiosk?.tour && !ride.on) { ride.begin(); return; } } // just turned on in the options
   if (!kiosk?.tour || ride.free || (ride.on && !open) || turning || game.dark < 0.9) { worn = 0; return; }
   worn += dt;
   if (vr) { if (open) { if (worn > 25) { headset.toggle(false); worn = 0; } } else if (worn > Math.max(2.5, ride.pause)) ride.begin(); return; }
   if (game.mode === 'title' && !game.options && worn > 3 && still > 12) ride.begin();
 }
-for (const t of ['pointerup', 'keydown']) addEventListener(t, () => { if (ride.on) sound.start(); }); // browsers allow sound only from a touch or a key on
+for (const t of ['pointerup', 'touchend', 'keydown']) addEventListener(t, () => { if (ride.on || (game.mode !== 'title' && !sound.ctx)) sound.start(); }); // browsers allow sound only from a touch or a key on
 for (const t of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(t, (e) => {
   touched = performance.now();
   if (ride.on && !headset.session && !game.options && (t === 'pointerdown' ? !e.target.closest?.('#tools, #options, #anew') : t === 'keydown' && /^(Key[A-NP-Z]|Arrow|Space|Enter|Digit)/.test(e.code))) { // somebody wants to play, or only to have sound
@@ -855,7 +859,7 @@ function resize(force) {
   if (renderer.xr.isPresenting) return;
   const [w, h] = [innerWidth, innerHeight], l = pace.now;
   let ratio = Math.min(devicePixelRatio || 1, 3); // every pixel of the screen, as long as there is time and memory
-  ratio *= Math.min(1, Math.sqrt((touch ? 3.3e6 : 6.5e6) / (w * h * ratio * ratio))) * l.size;
+  ratio *= Math.min(1, Math.sqrt((touch ? (lost?.lean ? 1.6e6 : 3.3e6) : 6.5e6) / (w * h * ratio * ratio))) * l.size;
   if (force || w !== W || h !== H || ratio !== renderer.getPixelRatio()) {
     [W, H] = [w, h];
     renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
@@ -885,7 +889,7 @@ function frame(now, xrFrame) {
   if (vr) puton(now, ms);
   if (vr && !headset.read(xrFrame)) return;
   if (vr && !headset.tools.visible) headset.tools.visible = true;
-  game.frames++;
+  game.frames++; if (inside) inside(game.mode !== 'title' && !kiosk);
   const dt = Math.min(0.05, Math.max(0.001, ms / 1000)), run = vr ? (headset.menu.visible ? 0 : dt) : game.options ? 0 : dt;
   if (vr && headset.moved(dt)) cut(() => { headset.fresh = true; }); // sat down, or stood up
   if (!vr) { resize(); pace.at(game.mode === 'fly' ? 'space' : 'ground'); if (pace.tick(ms)) resize(); }
@@ -1324,12 +1328,23 @@ async function load() {
   scenes.walk.add(rig);
   // Shaders are made ready behind the title, not in the middle of a step.
   await Promise.all([renderer.compileAsync(scenes.walk, camera), renderer.compileAsync(scenes.fly, camera), space.build(renderer)]).catch(() => {});
+  if (!phone.draws(renderer, space.map)) space.quick = false;
   $('load').hidden = true; $('start').hidden = false;
   if (await vr) $('vr').hidden = false;
-  title(); if (kiosk) clean();
+  title(); if (kiosk) clean(); else if (lost?.place) back(lost.place);
   game.loop = frame;
   renderer.setAnimationLoop(frame);
   game.ready = true;
 }
-$('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); $('error').textContent = 'The graphics stopped working. Reload the page to continue.'; document.body.classList.add('title'); });
+/* ---------- a phone in the hand ---------- */
+phone.still(); phone.fingers(); phone.insets((px) => { input.inset = px; });
+phone.awake(() => !headset.session && (ride.on || !!kiosk || (touch && input.active && performance.now() - touched < 240000)));
+const inside = phone.HANDHELD && phone.backs(() => { if (game.options) openOptions(false); else goHome(); });
+const lost = phone.survive($('gl'), () => (ride.on || kiosk || headset.session ? null : { mode: game.mode, level: game.level && LEVELS.indexOf(game.level), step: game.step, s: game.s, at: space.order[0] }),
+  () => { $('error').textContent = 'The graphics stopped working. Reload the page to continue.'; document.body.classList.add('title'); });
+/** Back to where one was when the graphics were lost. */
+function back({ mode, level, step, s, at }) {
+  if (level !== null) { enter(level); if (step) tour(Math.min(step, game.level.steps.length - 1)); else if (step === null) explore(true); } else if (mode === 'walk') goWalk(); else if (mode === 'fly') goFly(at, s); else return;
+  if (step === null) tune(s, true);
+}
 load().catch((e) => { $('load').hidden = true; $('error').textContent = `It did not load: ${e.message}`; console.error(e); });
