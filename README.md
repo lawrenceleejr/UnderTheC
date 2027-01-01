@@ -11,6 +11,8 @@ After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-
 
 ## Controls
 
+The first time you play, a short tutorial goes through the controls. You can skip it, and start it again from the options.
+
 | | Computer | Phone | Quest | Gamepad |
 |---|---|---|---|---|
 | Move | W A S D | left stick | left stick | left stick |
@@ -105,6 +107,8 @@ npm test           # the physics against textbook results
 npm run build      # bakes the light of the town once (minutes), then builds dist/
 npm run icons      # traces the icon: a galaxy behind a black hole (needs ImageMagick)
 npm run test:page  # plays the built game in a browser
+node test/clash.mjs  # finds anything on the screen that covers something else, on ten phones, tablets and laptops
+node test/clash-vr.mjs  # the same in a headset
 ```
 
 Every push to `main` is tested, built and put on GitHub Pages. WebXR needs HTTPS, so for a headset use the

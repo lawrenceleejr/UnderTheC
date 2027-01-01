@@ -71,4 +71,4 @@ async function run(device) {
 }
 const todo = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(DEVICES); await Promise.all([0, 1, 2].map(async () => { while (todo.length) await run(todo.shift()); }));
 for (const { what, at } of found.values()) console.log(`${what}  (${at.slice(0, 7).join(' ')}${at.length > 7 ? ` and ${at.length - 7} more` : ''})`);
-console.log(`${found.size} clashes`); await browser.close(); await server.close(); process.exit(0);
+console.log(`${found.size} clashes`); await browser.close(); await server.close(); process.exit(found.size ? 1 : 0);

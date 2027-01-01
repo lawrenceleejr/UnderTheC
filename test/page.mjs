@@ -555,7 +555,7 @@ const run = async ([name, f]) => {
   await page?.context().browser().close();
 };
 // As many at a time as there are processors for.
-const queue = [...list], lanes = Math.max(1, Math.min(4, Math.floor((await import('node:os')).availableParallelism() / 2)));
+const queue = [...list], lanes = +process.env.LANES || Math.max(1, Math.min(4, Math.floor((await import('node:os')).availableParallelism() / 2)));
 await Promise.all(Array.from({ length: lanes }, async () => { while (queue.length) await run(queue.shift()); }));
 await server.close();
 process.exit(failed ? 1 : 0);

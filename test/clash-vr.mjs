@@ -26,4 +26,4 @@ const found = await page.evaluate(async ([fade, part, of]) => {
   return found;
 }, [process.env.FADE !== '0', ...(process.env.PART ?? '0/1').split('/').map(Number)]);
 for (const [k, { deg, at }] of Object.entries(found)) console.log(`${k}: ${deg}°  (${at.slice(0, 5).join('; ')}${at.length > 5 ? ` and ${at.length - 5} more` : ''})`);
-console.log(`${Object.keys(found).length} clashes`); await browser.close(); await server.close(); process.exit(0);
+console.log(`${Object.keys(found).length} clashes`); await browser.close(); await server.close(); process.exit(Object.keys(found).length ? 1 : 0);

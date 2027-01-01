@@ -61,3 +61,21 @@ jobs:
         with: { name: github-pages }
       - run: mkdir dist && tar -xf artifact.tar -C dist && npm run test:page
         env: { PART: '${{ matrix.part }}/4' }
+  # Nothing may lie on top of anything else, on any screen.
+  layout:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [clash.mjs iphone iphone-app iphone-se, clash.mjs iphone-side iphone-app-side laptop laptop-large, clash.mjs ipad ipad-side ipad-mini, clash-vr.mjs]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - uses: actions/download-artifact@v4
+        with: { name: github-pages }
+      - run: mkdir dist && tar -xf artifact.tar -C dist && node test/${{ matrix.what }}
