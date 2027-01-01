@@ -140,7 +140,7 @@ function bake(renderer, geometry, desk) {
   const quad = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ uniforms: { uP: { value: uP }, uN: { value: uN }, uDesk: { value: desk ? 1 : 0 } }, vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: BAKE, depthTest: false, depthWrite: false })); quad.frustumCulled = false;
   const scene = new Scene().add(quad), was = [renderer.getRenderTarget(), renderer.xr.enabled]; renderer.xr.enabled = false; renderer.setRenderTarget(to); renderer.render(scene, new Camera()); renderer.setRenderTarget(was[0]); renderer.xr.enabled = was[1];
   uP.dispose(); uN.dispose(); quad.geometry.dispose(); quad.material.dispose();
-  return to.texture;
+  return to;
 }
 /** For a vertex shader: that light. */
 export const LIT = `uniform highp sampler2D uLight; vec4 lit() { return texelFetch(uLight, ivec2(gl_VertexID % ${WIDE}, gl_VertexID / ${WIDE}), 0); }`;
@@ -197,6 +197,6 @@ void main() {
 }`,
   }));
   m.frustumCulled = false; m.visible = false;
-  m.light = (renderer, others = []) => { if (own.uLight.value) return; m.geometry = build(); for (const o of [m, ...others]) o.material.uniforms.uLight.value = bake(renderer, o.geometry, o === m); };
+  m.light = (renderer, others = []) => { if (own.uLight.value) return; m.geometry = build(); for (const o of [...others, m]) { m.light.to = bake(renderer, o.geometry, o === m); o.material.uniforms.uLight.value = m.light.to.texture; } };
   return m;
 }

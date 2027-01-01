@@ -479,6 +479,12 @@ const tests = {
     await page.evaluate(() => { game.goFly(1); }); await page.frames(9);
     assert(await page.evaluate(() => game.headset.view.y > 0.5 && game.space.target.width > 200 && !!game.space.shown), 'a wide picture of space'); assert(await page.evaluate(() => game.headset.dash.right.visible && !game.headset.wrist.visible && !game.headset.tab.visible), 'readings on the dashboard');
     assert(await page.evaluate(() => game.space.mapped), 'most rays are not followed');
+    const light = await page.evaluate(() => { // of the pod, worked out as the headset came on
+      const { pod, board } = game.fly, t = pod.light.to, d = new Uint16Array(4 * t.width * t.height); game.renderer.readRenderTargetPixels(t, 0, 0, t.width, t.height, d);
+      const n = pod.geometry.attributes.position.count, green = []; for (let i = 0; i < n; i++) green.push(d[4 * i + 1]); // half floats: in order, as bits
+      return { seen: pod.visible && !!board.material.uniforms.uLight.value, bad: green.filter((x) => x >= 0x7c00).length, lit: green.filter((x) => x > 0x2400).length / n };
+    });
+    assert(light.seen && light.bad === 0 && light.lit > 0.3, `the pod is lit: ${JSON.stringify(light)}`);
     await page.evaluate(() => { game.set('open', true); device.controllers.right.updateAxes('thumbstick', 0, 1); }); await page.frames(6); assert(await page.evaluate(() => game.s === 0 && game.headset.turn.y > 0.5), 'in space the stick steers'); await page.evaluate(() => device.controllers.right.updateAxes('thumbstick', 0, 0));
     await page.evaluate(() => game.headset.session.end()); await until(page, () => !game.headset.session); await page.frames(3);
     return page;
