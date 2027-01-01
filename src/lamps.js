@@ -1,7 +1,7 @@
 // The hull of the ship, the lamps in it, and how all of it is seen. Nothing in there moves but you, so what the lamps give
 // is worked out once, before the first flight, together with what each thing is made of (wear.js): for each mm or so of a
 // surface how much light falls on it, its color, and how it leans and shines. To draw a point is then to look these up.
-import { BufferAttribute, BufferGeometry, Camera, Color, DataTexture, DepthTexture, FloatType, GLSL3, HalfFloatType, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, LinearMipmapNearestFilter, Matrix4, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, Scene, ShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
+import { BufferAttribute, BufferGeometry, Camera, Color, DataTexture, DepthTexture, FloatType, GLSL3, HalfFloatType, LessEqualCompare, LinearFilter, LinearMipmapNearestFilter, Matrix4, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, Scene, ShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COLOUR, rel } from './glsl.js';
 import { BLANK, DRIVE, FLICK, LAMP, METAL, PULSE, WEAR, gloss, surfaces, worn } from './wear.js';
@@ -107,12 +107,12 @@ vec3 direct(vec3 p, vec3 n, out vec4 way) {
   vec3 L = vec3(0.0); way = vec4(0.0); blink = 0.0;
   for (int i = 0; i < ${LAMPS.length}; i++) {
     vec3 to = uAt[i].xyz - p; float d = length(to); to /= d; float c = -dot(to, uTo[i].xyz), e = max(dot(n, to), 0.0) * (uTo[i].w < 0.0 ? max(c, 0.0) * 0.9 + 0.1 * step(0.0, c) : smoothstep(uTo[i].w, mix(uTo[i].w, 1.0, 0.65), c)) / (d * d + 0.006);
-    float l = e * dot(uTint[i], vec3(0.33)); if (l < 6e-5) continue;
+    float l = e * dot(uTint[i], vec3(0.33)); if (l < 1e-4) continue;
     float f = free(p, to, d, uAt[i].w); if (i < ${LAMPS.steady}) L += uTint[i] * e * f; else blink += uTint[i].r * e * f; way += vec4(to * l * f, l * f);
   }
   return L;
 }`;
-/** What comes straight from the lamps, each 2 × 2 cells of the sheet. Its w: how much hides in a corner, from a few looks along the normal. */
+/** What comes straight from the lamps, each 4 × 4 cells of the sheet. Its w: how much hides in a corner, from a few looks along the normal. */
 const SHARP = /* glsl */ `
 precision highp float; in vec3 vP, vN; layout(location = 0) out vec4 o; layout(location = 1) out vec4 o2;
 ${SOLIDS}
@@ -210,7 +210,7 @@ void main() { int i = int(aId + 0.5); ivec2 at = ivec2(i % ${WIDE}, i / ${WIDE})
   const { sharp, corners, wear } = tools, W = wear.uniforms; W.uFine.value = TOOLS.fine ??= surfaces(); yield; W.uWorn.value = TOOLS.worn ??= worn(); yield;
   const light = new Map();
   for (const m of meshes) {
-    const { tall, flat } = m.geometry.userData, to = new WebGLRenderTarget(SHEET / 2, tall / 2, { count: 2, type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
+    const { tall, flat } = m.geometry.userData, to = new WebGLRenderTarget(SHEET / 4, tall / 4, { count: 2, type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
     empty(to, 1); yield* draw(new Mesh(flat, sharp), to, 8); light.set(m, to); m.light.sharp = to;
   }
   const walls = hull?.light.sharp, rect = walls ? hull.geometry.userData.first : [0, 0, 0, 0], quad = new Mesh(new PlaneGeometry(2, 2), corners), C = corners.uniforms;
@@ -221,8 +221,8 @@ void main() { int i = int(aId + 0.5); ivec2 at = ivec2(i % ${WIDE}, i / ${WIDE})
     C.uP.value = uP; C.uN.value = uN; C.uWalls.value = walls?.textures[0] ?? null; C.uWalls2.value = walls?.textures[1] ?? null; C.uRect.value.set(...rect);
     yield* draw(quad, to, Math.ceil(tall / 12)); uP.dispose(); uN.dispose();
     // And now what it all looks like.
-    const { tall: high, flat } = m.geometry.userData, skin = new WebGLRenderTarget(SHEET, high, { count: 3, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: false, anisotropy: 2, depthBuffer: false });
-    skin.textures[1].minFilter = skin.textures[2].minFilter = LinearMipmapNearestFilter; [W.uStraight.value, W.uBlink.value] = light.get(m).textures; [W.uLight.value, W.uWay.value] = to.textures; empty(skin);
+    const { tall: high, flat } = m.geometry.userData, skin = new WebGLRenderTarget(SHEET, high, { count: 3, minFilter: LinearMipmapNearestFilter, magFilter: LinearFilter, generateMipmaps: false, depthBuffer: false });
+    [W.uStraight.value, W.uBlink.value] = light.get(m).textures; [W.uLight.value, W.uWay.value] = to.textures; empty(skin);
     yield* draw(new Mesh(flat, wear), skin, 6, () => { for (const t of skin.textures) t.generateMipmaps = true; });
     const U = m.material.uniforms; [U.uLight.value, U.uWay.value] = to.textures; [U.uA.value, U.uB.value, U.uC.value] = skin.textures; m.light.to = to; m.light.skin = skin; U.uBlank.value.set(8 / SHEET, 8 / high);
     flat.dispose(); delete m.geometry.userData.flat; if (m !== hull) { light.get(m).dispose(); delete m.light.sharp; }
@@ -235,7 +235,8 @@ void main() { int i = int(aId + 0.5); ivec2 at = ivec2(i % ${WIDE}, i / ${WIDE})
 export const shine = {
   uExposure: rel.uExposure, uPost: rel.uPost, uSpec: rel.uSpec, uColor: rel.uColor, uBeam: rel.uBeam,
   uKey: { value: new Vector4(0, 0, 1, 1000) }, uKeyC: { value: new Vector3() }, uSoft: { value: 1 }, // what falls in: from where, how sharp its mirror image is, how bright, and how blurred its shadows are (cells)
-  uSky: { value: new Vector3() }, // what comes in from all over the window uThrust: { value: 0 },
+  uSky: { value: new Vector3() }, // what comes in from all over the window
+  uThrust: { value: 0 },
   uE: { value: 1 }, // when the eye opens up for a dark sky or closes for a bright one, the lamps follow halfway, so that one can always read the dashboard
   uFlick: { value: new Vector3() }, uPulse: { value: 1 }, uTime: { value: 0 }, // the lamp over the hatch, and the small ones that swell
   uShade: { value: null }, uKeyM: { value: new Matrix4() },
