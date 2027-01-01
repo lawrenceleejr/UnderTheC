@@ -65,14 +65,16 @@ export function late(p, b) {
    Brill–Lindquist geometry of space, and α the matching choice that is right to first
    post-Newtonian order. The horizon is where S = 1.
 
-   `bodies`: [{ x: [3], m }], m = GM/(2c²) in the unit of length of x. */
+   `bodies`: [{ x: [3], m }], m = GM/(2c²) in the unit of length of x. One that is spread out has `soft`, the square of a
+   length, and pulls as if it were that much farther off: m / √(r² + soft). */
 
+const apart = (d, b) => Math.max(b.soft ? Math.sqrt(dot(d, d) + b.soft) : len(d), 1e-9);
 export function field(x, bodies) {
   let S = 0;
   const g = [0, 0, 0];
   for (const b of bodies) {
     const d = add(x, b.x, -1);
-    const r = Math.max(len(d), 1e-9);
+    const r = apart(d, b);
     const s = b.m / r;
     S += s;
     for (let i = 0; i < 3; i++) g[i] -= (s / (r * r)) * d[i];
@@ -92,16 +94,26 @@ export function drag(x, bodies) {
   for (const b of bodies) if (b.spin) { const d = add(x, b.x, -1); w = add(w, times(b.spin, d), areal(Math.max(len(d), b.m), b.m) ** -3); }
   return w;
 }
-/** What it does to light, whose path is as short as it can be in n dl + n² w·dl: it turns like a charge in a magnetic field. */
-function twist(k, x, bodies) {
+/* What it does to light. The ray goes from the eye back to where the light came from, and ω = |k|/n − w·k stays 1 along it. K is k made
+   as long as n: the way it points for those whom space drags along. Then v = x' = K − W, W = n² w, and v' has what follows
+   beside n ∇n. Nothing is left out: these are the light rays of the metric above, and only that itself is of first order in the spin. */
+function swirl(x, bodies) { // W
   let t = [0, 0, 0];
+  for (const b of bodies) if (b.spin) { const d = add(x, b.x, -1), r = len(d), s = Math.min(b.m / r, 0.97); t = add(t, times(b.spin, d), ((1 + s) ** 3 / (1 - s)) ** 2 / areal(r, b.m) ** 3); }
+  return t;
+}
+function twist(v, x, bodies) {
+  let t = [0, 0, 0]; const K = add(v, swirl(x, bodies)), K2 = dot(K, K);
   for (const b of bodies) if (b.spin) {
     const d = add(x, b.x, -1), r = len(d), s = Math.min(b.m / r, 0.97), h = mul(d, 1 / r), n = (1 + s) ** 3 / (1 - s);
-    const g = (n * n) / areal(r, b.m) ** 3, slope = -2 * s * (3 / (1 + s) + 1 / (1 - s)) - (3 * (1 - s)) / (1 + s); // d ln g / d ln r
-    t = add(t, times(k, add(mul(b.spin, 2 + slope), h, -slope * dot(h, b.spin))), g);
+    const g = (n * n) / areal(r, b.m) ** 3, fall = (-3 * (1 - s)) / (1 + s), slope = 2 * s * (3 / (1 + s) + 1 / (1 - s)); // d ln w/r and −d ln n² / d ln r
+    const e = times(K, b.spin), to = fall * dot(h, e), up = (slope - fall) * dot(h, v); // n² ∇(w·K), across K; and −(v·∇) W
+    t = add(t, add(add(add(e, h, to), K, (-to * dot(h, K)) / K2), add(times(v, b.spin), times(b.spin, h), up)), g);
   }
   return t;
 }
+/** v for light that comes from the direction d, for someone there whom space drags along. */
+const towards = (x, d, n, bodies) => add(mul(d, n), swirl(x, bodies), -1);
 
 /** Schwarzschild's (areal) radius R ↔ isotropic r, for m = GM/(2c²). */
 export const areal = (r, m) => r * (1 + m / r) ** 2;
@@ -159,18 +171,18 @@ export function ray(x, d, bodies, { stride = 0.12, steps = 4000, far = 400 } = {
   let f = field(x, bodies);
   const index = (S) => (1 + S) ** 3 / (1 - S);
   const pull = (g) => { const n = index(g.S); return mul(g.grad, n * n * (3 / (1 + g.S) + 1 / (1 - g.S))); };
-  let k = mul(unit(add(unit(d), drag(x, bodies), -index(f.S))), index(f.S)); // d is what someone sees whom space drags along
+  let k = towards(x, unit(d), index(f.S), bodies); const spun = bodies.some((b) => b.spin);
   for (let i = 0; i < steps; i++) {
     if (f.S > 0.97) return null;
     let near = Infinity;
-    for (const b of bodies) near = Math.min(near, len(add(x, b.x, -1)) - 0.93 * b.m);
+    for (const b of bodies) near = Math.min(near, apart(add(x, b.x, -1), b) - 0.93 * b.m);
     const h = (stride * near * (1 - 0.7 * f.S)) / index(f.S);
     k = add(k, add(pull(f), twist(k, x, bodies)), h / 2);
     x = add(x, k, h);
     f = field(x, bodies);
     if (f.S >= 1 || bodies.some((b) => { const d = add(x, b.x, -1); return b.spin && len(d) < noReturn(b) && dot(d, k) < 0; })) return null;
     k = add(k, add(pull(f), twist(k, x, bodies)), h / 2);
-    k = mul(k, index(f.S) / len(k)); // light stays light
+    if (spun) k = towards(x, unit(add(k, swirl(x, bodies))), index(f.S), bodies); else k = mul(k, index(f.S) / len(k)); // light stays light
     if (len(x) > far && dot(x, k) > 0) break;
   }
   return unit(k);
@@ -197,11 +209,11 @@ export function sight(x, y, bodies) {
   bodies = bodies.filter((b) => len(add(b.x, y, -1)) > 1e-6); // the middle of a thing is seen where its own field does not bend
   let d = straight;
   for (let k = 0; k < 6; k++) {
-    let p = x, f = field(p, bodies), v = mul(d, (1 + f.S) ** 3 / (1 - f.S)), miss = null;
+    let p = x, f = field(p, bodies), v = towards(p, d, (1 + f.S) ** 3 / (1 - f.S), bodies), miss = null;
     for (let i = 0; i < 80 && !miss; i++) {
       const n = (1 + f.S) ** 3 / (1 - f.S), pull = mul(f.grad, n * n * (3 / (1 + f.S) + 1 / (1 - f.S)));
       let near = Infinity;
-      for (const b of bodies) near = Math.min(near, len(add(p, b.x, -1)) - 0.93 * b.m);
+      for (const b of bodies) near = Math.min(near, apart(add(p, b.x, -1), b) - 0.93 * b.m);
       const h = Math.min(0.15 * near, 0.08 * far) / n, w = add(v, add(pull, twist(v, p, bodies)), h), s = mul(add(v, w), h / 2), l = len(s), u = mul(s, 1 / l), to = dot(add(y, p, -1), u);
       if (to < l) miss = add(add(y, p, -1), u, -to);
       p = add(p, s); v = w; f = field(p, bodies);
@@ -211,8 +223,7 @@ export function sight(x, y, bodies) {
     d = unit(add(d, miss, 0.9 / far));
     if (len(miss) < 0.002 * far) break;
   }
-  const S = Math.min(field(x, bodies).S, 0.9);
-  return unit(add(d, drag(x, bodies), (1 + S) ** 3 / (1 - S)));
+  return d;
 }
 
 /** Someone falls freely, from rest far away, into a hole. In units of rs and rs/c: how long that takes from the radius R to
