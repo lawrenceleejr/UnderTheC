@@ -8,6 +8,8 @@
 // A scene lasts `long` s, or until something has happened, and then at most `long`.
 import WORDS from './words.json' with { type: 'json' };
 
+const SOFT = 1.3; // m/s²
+
 /** s it takes to read a line without haste. */
 export const reads = (line) => 1.2 + 0.33 * line.split(' ').length;
 
@@ -33,9 +35,15 @@ export const RIDE = [
 export { WORDS };
 
 export class Ride {
-  on = false; n = 0; t = 0; drives = null;
+  on = false; n = 0; t = 0; drives = null; go = 0; going = 0; rate = 0; arc = null;
   start() { this.on = true; this.to(0); }
   stop() { this.on = false; }
+  /** On a screen: turn to `yaw`, rad, with a slow start and a slow end. */
+  turnTo(yaw, now = false) { this.arc = now ? { from: yaw, to: yaw, t: 1, over: 1 } : { from: this.face(0), to: yaw, t: 0, over: Math.max(1.8, Math.abs(yaw - this.face(0)) / 0.5) }; }
+  /** Where it looks now. */
+  face(dt) { const a = this.arc; if (!a) return 0; a.t += dt; const k = Math.min(1, a.t / a.over); return a.from + (a.to - a.from) * k * k * k * (10 + k * (6 * k - 15)); }
+  /** m/s along the avenue: toward `go`, as softly as a tram starts. */
+  roll(dt) { const d = this.go - this.going, most = (this.rate = Math.min(SOFT, this.rate + SOFT * 1.5 * dt, 0.15 + 1.6 * Math.abs(d))) * dt; this.going += Math.max(-most, Math.min(most, d)); if (this.going === this.go) this.rate = 0; return this.going; }
   to(n) { this.n = n; this.t = 0; this.next = 0; this.slide = null; this.here = !RIDE[n].place; }
   /** dt: s of the ride. */
   step(dt) {
