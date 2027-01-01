@@ -1,8 +1,8 @@
 // The controllers one holds, as they really look: the models of the WebXR input profiles (MIT license, see public/controllers).
-import { CanvasTexture, Box3, Group, Mesh, MeshBasicMaterial, MeshMatcapMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from 'three';
+import { CanvasTexture, Box3, Group, Mesh, MeshBasicMaterial, MeshMatcapMaterial, Quaternion, SRGBColorSpace, TorusGeometry, Vector3 } from 'three';
 import { sheet } from './sheet.js';
 
-const KNOWN = ['meta-quest-touch-plus', 'oculus-touch-v3', 'meta-quest-touch-pro'], UP = new Vector3(0, 1, 0);
+const KNOWN = ['meta-quest-touch-plus', 'oculus-touch-v3', 'meta-quest-touch-pro'], UP = new Vector3(0, 1, 0), FLAT = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2), _q = new Quaternion();
 /** Light from above on a dull surface, with a rim of sky. The scenes have lights of their own kind, which these models do not know. */
 let shade = null;
 function light() {
@@ -20,13 +20,13 @@ export function controller(hand, ...names) {
   const c = new Group(), part = {}, spots = {}; let asked = null, moves = [];
   const ring = c.ring = new Mesh(new TorusGeometry(1, 0.11, 8, 36).rotateX(Math.PI / 2), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, depthTest: false, toneMapped: false }));
   ring.visible = false; ring.renderOrder = 42; ring.frustumCulled = false; c.add(ring);
-  ring.onBeforeRender = () => { ring.scale.setScalar(ring.size * (1 + 0.14 * Math.sin(performance.now() / 180))); ring.updateMatrixWorld(); };
+  ring.onBeforeRender = (r, s, camera) => { if (ring.faces) ring.quaternion.setFromRotationMatrix(c.matrixWorld).invert().multiply(_q.setFromRotationMatrix(camera.matrixWorld)).multiply(FLAT); ring.scale.setScalar(ring.size * (1 + 0.14 * Math.sin(performance.now() / 180))); ring.updateMatrixWorld(); };
   /** The model that goes with what the headset says it has. */
   c.load = async (profiles) => {
     const name = profiles.find((p) => KNOWN.includes(p)) ?? KNOWN[0]; if (asked === name) return; asked = name;
     const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), { scene } = await new GLTFLoader().loadAsync(`./controllers/${name}-${hand}.glb`);
     c.remove(c.model); c.model = scene; c.add(scene); scene.updateMatrixWorld(true);
-    scene.traverse((o) => { part[o.name] = o; if (o.isMesh) { o.material = new MeshMatcapMaterial({ matcap: light(), map: o.material.map, toneMapped: false }); o.frustumCulled = false; } });
+    scene.traverse((o) => { part[o.name] = o; if (o.isMesh) { o.material = new MeshMatcapMaterial({ matcap: light(), map: o.material.map, toneMapped: false }); o.material.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('diffuseColor.rgb * matcapColor.rgb', '(1.25 * diffuseColor.rgb + 0.09) * matcapColor.rgb'); }; /* black plastic shines a little */ o.frustumCulled = false; } });
     const way = (k) => ['value', 'min', 'max'].map((w) => part[`${k}_pressed_${w}`]), [low, high] = hand === 'left' ? ['x_button', 'y_button'] : ['a_button', 'b_button'];
     moves = [['xr_standard_trigger', (p) => p.buttons[0]?.value], ['xr_standard_squeeze', (p) => p.buttons[1]?.value], ['xr_standard_thumbstick', (p) => p.buttons[3]?.value], ['xr_standard_thumbstick_xaxis', (p) => (1 + (p.axes[2] ?? 0)) / 2], ['xr_standard_thumbstick_yaxis', (p) => (1 + (p.axes[3] ?? 0)) / 2], [low, (p) => p.buttons[4]?.value], [high, (p) => p.buttons[5]?.value]]
       .map(([k, of]) => [...way(k), of]).filter(([v, a, b]) => v && a && b);
@@ -41,7 +41,7 @@ export function controller(hand, ...names) {
   };
   /** Its buttons and its stick move like the real ones. */
   c.feel = (pad) => { for (const [v, a, b, of] of moves) { const k = of(pad) ?? 0; v.position.lerpVectors(a.position, b.position, k); v.quaternion.slerpQuaternions(a.quaternion, b.quaternion, k); } };
-  c.point = (what) => { const s = spots[what]; ring.visible = !!s; if (s) { ring.position.copy(s.mid); ring.quaternion.setFromUnitVectors(UP, s.out); ring.size = s.size; } };
+  c.point = (what) => { const s = spots[what]; ring.visible = !!s; if (s) { ring.position.copy(s.mid); ring.quaternion.setFromUnitVectors(UP, s.out); ring.size = s.size; ring.faces = what === 'trigger' || what === 'grip'; } };
   const label = c.label = sheet(0.16, 0.052, 640, 208), { g } = label;
   c.write = (...rows) => { g.clearRect(0, 0, 640, 208); g.fillStyle = 'rgba(16,13,12,0.72)'; g.beginPath(); g.roundRect(0, 0, 640, 208, 36); g.fill(); g.fillStyle = '#f5eee6'; g.font = '400 54px Inter, sans-serif'; rows.forEach((t, i) => g.fillText(t, 36, 84 + 78 * i, 575)); label.map.needsUpdate = true; };
   c.write(...names);
