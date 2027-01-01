@@ -81,7 +81,7 @@ function build() {
     for (let i = 0; i < N; i++) for (let k = 0; k < M; k++) { const a = i * (M + 1) + k; at.push(a, a + M + 1, a + 1, a + 1, a + M + 1, a + M + 2); }
     parts.push(inked(shape(q, m, at), c, of));
   };
-  arch(FRONT + 0.035, 0.045, 0.045, DARK, METAL, -0.42, Math.PI + 0.42); for (const z of [0.16, 0.52, 0.88, 1.24]) arch(z, 0.018, 0.020, STEEL, METAL);
+  arch(FRONT + 0.035, 0.045, 0.045, DARK, METAL, -0.42, Math.PI + 0.42); for (const z of [0.16, 0.52, 0.88, 1.24]) arch(z, 0.018, 0.030, STEEL, METAL);
   for (const one of BOXES) for (const s of one.two ? [1, -1] : [1]) parts.push(inked(box(one, s), one.c, one.of ?? METAL));
   const tube = (points, r, c, closed = false, n = 48) => parts.push(inked(new TubeGeometry(new CatmullRomCurve3(points.map((q) => new Vector3(...q)), closed, 'catmullrom', 0.3), n, r, 10, closed), c, METAL));
   for (const s of [1, -1]) tube([[1.02, 0.34, 0.16], [0.93, 0.325, 0.20], [0.925, 0.32, 0.70], [0.93, 0.325, 1.20], [1.02, 0.34, 1.24]].map(([x, y, z]) => [s * x, y, z]), 0.011, ORANGE); // rails to hold
