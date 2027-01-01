@@ -11,7 +11,7 @@ import { Sound } from './audio.js';
 import { BASICS, knows, learnt } from './basics.js';
 import { covers, overlap } from './sheet.js';
 import { Headset } from './xr.js';
-import { metric, Panel, chart, fall, length, matrix, race, reading, speed, time, watch } from './hud.js';
+import { metric, Panel, chart, fall, matrix, race, reading, speed, watch } from './hud.js';
 import { rel, day } from './glsl.js';
 import * as R from './relativity.js';
 import { STOPS, SPACE_LIGHT, kg, WALK, WALK_LIGHT, YOU, BUCHDAHL, escape, lightAt } from './stops.js';
@@ -293,13 +293,15 @@ function tour(n) {
 const TRY = {
   cone: () => train(game.c).b > 0.79, short: () => train(game.c).long < 7, close: () => (10 * train(game.c).b) / game.c < 0.1, slow: () => game.s > limit() - 0.05, fits: () => slam(game.c).fits,
   curve: () => game.s > 2.9, rings: () => game.s > 1.9, landed: () => !!space.probe.done, thrown: () => space.probe.on && (space.probe.mine > 4 || !!space.probe.done),
-  ring: () => space.dark && R.dot(R.unit(R.add(space.bodies[0].x, space.x, -1)), space.lamp) > Math.cos(0.02),
+  ring: () => space.dark && R.dot(R.unit(R.add(space.bodies[0].x, space.x, -1)), space.lamp) > Math.cos(0.025),
 };
 /** Each frame: has one done it? It must not have been so from the start. */
 function attempt(dt) {
   const s = game.level?.steps[game.step], t = game.tried; if (!s?.try || !asked || turning || game.options) return;
   const is = TRY[s.try](); t.off ||= !is; t.for = is && t.off ? t.for + dt : 0;
-  if (t.for > 0.6) { quiet(); sound.orb(12, 24); headset.knock(); pass(game.step + 1); }
+  if (t.for > (s.try === 'ring' ? 0 : 0.6)) { // one flies through the line in no time, and then it is time to stop
+    if (s.try === 'ring') space.u = [0, 0, 0];
+    quiet(); sound.orb(12, 24); headset.knock(); pass(game.step + 1); }
 }
 /** A question about the chapter before, when the next one begins: by then one has to remember it. */
 function recall(q, then) {
@@ -436,8 +438,8 @@ function wayOut() {
 /** Nothing is left to see. A last text; a few seconds later the credits go by, and there is a way home. */
 function end() {
   quiet(); toMode('end'); input.unlock(); game.dip = 0;
-  const rs = (2 * R.G * YOU.M) / game.c ** 2, text = `You are a black hole, ${length(2 * rs)} across. Your ${time(space.own)} were ${time(space.far)} for the rest of the universe. Everything here is real except the speed of light.`;
-  if (headset.session) return say(text, { action: { label: 'Menu', run: () => headset.toggle(true) } });
+  const text = 'If the speed of light were this slow, a human would collapse into a black hole about 50 cm across.\n\nAll of the physics in this game is modeled in real time, including all special and general relativity effects, assuming a slower speed of light.';
+  if (headset.session) return say(text.replace(/\n+/, ' '), { action: { label: 'Menu', run: () => headset.toggle(true) } });
   const el = $('end'), roll = $('roll');
   roll.firstElementChild.textContent = text;
   const name = document.createElement('h1'); name.innerHTML = 'Under the <i>c</i>';

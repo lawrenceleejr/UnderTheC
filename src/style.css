@@ -29,7 +29,7 @@ h1 i { color: #ffc46b; padding-right: 0.06em; }
 /* The end: black, one last text, and then the credits go by. */
 #end { position: fixed; inset: 0; z-index: 3; background: #000; overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-y; outline: none; text-align: center; animation: dawn 2.5s; } #end::-webkit-scrollbar { display: none; }
 #roll { width: min(40ch, calc(100% - 48px)); margin: 0 auto; padding: 50vh 0; }
-#roll > p { font-size: 21px; line-height: 1.55; text-wrap: balance; transform: translateY(-50%); }
+#roll > p { white-space: pre-line; font-size: 21px; line-height: 1.55; text-wrap: balance; transform: translateY(-50%); }
 #cast { margin-top: 42vh; font-size: 16px; } #cast h3 { display: none; } #cast p { margin: 0 0 32px; text-wrap: pretty; } #cast h1 { margin-bottom: 40px; } #cast #nsf, #cast #nsf img { width: 96px; height: 96px; margin: 24px auto 0; }
 #end::after { content: ''; position: fixed; left: 0; right: 0; bottom: 0; height: 150px; background: linear-gradient(0deg, #000 50%, transparent); pointer-events: none; }
 #e-home { position: fixed; z-index: 1; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity 1.5s; background: #1c1a19; }

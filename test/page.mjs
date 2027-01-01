@@ -341,7 +341,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     assert.match(await page.textContent('#say p'), /collapsing into a black hole/); await page.keyboard.press('Enter'); await until(page, () => game.space.fallen.me === 0 && !game.falls);
     assert.equal(await page.evaluate(() => game.s), 24); await page.evaluate(() => game.tune(25)); await until(page, () => game.falls && document.getElementById('say').classList.contains('up') && game.space.fallen.me > 0.05); assert(!(await page.isVisible('#stay')), 'left alone, it goes on');
     await until(page, () => game.mode === 'end'); assert(!(await page.isVisible('#say.up')));
-    assert.match(await page.textContent('#end p'), /You are a black hole/); assert(!(await page.isVisible('#tools')));
+    assert.match(await page.textContent('#end p'), /black hole about 50 cm across/); assert(!(await page.isVisible('#tools')));
     await page.waitForSelector('#end.late'); assert(await page.isVisible('#cast #nsf')); await page.click('#e-home');
     await until(page, () => game.mode === 'title');
     return page;

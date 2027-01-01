@@ -23,11 +23,6 @@ export function speed(v) {
   if (v >= 1e-5) return `${digits(v * 1000)} mm/s`;
   return `${digits(v * 1e6)} µm/s`;
 }
-export function time(s) {
-  if (s < 3600) return `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
-  if (s < 86400 * 2) return `${Math.floor(s / 3600)} h ${String(Math.floor(s / 60) % 60).padStart(2, '0')}`;
-  return `${digits(s / 86400)} days`;
-}
 export function length(m) {
   if (m >= 1e4) return `${Math.round(m / 1000).toLocaleString('en-US').replace(/,/g, ' ')} km`;
   if (m >= 1) return `${digits(m)} m`;
