@@ -16,6 +16,8 @@ export class Input {
   boost = false;
   light = 0; // how far to move the slider of light, in orbs, since the last frame
   active = false; // whether the world has the pointer
+  free = false; // the mouse is not held all the same: on the ride, where it drags the view
+  stirred = -Infinity; // ms, when somebody last touched a gamepad
   used = 'mouse';
   keys = new Set();
   sticks = [null, null]; // under the left and the right thumb: { id, x, y, dx, dy }, −1..1
@@ -69,7 +71,7 @@ export class Input {
   /** Whether the mouse is held: then there is no cursor, and it turns the head. */
   get held() { return document.pointerLockElement === this.canvas; }
   lock() {
-    if (!this.active || this.held || matchMedia('(pointer: coarse)').matches) return;
+    if (!this.active || this.free || this.held || matchMedia('(pointer: coarse)').matches) return;
     this.wanted = true; this.tries = 0; this.ask();
   }
   ask() {
@@ -131,6 +133,7 @@ export class Input {
     for (const g of pads()) {
       if (!g?.connected || g.mapping !== 'standard') continue;
       const was = this.pad ?? [], now = g.buttons.map((x) => x.pressed); this.pad = now;
+      if (now.some(Boolean) || g.axes.some((v) => Math.abs(v) > 0.3)) this.stirred = performance.now();
       if (now.some((x, i) => x && !was[i])) this.used = 'pad';
       if (this.menu?.(g, was)) { m.x = m.y = m.z = m.roll = 0; continue; }
       const [a, b, c, d] = g.axes.map((v) => (Math.abs(v) < 0.14 ? 0 : (v - Math.sign(v) * 0.14) / 0.86));

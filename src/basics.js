@@ -20,7 +20,7 @@ export const BASICS = {
     { less: 1, go: 'Start', show: '#t-home', keys: 'Press H to go home, where the chapters are. This tutorial is also in the options.', touch: 'The house takes you home, where the chapters are. This tutorial is also in the options.', pad: 'The house takes you home, where the chapters are. This tutorial is also in the options.', xr: 'The chapters are in the menu. This tutorial is there too, under Options.' },
   ],
   fly: [
-    { of: 'turned', need: 0.7, show: '#right', at: ['right', 'stick'], keys: 'Move the mouse to steer, or press the arrows.', touch: 'Slide the right stick to steer.', pad: 'Push the right stick to steer.', xr: 'Push the right stick to steer.' },
+    { of: 'turned', need: 0.7, show: '#right', at: ['right', 'stick'], keys: 'Move the mouse to steer, or press the left and right arrows.', touch: 'Slide the right stick to steer.', pad: 'Push the right stick to steer.', xr: 'Push the right stick to steer.' },
     { of: 'gone', need: 0.9, show: '#left', at: ['left', 'stick'], keys: 'Hold W to fly forward.', touch: 'Slide the left stick up to fly forward.', pad: 'Push the left stick forward to fly.', xr: 'Push the left stick forward to fly.' },
     { of: 'ran', need: 0.7, show: '#left', at: ['right', 'low'], keys: 'Hold Shift as well to fly faster.', touch: 'Push the left stick all the way to fly faster.', pad: 'Press the left stick in to fly faster.', xr: 'Hold A as well to fly faster.' },
     { of: 'rose', need: 0.7, keys: 'Hold Space to go up and C to go down.', pad: 'Hold the right trigger to go up and the left one to go down.' },

@@ -565,13 +565,13 @@ void trace(vec3 q) {
     if (who >= 0) {
       code = 10 + who; if (who == ${N} || uKind[who] == 3) bad = true;
       if (who < ${N} && (uDense[who] >= 0.99 || uKind[who] == 5)) { code = 2; bad = false; }
-      k = v; x = hn; path += hit * l; done = true;
+      k = normalize(s + sag * (1.0 - 2.0 * hit)); x = hn; path += hit * l; done = true;
       break;
     }
 #endif
     if (who >= 0) {
       if (who == ${N}) c += T * dial(hn, v, D, pix * (path + hit * l) / uDial.w);
-      else if (uDense[who] < 0.99) c += T * surface(who, hn, v, D);
+      else if (uDense[who] < 0.99) c += T * surface(who, hn, normalize(s + sag * (1.0 - 2.0 * hit)), D); // which way it goes where it hits
       T = 0.0; done = true;
       break;
     }
@@ -892,7 +892,7 @@ void main() { vec3 c = texture2D(uMap, vAt).rgb; gl_FragColor = uWarp > 0.5 ? ve
     you.x = R.add(this.x, back, you.r);
     this.you = you;
     this.heavy = you.u > 1e-4; // whether your own field counts
-    if (this.dark) this.bodies[0].soft = SOFT;
+    if (this.dark) Object.assign(this.bodies[0], { soft: SOFT, spin: undefined }); // the spin is that of a small thing
     this.all = [...this.bodies, you];
     // What pulls: only what one is near. Between things the map is not to scale, and each has its own time.
     this.felt = this.bodies.map((b, k) => { const t = Math.min(1, Math.max(0, (13 - away[this.order[k]]) / 4)); const part = t * t * (3 - 2 * t); return { ...b, m: b.m * part, spin: b.spin && R.mul(b.spin, part) }; });
@@ -920,7 +920,7 @@ void main() { vec3 c = texture2D(uMap, vAt).rgb; gl_FragColor = uWarp > 0.5 ? ve
   /** Make the nearest thing invisible: only its gravity is left, and a star almost behind it. */
   hide(on, half = 1) {
     this.dark = on; if (!on) return;
-    this.bodies[0].soft = SOFT;
+    Object.assign(this.bodies[0], { soft: SOFT, spin: undefined });
     // Both pictures of the star have to fit on a narrow screen, which shows `half` rad to each side, and above the words.
     if (half < 0.7) {
       const b = this.bodies[0], d = R.add(this.x, b.x, -1), r = Math.max(R.len(d), (8 * b.m) / (0.72 * half * (0.72 * half - 0.1)));

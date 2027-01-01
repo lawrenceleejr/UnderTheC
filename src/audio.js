@@ -154,7 +154,7 @@ export class Sound {
   /** All music higher or lower by `cents`: as light slows down it dips a little, and for someone who falls into a hole the world outside sinks for good. */
   bend(cents, time = 0.12) { this.bent?.offset.setTargetAtTime(cents, this.ctx.currentTime, time); }
   /** Silence for `time` s, and then the music from its beginning. */
-  rest(time) {
+  pauseMusic(time) {
     if (!this.ctx) return;
     this.low = 0.2; this.band(); this.bar = 0; this.next = this.ctx.currentTime + time; this.bend(0);
   }

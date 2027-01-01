@@ -40,7 +40,7 @@ export class Ears {
     sound.worn = !!headset.session;
     if (!sound.ctx) { this.mode = game.mode; this.dark = game.dark; this.s = game.s; return; }
     const darker = game.dark < this.dark; if (darker && !this.darker && game.dark > 0) sound.away((this.dark - game.dark) / dt > 2.4); this.darker = darker;
-    if (game.mode === 'end' && this.mode !== 'end') sound.rest(4.5); // after the collapse
+    if (game.mode === 'end' && this.mode !== 'end') sound.pauseMusic(4.5); // after the collapse
     // The slider goes past an orb.
     if (this.mode !== game.mode || ride.on || game.since < 0.4 || game.dark < 0.9) this.s = game.s;
     else if (Math.abs(game.s - this.s) > 0.96) { this.s = Math.round(game.s); sound.notch(game.s / game.most()); headset.knock(0.12, 8); }

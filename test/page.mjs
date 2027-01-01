@@ -636,6 +636,16 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     const lose = () => js(() => { window.old = true; game.renderer.getContext().getExtension('WEBGL_lose_context').loseContext(); });
     await js(() => { game.goFly(2, 7); game.dark = 1; }); await page.frames(3); await lose(); await until(page, () => !window.old && window.game?.ready && game.mode === 'fly'); assert(await js(() => game.space.place.id === 'moon' && game.s === 7), 'it goes on where it was');
     await js(() => { game.pace.level = 8; }); await lose(); await until(page, () => /stopped working/.test(document.getElementById('error').textContent)); page.bad = page.bad.filter((t) => !/context/i.test(t)); // twice in a minute: it says so
+    return page;
+  },
+  async 'before the sky is there, and without it'() {
+    const page = await open(small), js = (f) => page.evaluate(f); let hold = true; const held = [];
+    await page.route('**/sky/**', (r) => { if (hold) held.push(r); else r.continue(); }); await page.reload(); await page.click('#walk');
+    const at = (m) => until(page, (q) => game.mode === q && game.dark > 0.9, m); await at('walk'); assert(await js(() => !game.ready), 'one can walk already'); await js(() => game.home()); await at('title'); // and go home
+    await js(() => { document.querySelector('#levels li:nth-child(2) button').click(); }); await until(page, () => game.level && game.dark > 0.9); await js(() => game.goWalk()); await js(() => { game.act('home'); }); await at('title');
+    await page.click('#fly'); await until(page, () => game.dark === 0); await page.waitForTimeout(300); assert(await js(() => game.mode === 'title' && !document.getElementById('load').hidden), 'space waits, and one sees that'); hold = false; for (const r of held) r.continue(); await at('fly');
+    await page.unroute('**/sky/**'); await page.route('**/sky/**', (r) => r.abort()); await page.goto(page.url().replace(/[?#].*/, '') + '?chapter=7'); await page.waitForFunction('window.game?.failed'); page.bad.length = 0; await at('title'); assert(/did not load/.test(await page.textContent('#error')));
+    await page.click('#tour'); await page.frames(3); assert(await js(() => !game.ride.on), 'no ride without a sky'); await page.click('#walk'); await at('walk'); await js(() => game.cut(Object.assign(() => game.goFly(0), { sky: true }))); await until(page, () => /Space did not load/.test(document.querySelector('#say p').textContent)); await at('walk'); await js(() => game.home()); await at('title'); return page;
   },
   async 'it starts without the net, and a new version is taken at once'() {
     // A small server that can be down, or have another version: of the page, and of its style, whose address changes with it.
@@ -706,7 +716,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
   async 'a ride for whoever wants one'() {
     const page = await open(small), ride = (f) => page.evaluate(f);
     await page.click('#tour'); await until(page, () => game.ride.on && game.ride.here && game.mode === 'walk'); assert(await ride(() => !document.body.classList.contains('kiosk') && document.getElementById('anew').hidden), 'without kiosk mode');
-    await page.mouse.click(300, 120); await page.frames(3); assert(await ride(() => game.ride.on && /Press again/.test(document.getElementById('again').textContent)), 'one click is an accident'); await page.mouse.click(300, 120); await until(page, () => !game.ride.on && game.mode === 'title' && game.dark > 0.9); await page.frames(40); assert(await ride(() => !game.ride.on), 'and it does not start again by itself');
+    await ride(() => { game.ride.since = 0; }); await page.mouse.click(300, 120); await page.frames(3); assert(await ride(() => game.ride.on && !game.input.wanted && /Press again/.test(document.getElementById('again').textContent)), 'one click is an accident'); await page.mouse.click(300, 120); await until(page, () => !game.ride.on && game.mode === 'title' && game.dark > 0.9); await page.frames(40); assert(await ride(() => !game.ride.on), 'and it does not start again by itself');
     await page.goto(page.url().replace(/[?#].*/, '') + '?ride=hole'); await page.waitForFunction('window.game?.ready'); await until(page, () => game.ride.on && game.ride.n === 4 && game.ride.here && game.mode === 'fly'); // straight to one scene
     await ride(() => { game.ride.to(9); }); await until(page, () => game.ride.here && game.mode === 'end'); await ride(() => { game.ride.t = 34.8; }); await until(page, () => !game.ride.on && game.mode === 'title' && game.dark > 0.9); return page;
   },
@@ -733,7 +743,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     return page;
   },
   async 'the ride, on a phone that also knows headsets'() {
-    const page = await open({ ...devices['Pixel 7'], deviceScaleFactor: 1 }, (p) => p.addInitScript(() => { Object.defineProperty(navigator, 'xr', { value: { isSessionSupported: async () => true, addEventListener() {} } }); })), js = (f, a) => page.evaluate(f, a), plain = () => js(() => { game.pace.level = 8; game.pace.tick = () => false; });
+    const page = await open({ new: true, ...devices['Pixel 7'], deviceScaleFactor: 1 }, (p) => p.addInitScript(() => { Object.defineProperty(navigator, 'xr', { value: { isSessionSupported: async () => true, addEventListener() {} } }); })), js = (f, a) => page.evaluate(f, a), plain = () => js(() => { game.pace.level = 8; game.pace.tick = () => false; });
     await page.goto(page.url().replace(/[?#].*/, '') + '?ride'); await page.waitForFunction('window.game?.ready'); await plain(); await until(page, () => game.ride.on && game.ride.here); // it does not wait for a headset
     const cdp = await page.context().newCDPSession(page), finger = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y, id]) => ({ x, y, id })) });
     await js(() => { game.ride.since = 0; }); for (let k = 0; k < 2; k++) { await finger('touchStart', [100, 300, 1]); await finger('touchMove', [150, 300, 1]); await finger('touchMove', [220, 302, 1]); await until(page, () => game.walk.yaw > 0.1); await finger('touchEnd'); }
@@ -742,7 +752,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await js(() => { game.ride.to(9); }); await until(page, () => game.ride.here && game.mode === 'end'); await js(() => { game.ride.t = 8.9; }); await until(page, () => game.ride.offer); await page.touchscreen.tap(200, 200); await until(page, () => !game.ride.on && game.mode === 'walk' && game.dark > 0.9 && game.lesson); return page; // and who touches it at the end plays at once
   },
   async 'the ride, in a headset'() {
-    const vr = await open(small, async (p) => { await p.addInitScript({ path: IWER }); await p.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.position.set(0.3, 1.18, 0.2); d.quaternion.set(0, Math.sin(0.5), 0, Math.cos(0.5)); }); });
+    const vr = await open({ new: true, ...small }, async (p) => { await p.addInitScript({ path: IWER }); await p.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.position.set(0.3, 1.18, 0.2); d.quaternion.set(0, Math.sin(0.5), 0, Math.cos(0.5)); }); });
     await vr.evaluate(() => { game.exhibit(true, true); game.ride.pause = 0; const { headset: h } = game, say = h.say; window.said = []; h.say = function (t, ...a) { if (t) said.push([Math.round(performance.now()), t]); return say.call(this, t, ...a); }; }); await vr.click('#vr');
     await until(vr, () => game.renderer.xr.isPresenting); await until(vr, () => game.ride.on); assert(await vr.evaluate(() => said.some(([, t]) => /starts in a moment/.test(t))), 'the welcome'); // it may be gone again before a slow machine looks
     if (process.env.SHOW) console.log(await vr.evaluate(() => JSON.stringify([said, performance.now()]))); await until(vr, () => game.ride.here && game.ride.t > 1.2); // 120 pictures in all, at 2 a second where three browsers share a processor

@@ -129,7 +129,7 @@ export const OUTSIDE = [
 export const INSIDE = [
   { on: [], text: 'This is the metric for someone who falls in. The one from outside does not reach past the edge.', go: 'Go on' },
   { on: ['00'], text: 'The number at the top left is for time, and its sign has changed. Nothing can stay in one place here, not even light.', go: 'Go on' },
-  { on: ['01', '02', '03', '10', '20', '30'], text: 'The rest of the top row and left column mix time and space. Space flows inwards here, faster than light can move through it.', go: 'Go on' },
+  { on: ['01', '02', '03', '10', '20', '30'], text: 'The rest of the top row and left column mix time and space. Space flows inward here, faster than light can move through it.', go: 'Go on' },
   { on: ['11', '22', '33'], text: 'The rest of the diagonal is for space. It is the same as far from any mass, so space is flat for you while you fall.', go: 'Got it' },
 ];
 
