@@ -17,18 +17,18 @@ The first time you play, a short tutorial shows how to look and move. Later cont
 |---|---|---|---|---|
 | Move | W A S D | left stick | left stick | left stick |
 | Look, steer | mouse | right stick | head; right stick left, right turns | right stick |
-| Run, boost | Shift | left stick to its edge | left trigger | press left stick |
-| Change the speed of light | scroll, or [ and ] | slider | right stick up, down; in space the dashboard or the menu | cross left, right |
+| Run, boost | Shift | left stick to its edge | left grip | press left stick |
+| Change the speed of light | scroll, or [ and ] | slider | right trigger: slower; left trigger: faster | cross left, right |
 | Fly to a thing (space) | 1 to 5, or N | its name | menu | Back |
 | Home | H, or the house | house | menu: Y | |
 | Frame (chapters) | 1, 2, 3, or N | its name | menu | Back |
-| Launch a clock (space) | click or L | clock button | right trigger | A |
+| Launch a clock (space) | click or L | clock button | right grip | A |
 | Watch and ruler | T | watch | raise your right hand to your face; dashboard of the ship | cross up |
 | Synchronize clocks (at rest) | R | button on the watch | X | cross down |
 | Mesh and metric | M | net | A | Y |
 | Seen, or measured by rulers (on the ground) | V | eye | B | X |
 | Engines on, off (space) | F | rocket | B | B |
-| Up, down, roll (space) | Space, C, Q, E | | left grip: down; right grip: up | triggers, bumpers |
+| Up, down, roll (space) | Space, C, Q, E | | steer | triggers, bumpers |
 | Stay when asked to go on | K; 1 or 2 answers a question | button | button | B |
 | One step back (chapters) | B | arrow | | |
 | Full screen | G | in the options | | |

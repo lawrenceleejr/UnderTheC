@@ -33,8 +33,8 @@ if (!xr) {
   await page.evaluate(() => { game.act('go', true); game.act('menu'); game.headset.rows().flatMap((r) => r.buttons ?? []).find((b) => b.label === 'Controls')?.run(); }); await pic('controls');
   } else {
   await page.evaluate(() => { game.act('stay'); game.space.render = () => {}; }); await page.waitForFunction(() => !game.lesson); await page.evaluate(() => { game.headset.rows().flatMap((r) => r.buttons ?? []).find((b) => b.label === 'Fly in space').run(); }); await page.waitForFunction(() => game.lesson?.key === 'fly-xr' && game.dark > 0.95);
-  console.log(...await at()); await c('right', 'updateAxes', 'thumbstick', 1, 0); await next(1); await c('right', 'updateAxes', 'thumbstick', 0, 0); await c('left', 'updateAxes', 'thumbstick', 0, -1); await next(2); await c('left', 'updateButtonValue', 'trigger', 1); await next(3);
-  await c('left', 'updateButtonValue', 'trigger', 0); await c('left', 'updateAxes', 'thumbstick', 0, 0); await c('right', 'updateButtonValue', 'squeeze', 1); await next(4); await c('right', 'updateButtonValue', 'squeeze', 0); console.log(await page.evaluate(() => localStorage['under-the-c-basics']));
+  console.log(...await at()); await c('right', 'updateAxes', 'thumbstick', 1, 0); await next(1); await c('right', 'updateAxes', 'thumbstick', 0, 0); await c('left', 'updateAxes', 'thumbstick', 0, -1); await next(2); await c('left', 'updateButtonValue', 'squeeze', 1); await next(3);
+  await c('left', 'updateButtonValue', 'squeeze', 0); await c('left', 'updateAxes', 'thumbstick', 0, 0); console.log(await page.evaluate(() => localStorage['under-the-c-basics']));
   }
 }
 await browser.close(); await server.close(); process.exit(0);

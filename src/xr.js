@@ -33,7 +33,7 @@ export class Headset {
     this.tab = plane(0.27, 0.1026, 1000, 380, 0.7); // at the left hand: the speed of light, and the menu
     this.ray = new Mesh(new CylinderGeometry(0.0014, 0.0022, 1, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.5), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.8, depthTest: false, toneMapped: false })); this.ray.renderOrder = 43;
     this.dot = new Mesh(new SphereGeometry(0.008, 16, 12), new MeshBasicMaterial({ color: 0xffffff, depthTest: false, toneMapped: false, transparent: true })); this.dot.renderOrder = 44;
-    this.hands = { left: controller('left', 'Y  Menu', 'X  Set clocks'), right: controller('right') };
+    this.hands = { left: controller('left', 'Y  Menu', 'X  Set clocks', 'Trigger  Faster light'), right: controller('right') };
     this.words.material.opacity = 0;
     this.pointer = new Mesh(arrow(), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.85, depthTest: false }));
     this.pointer.renderOrder = 41;
@@ -73,7 +73,7 @@ export class Headset {
     for (const { projectionMatrix: m } of pose.views) [(m[8] - 1) / m[0], (m[8] + 1) / m[0], (m[9] - 1) / m[5], (m[9] + 1) / m[5]].forEach((t, i) => { v[i] = i % 2 ? Math.max(v[i], t) : Math.min(v[i], t); });
     this.view.set(...v.map((t) => t * 1.04));
     this.move = { x: 0, y: 0, z: this.pinch ? -1 : 0, roll: 0 }; this.turn = { x: 0, y: 0 }; this.boost = false; this.light = 0; this.left = this.right = null;
-    this.grips = {}; this.aims = {}; this.held = false;
+    this.grips = {}; this.busy ??= {}; this.aims = {}; this.held = false;
     const dead = (x = 0) => (Math.abs(x) < 0.15 ? 0 : (x - Math.sign(x) * 0.15) / 0.85);
     for (const s of this.session.inputSources) {
       const grip = s.gripSpace && frame.getPose(s.gripSpace, space);
@@ -88,14 +88,15 @@ export class Headset {
       const on = (i) => pad.buttons[i]?.value ?? 0, x = dead(pad.axes[2]), y = dead(pad.axes[3]);
       const press = (i, what) => { const k = `${s.handedness}${i}`, now = !!pad.buttons[i]?.pressed; if (now && !this.was[k]) { if (typeof what === 'string') this.act(what); else what(); } this.was[k] = now; };
       if (s.handedness === this.hand && on(0) > 0.5) this.held = true;
-      // The right stick steers the ship; on foot, up and down is for the speed of light.
+      // The triggers are for light: the right one slows it down, the left one speeds it up. The first thing a trigger does is press what the laser is on.
+      const trigger = (way) => { if (on(0) < 0.1) this.busy[s.handedness] = false; else if (!this.busy[s.handedness] && !this.menu.visible && !this.must) this.light += (way * (on(0) - 0.1)) / 0.9; };
       if (s.handedness === 'left') {
-        this.move.x += x; this.move.z += y; this.boost ||= on(0) > 0.5; if (this.ship) this.move.y -= on(1);
-        if (this.menu.visible) press(0, () => this.pick('left'));
+        this.move.x += x; this.move.z += y; this.boost ||= on(1) > 0.5;
+        press(0, () => { if (this.menu.visible) { this.busy.left = true; this.pick('left'); } }); trigger(-1);
         press(3, () => { this.clear = !this.clear; this.tick = 1; this.knock(0.3, 20); }); press(4, 'sync'); press(5, 'menu');
       } else {
-        if (this.ship) { this.move.y += on(1); this.turn.x += x; this.turn.y += y; } else if (Math.abs(y) > Math.abs(x)) this.light = y; else this.turn.x += x;
-        press(0, () => this.pick('right')); press(4, 'mesh'); press(5, this.ship ? 'assist' : 'see');
+        this.turn.x += x; if (this.ship) { this.turn.y += y; press(1, 'launch'); }
+        press(0, () => { if (this.pick('right', true)) this.busy.right = true; }); trigger(1); press(4, 'mesh'); press(5, this.ship ? 'assist' : 'see');
       }
     }
     return true;
@@ -141,8 +142,8 @@ export class Headset {
     }
   }
 
-  /** A gold ring round the thing on a controller that one is to use: [hand, 'stick', 'low', 'high', 'trigger' or 'grip'], or null. */
-  ringAt(at) { for (const k of ['left', 'right']) this.hands[k].point(at?.[0] === k ? at[1] : null); }
+  /** A gold ring round the thing on a controller that one is to use: [hand, 'stick', 'low', 'high', 'trigger' or 'grip'], or null. The hand can be 'both'. */
+  ringAt(at) { for (const k of ['left', 'right']) this.hands[k].point(at?.[0] === k || at?.[0] === 'both' ? at[1] : null); }
 
   /** How coarse the edge of the view may be, 0 to 1. In space the picture is cheap to show, so all of it can be fine. */
   edge(f) { if (f !== this.sharp) { this.sharp = f; this.renderer.xr.setFoveation?.(f); } }
@@ -154,9 +155,11 @@ export class Headset {
     this.menu.position.copy(this.head).addScaledVector(_v, 1.25); this.menu.position.y -= 0.08; face(this.menu, this.head);
   }
   /** A trigger: what the laser is on, or else what a trigger does. */
-  pick(hand) {
+  pick(hand, pad = false) {
     this.hand = hand; this.point(); const zone = this.on?.zone;
-    if (zone?.run) { this.knock(0.3, 20); zone.run(); this.drawn = null; } else if (!zone && !this.menu.visible && !this.must) this.act('go');
+    if (zone?.run) { this.knock(0.3, 20); zone.run(); this.drawn = null; return true; }
+    if (zone) return true;
+    if (!this.menu.visible && !this.must && (!pad || this.actions?.some((z) => z.yes))) { this.act('go'); return true; } // with one way on, one need not aim
   }
   /** Follows the laser. */
   point() {
@@ -168,7 +171,7 @@ export class Headset {
   /** What the left hand's panel, or the middle screen of the ship, offers. With controllers Y is the one way to the menu; bare hands need a button. */
   lever(slider) {
     const keys = !!this.grips.left, menu = keys ? { title: 'Hit Y for a menu' } : { cols: 1, high: 92, buttons: [{ label: 'Menu', run: () => this.act('menu') }] };
-    return [...(this.ship && this.beside ? [{ title: this.beside }] : []), { slider }, ...(keys && !this.ship && !this.clear ? [{ title: 'Right stick, up or down' }] : []), ...(this.clear ? [{ title: 'Click the left stick to show everything again' }] : []), ...(this.ship || !this.clear || !keys ? [menu] : [])];
+    return [...(this.ship && this.beside ? [{ title: this.beside }] : []), { slider }, ...(keys && !this.clear ? [{ title: 'Left trigger: faster. Right: slower.' }] : []), ...(this.clear ? [{ title: 'Click the left stick to show everything again' }] : []), ...(this.ship || !this.clear || !keys ? [menu] : [])];
   }
   /** Lasers, buttons, controllers. */
   show(dt) {
@@ -185,7 +188,7 @@ export class Headset {
     this.ray.visible = lit; this.dot.visible = lit && !!this.on;
     if (lit) { this.ray.position.copy(aim[0]); this.ray.quaternion.setFromUnitVectors(_v.set(0, 0, -1), aim[1]); this.ray.scale.set(1, 1, this.on?.d ?? 2.5); if (this.on) this.dot.position.copy(aim[0]).addScaledVector(aim[1], this.on.d); }
     for (const k of ['left', 'right']) { const h = this.hands[k], t = this.grips[k]; h.visible = !!t && (!this.clear || open); if (!h.visible) { h.label.visible = false; continue; } h.position.copy(t.position); h.quaternion.copy(t.orientation); h.label.visible = true; this.at(h.label, t, 0, -0.10); }
-    const b = this.eye ? '' : this.ship ? 'B  Engines' : 'B  Delay of light'; if (this.named !== b) { this.named = b; this.hands.right.write('A  Mesh', b); }
+    const b = this.eye ? '' : this.ship ? 'B  Engines' : 'B  Delay of light'; if (this.named !== b) { this.named = b; this.hands.right.write('A  Mesh', b, 'Trigger  Slower light'); }
   }
 
   /** The sheets that change. Each has its own pace, only one of them is drawn in a frame, and none that would look the same. */

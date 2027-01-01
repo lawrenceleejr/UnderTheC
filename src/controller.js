@@ -15,7 +15,7 @@ function light() {
   shade = new CanvasTexture(c); shade.colorSpace = SRGBColorSpace; return shade;
 }
 
-/** One hand: its model, a ring for the button one is to use, and the names of its two buttons beside it. */
+/** One hand: its model, a ring for the button one is to use, and what its buttons do beside it. */
 export function controller(hand, ...names) {
   const c = new Group(), part = {}, spots = {}; let asked = null, moves = [];
   const ring = c.ring = new Mesh(new TorusGeometry(1, 0.11, 8, 36).rotateX(Math.PI / 2), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, depthTest: false, toneMapped: false }));
@@ -42,8 +42,8 @@ export function controller(hand, ...names) {
   /** Its buttons and its stick move like the real ones. */
   c.feel = (pad) => { for (const [v, a, b, of] of moves) { const k = of(pad) ?? 0; v.position.lerpVectors(a.position, b.position, k); v.quaternion.slerpQuaternions(a.quaternion, b.quaternion, k); } };
   c.point = (what) => { const s = spots[what]; ring.visible = !!s; if (s) { ring.position.copy(s.mid); ring.quaternion.setFromUnitVectors(UP, s.out); ring.size = s.size; ring.faces = what === 'trigger' || what === 'grip'; } };
-  const label = c.label = sheet(0.16, 0.052, 640, 208), { g } = label;
-  c.write = (...rows) => { g.clearRect(0, 0, 640, 208); g.fillStyle = 'rgba(16,13,12,0.72)'; g.beginPath(); g.roundRect(0, 0, 640, 208, 36); g.fill(); g.fillStyle = '#f5eee6'; g.font = '400 54px Inter, sans-serif'; rows.forEach((t, i) => g.fillText(t, 36, 84 + 78 * i, 575)); label.map.needsUpdate = true; };
+  const label = c.label = sheet(0.17, 0.073, 680, 292), { g } = label;
+  c.write = (...rows) => { rows = rows.filter(Boolean); g.clearRect(0, 0, 680, 292); g.fillStyle = 'rgba(16,13,12,0.72)'; g.beginPath(); g.roundRect(0, 0, 680, 52 + 78 * rows.length, 36); g.fill(); g.fillStyle = '#f5eee6'; g.font = '400 54px Inter, sans-serif'; rows.forEach((t, i) => g.fillText(t, 36, 84 + 78 * i, 615)); label.map.needsUpdate = true; };
   c.write(...names);
   return c;
 }
