@@ -1339,7 +1339,7 @@ async function load() {
   await Promise.all([renderer.compileAsync(scenes.walk, camera), renderer.compileAsync(scenes.fly, camera), space.build(renderer)]).catch(() => {});
   if (!phone.draws(renderer, space.map)) space.quick = false;
   $('load').hidden = true; $('start').hidden = false;
-  if (await vr) $('vr').hidden = false;
+  if (await vr) $('vr').hidden = false; fly.dawn(renderer, await vr);
   title(); if (kiosk) clean(); else if (lost?.place) back(lost.place); if (direct) { ride.first = Math.max(0, RIDE.findIndex((s) => s.place === direct[1])); ride.soon = !(await vr); } // with a headset it waits until one is in there
   if (!kiosk && /[?&]chapter=\d\b/.test(location.search)) { show('open', true); enter(+/chapter=(\d)/.exec(location.search)[1]); for (const t of ['pointerup', 'keydown']) addEventListener(t, () => sound.start(), { once: true }); } // a link from a teacher
   game.loop = frame;
