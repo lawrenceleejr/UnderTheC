@@ -16,7 +16,7 @@ export function chaos({ seed, steps, vr }) {
       if (game.mode === 'walk') { const o = game.town.orbs.find((q) => q.left); if (o) { game.walk.x.x = o.x.x; game.walk.x.z = o.x.z; } return 'an orb'; }
       if (game.mode === 'fly' && !game.space.lost) { const o = rnd() < 0.5 && game.space.orbs()[0], b = game.space.bodies[0].x; game.space.x = o ? [...o.x] : b.map((v, i) => v + (game.space.x[i] - v) * 0.3); return o ? 'an orb' : 'closer'; }
     },
-    go() { const [name, f] = pick([['town', () => game.goWalk()], ['barn', () => game.goBarn()], ['rockets', () => game.goBell()], ['space', () => game.goFly(Math.floor(rnd() * 5))], ['chapter', () => game.enter(Math.floor(rnd() * game.levels.length))], ['ride', () => game.ride.begin()], ['ride on', () => game.ride.on && game.ride.to(Math.floor(rnd() * 10))], ['home', () => game.home()]]); game.cut(f); return name; },
+    go() { const [name, f] = pick([['town', () => game.goWalk()], ['barn', () => game.goBarn()], ['rockets', () => game.goBell()], ['space', () => { game.level = null; game.goFly(Math.floor(rnd() * 5)); }], ['chapter', () => game.enter(Math.floor(rnd() * game.levels.length))], ['ride', () => { game.level = null; game.ride.begin(); }], ['ride on', () => game.ride.on && game.ride.to(Math.floor(rnd() * 10))], ['home', () => game.home()]]); game.cut(f); return name; },
     open() { game.set('open', rnd() < 0.8); },
     size() { dispatchEvent(new Event('resize')); dispatchEvent(new Event('blur')); },
     async wait() { const k = Math.floor(rnd() * 60); await frames(k); return k; },
@@ -40,7 +40,7 @@ export function chaos({ seed, steps, vr }) {
     if (!on && (game.mode === 'title') !== document.body.classList.contains('title')) return 'the title does not match the place';
     if (!game.lesson && game.ride.on !== document.body.classList.contains('ride')) return 'the ride does not match';
     if (on || turning()) return null;
-    const way = game.options ? 'close' : game.mode === 'title' ? 'walk' : game.mode === 'end' && !game.ride.on ? 'e-home' : game.mode === 'end' ? null : 't-options';
+    const way = game.options ? (seen($('o-keep')) ? 'o-keep' : 'close') : game.mode === 'title' ? 'walk' : game.mode === 'end' && !game.ride.on ? 'e-home' : game.mode === 'end' ? null : 't-options';
     if (way && !seen($(way))) return `no way on: ${way} in ${game.mode}${game.options ? ' with options' : ''}`;
     if (game.ride.on && game.lesson) return 'the tutorial on the ride';
     return null;
@@ -56,7 +56,7 @@ export function chaos({ seed, steps, vr }) {
       // And from wherever that was, there is a way home.
       if (game.headset.session) { await game.headset.session.end(); await frames(3); }
       for (let i = 0; i < 400 && turning(); i++) await frames(1);
-      if (game.options) $('close').click(); await frames(2);
+      if (seen($('o-keep'))) $('o-keep').click(); if (game.options) $('close').click(); await frames(2);
       if (game.mode !== 'title') { if (game.ride.on) game.ride.quit = true; else if (game.mode === 'end') $('e-home').click(); else $('t-home').click(); }
       const late = performance.now() + 20000; while (game.mode !== 'title' || turning()) { if (performance.now() > late) return tell(`not home: ${game.mode}, ${game.dark}`); await frames(1); }
       return wrong() && tell(wrong());

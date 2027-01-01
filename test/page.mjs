@@ -23,12 +23,12 @@ function plain(every) {
     game.pace.level = 8; game.pace.tick = () => false; game.eyes.tick = () => {}; Object.defineProperty(game.eyes, 'now', { value: [260, 3] });
     const { renderer, space, lens, loop } = game, scenes = [game.town.group.parent, space.dome.parent]; let blind = false;
     for (const [o, k, of] of [[renderer, 'render', (s) => scenes.includes(s)], [space, 'render'], [space, 'renderWide'], [lens, 'render']]) { const f = o[k]; o[k] = function (...a) { if (!blind || (of && !of(a[0]))) return f.apply(this, a); }; }
-    let n = 0; game.loop = (...a) => { blind = n++ % window.every > 0; try { loop(...a); } finally { blind = false; } };
+    let n = 0; game.loop = (...a) => { blind = !window.every || n++ % window.every > 0; try { loop(...a); } finally { blind = false; } };
     renderer.setAnimationLoop(game.loop);
   };
   let game; Object.defineProperty(window, 'game', { configurable: true, get: () => game, set(g) { let is = false; game = g; Object.defineProperty(g, 'ready', { configurable: true, get: () => is, set(v) { if (v && !is) ready(g); is = v; } }); } });
 }
-/** As somebody who knows how to walk, unless `new` is set. `every`: see above; 1 is for who looks at what the game itself has drawn. */
+/** As somebody who knows how to walk, unless `new` is set. `every`: see above; 1 is for who looks at what the game itself has drawn, and 0 draws nothing. */
 async function open({ new: fresh, every = 12, ...options }, before) {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args });
   opened.getStore()?.push(browser);
@@ -49,7 +49,7 @@ const until = (page, f, arg) => page.waitForFunction(f, arg, { timeout: process.
 const small = { viewport: { width: 480, height: 270 } };
 /** The mouse turns the head until the tutorial has seen it, however long a picture takes. */
 const turnHead = (page) => page.evaluate(async () => { const { n, steps } = game.lesson; if (steps[n].of !== 'turned') throw new Error(`asks for ${steps[n].of}`); while (game.lesson?.n === n && !game.lesson.done) { game.input.look.x += 0.2; await new Promise((r) => setTimeout(r, 60)); } });
-/** With a headset, and somebody who sits. */
+/** With a headset, and somebody who sits. To build all programs for it takes a processor 20 s, so only the tests draw something that are about it. */
 const headset = async (p) => { await p.addInitScript({ path: IWER }); await p.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.position.set(0, 1.18, 0); }); };
 
 /** What must have been seen at some steps, before one goes on. */
@@ -79,7 +79,7 @@ const tests = {
   async 'the basics, with keys'() {
     const page = await open({ ...small, new: true }), step = (n) => until(page, (k) => game.lesson?.n === k && !game.lesson.done, n), { keyboard: k } = page;
 const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); await until(page, (m) => game.lesson.n === m || game.lesson.done, n); for (const q of keys) await k.up(q); await step(n); };
-    await page.evaluate(() => { game.renderer.render = () => {}; game.space.render = () => {}; }); // what is drawn is for others to see
+    await page.evaluate(() => { window.every = 0; }); // what is drawn is for others to see
     await page.click('#walk'); await until(page, () => game.lesson && game.dark > 0.9); assert.match(await page.textContent('#say p'), /mouse to look/); assert(await page.isVisible('#stay')); assert(await page.isHidden('#go'));
     await turnHead(page); await step(1);
     await hold(2, 'KeyW'); await k.press('Escape'); await until(page, () => game.options); await page.waitForTimeout(400); await k.press('Escape'); await until(page, () => game.lesson?.n === 3);
@@ -94,7 +94,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
   },
   async 'the full tutorial, for who asks again'() {
     const page = await open(small), { keyboard: k } = page, step = (of) => until(page, (o) => game.lesson && !game.lesson.done && (game.lesson.steps[game.lesson.n].of ?? 'end') === o, of);
-    await page.evaluate(() => { game.renderer.render = () => {}; game.space.render = () => {}; });
+    await page.evaluate(() => { window.every = 0; });
     const look = () => turnHead(page);
     const hold = async (of, ...keys) => { await step(of); for (const q of keys) await k.down(q); await until(page, (o) => game.lesson.done || game.lesson.steps[game.lesson.n].of !== o, of); for (const q of keys) await k.up(q); };
     const again = async (kind) => { await until(page, () => !game.lesson && game.dark > 0.9); await page.evaluate(() => document.getElementById('o-teach').click()); await until(page, (q) => game.lesson?.key === q && game.lesson.all && game.dark > 0.9, kind); };
@@ -572,7 +572,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await page.click('#setup'); await page.waitForTimeout(100); await until(page, () => document.getElementById('options').getAnimations().length === 0); /* it has come to rest */ const at = await page.evaluate(() => { const b = document.getElementById('o-reset').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }); await page.click('#o-reset'); assert(await page.isVisible('#o-clear') && await page.isHidden('#o-see') && /Nothing has been reset yet/.test(await page.textContent('#sure')), 'there is only the question');
     assert(await page.evaluate(([x, y]) => !document.elementFromPoint(x, y).closest('button'), at), 'a second click does no harm'); await page.click('#o-keep'); assert(await kept(page) === 4 && await page.isVisible('#o-reset'), 'one can think again');
     await page.click('#o-reset'); await page.click('#o-clear'); await fresh(page); assert.deepEqual(page.bad, []); await page.context().browser().close();
-    const vr = await open(small, headset);
+    const vr = await open({ ...small, every: 0 }, headset);
     await play(vr); await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting);
     const press = (label) => vr.evaluate((l) => { game.headset.rows().flatMap((r) => r.buttons ?? []).filter((b) => b.label === l).at(-1).run(); }, label);
     await press('Options'); await press('Reset game'); await press('Cancel'); assert(await kept(vr) === 4); await press('Reset game'); await press('Yes, reset everything'); await fresh(vr);
@@ -617,7 +617,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
   async 'kiosk mode, in a headset'() {
     const used = (page) => page.evaluate(() => { game.path.done.push(game.levels[0].id); game.path.town.push(1, 2); game.keep(); game.set('flare', true); game.set('mesh', true); game.sound.set(0.1); localStorage.setItem('under-the-c-basics', '["walk","walk-xr"]'); });
     const fresh = (page) => page.evaluate(() => game.path.done.length + game.path.town.length === 0 && !document.getElementById('o-flare').checked && !document.getElementById('o-mesh').checked && game.sound.volume === 0.3 && !localStorage.getItem('under-the-c-basics') && game.orbs === 0);
-    const vr = await open(small, headset);
+    const vr = await open({ ...small, every: 0 }, headset);
     await vr.evaluate(() => { game.set('flare', false); game.sound.set(0.3); game.exhibit(true); }); await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting && /sit down/.test(game.headset.text)); await used(vr);
     await vr.evaluate(() => { game.cut(() => game.goFly(1, 3)); }); await until(vr, () => game.mode === 'fly' && game.dark > 0.9);
     const wear = (on) => vr.evaluate((w) => { device.updateVisibilityState(w ? 'visible' : 'hidden'); }, on); // IWER: as when one takes it off
@@ -650,7 +650,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await ride(() => { game.ride.to(9); }); await until(page, () => game.ride.here && game.mode === 'end'); await ride(() => { game.ride.t = 34.8; }); await until(page, () => !game.ride.on && game.mode === 'title' && game.dark > 0.9); return page;
   },
   async 'a ride from the menu, in VR'() {
-    const vr = await open(small, headset);
+    const vr = await open({ ...small, every: 0 }, headset);
     await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting && game.mode === 'walk' && game.dark > 0.9); assert(await vr.evaluate(() => !game.ride.on));
     await vr.evaluate(() => { const h = game.headset; h.toggle(true); h.rows().flatMap((r) => r.buttons ?? []).find((b) => b.label === 'Auto ride').run(); }); await until(vr, () => game.ride.on && game.ride.here && game.mode === 'walk' && game.headset.bare && !game.headset.menu.visible);
     await vr.evaluate(() => { game.ride.to(9); }); await until(vr, () => game.ride.here && game.mode === 'end'); await vr.evaluate(() => { game.ride.t = 34.8; }); await until(vr, () => !game.ride.on && game.mode === 'walk' && game.headset.menu.visible && game.dark > 0.9); // then the menu, and not the ride again
@@ -688,7 +688,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     return page;
   },
   async 'anything, in any order, in a headset'() {
-    const vr = await open({ ...small, every: 60 }, headset);
+    const vr = await open({ ...small, every: 0 }, headset);
     for (const seed of (process.env.SEED ?? '1,2,3').split(',')) { await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting && game.dark > 0.9); const bad = await vr.evaluate(chaos, { seed: +seed, steps: +(process.env.STEPS ?? 150), vr: true }); if (bad) assert.fail(JSON.stringify(bad, null, 1)); assert.deepEqual(vr.bad, [], `seed ${seed}`); }
     return vr;
   },
@@ -703,7 +703,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     return page;
   },
   async 'out of VR at the end, and in the tutorial'() {
-    const vr = await open(small, headset), leave = async () => { await vr.evaluate(() => game.headset.session.end()); await until(vr, () => !game.headset.session && game.dark > 0.9); };
+    const vr = await open({ ...small, every: 0 }, headset), leave = async () => { await vr.evaluate(() => game.headset.session.end()); await until(vr, () => !game.headset.session && game.dark > 0.9); };
     await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting && game.mode === 'walk' && /sit down/.test(game.headset.text)); await leave();
     assert(await vr.evaluate(() => game.options && !document.getElementById('say').classList.contains('up')), 'nobody has to sit down here'); await vr.click('#o-home'); await until(vr, () => game.mode === 'title' && game.dark > 0.9);
     await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting && game.mode === 'walk' && game.dark > 0.9); await vr.evaluate(() => { game.cut(() => game.end()); }); await until(vr, () => game.mode === 'end' && game.dark > 0.9); await leave();
