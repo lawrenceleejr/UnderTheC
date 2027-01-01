@@ -15,8 +15,8 @@ export const sheet = (w, h, px, py, k = 1) => {
   m.renderOrder = 40; m.frustumCulled = false;
   return Object.assign(m, { canvas: { width: px, height: py }, g, map, wide: w, high: h, zones: [] });
 };
-/** Letters are a little smaller on the screen than on the canvas. Between two sizes of the picture the graphics would blur them; half a size finer they stay sharp, and do not flicker yet. */
-const crisp = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor *= texture2D( map, vMapUv, -0.5 );'); };
+/** Letters are a little smaller on the screen than on the canvas. Between two sizes of the picture the graphics would blur them; a quarter of a size finer they stay sharp (measured against the same letters drawn 4 times finer: a quarter is nearest, and half already worse than none). */
+const crisp = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor *= texture2D( map, vMapUv, -0.25 );'); };
 const box = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
 /** A button; `z`: { label, note, on, off, tick, red }. */
 function button(g, z, x, y, w, h, hover, size = 40) {
