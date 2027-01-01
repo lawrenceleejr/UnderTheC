@@ -117,6 +117,7 @@ body.title #tools > :not(#t-full) { display: none; }
 #say { position: fixed; left: 50%; bottom: max(12vh, 60px); transform: translateX(-50%); width: min(46ch, calc(100% - 48px)); text-align: center; pointer-events: none; font-size: 19px; line-height: 1.45; text-wrap: balance; text-shadow: 0 0 4px rgba(8, 6, 4, 0.8), 0 0 18px rgba(8, 6, 4, 0.9); opacity: 0; transition: opacity 0.45s; }
 #say.up { opacity: 1; }
 #say::before { content: ''; position: absolute; z-index: -1; inset: -34px -56px -30px; background: radial-gradient(closest-side, rgba(10, 8, 7, 0.62), rgba(10, 8, 7, 0.45) 55%, transparent); } /* white on bright grass is hard to read */
+@media (max-height: 620px) and (max-width: 720px) { #say #where { height: 16px; margin-bottom: 2px; font-size: 13px; } #say #where #back { height: 20px; } }
 #where { display: flex; justify-content: center; align-items: center; height: 20px; margin-bottom: 6px; font-size: 14px; color: #ddd5cc; } #where[hidden] { display: none; }
 #say #back { width: 44px; height: 34px; min-width: 0; min-height: 0; padding: 0; margin: 0 -6px 0 -38px; background: none; border: 0; color: inherit; } #back svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; margin: auto; } #back:hover { color: #fff; }
 #formula { font: 400 30px/1.1 'Times New Roman', Tinos, serif; color: #ffc46b; margin: 14px 0 0; } #formula sub, #formula sup { font-size: 0.58em; line-height: 0; }

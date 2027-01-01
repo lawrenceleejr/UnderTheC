@@ -42,7 +42,7 @@ async function run(device) {
   await page.evaluate((shots) => { game.pace.level = 8; game.pace.tick = () => false; if (!shots) game.renderer.render = () => {}; const s = document.createElement('style'); s.textContent = '*, *::before { transition: none !important; } .glass { animation: none !important; }'; document.head.append(s); }, SHOTS);
   const check = async (name, wait = 260) => {
     if (ONLY && !ONLY.includes(name)) return;
-    await page.waitForTimeout(SHOTS ? wait + 1500 : wait); for (const what of await page.evaluate(look)) { const k = `${device}: ${what.replace(/: [\d, -]+( px)?$/, '')}`; if (!found.has(k)) found.set(k, { what: `${device}: ${what}`, at: [] }); found.get(k).at.push(name); }
+    await page.waitForTimeout(SHOTS ? wait + 1500 : wait); await page.evaluate(() => { window.upTo = game.frames + 5; }); await page.waitForFunction(() => game.frames >= window.upTo); /* a slow machine has not drawn it yet */ for (const what of await page.evaluate(look)) { const k = `${device}: ${what.replace(/: [\d, -]+( px)?$/, '')}`; if (!found.has(k)) found.set(k, { what: `${device}: ${what}`, at: [] }); found.get(k).at.push(name); }
     if (SHOTS) await page.screenshot({ path: `shots/look-clash-${device}-${name}.png`, timeout: 60000 });
   };
   const js = (f, a) => page.evaluate(f, a), bare = () => js(() => { game.turning = null; game.dark = 1; });
