@@ -24,7 +24,7 @@ export const RIDE = [
   { long: 20, until: 'inside', cues: [{ at: 0, say: 'dive' }, { at: 2, push: 'in' }] },
   { long: 25, until: 'outside', cues: [{ at: 0, push: [0, 0, 0], swing: true }, { at: 1.5, say: 'inside' }] },
   { long: 17, cues: [{ at: 1.5, say: 'outside' }, { at: 11.5, say: 'magic' }] },
-  { place: 'ball', long: 45, until: 'me', cues: [{ at: 1, say: 'ball' }, { at: 7, s: 24, over: 4 }, { at: 11.5, say: 'you' }] },
+  { place: 'ball', long: 45, until: 'me', cues: [{ at: 1, say: 'ball' }, { at: 7, s: 25, over: 4 }, { at: 11.5, say: 'you' }] },
   { place: 'credits', long: 35, cues: [{ at: 0.5, say: 'end' }, { at: 9, say: 'stay', screen: 'stay2', offer: true }] },
 ];
 export { WORDS, LONG };

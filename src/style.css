@@ -234,4 +234,5 @@ select { font: 400 15px 'IBM Plex Mono', monospace; color: inherit; background: 
 @media (max-width: 720px) and (min-height: 481px) { .ride #count { bottom: 44px; } .ride #say { bottom: 136px; } }
 @media (max-height: 480px) { .ride #count { bottom: 8px; } .ride #say { bottom: 72px; } }
 #quick { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); width: min(40ch, calc(100% - 48px)); text-align: center; font-size: 16px; line-height: 1.5; pointer-events: none; animation: dawn 1.5s; } #quick p { margin: 12px 0 0; } #quick img { margin: 18px auto 0; display: block; } #quick h1 { margin-bottom: 18px; }
-@media (max-height: 480px) { #quick { top: 36%; font-size: 13px; width: 60ch; } #quick h1 { font-size: 26px; margin-bottom: 4px; } #quick p { margin-top: 4px; } #quick br { display: none; } #quick img { width: 44px; height: 44px; margin-top: 8px; } }
+@media (max-height: 480px) { #quick { top: 28%; font-size: 13px; width: 60ch; } #quick h1 { font-size: 26px; margin-bottom: 4px; } #quick p { margin-top: 4px; } #quick br { display: none; } #quick img { width: 44px; height: 44px; margin-top: 8px; } }
+.ride #anew kbd { display: none; }

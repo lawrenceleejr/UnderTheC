@@ -803,7 +803,8 @@ function idle(dt, vr) {
   if (ride.quit && !turning) { ride.quit = false; if (ride.on) cut(title); }
   const still = (performance.now() - touched) / 1000;
   if (kiosk?.tour && !vr && !turning && still > 120 && (game.options || !(ride.on || game.mode === 'title'))) { touched = performance.now(); anew(); } // somebody has gone away
-  const open = vr && headset.menu.visible; headset.bare = ride.on && !open && !ride.offer;
+  const open = vr && headset.menu.visible; headset.bare = ride.on && !open;
+  if (vr && ride.offer && !open && headset.any) act('go');
   if (!kiosk?.tour || ride.free || (ride.on && !open) || turning || game.dark < 0.9) { worn = 0; return; }
   worn += dt;
   if (vr) { if (open) { if (worn > 25) { headset.toggle(false); worn = 0; } } else if (worn > Math.max(2.5, ride.pause)) ride.begin(); return; }

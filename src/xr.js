@@ -84,6 +84,7 @@ export class Headset {
     this.view.set(...v.map((t) => t * 1.04));
     this.move = { x: 0, y: 0, z: this.pinch ? -1 : 0, roll: 0 }; this.turn = { x: 0, y: 0 }; this.boost = false; this.light = 0; this.left = this.right = null;
     this.grips = {}; this.busy ??= {}; this.aims = {}; this.held = false;
+    const down = this.pinch || [...this.session.inputSources].some((s) => s.gamepad?.buttons.some((b) => b.pressed)); this.any = down && !this.down; this.down = down; // whether somebody has just pressed something, whatever it is
     const dead = (x = 0) => (Math.abs(x) < 0.15 ? 0 : (x - Math.sign(x) * 0.15) / 0.85);
     for (const s of this.session.inputSources) {
       const grip = s.gripSpace && frame.getPose(s.gripSpace, space);
@@ -247,8 +248,8 @@ export class Headset {
     const ship = this.ship = state.kind === 'fly'; this.beside = state.beside; this.eye = state.eye;
     const bare = open || this.clear || this.bare;
     this.star.forEach((m, i) => { const d = this.twins?.[i]; m.visible = !!d && ship && !open && !this.clear; if (m.visible) { m.position.copy(this.head).addScaledVector(d, 12); face(m, this.head); } });
-    for (const k in dash) { const m = dash[k], { x, y, z, yaw, tilt } = SCREENS[k]; m.visible = ship && !state.eye; m.position.copy(this.seat).add(_v.set(x, y, z)); m.rotation.set(tilt, yaw, 0, 'YXZ'); }
-    this.bar.visible = this.bare && !open && (!ship || !!state.eye); // the dashboard has one
+    for (const k in dash) { const m = dash[k], { x, y, z, yaw, tilt } = SCREENS[k]; m.visible = ship && !state.eye && !this.cast; m.position.copy(this.seat).add(_v.set(x, y, z)); m.rotation.set(tilt, yaw, 0, 'YXZ'); }
+    this.bar.visible = this.bare && !open && !this.cast && (!ship || !!state.eye); // the dashboard has one
     this.names(dt);
     this.redraw(state, ship, dt);
     // Words follow the head, but late, and stay level.
