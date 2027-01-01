@@ -357,7 +357,7 @@ function learn(dt) {
     if (fly.course !== null) add('sailed', 1);
     if (now.probe && !was.probe) add('launched', 1);
     for (const k of ['see', 'mesh', 'assist']) if (set[k] !== saw[k]) sum[k] = 1;
-    if (vr) add('watch', _v.copy(headset.wrist.position).sub(headset.head).normalize().dot(_d.set(0, 0, -1).applyQuaternion(headset.look)) > 0.86 ? dt : 0); else if (set.watch !== saw.watch) sum.watch = 1;
+    if (vr) { add('watch', headset.up.right ? dt : 0); add('lever', headset.up.left ? dt : 0); } else if (set.watch !== saw.watch) sum.watch = 1;
   }
   lesson.was = now;
   if (lesson.done) { if (!open && (lesson.done -= dt) <= 0) teachStep(n + 1); } else if ((sum[s.of] ?? 0) >= s.need) { lesson.done = s.rest ?? 0.9; sound.click(); headset.knock(0.3, 30); tell('✓ '); }
@@ -583,7 +583,7 @@ function goHome() {
 /** The menu of a headset: a page for where to go, and one for options. */
 let page = 'play', told = null;
 /** The first time it closes: how to move, and how to open it again. */
-const shut = () => { headset.toggle(false); if (told !== headset.session && !asked) { told = headset.session; say('Left stick to move, right stick to turn. Push it up or down to change the speed of light. Hit Y for a menu.', { hold: 9000 }); } };
+const shut = () => { headset.toggle(false); if (told !== headset.session && !asked) { told = headset.session; say('Left stick to move, right stick to turn. Push it up or down to change the speed of light. Hit Y for a menu. Raise a hand to your face to see its panel.', { hold: 9000 }); } };
 headset.lamp = () => { const n = list().length - 1; return { label: 'Speed of light', text: speed(game.aim), v: game.s / n, max: limit() / n, n, set: (v) => tune(v * n) }; };
 headset.rows = () => {
   const go = (f) => () => { headset.toggle(false); quiet(); cut(f); }, does = (what) => () => { headset.toggle(false); act(what); };
@@ -600,8 +600,8 @@ headset.rows = () => {
     return [{ title: 'Reset the whole game?', head: 1 }, { title: 'Nothing has been reset yet. If you go on, all your orbs, chapters and' }, { title: 'settings are lost, and you leave VR. This cannot be undone.' }, { cols: 1, high: 104, buttons: [{ label: 'Yes, reset everything', red: 1, run: reset }, { label: 'Cancel', run: () => { page = 'options'; } }] }];
   } else if (page === 'controls') {
     const ship = game.mode === 'fly';
-    rows.push({ title: 'Left hand' }, { pairs: [['Stick', ship ? 'Fly' : 'Walk'], ['Trigger', ship ? 'Fly faster' : 'Run'], ...(ship ? [['Grip', 'Down']] : []), ['X', 'Set the clocks, when you stand still'], ['Y', 'Menu'], ['Click the stick', 'Clear view']] },
-      { title: 'Right hand' }, { pairs: [['Stick', ship ? 'Steer' : 'Left, right: turn. Up, down: speed of light'], ['Trigger', ship ? 'Press a button, or launch a clock' : 'Press a button'], ...(ship ? [['Grip', 'Up']] : []), ['A', 'Mesh'], ['B', ship ? 'Engines on, off' : 'Delay of light on, off']] });
+    rows.push({ title: 'Left hand' }, { pairs: [['Stick', ship ? 'Fly' : 'Walk'], ['Trigger', ship ? 'Fly faster' : 'Run'], ...(ship ? [['Grip', 'Down']] : []), ['X', 'Set the clocks, when you stand still'], ['Y', 'Menu'], ['Click the stick', 'Clear view'], ...(ship ? [] : [['Raise it to your face', 'Speed of light']])] },
+      { title: 'Right hand' }, { pairs: [['Stick', ship ? 'Steer' : 'Left, right: turn. Up, down: speed of light'], ['Trigger', ship ? 'Press a button, or launch a clock' : 'Press a button'], ...(ship ? [['Grip', 'Up']] : []), ['A', 'Mesh'], ['B', ship ? 'Engines on, off' : 'Delay of light on, off'], ...(ship ? [] : [['Raise it to your face', 'Watch, ruler, metric']])] });
   } else {
     rows.push({ cols: 2, size: 36, buttons: [tick('Mesh', 'mesh'), tick('Delay of light', 'see'), tick('Doppler shift of colours', 'colour'), tick('Doppler shift of brightness', 'beam'), tick('Hints', 'hints'), tick('Engines cancel gravity', 'assist'), tick('Turn in steps of 30°', 'steps'), tick('My head\'s own motion counts', 'head'), tick('All chapters, all of light', 'open'), tick('Always draw space finely', 'fine'),
       { label: `Metric signs ${set.sign === '+' ? '+ − − −' : '− + + +'}`, run: () => { show('sign', set.sign === '+' ? '-' : '+'); sound.click(); } }] });
@@ -609,7 +609,7 @@ headset.rows = () => {
     rows.push({ slider: { label: 'Volume', text: `${Math.round(sound.volume * 100)}%`, v: sound.volume, set: (v) => { sound.set(v); $('o-volume').value = v; } } }, { slider: { label: 'Turning speed', text: `${set.turn.toFixed(1)}×`, v: (set.turn - 0.4) / 1.6, set: (v) => { show('turn', 0.4 + 1.6 * v); $('o-turn').value = set.turn; } } });
     rows.push({ cols: 2, buttons: [{ label: 'Set my height again', run: () => { headset.toggle(false); cut(() => { headset.fresh = true; }); } }, { label: 'Tutorial', run: () => { headset.toggle(false); again(); } }, { label: 'Reset game', run: () => { page = 'reset'; } }] });
   }
-  rows.push({ title: 'Hit Y to open or close this menu.' });
+  rows.push({ title: headset.grips?.left || !headset.left ? 'Hit Y to open or close this menu.' : 'Raise your left hand to your face to find this menu again.' });
   return rows;
 };
 game.home = goHome;

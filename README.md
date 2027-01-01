@@ -23,7 +23,7 @@ The first time you play, a short tutorial goes through the controls. You can ski
 | Home | H, or the house | house | menu: Y | |
 | Frame (chapters) | 1, 2, 3, or N | its name | menu | Back |
 | Launch a clock (space) | click or L | clock button | right trigger | A |
-| Watch and ruler | T | watch | right hand; dashboard of the ship | cross up |
+| Watch and ruler | T | watch | raise your right hand to your face; dashboard of the ship | cross up |
 | Synchronize clocks (at rest) | R | button on the watch | X | cross down |
 | Mesh and metric | M | net | A | Y |
 | Seen, or measured by rulers (on the ground) | V | eye | B | X |
@@ -92,7 +92,7 @@ Approximations:
 - Time in space is sped up, and the clock and orbs are drawn larger than they could be.
 - Infrared and ultraviolet colours are guesses.
 
-In a headset, sit down. Point with a controller or a hand, and use the trigger or a pinch to press what the laser is on. Y opens the menu. The local metric is always at your right hand, and on the dashboard of the ship. The game puts your eyes at standing height, and does so again if you sit down or get up later.
+In a headset, sit down. Point with a controller or a hand, and use the trigger or a pinch to press what the laser is on. Y opens the menu. On foot, raise your right hand to your face for the watch, the ruler and the local metric, and your left hand for the speed of light. In the ship they are on the dashboard. The game puts your eyes at standing height, and does so again if you sit down or get up later.
 
 The picture is as fine as your screen allows, and gets coarser only below 24 frames a second. A headset keeps its
 own rate, and does not trace what the walls and the dashboard of the ship hide. In space its picture is finest while you

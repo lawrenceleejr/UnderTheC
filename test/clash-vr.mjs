@@ -14,13 +14,13 @@ await page.waitForFunction(() => game.renderer.xr.isPresenting && game.mode === 
 const found = await page.evaluate(async ([fade, part, of]) => {
   game.renderer.render = () => {}; game.space.render = () => {}; game.set('open', true); game.act('go'); const h = game.headset, found = {}, wait = (n) => new Promise((ok) => { const to = game.frames + n, f = () => (game.frames >= to ? ok() : setTimeout(f, 4)); f(); });
   await wait(30); h.toggle(false); if (!fade) h.giveWay = () => {};
-  const HANDS = { 'at rest': [0.24, 0.72, -0.32], 'pointing': [0.22, 0.95, -0.42], 'close': [0.11, 0.98, -0.42] };
+  const HANDS = { 'at rest': [0.24, 0.72, -0.32], 'pointing': [0.22, 0.95, -0.42], 'close': [0.11, 0.98, -0.42], 'raised': [0.14, 1.08, -0.36], 'right raised': [0.10, 1.10, -0.34] };
   const look = (name) => {
     const all = { words: h.words, chart: h.chart, race: h.race, fall: h.fall, menu: h.menu, readings: h.wrist, slider: h.tab, 'left names': h.hands.left.label, 'right names': h.hands.right.label, 'left screen': h.dash.left, 'middle screen': h.dash.mid, 'right screen': h.dash.right };
     const on = Object.entries(all).filter(([, m]) => m.visible && m.material.opacity > 0.15).map(([k, m]) => [k, game.covers(m, h.head, h.look)]).filter(([, a]) => a);
     for (let i = 0; i < on.length; i++) for (let j = i + 1; j < on.length; j++) { const [[k, a], [l, b]] = [on[i], on[j]], deep = game.overlap(a, b); if (deep > 0.02) { const f = found[`${k} × ${l}`] ??= { deg: 0, at: [] }; f.deg = Math.max(f.deg, Math.round(57 * deep)); f.at.push(name); } }
   };
-  const hands = async (name) => { for (const [pose, [x, y, z]] of Object.entries(HANDS)) { for (const [k, s] of [['left', -1], ['right', 1]]) { const c = device.controllers[k]; c.position.set(s * x, y, z); c.quaternion.set(0.25, 0, 0, 0.968); } await wait(26); look(`${name}, ${pose}`); } };
+  const hands = async (name) => { for (const [pose, [x, y, z]] of Object.entries(HANDS)) { for (const [k, s] of [['left', -1], ['right', 1]]) { const c = device.controllers[k]; c.position.set(s * x, pose === 'right raised' && s < 0 ? 0.75 : y, z); c.quaternion.set(0.25, 0, 0, 0.968); } await wait(26); look(`${name}, ${pose}`); } };
   game.goWalk(); game.dark = 1; await wait(20); await hands('walk'); h.toggle(true); await hands('menu'); h.toggle(false);
   for (let l = part; l < game.levels.length; l += of) { game.enter(l); game.dark = 1; for (let s = 0; s < game.levels[l].steps.length; s++) { game.guess = true; game.dark = 1; game.tour(s); await wait(8); await hands(`${l}.${s}`); } game.explore(); game.dark = 1; await wait(10); await hands(`${l}.free`); }
   return found;

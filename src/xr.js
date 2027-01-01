@@ -29,7 +29,7 @@ export class Headset {
     this.tab = plane(0.27, 0.1026, 1000, 380, 0.7); // at the left hand: the speed of light, and the menu
     this.ray = new Mesh(new CylinderGeometry(0.0014, 0.0022, 1, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.5), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.8, depthTest: false, toneMapped: false })); this.ray.renderOrder = 43;
     this.dot = new Mesh(new SphereGeometry(0.008, 16, 12), new MeshBasicMaterial({ color: 0xffffff, depthTest: false, toneMapped: false, transparent: true })); this.dot.renderOrder = 44;
-    this.hands = { left: controller('X  Set clocks', 'Click stick  Clear view'), right: controller() };
+    this.hands = { left: controller('Y  Menu', 'X  Set clocks'), right: controller() };
     this.words.material.opacity = 0;
     this.pointer = new Mesh(new ConeGeometry(0.018, 0.07, 4), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.85, depthTest: false }));
     this.pointer.geometry.rotateX(-Math.PI / 2);
@@ -104,19 +104,32 @@ export class Headset {
   /** Words, and what one can answer: { label, run }. */
   say(text, actions = [], must = false, formula = false) { this.formula = formula; this.text = text; this.actions = actions; this.must = must; this.words.want = text ? 1 : 0; if (text) write(this.words, text, actions, this.over, formula); else this.words.zones = []; }
 
-  /** Beside a hand, on its outer side, and turned to you: above it, it would be in front of the words. */
+  /** At a hand, and turned to you. */
   at(m, hand, side, up) {
     m.position.copy(hand.position); face(m, this.head);
     m.position.add(_v.set(side, up, 0.02).applyQuaternion(m.quaternion)); face(m, this.head); // right and up as you see it
   }
-  /** What one reads goes first: a sheet at a hand that comes before the words, or before a picture, fades until it is out of the way. */
+  /** Whether a hand is held up to the face, as one looks at a watch. It has to go down some way before that is over. */
+  raise(dt) {
+    this.up ??= { left: 0, right: 0 }; // s
+    for (const k of ['left', 'right']) {
+      const t = this[k]; if (!t) { this.up[k] = 0; continue; }
+      _v.copy(t.position).sub(this.head); const on = this.up[k] > 0, near = _v.length() < (on ? 0.66 : 0.56) && _v.y > (on ? -0.30 : -0.22) && _v.y < 0.3;
+      this.up[k] = near ? this.up[k] + dt : 0;
+    }
+  }
+  /** What one reads goes first: the names at a hand fade until they are out of its way. But what a raised hand shows one wants to see, and then the words wait. */
   giveWay(dt) {
-    const { words, chart, race, fall, menu: open, wrist, tab, hands } = this, [read, held] = [[words, chart, race, fall, open], [wrist, tab, hands.left.label, hands.right.label]].map((l) => l.filter((m) => m.visible));
-    const first = read.filter((m) => m !== words || (words.want && words.material.opacity > 0.3)).map((m) => covers(m, this.head, this.look)).filter(Boolean);
-    for (const m of held) {
-      const a = covers(m, this.head, this.look), gap = m.away ? 0.05 : 0; // rad: it does not flicker at the edge
+    const { words, chart, race, fall, menu: open, wrist, tab, hands } = this, seen = (m) => covers(m, this.head, this.look), ease = 1 - Math.exp(-dt * 9);
+    const shown = [[wrist, this.up.right], [tab, this.up.left]].filter(([m]) => m.visible).map(([m, up]) => { m.material.opacity += ((up ? 1 : 0) - m.material.opacity) * ease; return up ? seen(m) : null; }).filter(Boolean);
+    const said = words.want ? seen(words) : null; words.aside = !!said && shown.some((a) => overlap(a, said) > (words.aside ? -0.05 : 0));
+    for (const m of [chart, race, fall]) if (m.visible) { const b = seen(m), off = !!b && shown.some((a) => overlap(a, b) > 0); m.material.opacity += ((off ? 0.08 : 1) - m.material.opacity) * ease; }
+    const first = [chart, race, fall, open].filter((m) => m.visible).map(seen).concat(words.visible && !words.aside ? said : [], shown).filter(Boolean);
+    for (const m of [hands.left.label, hands.right.label]) {
+      if (!m.visible) continue;
+      const a = seen(m), gap = m.away ? 0.05 : 0; // rad: it does not flicker at the edge
       m.away = !!a && first.some((b) => overlap(a, b) > -gap);
-      m.material.opacity += ((m.away ? 0 : 1) - m.material.opacity) * (1 - Math.exp(-dt * 9)); m.visible = m.material.opacity > 0.03;
+      m.material.opacity += ((m.away ? 0 : 1) - m.material.opacity) * ease; m.visible = m.material.opacity > 0.03;
     }
   }
 
@@ -156,8 +169,10 @@ export class Headset {
     if (over !== this.over) { this.over = over; this.drawn = null; if (over) this.knock(0.12, 10); if (this.text) write(this.words, this.text, this.actions, over, this.formula); this.tick = 1; }
     this.since = (this.since ?? 0) + dt;
     if (open && (this.drawn === null || this.since > 0.5)) { this.drawn = 1; this.since = 0; menu(this.menu, this.rows(), over); }
-    this.tab.visible = !open && !this.ship && !!this.left; // the ship has a dashboard
-    if (this.tab.visible) this.at(this.tab, this.left, -0.17, 0.02);
+    this.raise(dt); const up = (m, t, k) => !open && !this.ship && !!t && (this.up[k] > 0 || (m.visible && m.material.opacity > 0.03));
+    this.tab.visible = up(this.tab, this.left, 'left'); this.wrist.visible = !this.clear && up(this.wrist, this.right, 'right'); // only at a raised hand; the ship has a dashboard
+    if (this.tab.visible) this.at(this.tab, this.left, -0.06, 0.12); else this.tab.material.opacity = 0;
+    if (this.wrist.visible) this.at(this.wrist, this.right, 0.06, 0.155); else this.wrist.material.opacity = 0;
     const lit = !!aim && (open || !!this.on);
     this.ray.visible = lit; this.dot.visible = lit && !!this.on;
     if (lit) { this.ray.position.copy(aim[0]); this.ray.quaternion.setFromUnitVectors(_v.set(0, 0, -1), aim[1]); this.ray.scale.set(1, 1, this.on?.d ?? 2.5); if (this.on) this.dot.position.copy(aim[0]).addScaledVector(aim[1], this.on.d); }
@@ -177,7 +192,7 @@ export class Headset {
       [this.chart, 0.12, !!state.chart, null, () => { back(this.chart, 903); paint(this.chart.g, chart, state, 2.9, 65, 56, false); }],
       [left, 0.25, ship && left.visible, null, () => { pane(left); paint(left.g, watch, state, 2.94, 74, 78, false); }],
       [right, 0.2, ship && right.visible, table, () => { pane(right); paint(right.g, matrix, state, 3.7, 92, 102, false); }],
-      [wrist, 0.12, !ship, null, () => {
+      [wrist, 0.12, wrist.visible, null, () => {
         const { g } = wrist;
         back(wrist, 920); g.font = '400 40px Inter, sans-serif'; g.textAlign = 'left'; g.fillStyle = '#ffc46b'; g.fillText('speed of light', 60, 84); g.textAlign = 'right'; g.font = '400 54px "IBM Plex Mono", monospace'; g.fillText(light.text, 1320, 88);
         paint(g, watch, state, 3, 60, 150, false); paint(g, matrix, state, 3.4, 60, 585, false);
@@ -195,13 +210,10 @@ export class Headset {
   /** The tools live in the frame of the floor one stands on, as the head does. */
   place(state, dt, aim) {
     this.show(dt);
-    const { wrist, words, pointer, dash, menu: { visible: open } } = this;
+    const { words, pointer, dash, menu: { visible: open } } = this;
     this.tick = (this.tick ?? 0) + dt;
-    // On foot the readings are at your right hand, in the ship on its dashboard.
     const ship = this.ship = state.kind === 'fly'; this.beside = state.beside; this.eye = state.eye;
-    const bare = open || this.clear; wrist.visible = !ship && !bare;
-    if (this.right) this.at(wrist, this.right, 0.17, 0.05);
-    else { wrist.position.copy(this.head).add(_v.set(0, -0.52, -0.62)); wrist.quaternion.setFromAxisAngle(_v.set(1, 0, 0), -0.75); } // no hand: at the waist
+    const bare = open || this.clear;
     for (const k in dash) { const m = dash[k], { x, y, z, yaw, tilt } = SCREENS[k]; m.visible = ship && !state.eye; m.position.copy(this.seat).add(_v.set(x, y, z)); m.rotation.set(tilt, yaw, 0, 'YXZ'); }
     this.redraw(state, ship, dt);
     // Words follow the head, but late, and stay level.
@@ -217,7 +229,7 @@ export class Headset {
     this.race.visible = !!state.race && !bare;
     this.fall.visible = !!state.fall && !bare;
     for (const [m, y, off] of [[this.race, 0.66, 0], [this.fall, 0.62, 0.44]]) { const a = this.yaw - off; m.position.copy(this.head).add(_v.set(-Math.sin(a) * 1.9, y, -Math.cos(a) * 1.9)); m.rotation.set(0.32, a, 0, 'YXZ'); } // the second not in front of what one watches
-    words.material.opacity += ((words.want ?? 0) - words.material.opacity) * (1 - Math.exp(-dt * 6));
+    words.material.opacity += ((words.aside ? 0 : words.want ?? 0) - words.material.opacity) * (1 - Math.exp(-dt * 6));
     words.visible = words.material.opacity > 0.01 && !open && (!this.clear || this.actions?.length > 0); // a question still has to be answered
     this.giveWay(dt);
     // Where the next orb is, if it is out of sight.
