@@ -223,7 +223,8 @@ function ships(g, s) {
 
 /** The railway: platform gold, train red, and what happens on them. */
 function rails(g, s) {
-  const { text, line } = pens(g), { c, b, x, late, see, away, show, ticks } = s.chart, [w, h] = [300, 232], k = w / 34, kt = (k * 7.5) / c, on = (n) => show.includes(n);
+  const { text, line } = pens(g), { c, b, x, see, away, show, ticks } = s.chart, [w, h] = [300, 232], k = w / 34, kt = (k * 7.5) / c, on = (n) => show.includes(n);
+  const late = on('axes') && !on('moving') ? (((s.chart.late + 1.6) % 3.2) + 3.2) % 3.2 - 1.6 : s.chart.late; // without a train to wait for, now is always on the paper
   const t = train(c), half = LAB.long / 2, at = (X, T) => { const [u, v] = seenBy(b, X, T); return [w / 2 + k * u, h / 2 - kt * v]; }, far = Math.max(90, 10 * c);
   const band = (edge, fill, stroke) => {
     const p = [edge(-1, -far), edge(-1, far), edge(1, far), edge(1, -far)].map(([X, T]) => at(X, T));
