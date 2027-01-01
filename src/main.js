@@ -319,7 +319,7 @@ const toTown = () => first('walk', goWalk), toSpace = () => first('fly', goSky),
 function teach(kind, after = null) {
   if (kind === 'walk') goWalk(); else goSky();
   const saw = Object.fromEntries(['see', 'mesh', 'watch', 'assist'].map((k) => [k, set[k]])), steps = BASICS[kind].filter((s) => (s[hands()] ?? s.all) && !(s.orb && game.orbs >= WALK.orbs) && !(headset.session && s.of === 'watch' && !headset.right));
-  lesson = { key: kind + (headset.session ? '-xr' : ''), after, saw, steps }; game.lesson = lesson; teachStep(0);
+  lesson = { key: kind + (headset.session ? '-xr' : ''), after, saw, steps, from: game.orbs }; game.lesson = lesson; teachStep(0);
 }
 const again = () => cut(() => teach(game.mode === 'fly' ? 'fly' : 'walk'));
 function unteach() {
@@ -327,7 +327,8 @@ function unteach() {
   for (const k in lesson.saw) if (set[k] !== lesson.saw[k]) show(k, lesson.saw[k]);
 }
 function teachStep(n) {
-  const l = lesson, s = l.steps[n]; unteach(); game.lesson = l;
+  const l = lesson; if (l.steps[n].orb && game.orbs > l.from) n++; // one has run into it already
+  const s = l.steps[n]; unteach(); game.lesson = l;
   Object.assign(l, { n, done: 0, sum: {}, was: null });
   if (s.show) document.querySelector(s.show).classList.add('teach'); if (headset.session) headset.ringAt(s.at);
   tell('');
@@ -344,7 +345,7 @@ function learn(dt) {
   const { steps, n, sum, was, saw } = lesson, s = steps[n], vr = !!headset.session, open = vr ? headset.menu.visible : game.options, sky = game.mode === 'fly', { move: m } = input;
   if (lesson.hands !== hands()) tell('');
   if (!s.of) return;
-  const now = { yaw: walk.yaw, pitch: walk.pitch, rig: rig.rotation.y, look: (vr && !sky ? headset.look : space.turn).clone(), x: walk.x.clone(), s: game.s, open, clear: headset.clear, orbs: game.orbs, probe: !!space.probe.now };
+  const now = { yaw: walk.yaw, pitch: walk.pitch, rig: rig.rotation.y, look: (sky ? space.turn : headset.look).clone(), x: walk.x.clone(), s: game.s, open, clear: headset.clear, orbs: game.orbs, probe: !!space.probe.now };
   const add = (k, v) => { sum[k] = (sum[k] ?? 0) + v; };
   if (was && !lesson.done) {
     if (was.open && !open) add('menu', 1);
@@ -898,7 +899,7 @@ function onFoot(run, dt, look, vr) {
     } else if (d < best) { best = d; near = o; }
   });
   const to = near && _v.set(...R.seen([near.x.x - head.x, near.x.y - head.y, near.x.z - head.z], walk.beta.toArray())).normalize();
-  if (vr) { const aim = to && (game.since > 6 || lesson?.steps[lesson.n].orb) ? to.clone().applyAxisAngle(UP, -rig.rotation.y) : null; headset.place(state(), dt, aim); } else mark((game.since > 5 || lesson?.steps[lesson.n].orb) && to ? _d.copy(to).applyQuaternion(_q.copy(camera.quaternion).invert()) : null, false);
+  if (vr) { const aim = to && (game.since > 6 || lesson?.steps[lesson.n].orb) ? to.clone().applyAxisAngle(UP, -rig.rotation.y) : null; headset.place(state(), dt, aim); } else mark((game.since > 5 || lesson?.steps[lesson.n].orb) && to ? _d.copy(to).applyQuaternion(_q.copy(camera.quaternion).invert()) : null, !!lesson?.steps[lesson.n].orb);
 
   sound.hear({ wind: Math.min(1, walk.w.length() / 9), thrust: thrust(), ship: game.mode === 'bell' });
   if (vr) {
