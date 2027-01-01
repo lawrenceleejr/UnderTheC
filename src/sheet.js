@@ -28,6 +28,12 @@ function button(g, z, x, y, w, h, hover, size = 40) {
   const room = x + w - 24 - left; g.fillStyle = INK; g.font = `400 ${size}px Inter, sans-serif`;
   if (z.note) { g.textAlign = 'left'; g.fillText(z.label, left, m - 17, room); g.fillStyle = DIM; g.font = `400 27px Inter, sans-serif`; g.fillText(z.note, left, m + 23, room); }
   else if (z.tick !== undefined || z.left) { g.textAlign = 'left'; g.fillText(z.label, left, m, room); }
+  else if (z.arrow) { // the way on is gold, the way back is not
+    const l = z.label && Math.min(g.measureText(z.label).width, w - 100), d = z.arrow, s = x + w / 2 + (l ? (l + 22) / 2 : 0), c = y + h / 2;
+    if (d > 0) { g.fillStyle = hover ? '#ffdba6' : GOLD; box(g, x, y, w, h, h / 2); g.fill(); }
+    g.fillStyle = g.strokeStyle = d > 0 ? '#1c1714' : INK; g.textAlign = 'left'; if (l) g.fillText(z.label, s - l - 34, m, l);
+    g.lineWidth = 5; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(s - 22 * d, c); g.lineTo(s + 22 * d, c); g.moveTo(s + 6 * d, c - 16); g.lineTo(s + 22 * d, c); g.lineTo(s + 6 * d, c + 16); g.stroke(); g.lineCap = 'butt'; g.lineJoin = 'miter';
+  }
   else { g.textAlign = 'center'; g.fillText(z.label, x + w / 2, m, w - 30); }
   g.globalAlpha = 1; g.textBaseline = 'alphabetic';
 }
@@ -80,7 +86,7 @@ export function words(m, text, actions, hover, formula) {
   g.fillStyle = 'rgba(16,13,12,0.62)'; box(g, (W - wide) / 2, 0, wide, tall, 38); g.fill();
   g.fillStyle = INK; g.textAlign = 'center'; rows.forEach((r, i) => g.fillText(r, W / 2, 80 + i * 64)); if (formula) einstein(g, W / 2, 120 + rows.length * 64, 84);
   const all = actions.reduce((n, z) => n + (z.w ?? 400) + 20, -20); let x = (W - all) / 2;
-  actions.forEach((z) => { const y = 58 + extra + rows.length * 64, w = z.w ?? 400, id = `a${z.label}`; g.font = '400 40px Inter, sans-serif'; button(g, z, x, y, w, 92, hover === id); m.zones.push({ id, x, y, w, h: 92, run: z.run }); x += w + 20; });
+  actions.forEach((z) => { const y = 58 + extra + rows.length * 64, w = z.w ?? 400, id = `a${z.arrow || ''}${z.label}`; g.font = '400 40px Inter, sans-serif'; button(g, z, x, y, w, 92, hover === id); m.zones.push({ id, x, y, w, h: 92, run: z.run }); x += w + 20; });
   map.needsUpdate = true;
 }
 /** Where a ray (from, along) meets a sheet: { d: how far, u, v: in pixels, zone }, or null. */

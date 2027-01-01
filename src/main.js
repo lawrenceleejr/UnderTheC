@@ -19,7 +19,7 @@ import { BARN, BARN_LIGHT, LADDER, ladder, slam } from './barn.js';
 import { LAB, train } from './lab.js';
 import { LEVELS, OUTSIDE, INSIDE, ahead as nextLevel, keep, waits, way as path } from './levels.js';
 import { BELL, BELL_LIGHT, FRONT, REAR, along, last as wayEnd, measure } from './bell.js';
-import { BARN_NOTES, BELL_NOTES, LONG, TRACKS, WALK_NOTES, FLY_NOTES, HOLE, SIGN, THREAD, NEVER, FALLING, SAVED, BACK, SAY, SYNC, GLOW } from './notes.js';
+import { BARN_NOTES, BELL_NOTES, LONG, TRACKS, WALK_NOTES, FLY_NOTES, HOLE, SIGN, THREAD, NEVER, FALLING, SAVED, BACK, BEWARE, SAY, SYNC, GLOW } from './notes.js';
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -64,7 +64,7 @@ function glow([show, at] = []) {
   if (show) document.querySelector(show).classList.add('teach');
   headset.ringAt(headset.session ? at : null);
 }
-const ARROW = '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+const ARROW = '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M3.5 12h16.5M13.5 5.5 20 12l-6.5 6.5"/></svg>';
 function say(text, { action = null, hold = 0, hint = false, formula = false, glow: on, where = null } = {}) {
   if (hint && !set.hints) return;
   if (asked && !action) return; // a question stays until it is answered
@@ -82,12 +82,12 @@ function say(text, { action = null, hold = 0, hint = false, formula = false, glo
   };
   if (action?.ask) action.swap = !!action.second;
   $('say').classList.toggle('first', !!action?.ask && !action.swap);
-  if (action?.label) put($('go'), action.label, action.ask ? (action.swap ? 2 : 1) : '↵', onward);
+  if (action?.label) put($('go'), action.label, action.ask ? (action.swap ? 2 : 1) : 'Enter', onward); $('go').classList.toggle('on', onward); $('back').dataset.key = keys ? 'B' : '';
   if (action?.stay) put($('stay'), action.stay, action.ask ? (action.swap ? 1 : 2) : 'K');
   $('stay').classList.toggle('plain', !!action?.lesson);
   asked = action; document.body.classList.toggle('asks', !!action && (!action.lesson || !!action.still)); // `still`: nobody has to move
   $('say').classList.add('up'); fit();
-  const answers = action ? [action.back && { label: '←', w: 120, run: () => act('back', true) }, action.stay && { label: action.stay, run: () => act('stay', true) }, action.label && { label: onward ? (action.label === 'Go on' ? '→' : `${action.label} →`) : action.label, run: () => act('go', true) }].filter(Boolean) : [];
+  const answers = action ? [action.back && { label: '', arrow: -1, w: 120, run: () => act('back', true) }, action.stay && { label: action.stay, run: () => act('stay', true) }, action.label && { label: onward && action.label === 'Go on' ? '' : action.label, arrow: onward ? 1 : 0, run: () => act('go', true) }].filter(Boolean) : [];
   if (action?.ask && !action.swap) answers.push(answers.splice(-2, 1)[0]);
   headset.say(text, answers, !!action?.ask, formula);
   hush = action ? Infinity : performance.now() + (hold || 1900 + text.length * 55 + (names ? 3000 : 0)); // time to try it
@@ -271,8 +271,8 @@ const PREPARE = {
   barn(s) { town.ladder.force = !!s.force; if (s.force) { town.ladder.way = town.ladder.from; town.ladder.told = [false, false]; } },
   bell(s) { const { rockets: k } = town; k.loose = !!s.loose; if (!!s.run !== k.run) k.reset(town.time, game.c, 1.6); k.run = !!s.run; },
   fly(s) {
-    if (space.dark !== !!s.dark) { if (s.dark) space.arrive(game.level.stop, game.aim); space.hide(!!s.dark, beside()); }
-    if (s.try === 'ring' && TRY.ring()) { space.arrive(game.level.stop, game.aim); space.hide(true, beside()); }
+    if (space.dark !== !!s.dark) { if (s.dark) space.arrive(game.level.stop, game.aim); space.hide(!!s.dark, sides()); }
+    if (s.try === 'ring' && TRY.ring()) { space.arrive(game.level.stop, game.aim); space.hide(true, sides()); }
     if (s.try === 'landed' || s.try === 'thrown') space.probe.clear();
     if (fly.assist === !!s.fall) show('assist', !s.fall);
   },
@@ -984,6 +984,10 @@ function aboard(run, dt, look, vr, was) {
     if (!space.lost) for (const b of space.collapse(run)) if (b === space.you || b.id === space.place.id) sound.collapse(b === space.you ? 16 : 3, b === space.you);
     if (!space.lost) if (game.aim !== was || Object.values(space.fallen).some((f) => f > 0 && f < 1)) space.clear();
     space.pace(game.c, engines);
+    // Once for each hole that one is beside, when nothing else is being said.
+    const hole = space.bodies[0];
+    if (!hole.gone) game.warned = null;
+    else if (game.warned !== hole.id && space.near < 11 && !space.dark && !space.inside && !space.watch && !space.lost && !asked && !lesson && !turning && !$('say').classList.contains('up') && game.dark > 0.9) { game.warned = hole.id; say(BEWARE, { hold: 4500 }); }
     // You cannot hold yourself up any more. There is time to undo it.
     const falling = space.you.u > BUCHDAHL && space.fallen.me > 0;
     if (falling && !game.falls && !turning && !space.lost) {
@@ -1071,7 +1075,7 @@ function picture(scene, dt, { iris, focus, most, glare = 3, turn = null, cabin =
 }
 
 /** How far one sees to each side, in rad. */
-const beside = () => (headset.session ? 1 : Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect));
+const sides = () => (headset.session ? 1 : Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect));
 const _star = [new Vector3(), new Vector3()];
 /** Where to go next: a ring around it, or an arrow at the edge. `q`: seen from the camera. */
 function mark(q, ring, id = 'mark') {

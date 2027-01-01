@@ -54,7 +54,8 @@ export const THREAD = 'From outside, this is your ship. The hole pulls harder on
 export const NEVER = 'Nobody outside ever sees you cross the edge. By their clocks it takes forever. You can fly around and look.';
 export const FALLING = 'Light is so slow now that your own gravity is stronger than your body. You are collapsing into a black hole.';
 export const SAVED = 'Now your body can hold itself up again.';
-export const BACK = 'Nobody has ever done that.';
+export const BACK = 'Whew!';
+export const BEWARE = 'A black hole! Don\'t fall in!';
 export const SYNC = { done: 'Clocks synchronized in the lab frame.', not: 'Stand still to synchronize clocks.' };
 /** What lights up with them: on the screen, and on a controller. */
 export const GLOW = {

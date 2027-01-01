@@ -154,7 +154,9 @@ function guides(g, { spot, cone = 0, hyper = 0 }, events, w) {
 }
 
 /** What the two directions are. */
-const names = (g, h) => { const { tag } = pens(g); tag('time ↑', 4, 14); tag('space →', 4, h - 6); };
+const names = (g, h) => { const { tag } = pens(g), way = (...p) => { for (const [c, n] of [['rgba(28,23,19,0.85)', 5], [INK, 1.4]]) pens(g).line(c, n, ...p); };
+  tag('time', 17, 14); way([8, 18], [8, 3]); way([4, 8], [8, 3], [12, 8]);
+  tag('space', 4, h - 6); way([44, h - 10], [64, h - 10]); way([59, h - 14], [64, h - 10], [59, h - 6]); };
 /** Space across, time upward, in my frame, along the line through the barn: the barn and the ladder as
  *  bands, a slam as a dot, and the moment I have got to. To me what is at rest stands upright. */
 export function chart(g, s) {
