@@ -57,7 +57,7 @@ unlocks everything.
 | 9 | Black holes | 9 in space | the Moon falls in |
 
 Most chapters ask what you expect, let you try it with the slider or a clock, and then explain the result. Each one begins with a question about the chapter before it.
-After each chapter you can keep playing with the slider and the frames. The ? on the diagram and on the metric explains how to read them.
+After each chapter you can keep playing with the slider and the frames. The ? on the diagram and on the metric explains how to read them. After the last chapter there are nine short questions about all of them.
 
 U hides everything but the picture. The signs of the metric are (+ − − −); (− + + +) is in the options.
 
@@ -100,6 +100,32 @@ The picture is as fine as your screen allows, and gets coarser only below 24 fra
 own rate, and does not trace what the walls and the dashboard of the ship hide. In space its picture is finest while you
 hardly move. The options there show its size, and can keep it fine.
 
+### For teachers
+
+Add `?chapter=` and a number from 0 to 9 to the address, and the game opens at that chapter with everything unlocked:
+[?chapter=3](https://lawrenceleejr.github.io/UnderTheC/?chapter=3) is time dilation, and 0 is how to read a diagram. Nothing has to be
+installed, and nobody has to sign in. A chapter has six to nine steps, and students set the pace. The chapters need no math.
+It works best when two students share a screen and have to agree on an answer before they press it.
+
+| | Before they start, ask | A common mistake | What shows it in the game |
+|---|---|---|---|
+| 1 | If you see two flashes together, did they happen together? | "At the same time" is only about when light reaches the eye | The rider is as far from both strikes, and still finds them 0.97 s apart |
+| 2 | Would the riders feel the train getting shorter? | Motion squeezes things | On the train it is the platform that is shorter |
+| 3 | How would you find out that a clock that flies past runs slow? | One of the two clocks is the one that is really slow | The platform's clock is the slow one when you ride along |
+| 4 | Can something fit for one person and not for another? | One of the two views has to be wrong | The doors hold in both frames, and only the order of the slams changes |
+| 5 | Why does a siren change its pitch as it passes? | The lamp itself changes color | The crests are close together ahead of the train and far apart behind it |
+| 6 | What decides how far apart two cars are? | The space between things contracts as well | A loose thread gets shorter, and the gap does not |
+| 7 | What do you feel when you fall? | Gravity is a force that you can feel | With the engines off there is no force, and the ship moves toward the Earth |
+| 8 | How could you find something that you cannot see? | Light always goes straight | One star stands on both sides of a dark mass |
+| 9 | If the Sun became a black hole of the same mass, would the Earth fall in? | Black holes suck everything in | You can fly around the hole, as around the Moon before |
+
+Two things to talk about afterward:
+
+- What you *see* and what you *measure* are different. The chapters on the ground show what rulers and clocks find, with the delay of light already taken into account. Only the Doppler chapter shows what the eye sees. In the town, V switches between the two.
+- The speed of light is the only thing that is changed. The game slows light down so that the effects become large. At the real speed of light the train would be shorter by about the size of an atomic nucleus.
+
+The nine questions after the last chapter use the same ideas in new situations, and name the chapters worth another look. They work as a short test, and the answers are not stored or sent.
+
 ### For an exhibit
 
 Turn on *Kiosk mode* in the options, or add `?kiosk` to the address. Every visitor then starts from the beginning, with the settings you had when you turned it on. On a screen there is a small *Start over* button in the corner (or Backspace), which has to be pressed twice. This loads the page again, unless the network is down, when it starts over in place. A headset starts over by itself when it has been off for more than 2 seconds, and stays in VR without loading the page again. If the headset has left VR in the meantime, *Enter VR* has to be pressed once, as browsers do not let a page do this alone.
@@ -135,7 +161,7 @@ live link.
 | `src/pod.js`, `src/shuttle.js` | the ship from inside, and as seen from outside |
 | `src/sheet.js`, `src/controller.js` | the menu, the buttons and the controllers of a headset |
 | `src/pace.js` | how fine the picture can be on this machine |
-| `src/levels.js` | the chapters: their words, their order, what is kept |
+| `src/levels.js`, `src/review.js` | the chapters: their words, their order, what is kept; the questions after the last one |
 | `src/trolley.js` | the trolley, built from code |
 | `src/lab.js`, `src/train.js`; `src/barn.js`, `src/ladder.js`; `src/bell.js`, `src/rockets.js` | what they are played with |
 | `src/hud.js`, `src/notes.js` | what one reads |
