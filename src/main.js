@@ -76,18 +76,18 @@ function say(text, { action = null, hold = 0, hint = false, formula = false, glo
   $('go').hidden = !action?.label;
   $('stay').hidden = !action?.stay;
   // A question is answered with 1 or 2. `second`: the second answer is the right one. Otherwise the way back is on the left, and the way on is on the right, with an arrow.
-  const keys = hands() === 'keys', on = !!action && !action.ask && !action.lesson && !!(where || action.on), put = (el, label, key, arrow) => {
+  const keys = hands() === 'keys', onward = !!action && !action.ask && !action.lesson && !!(where || action.on), put = (el, label, key, arrow) => {
     el.textContent = arrow && label === 'Go on' ? '' : label; el.ariaLabel = label; if (arrow) el.insertAdjacentHTML('beforeend', ARROW);
     if (keys) { const b = document.createElement('b'); b.textContent = key; el.prepend(b); }
   };
   if (action?.ask) action.swap = !!action.second;
   $('say').classList.toggle('first', !!action?.ask && !action.swap);
-  if (action?.label) put($('go'), action.label, action.ask ? (action.swap ? 2 : 1) : '↵', on);
+  if (action?.label) put($('go'), action.label, action.ask ? (action.swap ? 2 : 1) : '↵', onward);
   if (action?.stay) put($('stay'), action.stay, action.ask ? (action.swap ? 1 : 2) : 'K');
   $('stay').classList.toggle('plain', !!action?.lesson);
   asked = action; document.body.classList.toggle('asks', !!action && (!action.lesson || !!action.still)); // `still`: nobody has to move
   $('say').classList.add('up'); fit();
-  const answers = action ? [action.back && { label: '←', w: 120, run: () => act('back', true) }, action.stay && { label: action.stay, run: () => act('stay', true) }, action.label && { label: on ? (action.label === 'Go on' ? '→' : `${action.label} →`) : action.label, run: () => act('go', true) }].filter(Boolean) : [];
+  const answers = action ? [action.back && { label: '←', w: 120, run: () => act('back', true) }, action.stay && { label: action.stay, run: () => act('stay', true) }, action.label && { label: onward ? (action.label === 'Go on' ? '→' : `${action.label} →`) : action.label, run: () => act('go', true) }].filter(Boolean) : [];
   if (action?.ask && !action.swap) answers.push(answers.splice(-2, 1)[0]);
   headset.say(text, answers, !!action?.ask, formula);
   hush = action ? Infinity : performance.now() + (hold || 1900 + text.length * 55 + (names ? 3000 : 0)); // time to try it
@@ -1023,6 +1023,9 @@ function aboard(run, dt, look, vr, was) {
   const l = pace.now, here = space.here();
   /** Where a place on the map is seen from the ship. */
   const see = (x, out) => out.set(...R.unit(R.seen(R.sight(space.x, x, space.heavy ? space.all : space.bodies), R.mul(space.u, 1 / here.g)))).applyQuaternion(_e.copy(space.turn).invert());
+  /** The two pictures of one star, where a step speaks of them. */
+  const stars = game.level?.steps[game.step]?.stars ? space.images().map((d, i) => _star[i].set(...R.unit(R.seen(d, R.mul(space.u, 1 / here.g)))).applyQuaternion(_e.copy(space.turn).invert())) : [];
+  headset.twins = stars;
   const orb = !ending && !space.watch && fly.course === null && space.near < 11 && space.orbs()[0];
   const to = orb ? see(orb.x, _v) : ending || space.lost ? null : see(STOPS[game.goal].at, _v);
   if (vr) {
@@ -1039,7 +1042,7 @@ function aboard(run, dt, look, vr, was) {
     const t = Math.tan((camera.fov * Math.PI) / 360);
     space.render(renderer, camera.quaternion, _view.set(-t * camera.aspect, t * camera.aspect, -t, t), Math.round(lens.w * l.trace), Math.round(lens.h * l.trace), run);
     const c = !ending && probe.seen && R.len(R.add(probe.seen.x, space.x, -1)) > 1.2 ? see(probe.seen.x, _h).applyQuaternion(_e.copy(camera.quaternion).invert()) : null;
-    mark(c && c.z < 0 ? c : null, true, 'mark2');
+    mark(c && c.z < 0 ? c : null, true, 'mark2'); for (const i of [0, 1]) { const q = stars[i] && _d.copy(stars[i]).applyQuaternion(_q.copy(camera.quaternion).invert()); mark(q && q.z < 0 ? q : null, true, `star${i}`); }
     mark(to && !game.level ? _d.copy(to).applyQuaternion(_q.copy(camera.quaternion).invert()) : null, !!orb);
     // Names of what is in view, but not of what one is beside.
     const t2 = t * camera.aspect;
@@ -1067,13 +1070,14 @@ function picture(scene, dt, { iris, focus, most, glare = 3, turn = null, cabin =
   lens.render(scene, camera, dt, { turn, cabin });
 }
 
+const _star = [new Vector3(), new Vector3()];
 /** Where to go next: a ring around it, or an arrow at the edge. `q`: seen from the camera. */
 function mark(q, ring, id = 'mark') {
   const el = $(id);
   if (!q || game.dark < 0.9 || game.options) { el.hidden = true; return; }
   const t = Math.tan((camera.fov * Math.PI) / 360), x = q.x / -q.z / (t * camera.aspect), y = q.y / -q.z / t, inside = q.z < 0 && Math.max(Math.abs(x), Math.abs(y)) < 0.94;
   el.hidden = inside && !ring;
-  el.className = inside ? 'on' : 'off';
+  el.classList.toggle('on', inside); el.classList.toggle('off', !inside);
   if (inside) el.style.transform = `translate(${(0.5 + 0.5 * x) * W}px, ${(0.5 - 0.5 * y) * H}px)`;
   else {
     const a = Math.atan2(-q.y, q.x), s = Math.min(W, H) * 0.36;
@@ -1111,7 +1115,7 @@ function read() {
   const s = input.active ? state() : null;
   const on = { chart: !!s?.chart, race: !!s?.race, fall: !!s?.fall, metric: !!s && set.mesh, watch: !!s && set.watch };
   for (const k in on) { if ($(k).hidden === on[k]) $(k).hidden = !on[k]; if (on[k]) panels[k].draw(s); }
-  if (s) { const t = `${narrow.matches && innerWidth < 440 ? '' : 'c = '}${speed(game.c)}`, el = $('count').firstElementChild; if (el.textContent !== t) el.textContent = t; }
+  if (s) { const t = `${innerWidth < 440 ? 'c=' : 'c = '}${speed(game.c)}`, el = $('count').firstElementChild; if (el.textContent !== t) el.textContent = t; }
   if (game.mode === 'fly') [...ways.children].forEach((b, i) => { b.classList.toggle('here', space.near < 10 && i === space.order[0]); b.classList.toggle('goal', i === fly.course); });
   $('learn').hidden = !(on.chart && game.step === null); $('read').hidden = !!game.lit || !!space.watch;
   if (on.watch) $('sync').disabled = !still();

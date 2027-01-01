@@ -34,7 +34,10 @@ export class Headset {
     this.pointer = new Mesh(new ConeGeometry(0.018, 0.07, 4), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.85, depthTest: false }));
     this.pointer.geometry.rotateX(-Math.PI / 2);
     this.pointer.renderOrder = 41;
-    this.tools.add(this.wrist, this.words, this.race, this.fall, this.chart, this.pointer, this.menu, this.tab, this.ray, this.dot, this.hands.left, this.hands.right, this.hands.left.label, this.hands.right.label, ...Object.values(this.dash));
+    this.star = ['one star', 'the same star'].map((name) => { // rings around two places in the sky
+      const m = plane(3, 2, 384, 256), { g } = m; g.strokeStyle = g.fillStyle = '#ffc46b'; g.lineWidth = 3; g.beginPath(); g.arc(192, 128, 48, 0, 6.2832); g.stroke(); g.font = '400 30px Inter, sans-serif'; g.textAlign = 'center'; g.fillText(name, 192, 214); m.map.needsUpdate = true; m.visible = false; return m;
+    });
+    this.tools.add(...this.star, this.wrist, this.words, this.race, this.fall, this.chart, this.pointer, this.menu, this.tab, this.ray, this.dot, this.hands.left, this.hands.right, this.hands.left.label, this.hands.right.label, ...Object.values(this.dash));
   }
 
   async supported() { try { return !!(await navigator.xr?.isSessionSupported('immersive-vr')); } catch { return false; } }
@@ -214,6 +217,7 @@ export class Headset {
     this.tick = (this.tick ?? 0) + dt;
     const ship = this.ship = state.kind === 'fly'; this.beside = state.beside; this.eye = state.eye;
     const bare = open || this.clear;
+    this.star.forEach((m, i) => { const d = this.twins?.[i]; m.visible = !!d && ship && !bare; if (m.visible) { m.position.copy(this.head).addScaledVector(d, 12); face(m, this.head); } });
     for (const k in dash) { const m = dash[k], { x, y, z, yaw, tilt } = SCREENS[k]; m.visible = ship && !state.eye; m.position.copy(this.seat).add(_v.set(x, y, z)); m.rotation.set(tilt, yaw, 0, 'YXZ'); }
     this.redraw(state, ship, dt);
     // Words follow the head, but late, and stay level.

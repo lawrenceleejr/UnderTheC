@@ -899,6 +899,14 @@ void main() {
     }
   }
 
+  /** The one star behind the dark thing, as it is seen on both sides of it. */
+  images() {
+    if (!this.dark) return [];
+    const s = this.seenTwice ??= {};
+    if (s.lamp !== this.lamp || s.m !== this.bodies[0].m || R.len(R.add(s.x, this.x, -1)) > 1e-4) { [s.at, s.angles] = R.twice(this.x, this.lamp, this.bodies[0], [this.bodies[0]], s.lamp === this.lamp ? s.angles : []); Object.assign(s, { lamp: this.lamp, x: this.x, m: this.bodies[0].m }); }
+    return s.at;
+  }
+
   /** The orbs that are left around the nearest thing, the nearest first: { i, k, x }. */
   orbs() {
     if (this.bare || this.inside) return []; // in a level nobody collects

@@ -176,6 +176,21 @@ export function ray(x, d, bodies, { stride = 0.12, steps = 4000, far = 400 } = {
   return unit(k);
 }
 
+/** Where one at x sees a star that is at `star`, a direction, behind one body: on its side of the body and on the other.
+ *  `was`: the two angles from the body, as they were a moment ago. Gives [the directions, the angles]. */
+export function twice(x, star, body, bodies, was = []) {
+  const h = unit(add(body.x, x, -1)), side = unit(add(star, h, -dot(star, h))), beta = Math.acos(Math.min(1, dot(star, h)));
+  const at = (a, s) => add(mul(h, Math.cos(a)), side, s * Math.sin(a));
+  const angles = [1, -1].map((s, i) => { // light that passes farther out is bent less
+    const over = (a) => { const k = ray(x, at(a, s), bodies); return !!k && Math.atan2(s * dot(k, side), dot(k, h)) > s * beta; };
+    let lo = was[i] - 0.04, hi = was[i] + 0.04, n = 6;
+    if (!(was[i] > 0.04) || over(lo) || !over(hi)) { hi = 1.4; while (hi > 0.05 && over(hi - 0.05)) hi -= 0.05; lo = hi - 0.05; }
+    while (n--) { const a = (lo + hi) / 2; if (over(a)) hi = a; else lo = a; }
+    return (lo + hi) / 2;
+  });
+  return [angles.map((a, i) => at(a, i ? -1 : 1)), angles];
+}
+
 /** The direction in which one at rest at x sees what is at y: the ray is aimed, traced, and aimed again. */
 export function sight(x, y, bodies) {
   const straight = unit(add(y, x, -1)), far = len(add(y, x, -1));

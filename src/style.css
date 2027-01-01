@@ -107,7 +107,7 @@ kbd { display: none; font: 400 12px/1 'IBM Plex Mono', monospace; color: #ddd5cc
 body.title #tools > :not(#t-full) { display: none; }
 #t-full .off, .full #t-full .on { display: none; } .full #t-full .off { display: inline; }
 @media (max-width: 720px) { #tools #t-full { display: none; } } /* there it is in the options */
-@media (max-width: 440px) { #count p { font-size: 14.5px; } } @media (max-height: 620px) and (max-width: 720px) { #say { font-size: 15.5px !important; line-height: 1.38 !important; } #say .row { margin-top: 8px !important; } #formula { font-size: 23px !important; margin-top: 6px !important; } } @media (max-width: 385px) { #count p { font-size: 13px; letter-spacing: -0.03em; } #tools .icon { width: 44px; } } /* all digits of c fit beside the buttons */
+@media (max-width: 440px) { #count p { font-size: 13.5px; } } @media (max-height: 620px) and (max-width: 720px) { #say { font-size: 15.5px !important; line-height: 1.38 !important; } #say .row { margin-top: 8px !important; } #formula { font-size: 23px !important; margin-top: 6px !important; } } @media (max-width: 385px) { #count p { font-size: 13px; letter-spacing: -0.03em; } #tools .icon { width: 44px; } } /* all digits of c fit beside the buttons */
 #doors { padding: 16px 0 6px; } #doors svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; margin-right: 8px; vertical-align: -4px; }
 #sure { padding: 24px 0 0; } #sure p { margin: 12px 0; line-height: 1.5; } #sure .key { display: block; width: 100%; margin: 12px 0 0; } #sure-p { margin-bottom: 20px; }
 #options.asks { bottom: auto; max-height: calc(100% - 104px); } #options.asks :is(.top, .scroll > :not(#sure)) { display: none; } /* then there is only the question */
@@ -134,12 +134,13 @@ body.title #tools > :not(#t-full) { display: none; }
 .icon.teach, #light.teach, #sync.teach, .stick.teach::before { animation: beat 1.2s ease-in-out infinite alternate; } @keyframes beat { from { opacity: 1; } to { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) { .teach, .teach::before { animation: none !important; } }
 #say button.plain { background: none; border-color: transparent; font-weight: 400; font-size: 15px; color: #ddd5cc; text-decoration: underline; text-shadow: 0 0 4px rgba(8, 6, 4, 0.9), 0 0 12px rgba(8, 6, 4, 0.8); }
-#mark, #mark2 { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+#mark, #mark2, .twin { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
 #mark i { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; }
 #mark.off i { border-right: 2px solid #ffc46b; border-top: 2px solid #ffc46b; transform: rotate(45deg); filter: drop-shadow(0 0 3px rgba(8, 6, 4, 0.9)); }
 #mark.on i { left: -17px; top: -17px; width: 34px; height: 34px; border: 1px solid rgba(255, 196, 107, 0.75); border-radius: 50%; }
+.twin.off { visibility: hidden; } .twin i { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; border: 1.5px solid #ffc46b; border-radius: 50%; } .twin span { position: absolute; top: 23px; transform: translateX(-50%); white-space: nowrap; font-size: 14px; color: #ffc46b; text-shadow: 0 0 4px rgba(8, 6, 4, 0.95), 0 0 12px rgba(8, 6, 4, 0.9); }
 #mark2 i { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border: 1px solid rgba(111, 214, 207, 0.8); border-radius: 50%; }
-.bare :is(#names, #count, #tools, #panels, #mark, #mark2, #say) { visibility: hidden; }
+.bare :is(#names, #count, #tools, #panels, #mark, #mark2, .twin, #say) { visibility: hidden; }
 .stick { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
 .stick::before { content: ''; position: absolute; left: -58px; top: -58px; width: 116px; height: 116px; border: 1.5px solid rgba(245, 238, 230, 0.45); border-radius: 50%; background: rgba(10, 8, 7, 0.22); }
 .stick i { position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; border-radius: 50%; background: rgba(245, 238, 230, 0.42); box-shadow: 0 1px 6px rgba(8, 6, 4, 0.4); }
