@@ -56,24 +56,30 @@ export class Pace {
   }
 }
 
-/** The same for the sky of a headset: how many thousand pixels are traced in a frame. A picture of it is made in several
+/** The same for the sky of a headset: how many thousand pixels are drawn in a frame. A picture of it is made in several
  *  frames, and turned with the head in each. While one hardly moves it may take longer, and is finer. */
-export const EYES = [120, 170, 240, 320, 420, 540, 700, 900];
-const MOST = 2048, FRAMES = [7, 4, 2], START = 5;
+export const EYES = [400, 520, 680, 880, 1100, 1400, 1800, 2300];
+const MOST = 2048, FRAMES = [7, 4, 2];
 /** [how many pixels long, in how many frames]; one or two more go to the first rays and the edges. `haste`: 0 at rest, 1, or 2 when what one sees changes fast; `flat`: height over width. */
 export function shape(level, haste, flat = 0.9) {
   const all = EYES[level] * 1000, size = Math.min(MOST, Math.sqrt((all * FRAMES[haste]) / flat));
   return [Math.round(size / 32) * 32, Math.max(2, Math.min(FRAMES[haste], Math.ceil((size * size * flat) / all - 0.05)))];
 }
+/** Of a headset not only the sky costs time: the cockpit costs more. So all that can give way does so together, from the
+ *  worst to the best: [level of the sky, how coarse the edge of the view is, 0 to 1, and how long each side of both pictures is]. */
+export const STEPS = [[0, 1, 0.8], [1, 1, 0.9], [2, 1, 1], [3, 1, 1], [4, 0.67, 1], [5, 0.67, 1], [5, 0.34, 1], [6, 0.34, 1], [7, 0.34, 1]];
+const START = 5;
 export class Eyes {
-  level = START; haste = 2; calm = 0; n = 0; t = 0; late = 0; good = 0; wait = 4; // s
-  before = null; rest = 0; fps = 0; full = false;
+  step = START; haste = 2; calm = 0; n = 0; t = 0; late = 0; good = 0; wait = 3; // s
+  before = null; rest = 0; pause = 30; fps = 0; full = false;
+  get level() { return STEPS[this.step][0]; } get edge() { return STEPS[this.step][1]; } get size() { return STEPS[this.step][2]; }
   get now() { return shape(this.full ? Math.max(this.level, 6) : this.level, this.haste); }
   /** `rate`: rad/s that things move across the view. Hurries at once, and calms down after a while. */
   move(rate, dt) { const h = rate > 0.10 ? 2 : rate > 0.012 ? 1 : 0; if (h >= this.haste) { this.haste = h; this.calm = 0; } else if ((this.calm += dt) > 0.6) { this.haste--; this.calm = 0; } }
   /** A frame took `ms`. It counts how many are late, not by how much: now and then something else holds one up, and a coarser
-   *  sky would not help. Nor would it if frames stay late however coarse it gets; then it goes back to a good one.
-   *  `ahead`: one looks out in front. The walls of the ship cost nothing, so what goes well there says little. */
+   *  picture would not help. Nor would it if frames stay late however coarse it gets. That is known within two seconds, and
+   *  then it goes back to a fine one, and waits longer and longer before it tries again.
+   *  `ahead`: one looks out in front. What goes well before the walls of the ship says little. */
   tick(ms, rate = 72, ahead = true) {
     if (ms > 250) { this.n = this.t = this.late = 0; return; }
     this.n++; this.t += ms; if (ms > 1450 / rate) this.late++;
@@ -82,11 +88,12 @@ export class Eyes {
     if ((this.rest -= s) > 0) return;
     if (late > 0.25) {
       this.before ??= mean;
-      if (this.level === 0) { if (mean > 0.85 * this.before) { this.level = START; this.rest = 60; } this.before = null; this.good = 0; return; }
-      this.level = Math.max(0, this.level - (late > 0.6 ? 2 : 1)); if (this.good < 12) this.wait = Math.min(60, this.wait * 2); this.good = 0;
+      if (this.step === 0) { if (mean > 0.88 * this.before) { this.step = START; this.rest = this.pause = Math.min(600, this.pause * 2); } this.before = null; this.good = 0; return; }
+      if (this.good < 12) this.wait = Math.min(90, this.wait * (this.climbed ? 3 : 1)); // it had climbed too high
+      this.step = Math.max(0, this.step - (this.climbed || late < 0.6 ? 1 : 3)); this.climbed = false; this.good = 0;
     } else {
       this.before = null;
-      if (late < 0.1 && ahead && (this.good += s) > this.wait && this.level < EYES.length - 1) { this.level++; this.good = 0; }
+      if (late < 0.1 && ahead && (this.good += s) > this.wait && this.step < STEPS.length - 1) { this.step++; this.good = 0; this.climbed = true; }
     }
   }
 }
