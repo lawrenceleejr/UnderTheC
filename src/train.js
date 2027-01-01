@@ -34,14 +34,13 @@ attribute vec4 aCol; attribute float aMove;
 varying vec3 vN, vL, vC; varying float vE, vAge0, vAge1;
 void main() {
   vN = normalize(vec3(normal.x * mix(1.0, uTrain.z, aMove), normal.yz)); vL = position; vC = aCol.rgb; vE = aCol.a;
-  vec3 X = O + vec3(mix(position.x, uTrain.x + position.x / uTrain.z, aMove), position.yz);
-  float t = vE > 0.5 ? meet(position, aMove, X) - uLab.x : 0.0, h = ${f(LAB.long / 2)} / uTrain.z / uC, b = uTrain.y * aMove;
+  vec3 X = O + vec3(mix(position.x, uTrain.x + position.x / uTrain.z, aMove), position.yz), Y;
+  float t = vE > 0.5 ? meet(position, aMove, Y) - uLab.x : 0.0, h = ${f(LAB.long / 2)} / uTrain.z / uC, b = uTrain.y * aMove;
   vAge0 = t - h / (1.0 - b); vAge1 = t - h / (1.0 + b); // since the light from behind, and from ahead, has come here
 #ifdef FLAT
-  lay(X);
+  lay(X, b);
 #endif
-  if (vE > 0.5 || aMove < 0.5) placeMoving(aMove > 0.5 ? O + vec3(uTrain.x + position.x / uTrain.z, position.yz) : X, vec3(uTrain.y * aMove, 0.0, 0.0));
-  else placeMoving(X, vec3(uTrain.y, 0.0, 0.0));
+  placeMoving(X, vec3(b, 0.0, 0.0));
 }`;
 const SOLID_F = `
 uniform vec4 uLab;
@@ -66,7 +65,7 @@ void main() {
   vec3 X = O + vec3(uTrain.x + position.x / uTrain.z, position.yz);
   vN = normalize(vec3(normal.x * uTrain.z, normal.yz)); vC = aCol.rgb; vE = aCol.a; vL = position;
 #ifdef FLAT
-  lay(X);
+  lay(X, uTrain.y);
 #endif
   placeMoving(X, vec3(uTrain.y, 0.0, 0.0));
   if (uTrain.w < 0.5) gl_Position = GONE;

@@ -287,9 +287,10 @@ varying vec3 vR; // from my eye to where the light left, in the world's frame
 varying float vOwn; // the shift by the source's own motion
 void put(vec3 r) { vR = r; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * boost(r), 1.0); }
 void place(vec3 X) { vOwn = 1.0; put(X - eyeAt()); }
-/** X: where it is at the time of my eye. What I see is where it was. */
+/** X: where it is now, at uNow. An eye beside the head is at another instant of the world, and the thing has gone on
+ *  until then. What I see is where it was. */
 void placeMoving(vec3 X, vec3 b) {
-  vec3 p = X - eyeAt();
+  vec3 p = X - eyeAt() + b * (uGamma * dot(cameraPosition - uHead, uBeta));
   float pb = dot(p, b), a = 1.0 - dot(b, b);
   float l = (-pb + sqrt(pb * pb + a * dot(p, p))) / a;
   vec3 r = p - b * l;
