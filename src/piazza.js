@@ -12,6 +12,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { day, rel, REL, COLOUR, DAY, FACE, PLACE } from './glsl.js';
 import * as S from './daylight.js';
+import { lit, relight, LIT_BY } from './sunlit.js';
 
 const VERT = `${REL}${PLACE}`;
 const FRAG = `${REL}${COLOUR}${DAY}
@@ -187,13 +188,13 @@ const paths = { uPathAt: { value: Array.from({ length: PATHS }, () => new Vector
 const MOVING = /* glsl */ `
 uniform vec3 uPathAt[${PATHS}], uPathB[${PATHS}];
 uniform float uPathFade[${PATHS}];
-/** q is measured at rest with the thing; it moves along its own x, and is shorter in the world. */
+/** q and the normal are measured at rest with the thing; it moves along its own x, and is shorter in the world. */
 void fly(int k, vec3 q, vec3 nor, out vec3 X, out vec3 N) {
   vec3 b = uPathB[k];
   vec3 f = normalize(b), s = normalize(cross(f, vec3(0.0, 1.0, 0.0))), u = cross(s, f);
   float g = 1.0 / sqrt(1.0 - dot(b, b));
   X = uPathAt[k] + f * (q.x / g) + u * q.y + s * q.z;
-  N = normalize(f * nor.x * g + u * nor.y + s * nor.z);
+  N = normalize(f * nor.x + u * nor.y + s * nor.z);
 }`;
 const BIRD = make(/* glsl */ `
 ${MOVING}
@@ -230,12 +231,12 @@ void main() {
   vC = aCol.rgb; vE = aCol.a; vL = position;
   placeMoving(X, uPathB[0]);
 }`, TRAM_F = /* glsl */ `
-varying vec3 vN, vC, vL;
+${LIT_BY}varying vec3 vN, vC, vL;
 varying float vE;
 void main() {
-  vec3 p = eyeAt() + vR, n = normalize(vN), d = normalize(vR), c = vC;
+  vec3 p = eyeAt() + vR, n = normalize(vN), d = met(normalize(vR)), c = vC; // n and d: as for the tram itself
   float t = eyeTime() - length(vR) / uC;
-  if (vE < -0.8) { gl_FragColor = develop(thermal(2900.0, dopplerOf(d) * vOwn) * 900.0); return; }
+  if (vE < -0.8) { gl_FragColor = develop(thermal(2900.0, dopplerOf(normalize(vR)) * vOwn) * 900.0); return; }
   if (vE < -0.5) { gl_FragColor = finish(c * 3.2, vec2(1.4, 0.05) * c.r); return; }
   if (vE < -0.2) { // indoors: a warm lamp every two meters, daylight from all sides, and the sun where a window lets it in
     float k = (abs(fract(vL.x / 2.04) - 0.5) * 2.04); // m along to the nearest lamp
@@ -266,7 +267,7 @@ void main() {
   gl_FragColor = finish(L, x);
 }`;
 const PANE = { transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: SrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor }; // over what is behind it
-const TRAM = make(TRAM_V, TRAM_F, {}, paths), PANES = make(TRAM_V, TRAM_F, PANE, paths);
+const tram = { ...paths, ...lit() }, TRAM = make(TRAM_V, TRAM_F, {}, tram), PANES = make(TRAM_V, TRAM_F, PANE, tram);
 
 /* ---------- clocks: all of them agree, in the world's frame ---------- */
 const DIAL = make(/* glsl */ `
@@ -571,6 +572,7 @@ export class Piazza {
       paths.uPathAt.value[i].copy(l.x).addScaledVector(l.d, this.way[i]);
       paths.uPathB.value[i].copy(l.d).multiplyScalar(Math.max(b, 1e-6));
     });
+    if (this.lines) relight(tram, paths.uPathB.value[0]);
   }
 
   take(i) {

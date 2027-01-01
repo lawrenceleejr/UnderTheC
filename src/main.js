@@ -1049,7 +1049,7 @@ function stage(dt, vr, { x, y, z, d, b, g, turn = 0 }) {
     head = camera.position;
   }
   walk.x.set(head.x, head.y - EYE, head.z);
-  walk.tell(head, game.c);
+  walk.tell(vr ? _d.set(x, head.y, z) : head, game.c); // the seat moves with b, and is at x now; whoever leans over is beside it, at another instant of the world
   hear(head, dt);
   sound.hear({ wind: 0.12 + 0.5 * walk.beta.length(), thrust: thrust(), ship: game.mode === 'bell' });
   if (vr) { headset.place(state(), dt, null); expose(0.78, g, dt); renderer.render(scenes.walk, camera); }

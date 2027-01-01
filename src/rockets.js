@@ -19,21 +19,24 @@ float along(float ct, float from, float q, float k) {
 /** Puts a point: from which ship, how far from it, and how far to the side. Gives ct there. */
 float fly(float from, float q, vec2 side, float k) {
   vec3 eye = eyeAt(), X = vec3(0.0, ${f(BELL.y)} + side.x, ${f(BELL.z)} + side.y);
-  float now = (eyeTime() - uBell.x) * uC, lo = now - 160.0, hi = now + 160.0;
+  float now = (eyeTime() - uBell.x) * uC, lo = now - 160.0, hi = now + 160.0, ago = 0.0;
+#ifdef FLAT
+  ago = late_(X.y); // m: a shadow shows where the ship was when its light passed
+#endif
   for (int i = 0; i < 26; i++) {
     float m = 0.5 * (lo + hi);
-    X.x = ${f(BELL.x)} + along(m, from, q, k);
+    X.x = ${f(BELL.x)} + along(m - ago, from, q, k);
 #ifdef FLAT
-    vec3 Y = X; lay(Y);
+    vec3 Y = X; lay(Y, 0.0);
 #else
     vec3 Y = X;
 #endif
     if (m < (when(Y - eye) - uBell.x) * uC) lo = m; else hi = m;
   }
   float h = 0.02 * uBell.y, b = clamp((along(lo + h, from, q, k) - along(lo - h, from, q, k)) / (2.0 * h), 0.0, 0.999);
-  X.x = ${f(BELL.x)} + along(lo, from, q, k);
+  X.x = ${f(BELL.x)} + along(lo - ago, from, q, k);
 #ifdef FLAT
-  lay(X);
+  lay(X, 0.0);
 #endif
   vec3 r = X - eye;
   vOwn = sqrt(1.0 - b * b) / (1.0 + r.x * b / length(r));

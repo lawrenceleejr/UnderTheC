@@ -15,7 +15,7 @@ import * as R from './relativity.js';
 import { Probe, SIZE } from './probe.js';
 import { Shuttle } from './shuttle.js';
 import { POD } from './pod.js';
-import { STOPS, EACH, YOU, BUCHDAHL, FROM, SUNWARD, orbAt } from './stops.js';
+import { STOPS, EACH, YOU, BUCHDAHL, FROM, SUNWARD, SOFT, equator, orbAt } from './stops.js';
 
 const MAN = { tall: 0.42, from: 7, at: 4.6 }; // half as long as the ship looks at this distance from a hole, in its rs: far too large, like the clock
 const HOLD = 1.6; // L/s²: what the engines can do against gravity. Within a tenth of rs of a horizon it is not enough.
@@ -133,6 +133,7 @@ uniform float uCell, uAll; // pixels to one of the few rays; whether all are fol
 uniform float uClock, uGrid, uStride, uAura;
 uniform float uTurned[${N + FAR}]; // how far each has turned
 uniform float uCatch; // no light comes back from that close to it
+uniform float uSpin[${N + FAR}]; // how fast each turns: v/c at its equator, to the east, as found by those who stand still there
 uniform vec3 uTwist, uDrag; // 2GJ/c³ of the nearest; and how fast it drags space along here, times n
 uniform float uSoft; // of an invisible mass, that is spread out
 uniform int uSteps, uNear, uMany; // the bodies that a ray may meet on its way come first, and of the others the heavy ones
@@ -158,11 +159,16 @@ vec4 field(vec3 x, out float near) {
 float index(float S) { S = min(S, 0.985); return (1.0 + S) * (1.0 + S) * (1.0 + S) / (1.0 - S); }
 vec3 pull(vec4 f) { float n = index(f.w); f.w = min(f.w, 0.985); return f.xyz * (n * n * (3.0 / (1.0 + f.w) + 1.0 / (1.0 - f.w))); }
 
-/** A spin drags light along: twist() of relativity.js. */
-vec3 twist(vec3 k, vec3 x) {
+/** A spin drags light along: swirl() and twist() of relativity.js. */
+vec3 swirl(vec3 x) {
   vec3 o = x - uBody[0].xyz; float r = length(o), s = min(uMass[0] / r, 0.97), n = index(s), at = r * (1.0 + s) * (1.0 + s);
-  float slope = -2.0 * s * (3.0 / (1.0 + s) + 1.0 / (1.0 - s)) - 3.0 * (1.0 - s) / (1.0 + s);
-  o /= r; return cross(k, uTwist * (2.0 + slope) - o * (slope * dot(o, uTwist))) * (n * n / (at * at * at));
+  return cross(uTwist, o) * (n * n / (at * at * at));
+}
+vec3 twist(vec3 v, vec3 x) {
+  vec3 o = x - uBody[0].xyz; float r = length(o), s = min(uMass[0] / r, 0.97), n = index(s), at = r * (1.0 + s) * (1.0 + s);
+  float g = n * n / (at * at * at), fall = -3.0 * (1.0 - s) / (1.0 + s), slope = 2.0 * s * (3.0 / (1.0 + s) + 1.0 / (1.0 - s));
+  vec3 K = v + cross(uTwist, o) * g, e = cross(K, uTwist); o /= r;
+  return (e + (fall * dot(o, e)) * (o - K * (dot(o, K) / dot(K, K))) + cross(v, uTwist) + cross(uTwist, o) * ((slope - fall) * dot(o, v))) * g;
 }
 
 vec4 grain3(vec3 p, vec3 n) {
@@ -189,14 +195,14 @@ vec4 rings(vec3 z, vec3 v, int i, float D) {
   if (ring.x < 0.002) return vec4(0.0);
   float b = sqrt(min(0.5 * rs / max(R_ - rs, 1e-4), 0.98));
   vec3 w = vec3(z.z, 0.0, -z.x) / r * b;
-  // The sun's light is shifted when it meets the moving ice, and again when it leaves.
-  float shiftBy = (1.0 + dot(w, uSun)) / (1.0 + dot(w, v));
+  // The sun's light is shifted when it meets the moving ice, and again when it leaves. For the ice the sun's disk is smaller by met².
+  float met = (1.0 + dot(w, uSun)) / sqrt(1.0 - b * b), shiftBy = (1.0 + dot(w, uSun)) / (1.0 + dot(w, v));
   float back = dot(z, uSun), miss = length(z - uSun * back);
   float dark = back < 0.0 ? smoothstep(0.985, 1.015, miss * mix(1.0, 1.25, uDense[i])) : 1.0;
   float same = (v.y < 0.0) == (uSun.y > 0.0) ? 1.0 : 0.38 * (1.2 - ring.x);
   float o = ring.x < 0.25 ? 1.0 - pow(1.0 - ring.x, min(1.0 / max(abs(v.y), 0.12), 5.0)) : ring.x;
   vec3 L = mix(vec3(0.62, 0.50, 0.38), vec3(0.96, 0.86, 0.72), ring.y - 0.45) * (0.03 + 1.55 * dark * same * (0.75 + 0.6 * pow(max(dot(v, uSun), 0.0), 4.0)));
-  return vec4(o * shift(L, vec2(0.7, 0.3) * dot(L, LUM), D * shiftBy), o);
+  return vec4(o * shift(L, vec2(0.7, 0.3) * dot(L, LUM), D * shiftBy) * mix(1.0, 1.0 / (met * met), uBeam), o);
 }
 
 /** Sunlight on a surface: light bends round a compact body, so more than half of it is in the
@@ -207,6 +213,10 @@ float sunlit(float mu, float u) { return max(u + (1.0 - u) * mu, 0.0) * (1.0 - u
 vec3 surface(int i, vec3 n, vec3 k, float D) {
   float u = uDense[i];
   int kind = uKind[i];
+  // It turns: one side comes toward you and the other goes, and so it is with the sun. Sunlight is shifted by met on the way
+  // in, which makes it met⁴ times as bright for the ground there, out of a disk that is met² smaller and stands met times lower.
+  vec3 w = vec3(n.z, 0.0, -n.x) * uSpin[i]; float g = inversesqrt(1.0 - dot(w, w)), met = g * (1.0 + dot(w, uSun)), lamps = D / (g * (1.0 + dot(w, k)));
+  D *= met / (g * (1.0 + dot(w, k)));
   float mu = dot(n, uSun), a_e = sqrt(max(1.0 - u, 0.0));
   float s = sin(uTurned[i]), c0 = cos(uTurned[i]);
   vec3 q = vec3(n.x * c0 + n.z * s, n.y, n.z * c0 - n.x * s);
@@ -258,6 +268,7 @@ vec3 surface(int i, vec3 n, vec3 k, float D) {
   if (kind == 1) lit = mix(lit, smoothstep(-0.12, 1.0, u + (1.0 - u) * mu) * (1.0 - u), 0.35);
   vec3 L = c * lit * vec3(3.1) + c * 0.012 * (1.0 - u);
   if (kind == 1) { float rim = pow(1.0 - max(dot(-k, n), 0.0), 3.0); L += vec3(0.10, 0.26, 0.62) * rim * lit * 2.6; }
+  L *= mix(1.0, 1.0 / (met * met * met), uBeam);
   vec3 out_ = shift(L, vec2(ir, 0.4) * dot(L, LUM), D);
   if (gloss > 0.0) {
     vec3 r = reflect(k, m);
@@ -265,7 +276,7 @@ vec3 surface(int i, vec3 n, vec3 k, float D) {
     out_ += thermal(5800.0, D) * gloss * f * (1.0 - u) * (kind == 4 ? 260.0 * smoothstep(0.9991, 0.9998, h) + 30.0 * pow(h, 300.0) + 0.25 : 60.0 * pow(h, 90.0));
     if (kind == 4) out_ += galaxy(r, D, 2.0) * f * 5.0;
   }
-  if (glow.r > 0.0) out_ += thermal(2700.0, D * a_e) * glow; // lamps down there do lose energy on the way up
+  if (glow.r > 0.0) out_ += thermal(2700.0, lamps * a_e) * glow; // lamps down there do lose energy on the way up
   return out_;
 }
 /** The thrown clock: the face of those in town, lit from behind, in a case of steel, and turned to you. v: along the ray; e: half a pixel. */
@@ -302,8 +313,9 @@ float bumpy(vec3 n, int i) {
   return top * (0.93 + 0.10 * g.r + 0.035 * smoothstep(0.45, 0.75, v.g));
 }
 
-/** The sheet: Flamm's paraboloid, a true picture of how space is stretched in the plane of the
- *  equator. Distances along it are the distances rulers find. */
+/** The sheet: Flamm's paraboloid, which shows how space is stretched in the plane of the equator. It is drawn over the
+ *  coordinates in which the rays run, so that it is seen where it is. Then a distance outward along it is what rulers find, to 3%
+ *  at the horizon and better elsewhere, and its circles are narrower than they are for rulers, by ψ²: 4 times at the horizon. */
 float well(float r, int i) {
   float m = uMass[i];
   if (m <= 0.0) return 0.0;
@@ -447,7 +459,7 @@ void trace(vec3 q) {
   float alpha = (1.0 - uHere) / (1.0 + uHere);
   float D = g * (1.0 + dot(uVel, d)) / (alpha * (1.0 - dot(uDrag, d))); // all I see from far away is shifted by this, as my clock is slow
   bool spun = uTwist.y != 0.0 && uIn.w <= 0.0;
-  vec3 k = (spun ? normalize(d - uDrag) : d) * index(f.w), c = vec3(0.0);
+  vec3 k = d * index(f.w) - (spun ? swirl(x) : vec3(0.0)), c = vec3(0.0);
   float T = 1.0, path = 0.0, low = 1e9;
   vec3 lowN = vec3(0.0, 1.0, 0.0);
   vec3 a = pull(f); if (spun) a += twist(k, x);
@@ -575,7 +587,7 @@ void trace(vec3 q) {
     if (T < 0.01) break;
     if (!on) { am = a; continue; }
     k += (a0 + 4.0 * am + a) * (h / 6.0);
-    k *= index(f.w) / length(k); // light stays light
+    if (spun) { vec3 w = swirl(x); k = normalize(k + w) * index(f.w) - w; } else k *= index(f.w) / length(k); // light stays light
     // Out in the open: the rest of the bending in one go.
     bool out_ = length(x) > 8.0;
     for (int j = 0; j < uNear; j++) {
@@ -782,7 +794,7 @@ export class Space {
     [this.light, this.smooth, this.wide, this.ready, this.spare] = [[light], [light, plain], [film], [film, plain], [film, plain]].map((o) => new WebGLRenderTarget(8, 8, Object.assign({}, ...o))); this.target = this.light;
     const vec4s = (n) => ({ value: Array.from({ length: n }, () => new Vector4()) });
     this.uniforms = {
-      uSpec: rel.uSpec, uColor: rel.uColor, uBeam: rel.uBeam, uExposure: { value: 1 }, uPost: { value: 1 }, uGrain: day.uGrain,
+      uSpin: { value: new Float32Array(N + FAR) }, uSpec: rel.uSpec, uColor: rel.uColor, uBeam: rel.uBeam, uExposure: { value: 1 }, uPost: { value: 1 }, uGrain: day.uGrain,
       uSky: { value: new Matrix3() }, uGlow: { value: 0.34 }, uWay: { value: null }, uStars: { value: null }, uEarth: { value: null }, uNight: { value: null }, uMoon: { value: null }, uCloud: { value: null },
       uBody: vec4s(N + FAR), uMass: { value: new Float32Array(N + FAR) }, uDense: { value: new Float32Array(N + FAR) }, uKind: { value: new Int32Array(N + FAR) }, uRing: { value: -1 }, uOrb: vec4s(2), uDial: { value: new Vector4() }, uDialV: { value: new Vector3() }, uDialRate: { value: 1 }, uDialHand: { value: new Vector3() },
       uEye: { value: new Vector3() }, uVel: { value: new Vector3() }, uSun: { value: new Vector3(0, 1, 0) }, uTurn: { value: new Matrix3() }, uView: { value: new Vector4(-1, 1, -1, 1) },
@@ -879,6 +891,7 @@ void main() { vec3 c = texture2D(uMap, vAt).rgb; gl_FragColor = uWarp > 0.5 ? ve
     you.x = R.add(this.x, back, you.r);
     this.you = you;
     this.heavy = you.u > 1e-4; // whether your own field counts
+    if (this.dark) this.bodies[0].soft = SOFT;
     this.all = [...this.bodies, you];
     // What pulls: only what one is near. Between things the map is not to scale, and each has its own time.
     this.felt = this.bodies.map((b, k) => { const t = Math.min(1, Math.max(0, (13 - away[this.order[k]]) / 4)); const part = t * t * (3 - 2 * t); return { ...b, m: b.m * part, spin: b.spin && R.mul(b.spin, part) }; });
@@ -906,6 +919,7 @@ void main() { vec3 c = texture2D(uMap, vAt).rgb; gl_FragColor = uWarp > 0.5 ? ve
   /** Make the nearest thing invisible: only its gravity is left, and a star almost behind it. */
   hide(on, half = 1) {
     this.dark = on; if (!on) return;
+    this.bodies[0].soft = SOFT;
     // Both pictures of the star have to fit on a narrow screen, which shows `half` rad to each side, and above the words.
     if (half < 0.7) {
       const b = this.bodies[0], d = R.add(this.x, b.x, -1), r = Math.max(R.len(d), (8 * b.m) / (0.72 * half * (0.72 * half - 0.1)));
@@ -1077,6 +1091,7 @@ void main() { vec3 c = texture2D(uMap, vAt).rgb; gl_FragColor = uWarp > 0.5 ? ve
       U.uBody.value[k].set(...from(b.x), size); if (k < n) most = Math.max(most, this.dark && !k ? 1 : b.m / size);
       U.uMass.value[k] = b.m; U.uDense.value[k] = b.gone ? 0.9999 : b.dense; U.uKind.value[k] = b.kind;
       U.uTurned.value[k] = b.day ? (-this.turned / b.day) % 1 * 2 * Math.PI : 0; // to the east
+      U.uSpin.value[k] = b.day ? equator(b, this.c) : 0;
       if (this.dark && !k) U.uBody.value[k].w = 0; else if (b.kind === 0 && k < n) U.uRing.value = k;
     });
     U.uLong.value = Math.min(0.9, 0.38 * Math.max(most, 1e-6) ** -0.16) / 0.19; // the stronger the field that a ray can come to, the shorter its steps
@@ -1093,7 +1108,7 @@ void main() { vec3 c = texture2D(uMap, vAt).rgb; gl_FragColor = uWarp > 0.5 ? ve
     U.uAura.value = this.bodies[0].kind === 1 && !this.bodies[0].gone ? 1 - this.fallen.earth : 0;
     U.uClock.value += dt; const { x, bodies: [b] } = this, S0 = R.field(x, this.feltAll).S, S = Math.min(S0, 0.95); U.uHere.value = Math.min(S0, 0.9995);
     U.uCatch.value = b.spin && b.m > 0 ? R.noReturn(b) : 0; U.uTwist.value.set(...(b.spin ?? [0, 0, 0])); U.uDrag.value.set(...R.mul(R.drag(x, [b]), (1 + S) ** 3 / (1 - S))).clampLength(0, 0.9);
-    U.uSoft.value = this.dark ? 0.5 : 0; U.uLamp.value.set(...(this.lamp ?? [0, 0, 0]), this.dark ? 1 : 0);
+    U.uSoft.value = this.dark ? SOFT : 0; U.uLamp.value.set(...(this.lamp ?? [0, 0, 0]), this.dark ? 1 : 0);
     // The sheet belongs to the nearest thing, and fades on the way to the next.
     const grid = deep && deep.R < 1.5 ? 0 : this.grid * Math.min(1, Math.max(0, (12 - this.near) / 3));
     U.uGrid.value += (grid - U.uGrid.value) * Math.min(1, dt * 5);
