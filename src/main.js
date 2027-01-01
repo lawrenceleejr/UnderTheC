@@ -537,7 +537,7 @@ headset.rows = () => {
     rows.push({ cols: 2, size: 36, buttons: LEVELS.map((l, i) => { const w = set.open || path.done.includes(l.id) ? null : waits(i); return { left: 1, label: i ? `${i}  ${l.title}` : l.title, on: game.level === l, off: !!w, note: w ? (w.after ? 'After the one before' : `Find ${orbsMore(w)}`) : '', run: go(() => enter(i)) }; }) });
     rows.push({ cols: 2, size: 36, buttons: [{ label: 'Synchronize clocks', run: does('sync') }, { label: 'Leave VR', run: () => headset.session.end() }] });
   } else if (page === 'reset') {
-    rows.push({ title: 'This clears your orbs, chapters and settings.' }, { title: 'It cannot be undone, and it leaves VR.' }, { cols: 2, buttons: [{ label: 'Reset game', run: reset }, { label: 'Cancel', run: () => { page = 'options'; } }] });
+    rows.push({ title: 'This clears your orbs, chapters and settings.' }, { title: 'It cannot be undone, and it leaves VR.' }, { cols: 2, buttons: [{ label: 'Cancel', run: () => { page = 'options'; } }, { label: 'Reset game', run: reset }] });
   } else if (page === 'controls') {
     const ship = game.mode === 'fly';
     rows.push({ title: 'Left hand' }, { pairs: [['Stick', ship ? 'Fly' : 'Walk'], ['Trigger', ship ? 'Fly faster' : 'Run'], ...(ship ? [['Grip', 'Down']] : []), ['X', 'Set the clocks, when you stand still'], ['Y', 'Menu'], ['Click the stick', 'Clear view']] },
