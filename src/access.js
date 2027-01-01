@@ -32,12 +32,12 @@ export const cap = (key, now, lesson) => (now === 'pad' ? { 1: 'A', 2: 'B', Ente
 
 /** A gamepad in a menu: the cross or the left stick goes from one thing to the next, A presses it, left and right move a slider.
  *  `was`: the buttons a moment ago. */
-let way = '', due = 0;
+let way = '', due = 0, held = 0;
 export function steer(g, was, root) {
   const now = performance.now(), on = (i) => g.buttons[i]?.pressed, hit = (i) => on(i) && !was[i], [x, y] = g.axes;
   const to = on(12) || y < -0.6 ? 'up' : on(13) || y > 0.6 ? 'down' : on(14) || x < -0.6 ? 'left' : on(15) || x > 0.6 ? 'right' : '';
   const all = [...root.querySelectorAll('button, input, select, summary, a')].filter((e) => !e.disabled && seen(e)), at = all.includes(document.activeElement) ? document.activeElement : null;
-  const go = to && (to !== way || now > due); if (go) due = now + (to === way ? 110 : 420); way = to;
+  const go = to && (to !== way || (now > due && held > 9)); held = to === way ? held + 1 : 0; if (go) due = now + (to === way ? 110 : 420); way = to;
   if (hit(0)) { if (!at) all[0]?.focus(); else if (at.tagName === 'SELECT') { at.selectedIndex = (at.selectedIndex + 1) % at.length; at.dispatchEvent(new Event('change')); } else at.click(); return; }
   if (!go) return;
   if (!at) { (root.querySelector('.here') ?? all[0])?.focus(); return; }

@@ -162,6 +162,7 @@ function tune(s, now = false) {
   sound.mood = game.s / (list().length - 1);
 }
 slider.oninput = () => { if (!lesson) glow(); tune(+slider.value); sound.start(); };
+slider.onkeydown = (e) => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5 }[e.code]; if (!d) return; e.preventDefault(); if (!lesson) glow(); tune(Math.round(game.s) + d); }; // from orb to orb
 for (const t of ['pointerup', 'pointercancel']) slider.addEventListener(t, () => slider.blur()); // the keys are for walking, unless one came here with them
 
 /* ---------- the way ---------- */

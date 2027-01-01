@@ -15,8 +15,8 @@ The first time you play, a short tutorial shows how to look and move. Later cont
 
 | | Computer | Phone | Quest | Gamepad |
 |---|---|---|---|---|
-| Move | W A S D | left stick | left stick | left stick |
-| Look, steer | mouse | right stick | head; right stick left, right turns | right stick |
+| Move | W A S D, or up and down | left stick | left stick | left stick |
+| Look, steer | mouse, or left and right, Page Up, Page Down | right stick | head; right stick left, right turns | right stick |
 | Run, boost | Shift | left stick to its edge | left grip | press left stick |
 | Change the speed of light | scroll, or [ and ] | slider | right trigger: slower; left trigger: faster | cross left, right |
 | Fly to a thing (space) | 1 to 5, or N | its name | menu | Back |
@@ -29,8 +29,9 @@ The first time you play, a short tutorial shows how to look and move. Later cont
 | Seen, or measured by rulers (on the ground) | V | eye | B | X |
 | Engines on, off (space) | F | rocket | B | B |
 | Up, down, roll (space) | Space, C, Q, E | | steer | triggers, bumpers |
-| Stay when asked to go on | K; 1 or 2 answers a question | button | button | B |
-| One step back (chapters) | B | arrow | | |
+| Stay when asked to go on | K; 1 or 2 answers a question | button | button | B; A or B answers a question |
+| One step back (chapters) | B | arrow | | Back |
+| In a menu | Tab, Enter, arrows | | laser | cross or left stick, A; B closes |
 | Full screen | G | in the options | | |
 | Clear view | U | | press left stick | |
 | Options, and the mouse back | Esc (or O) | sliders | menu | Start |
@@ -59,7 +60,7 @@ unlocks everything.
 Most chapters ask what you expect, let you try it with the slider or a clock, and then explain the result. Each one begins with a question about the chapter before it.
 After each chapter you can keep playing with the slider and the frames. The ? on the diagram and on the metric explains how to read them.
 
-U hides everything but the picture. The signs of the metric are (+ − − −); (− + + +) is in the options.
+Everything can be done with the keyboard alone or with a gamepad alone. With less motion asked for in the system, nothing sways and there is no motion blur at first. On a large screen the type grows. U hides everything but the picture. The signs of the metric are (+ − − −); (− + + +) is in the options.
 
 ## What is in space
 
@@ -117,7 +118,7 @@ npm test           # the physics against textbook results
 npm run build      # bakes the light of the town once (minutes), then builds dist/
 npm run icons      # traces the icon: a galaxy behind a black hole (needs ImageMagick)
 npm run test:page  # plays the built game in a browser
-node test/clash.mjs  # finds anything on the screen that covers something else, on ten phones, tablets and laptops
+node test/clash.mjs  # finds anything on the screen that covers something else, on phones, tablets, laptops and large screens
 node test/clash-vr.mjs  # the same in a headset
 ```
 
@@ -139,6 +140,7 @@ live link.
 | `src/trolley.js` | the trolley, built from code |
 | `src/lab.js`, `src/train.js`; `src/barn.js`, `src/ladder.js`; `src/bell.js`, `src/rockets.js` | what they are played with |
 | `src/hud.js`, `src/notes.js` | what one reads |
+| `src/access.js` | menus with a gamepad, the focus, words for screen readers, larger type on large screens |
 | `src/main.js` | the game |
 
 ## Credits

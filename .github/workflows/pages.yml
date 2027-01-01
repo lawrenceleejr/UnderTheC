@@ -69,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [clash.mjs iphone iphone-app iphone-se, clash.mjs iphone-side iphone-app-side laptop laptop-large, clash.mjs ipad ipad-side ipad-mini, clash-vr.mjs]
+        what: [clash.mjs iphone iphone-app iphone-se, clash.mjs iphone-side iphone-app-side laptop laptop-large, clash.mjs ipad ipad-side ipad-mini, clash.mjs laptop-zoom desktop tv, clash-vr.mjs]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

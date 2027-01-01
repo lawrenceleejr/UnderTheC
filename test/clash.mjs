@@ -9,6 +9,7 @@ export const DEVICES = {
   'iphone-side': { viewport: { width: 734, height: 343 }, ...t }, 'iphone-app-side': { viewport: { width: 852, height: 393 }, ...t, safe: { left: 59, right: 59, bottom: 21 } }, 'iphone-se': { viewport: { width: 375, height: 553 }, ...t },
   'ipad': { viewport: { width: 820, height: 1106 }, ...t }, 'ipad-side': { viewport: { width: 1180, height: 746 }, ...t }, 'ipad-mini': { viewport: { width: 744, height: 1026 }, ...t },
   'laptop': { viewport: { width: 1280, height: 640 } }, 'laptop-large': { viewport: { width: 1512, height: 860 } },
+  'laptop-zoom': { viewport: { width: 640, height: 360 } }, 'desktop': { viewport: { width: 1920, height: 970 } }, 'tv': { viewport: { width: 3840, height: 2160 } }, // at 200 %; and where the type is larger
 };
 const server = await preview({ root: fileURLToPath(new URL('..', import.meta.url)), preview: { port: 4300 + Math.floor(Math.random() * 1500) }, logLevel: 'error' });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });

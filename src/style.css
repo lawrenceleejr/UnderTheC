@@ -240,9 +240,8 @@ select { font: 400 16px 'IBM Plex Mono', monospace; color: inherit; background: 
 .ride #anew kbd { display: none; }
 #again { position: fixed; z-index: 4; left: 50%; top: max(20px, env(safe-area-inset-top)); transform: translateX(-50%); margin: 0; padding: 8px 16px; border-radius: 99px; background: rgba(28, 26, 25, 0.72); font-size: 15px; pointer-events: none; } #again[hidden] { display: none; }
 
-/* The text at the top stands on a little shade: the sky behind it is bright. */
-#count::before, #tools::before { content: ''; position: absolute; z-index: -1; inset: -60px -90px -46px -60px; pointer-events: none; background: radial-gradient(closest-side, rgba(10, 8, 7, 0.58), rgba(10, 8, 7, 0.42) 55%, transparent); } #tools::before { inset: -60px -60px -46px -90px; }
-.title #tools::before { display: none; }
+/* The sky gets darker toward the top, as with the filter of a photographer: what one reads up there stands out. */
+body:not(.bare, .ride)::after { content: ''; position: fixed; z-index: 0; inset: 0 0 auto; height: 170px; pointer-events: none; background: linear-gradient(rgba(10, 9, 14, 0.52), rgba(10, 9, 14, 0.46) 30%, rgba(10, 9, 14, 0.30) 58%, rgba(10, 9, 14, 0.10) 82%, transparent); }
 /* One scale of type: 12 for keys, 14 beside things, 16 to read, 19 for what is said, 28 for a heading. On a large screen all of it grows (access.js). */
 @media (min-width: 721px) and (min-height: 481px) {
   #card { width: min(620px, calc(100% - 48px)); } #levels button { font-size: 16px; min-height: 40px; } #levels small, #levels b, .twin span { font-size: 14px; } #anew { font-size: 14px; }
@@ -257,7 +256,7 @@ select { font: 400 16px 'IBM Plex Mono', monospace; color: inherit; background: 
   #card::before { background: linear-gradient(90deg, rgba(10, 8, 7, 0.78), rgba(10, 8, 7, 0.62) 60%, rgba(10, 8, 7, 0.3)); }
   .asks.diagram.watching #say { bottom: 18px; } .asks.diagram.feet.watching #say { bottom: 156px; }
 }
-@media (max-width: 400px) and (max-height: 480px), (max-height: 300px) { /* words first, and what does not fit scrolls */
+@media (max-width: 400px) and (max-height: 480px) { /* words first, and what does not fit scrolls */
   #card { top: 0; bottom: 0; left: 0; width: 100%; padding: 16px 24px; overflow-y: auto; touch-action: pan-y; } #levels { grid-template-columns: 1fr; } #k-light, #esc, .asks #panels { display: none !important; }
   #count { top: 72px; left: 16px; } #light { --w: calc(100vw - 32px); } #panels { top: 160px; } .asks #count { display: none; } #say, .diagram #say, .watching #say, .asks.diagram.watching #say { left: 50%; bottom: 8px; width: calc(100% - 24px); min-width: 0; }
   #options, .keys #options { top: 8px; } #options .top { padding: 4px 16px; }
