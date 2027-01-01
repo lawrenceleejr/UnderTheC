@@ -989,17 +989,18 @@ void main() { vec3 c = texture2D(uMap, vAt).rgb; gl_FragColor = uWarp > 0.5 ? ve
   }
   /** The nose falls freely, and by the clocks far away never comes to the edge; those are shown ever faster. The tail hangs
    *  back: loose dust would only become twice as long out here; this is drawn out far more, to be seen. `still`: the eye stays in one place. */
-  outside(dt, still) {
+  outside(dt, still, ride) {
     const w = this.watch, { b, n, side } = w, tick = (b.rs * b.unit) / this.c;
     w.t += dt; w.lab += 1.25 * dt * Math.exp(Math.min(500, Math.max(0, w.t - 9) / 3)); w.gap = R.fallen(FROM, w.lab); w.q = Math.max(1.002, (1 + w.gap) ** 3);
     w.tail = Math.max(w.q + 2.9, 5.4 + 5.9 * Math.exp(-0.16 * w.t)); w.thin = 0.75 + 0.25 * Math.exp(-w.t / 5); w.more = 0.7 * (1 - Math.exp(-w.t / 3)); // the front gives way first
     this.far = w.since[1] + w.lab * tick; this.own = w.since[0] + this.fall.own * tick;
     w.front = side.clone().addScaledVector(_v.set(...n), -side.dot(_v)).normalize();
     if (w.free) return;
-    const z = still ? 1 : Math.min(1, w.t / 9), s = z * z * (3 - 2 * z), far = (1.4 + 1.5 * s) * b.rs, up = new Vector3(...n), mid = R.isotropic((w.q ** (2 / 3) + (0.5 + 0.2 * s) * (w.tail ** (2 / 3) - w.q ** (2 / 3))) * b.rs, b.m);
+    const z = still ? 1 : Math.min(1, w.t / 9), s = z * z * (3 - 2 * z), far = (ride ? 1.2 + 0.7 * s : 1.4 + 1.5 * s) * b.rs, up = new Vector3(...n), mid = R.isotropic((w.q ** (2 / 3) + (0.5 + 0.2 * s) * (w.tail ** (2 / 3) - w.q ** (2 / 3))) * b.rs, b.m);
     const to = up.clone().multiplyScalar(mid), eye = side.clone().addScaledVector(up, 0.22).normalize().multiplyScalar(far).add(to), over = up.clone().applyAxisAngle(side, -0.5);
     const v = this.uniforms.uView.value;
-    if (!still) if (v.y > v.w) to.addScaledVector(over.clone().cross(side), 0.16 * far); else to.addScaledVector(over, 0.22 * far); // to the left of the clocks, or below them
+    if (ride) to.addScaledVector(over, -0.17 * far); // above the words; no clocks are shown then
+    else if (!still) if (v.y > v.w) to.addScaledVector(over.clone().cross(side), 0.16 * far); else to.addScaledVector(over, 0.22 * far); // to the left of the clocks, or below them
     this.x = R.add(b.x, eye.toArray()); this.turn.setFromRotationMatrix(_m.lookAt(eye, to, over));
   }
   /** From there on one may fly around it. The eye goes where it is steered, stands still wherever it is, and keeps what
