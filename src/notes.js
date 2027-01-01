@@ -62,7 +62,7 @@ export const GLOW = {
   mesh: ['#t-mesh', ['right', 'low']], see: ['#t-see', ['right', 'high']], run: ['#left', ['left', 'trigger']],
 };
 export const SAY = {
-  keys: { light: 'Scroll, or press [ and ],', next: 'Press its number', launch: 'Click', watch: 'Press T', assist: 'Press F', mesh: 'Press M', see: 'Press V', run: 'Hold Shift to run', go: 'Press Enter' },
+  keys: { light: 'Scroll (or press [ and ])', next: 'Press its number', launch: 'Click', watch: 'Press T', assist: 'Press F', mesh: 'Press M', see: 'Press V', run: 'Hold Shift to run', go: 'Press Enter' },
   touch: { light: 'Drag the gold knob', next: 'Tap it, or its name', launch: 'Tap the clock', watch: 'Tap the watch', assist: 'Tap the rocket', mesh: 'Tap the net', see: 'Tap the eye', run: 'Push the left stick to its edge to run', go: 'Tap' },
   pad: { light: 'Press left and right on the cross', next: 'Press Back', launch: 'Press A', watch: 'Press up on the cross', assist: 'Press B', mesh: 'Press Y', see: 'Press X', run: 'Press the left stick to run', go: 'Press A' },
   xr: { light: 'Push the right stick up or down', next: 'Hit Y and pick it', launch: 'Pull the right trigger', watch: 'Raise your right hand to your face', assist: 'Press B', mesh: 'Press A', see: 'Press B', run: 'Hold the left trigger to run', go: 'Pull the right trigger' },

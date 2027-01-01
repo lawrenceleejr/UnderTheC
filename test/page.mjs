@@ -488,6 +488,17 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     return page;
   },
 
+  async 'the ring, and the credits'() {
+    const page = await open(small), { keyboard: k } = page;
+    await page.evaluate(() => { game.set('open', true); game.cut(() => { game.enter(8); game.tour(5); }); }); await until(page, () => game.step === 5 && game.dark > 0.9);
+    await k.down('KeyA'); const t = Date.now(); await until(page, () => game.step === 6); await k.up('KeyA'); assert(Date.now() - t > 500); // to the side is enough
+    await page.evaluate(() => game.end()); await until(page, () => document.getElementById('end').classList.contains('late')); const top = () => page.evaluate(() => document.getElementById('end').scrollTop);
+    await until(page, () => document.getElementById('end').scrollTop > 20); assert(await page.evaluate(() => { const e = document.getElementById('end'); return getComputedStyle(e).scrollbarWidth === 'none' && e.offsetWidth === e.clientWidth; }), 'no bar');
+    await page.mouse.move(200, 100); await page.mouse.wheel(0, 300); await page.waitForTimeout(500); const at = await top(); assert(at > 250); await page.waitForTimeout(600); assert(Math.abs(await top() - at) < 2, 'it is yours now');
+    await page.mouse.wheel(0, -200); await page.waitForTimeout(400); assert(await top() < at - 100); await page.click('#e-home'); await until(page, () => game.mode === 'title');
+    return page;
+  },
+
   async 'silence while nobody looks'() {
     const page = await open(small); await page.click('#walk'); await until(page, () => game.mode === 'walk' && game.sound.ctx?.state === 'running');
     const look = (away) => page.evaluate((h) => { Object.defineProperty(document, 'hidden', { value: h, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, away), loud = () => page.evaluate(() => game.sound.out.gain.value);

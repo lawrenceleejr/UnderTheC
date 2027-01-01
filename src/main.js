@@ -607,7 +607,7 @@ function home() {
   $('levels').replaceChildren(...LEVELS.map((l, i) => {
     const w = set.open ? null : waits(i), is = path.done.includes(l.id), li = document.createElement('li'), b = document.createElement('button');
     b.innerHTML = '<b></b><span></span><small></small>'; const [no, name, what] = b.children;
-    no.textContent = i || ''; name.textContent = l.title; what.textContent = is ? '✓' : !w ? (i === here ? (i ? 'Next' : 'Start here') : '') : w.after ? '' : `${w.orbs} more ${w.orbs === 1 ? 'orb' : 'orbs'}`;
+    no.textContent = i || ''; name.textContent = l.title; what.textContent = is ? '✓' : !w ? (i === here ? (i ? 'Next' : 'Start') : '') : w.after ? '' : `${w.orbs} more ${w.orbs === 1 ? 'orb' : 'orbs'}`;
     b.className = is ? 'done' : w ? (w.after ? 'shut' : 'near') : i === here ? 'here' : '';
     b.disabled = !!w?.after && !is; if (b.disabled) b.title = `Do "${LEVELS[i - 1].title}" first`; else if (w && !is) b.title = `First find ${orbsMore(w)}`;
     b.onclick = () => begin(is || !w ? () => toLevel(i) : w.sky ? toSpace : toTown);
@@ -651,7 +651,7 @@ headset.rows = () => {
   rows.push({ title: headset.grips?.left || !headset.left ? 'Hit Y to open or close this menu.' : 'Raise your left hand to your face to find this menu again.' });
   return rows;
 };
-game.home = goHome;
+game.home = goHome; game.end = end;
 $('t-home').onclick = $('o-home').onclick = $('e-home').onclick = goHome;
 $('read').onclick = () => { readTable(game.step === null ? null : ((n) => () => tour(n))(game.step)); };
 $('learn').onclick = readChart;
