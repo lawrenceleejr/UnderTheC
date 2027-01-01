@@ -76,42 +76,42 @@ void main() {
     float gravel = max(bed, max(pave * 0.8, smoothstep(24.5, 22.5, length(p.xz - vec2(0.0, -42.0)) + 1.5 * (b.r - 0.5))));
     c = mix(c, mix(vec3(0.40, 0.34, 0.26), vec3(0.60, 0.53, 0.43), e.b) * (0.75 + 0.5 * b.g), gravel);
     float straw = texture2D(uGrain, p.xz * vec2(1.9, 0.63) + 0.2 * b.rg).g; // short grass, combed by the wind
-    m = bump(n, near * (relief(p, n, 0.47, vec2(0.035 * (1.0 - gravel), 0.0)) + relief(p, n, 2.7, vec2(0.012 * (1.0 - gravel), 0.009 * gravel))));
+    m = bump(n, relief(p, n, 0.47, near * vec2(0.035 * (1.0 - gravel), 0.0)) + relief(p, n, 2.7, near * vec2(0.012 * (1.0 - gravel), 0.009 * gravel)));
     c *= mix(0.45 + 0.75 * straw + 0.45 * smoothstep(0.55, 0.75, straw) * (1.0 - smoothstep(12.0, 50.0, dist)), 0.70 + 0.55 * e.b, gravel);
   } else if (vMat == 1) { // travertine: veins, holes and weather
     vec4 a = tri(p, n, 0.11), b = tri(p * vec3(1.0, 1.9, 1.0), n, 0.73); // its beds lie flat, and so do its holes
     float some = smoothstep(0.46, 0.66, a.r + 0.25 * (b.a - 0.5)), pits = smoothstep(0.40, 0.08, b.b) * some;
-    m = bump(n, relief(p * vec3(1.0, 1.9, 1.0), n, 0.73, vec2(0.0045, 0.0105 * some * smoothstep(0.75, 0.35, b.b))) * near);
-    c *= 0.72 + 0.36 * a.g + 0.34 * a.r - 0.42 * pits;
+    m = bump(n, relief(p * vec3(1.0, 1.9, 1.0), n, 0.73, near * vec2(0.0045, 0.0105 * some * smoothstep(0.75, 0.35, b.b))));
+    wet = smoothstep(0.52, 0.64, a.r + 0.16 * (b.r - 0.5) + 0.05 * (b.b - 0.5)) * smoothstep(0.985, 0.998, n.y) * step(p.y, 0.6); // it has rained
+    c *= 0.72 + 0.36 * a.g + 0.34 * a.r - 0.42 * pits * (1.0 - wet);
     c *= mix(vec3(1.0), vec3(0.82, 0.72, 0.60), smoothstep(0.72, 0.9, b.a) * 0.5);
     // Rain runs down it and leaves it dark; lichen likes what faces the sky.
     float run = smoothstep(0.52, 0.80, texture2D(uGrain, vec2(p.x + p.z, p.y * 0.07) * 0.55).r + 0.10 * (b.r - 0.5)) * (1.0 - abs(n.y));
     c *= 1.0 - 0.42 * run;
-    c = mix(c, vec3(0.30, 0.27, 0.15), 0.55 * smoothstep(0.58, 0.74, a.r * 0.75 + 0.25 * b.g + 0.10 * n.y));
+    c = mix(c, vec3(0.30, 0.27, 0.15), (p.y < 0.6 ? 0.12 : 0.55) * smoothstep(0.58, 0.74, a.r * 0.75 + 0.25 * b.g + 0.10 * n.y));
     gloss = 0.35 * smoothstep(0.8, 1.0, n.y);
-    wet = smoothstep(0.52, 0.64, a.r + 0.16 * (b.r - 0.5) + 0.05 * (b.b - 0.5)) * smoothstep(0.985, 0.998, n.y) * step(p.y, 0.6); // it has rained
-    c *= 1.0 - 0.30 * wet; m = normalize(mix(m, n, 0.93 * wet));
+    c *= mix(vec3(1.0), vec3(0.66, 0.69, 0.74), wet); m = normalize(mix(m, n, 0.93 * wet));
   } else if (vMat == 2) {
     vec4 a = tri(p, n, 0.16), b = tri(p, n, 0.9);
-    m = bump(n, near * (relief(p, n, 0.16, vec2(0.12, 0.05)) + relief(p, n, 0.9, vec2(0.02, 0.0))));
+    m = bump(n, relief(p, n, 0.16, near * vec2(0.12, 0.05)) + relief(p, n, 0.9, near * vec2(0.02, 0.0)));
     c *= 0.55 + 0.9 * b.g;
   } else if (vMat == 3) { // leaves: a rough skin that the light gets into
     vec4 b = tri(p, n, 0.45), e = tri(p * vec3(1.0, 0.45, 1.0), n, 1.3);
     float h = clamp(1.25 * e.g + 0.9 * (b.r - 0.5), 0.0, 1.0);
-    m = bump(n, relief(p, n, 0.9, vec2(0.030, 0.0)) * (1.0 - smoothstep(20.0, 60.0, dist)));
+    m = bump(n, relief(p, n, 0.9, vec2(0.030, 0.0) * (1.0 - smoothstep(20.0, 60.0, dist))));
     c *= 0.25 + 1.9 * h * h * h;
     c *= mix(vec3(1.0), vec3(1.5, 1.05, 0.7), smoothstep(0.45, 0.7, b.g));
     gi *= 0.35 + 1.1 * h;
-    c *= 1.0 - 0.45 * near;
+    c *= 1.0 - 0.6 * near;
     thin = 0.35;
   } else if (vMat == 4) { // bronze: bright where it is touched, green where it is not
     vec4 a = tri(p, n, 0.55), b = tri(p, n, 2.1);
     float green = smoothstep(0.46, 0.70, a.r + 0.25 * (0.6 - vGi.a) + 0.15 * (b.g - 0.5)) * step(0.05, c.r - c.b);
-    m = bump(n, relief(p, n, 2.1, vec2(0.0025, 0.0)) * near);
+    m = bump(n, relief(p, n, 2.1, near * vec2(0.0025, 0.0)));
     c = mix(c, vec3(0.13, 0.33, 0.27) * (0.6 + 0.7 * b.g), green * 0.8);
     metal = 1.0 - green * 0.9;
   } else if (vMat == 7) { // oranges
-    m = bump(n, relief(p, n, 5.0, vec2(0.0, 0.0012)) * near);
+    m = bump(n, relief(p, n, 5.0, near * vec2(0.0, 0.0012)));
     gloss = 0.8; thin = 0.1;
   } else if (vMat == 8) { // boards
     float u = abs(n.z) > abs(n.x) ? p.x : p.z, v = abs(n.y) > 0.6 ? p.z : p.y;
@@ -341,10 +341,11 @@ varying float vT;
 void main() {
   vec3 d = normalize(vR), n = normalize(vN);
   float k = max(dot(-d, n), 0.0);
-  float swirl = texture2D(uGrain, n.xy * 0.35 + vec2(0.03, 0.05) * vT).r * texture2D(uGrain, n.zy * 0.5 - vec2(0.04, 0.02) * vT).g;
+  vec2 q = n.xz / (1.0 + abs(n.y)) + n.y * vec2(0.5, -0.3);
+  float swirl = texture2D(uGrain, q * 0.27 + vec2(0.03, 0.05) * vT).r * texture2D(uGrain, q.yx * 0.40 - vec2(0.04, 0.02) * vT).a * 1.25;
   float T = 2600.0 + 350.0 * k * k + 2600.0 * swirl * swirl; // cool enough to have a color: gold, with fire in it
   float len = length(vR);
-  vec3 c = thermal(T, dopplerOf(d)) * 230.0;
+  vec3 c = thermal(T, dopplerOf(d)) * 190.0;
   gl_FragColor = develop(c * exp(-0.004 * len));
 }`);
 const HALO = make(/* glsl */ `${BOB}

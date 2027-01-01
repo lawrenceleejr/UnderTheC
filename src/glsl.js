@@ -205,10 +205,9 @@ vec3 firmament(vec3 d) {
     c = mix(c, cloud, w * 0.94);
     c += vec3(1.0, 0.80, 0.52) * ((smoothstep(0.99995, 0.99998, s) * 900.0 + 7.0 * pow(s, 2200.0)) * (1.0 - 0.9 * w) + 0.9 * pow(s, 160.0));
   }
-  float az = atan(d.z, d.x);
-  for (int i = 0; i < 2; i++) {
+  float az = atan(d.z, d.x), e = max(fwidth(d.y), 1e-4);
+  for (int i = 0; i < 2 && d.y < 0.13; i++) { // no hill is higher
     float k = float(i), h = 0.030 - 0.012 * k + (0.085 - 0.035 * k) * texture2D(uGrain, vec2(az * (0.32 + 0.3 * k) + 0.3 * k, 0.17 + 0.4 * k)).r * (0.7 + 0.3 * sin(az * 3.0 + k)) + 0.006 * texture2D(uGrain, vec2(az * 2.4, 0.5)).g;
-    float e = max(fwidth(d.y), 1e-4);
     c = mix(c, mix(vec3(0.27, 0.33, 0.45), vec3(0.20, 0.215, 0.20), k) + 0.30 * pow(s, 3.0) * vec3(1.0, 0.62, 0.30), smoothstep(h + e, h - e, d.y));
   }
   return mix(c, vec3(0.30, 0.27, 0.19), smoothstep(0.012, -0.02, d.y));
@@ -273,6 +272,7 @@ vec4 metric(vec3 p, vec3 n, float back) {
 }
 /** The gradient of a relief: h.x meters of fine grain and h.y of pits, in tiles of 1/s meters. */
 vec3 relief(vec3 p, vec3 n, float s, vec2 h) {
+  if (h.x + h.y <= 0.0) return vec3(0.0); // too far away to see any
   vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z;
   h *= 128.0 * s;
   vec4 a = vec4(0.0), b = a, c = a;

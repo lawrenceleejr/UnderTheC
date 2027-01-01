@@ -36,7 +36,7 @@ void main() {
   // Deep between them it is dark, and the sun shines through those that stand before it.
   vec3 e = vG * (${broad ? '0.45 + 0.75 * vK.x' : '0.25 + 0.95 * vK.x'}) * (0.8 + 0.35 * n.y) + KEY * sh * (max(k, 0.0) * ${broad ? '1.0' : '(0.35 + 0.65 * vK.x)'} + max(-k, 0.0) * 0.55 * vec3(1.1, 1.25, 0.45)) + echo(p, n, t);
 ${broad ? `
-  c *= 1.0 - 0.35 * smoothstep(0.14, 0.0, abs(vK.y)) * smoothstep(1.0, 0.2, vK.x) * -1.0; // the rib is paler
+  c *= 0.78 + 0.5 * vK.y * vK.y + 0.9 * smoothstep(0.10, 0.02, abs(vK.y)) * (1.0 - vK.x); // a pale rib
   vec3 r = reflect(d, n); float f = 0.035 + 0.5 * pow(1.0 - max(dot(-d, n), 0.0), 5.0);
   vec3 L = c * e + f * (heaven(vec3(r.x, abs(r.y), r.z)) * vK.w * (0.4 + 0.6 * step(0.0, r.y)) + KEY * 4.0 * pow(max(dot(r, SUN), 0.0), 22.0) * sh);` : `
   vec3 L = c * e;`}
