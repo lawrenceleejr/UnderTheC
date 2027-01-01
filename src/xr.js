@@ -93,6 +93,7 @@ export class Headset {
     this.head.set(p.x, p.y, p.z); this.look.set(o.x, o.y, o.z, o.w);
     if (this.moving) { this.moving = false; this.fresh = true; this.placed = null; this.yaw = undefined; this.tunnel.before = null; if (this.menu.visible) this.toggle(true); } else this.heading = null;
     if (this.fresh) { this.seat.copy(this.head); this.fresh = false; }
+    if (this.size !== this.sized) { this.sized = this.size; for (const v of pose.views) v.requestViewportScale?.(this.size); }
     // One view that holds those of both eyes, with some room to turn before it is drawn.
     const v = [0, 0, 0, 0];
     for (const { projectionMatrix: m } of pose.views) [(m[8] - 1) / m[0], (m[8] + 1) / m[0], (m[9] - 1) / m[5], (m[9] + 1) / m[5]].forEach((t, i) => { v[i] = i % 2 ? Math.max(v[i], t) : Math.min(v[i], t); });
@@ -186,8 +187,9 @@ export class Headset {
   /** A gold ring round the thing on a controller that one is to use: [hand, 'stick', 'low', 'high', 'trigger' or 'grip'], or null. The hand can be 'both'. */
   ringAt(at) { for (const k of ['left', 'right']) this.hands[k].point(at?.[0] === k || at?.[0] === 'both' ? at[1] : null); }
 
-  /** How coarse the edge of the view may be, 0 to 1. The cockpit costs the most there, and much of it is at the edge. */
-  edge(f) { if (f !== this.sharp) { this.sharp = f; this.renderer.xr.setFoveation?.(f); } }
+  /** How coarse the edge of the view may be, 0 to 1; and how long each side of the pictures is, beside the usual.
+   *  The cockpit costs the most, and much of it is at the edge. */
+  edge(f, size = 1) { this.size = size; if (f !== this.sharp) { this.sharp = f; this.renderer.xr.setFoveation?.(f); } }
 
   /** The menu, in front of you and then where it is. `rows()` tells what is on it. */
   toggle(on = !this.menu.visible) {

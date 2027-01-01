@@ -6,10 +6,11 @@
 // It is drawn once per frame into a texture, for both eyes of a headset together: the nearest
 // thing is so far off, beside the distance of the eyes, that they see the same.
 import {
-  BufferAttribute, BufferGeometry, Camera, DataTexture, FloatType, GLSL3, HalfFloatType, LinearMipmapLinearFilter, NearestFilter, Matrix3, Matrix4, Mesh, Quaternion, RGBAFormat, RepeatWrapping, Scene, ShaderMaterial,
-  TextureLoader, Vector2, Vector3, Vector4, WebGLRenderTarget,
+  AlwaysDepth, BufferAttribute, BufferGeometry, Camera, DataTexture, EqualDepth, FloatType, GLSL3, HalfFloatType, LinearMipmapLinearFilter, NearestFilter, Matrix3, Matrix4, Mesh, PlaneGeometry, Quaternion, RGBAFormat, RGBAIntegerFormat, RepeatWrapping, Scene, ShaderMaterial,
+  TextureLoader, UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderTarget,
 } from 'three';
 import { rel, day, COLOUR, FACE } from './glsl.js';
+import { SPAN } from './spectrum.js';
 import * as R from './relativity.js';
 import { Probe, SIZE } from './probe.js';
 import { Shuttle } from './shuttle.js';
@@ -18,48 +19,135 @@ import { STOPS, EACH, YOU, BUCHDAHL, FROM, SUNWARD, orbAt } from './stops.js';
 
 const MAN = { tall: 0.42, from: 7, at: 4.6 }; // half as long as the ship looks at this distance from a hole, in its rs: far too large, like the clock
 const HOLD = 1.6; // L/s²: what the engines can do against gravity. Within a tenth of rs of a horizon it is not enough.
-const N = 3, FAR = 3; // bodies: the two nearest and you, whose field each ray is traced through; and those further off
+const N = 3, FAR = 3; // bodies: up to N whose field each ray is traced through, which are the nearest, the next one if it is near too, and you if you are heavy; and those further off
 
 const RAYS = 330; // across the picture of a headset; what is between them is worked out from them
-const FOVEA = 0.65, f4 = (x) => x.toFixed(7); // how coarse the middle of the picture is in a headset, beside an even one
+const WALL = 0xffff; // what CELLS says where the ship hides all
+/** How much finer than elsewhere the middle of the picture is in a headset: as fine as the screens show, or a little finer, and no more. */
+const SCREEN = 950, fovea = (perRad) => Math.min(0.9, Math.max(0.6, perRad / SCREEN)); // pixels to a radian there
+const f4 = (x) => x.toFixed(7);
+/** Where a place in the picture looks: in a headset it is finest in the middle, and even in angles. */
+const WAY = /* glsl */ `
+uniform vec4 uView; // tangents: left, right, bottom, top; or angles
+uniform float uWarp, uPix, uFovea;
+float pix; // rad to a pixel, here
+vec3 way(vec2 uv) {
+  pix = uPix;
+  if (uWarp < 0.5) return normalize(vec3(mix(uView.xz, uView.yw, uv), -1.0));
+  vec2 v = uv * 2.0 - 1.0, a = 0.5 * (uView.xz + uView.yw) + 0.5 * (uView.yw - uView.xz) * v * (uFovea + (1.0 - uFovea) * v * v);
+  pix *= uFovea + 3.0 * (1.0 - uFovea) * max(v.x * v.x, v.y * v.y);
+  return normalize(vec3(tan(a), -1.0));
+}`;
+/** As the eye sees it, or as light, for the lens. */
+const FILM = 'uniform float uFilm; vec3 film(vec3 c) { return uFilm > 0.5 ? tone(c * uExposure) : min(c, vec3(6000.0)); }';
+/** What is worked out from the few rays around a pixel: see MAP. */
+const BETWEEN = /* glsl */ `
+uniform highp sampler2D uMap0, uMap1, uMap2, uMap3; uniform highp usampler2D uCell0, uCell1, uCell2;
+#define FOUR(m) mix(mix(texelFetch(m, i, 0), texelFetch(m, i + ivec2(1, 0), 0), f.x), mix(texelFetch(m, i + ivec2(0, 1), 0), texelFetch(m, i + 1, 0), f.x), f.y)
+#define CELL ivec2 n = textureSize(uMap0, 0); vec2 p = vUv * vec2(n) - 0.5; ivec2 i = clamp(ivec2(floor(p)), ivec2(1), n - 3); vec2 f = p - vec2(i), bend = 0.5 * f * (f - 1.0)
+/** Between four rays; and how it changes from pixel to pixel, to the side and up. */
+vec4 four(highp sampler2D map, ivec2 i, vec2 f, out vec4 x, out vec4 y) {
+  vec4 a = texelFetch(map, i, 0), b = texelFetch(map, i + ivec2(1, 0), 0), c = texelFetch(map, i + ivec2(0, 1), 0), e = texelFetch(map, i + 1, 0), up = mix(a, b, f.x), to = mix(c, e, f.x);
+  x = mix(b - a, e - c, f.y) / uCell; y = (to - up) / uCell; return mix(up, to, f.y);
+}
+/** Where gravity makes the sky small, a pixel holds more of it: stars are as wide there, and as much fainter, or they would twinkle. */
+float widest(vec3 x, vec3 y) { return clamp(sqrt(max(dot(x, x), dot(y, y))), pix, 0.003); }
+/** How much of the sheet half a pixel covers: else lines that are closer together than pixels break into dots. */
+vec2 spread(vec4 m, vec4 x, vec4 y) { vec2 q = m.xy / m.z, a = x.xy - q * x.z, b = y.xy - q * y.z; return 0.5 * sqrt(a * a + b * b) / abs(m.z); }
+vec4 bent(uvec4 m, vec2 by) { return vec4(unpackHalf2x16(m.x), unpackHalf2x16(m.y)) * by.x + vec4(unpackHalf2x16(m.z), unpackHalf2x16(m.w)) * by.y; }
+vec3 curve(uvec4 m, vec2 by) { vec2 q = unpackHalf2x16(m.z); return vec3(unpackHalf2x16(m.y), q.x) * by.x + vec3(q.y, unpackHalf2x16(m.w)) * by.y; }
+float skyPix; vec2 wide1 = vec2(0.0), wide2 = vec2(0.0);
+void between(out uint code, out vec4 m0, out vec4 m1, out vec4 m2, out vec4 m3) {
+  vec4 x, y; skyPix = pix;
+  CELL; uvec4 cell = texelFetch(uCell0, i, 0); code = cell.x; uint end = code & 15u;
+  m0 = m1 = m2 = m3 = vec4(0.0);
+  if (uOrb[0].w > 0.0 || code >= 128u) { m2 = four(uMap2, i, f, x, y); if (code >> 7 == 3u) wide2 = spread(m2, x, y); }
+  if (end != 1u && end != 2u || code >= 128u) m1 = FOUR(uMap1); // where it is matters little for the sky
+  if (end != 2u) { m0 = four(uMap0, i, f, x, y); skyPix = widest(x.xyz, y.xyz); vec3 more = curve(cell, bend); if (end >= 10u) m1.xyz += more; else m0.xyz += more; }
+  if (code >= 16u) { m3 = four(uMap3, i, f, x, y); if (((code >> 4) & 7u) == 3u) wide1 = spread(m3, x, y); m3 += bent(texelFetch(uCell1, i, 0), bend); }
+  if (code >= 128u) { vec4 more = bent(texelFetch(uCell2, i, 0), bend); m2.xyz += more.xyz; m1.w += more.w; }
+}`;
+/** What shift() does to the light of the Milky Way, for one D: then every pixel has less to do. */
+const HUE = /* glsl */ `
+mat3 hueOf(float D) {
+  float s = log2(max(D, 1e-4)) / ${f4(2 * SPAN)} + 0.5;
+  mat3 a = mat3(spectrum(s, 0.0) + 1.1 * spectrum(s, 3.0), spectrum(s, 1.0), spectrum(s, 2.0) + 0.5 * spectrum(s, 4.0)); a *= D > ${f4(2 ** SPAN)} ? D / ${f4(2 ** SPAN)} : 1.0;
+  float D3 = D * D * D; return (mat3(D3 * (1.0 - uColor)) + a * uColor) * mix(1.0 / D3, 1.0, uBeam);
+}`;
+/** The sky: stars, the Milky Way, the sun. `hue` shifts the color of the Milky Way, and the light of the sun is `sun`. */
+const SKY = /* glsl */ `
+uniform sampler2D uWay, uStars, uFaint; uniform mat3 uSky; uniform float uGlow; uniform vec3 uSun; uniform vec4 uLamp; // to the galaxy's own axes; and a star behind a dark thing
+/** The real stars, brightest first, one to a cell of a cube (Gaia, Tycho and Hipparcos, from
+ *  NASA's Deep Star Maps). They are black bodies, so a shift by D shows them at D·T. */
+vec3 stars(vec3 d, float D) {
+  vec3 a = abs(d), c = vec3(0.0);
+  int face = a.x > a.y && a.x > a.z ? (d.x > 0.0 ? 0 : 1) : a.y > a.z ? (d.y > 0.0 ? 2 : 3) : (d.z > 0.0 ? 4 : 5);
+  vec2 q = face < 2 ? d.zy / a.x : face < 4 ? d.xz / a.y : d.xy / a.z;
+  // In a headset a star is no finer than its screens: there it would twinkle whenever the head turns.
+  float s = uFilm > 0.5 ? max(pix * 0.70, 0.0007) : max(pix * 0.60, 0.0005), by = 1.0 / ((1.0 + dot(q, q)) * s * s);
+  vec2 g = (q * 0.5 + 0.5) * 64.0;
+  ivec2 i = ivec2(clamp(floor(g), 0.0, 63.0));
+  vec4 st = texelFetch(uStars, ivec2(i.x + 64 * face, i.y), 0);
+  vec2 e = (g - vec2(i) - st.rg) / 32.0;
+  float r2 = dot(e, e) * by;
+  if (st.b > 0.0 && r2 < (st.b > 0.5 ? 250.0 : 14.0)) {
+    float F = exp2(13.0 * st.b - 13.0) * smoothstep(0.05, 0.6, st.b);
+    // Bright ones are wider, as on film.
+    c += thermal(exp2(11.0 + 4.0 * st.a), D) * F * (exp(-r2) + 0.02 * F * exp(-r2 * 0.05) * smoothstep(0.5, 0.3, max(abs(g.x - float(i.x) - 0.5), abs(g.y - float(i.y) - 0.5)))) * 0.75e-4 / (s * s);
+  }
+  // Beyond the catalog: many more, too faint for it. See load().
+  vec2 h = q * 90.0, j = floor(h);
+  st = texelFetch(uFaint, ivec2(j) + ivec2(90 + 180 * face, 90), 0);
+  e = (h - j - st.rg) / 90.0; r2 = dot(e, e) * by;
+  if (st.a > 0.5 && r2 < 12.0) { float m3 = st.b * st.b * st.b; c += thermal(2700.0 + 26000.0 * m3, D) * (0.15 + 0.85 * m3) * exp(-r2) * 1.1e-8 / (s * s); }
+  return c;
+}
+/** The Milky Way, as Gaia measured it. */
+vec3 galaxy(vec3 d, float lod) {
+  vec3 q = uSky * d, c = textureLod(uWay, vec2(atan(-q.z, -q.x) / (2.0 * PI) + 0.5, asin(clamp(q.y, -1.0, 1.0)) / PI + 0.5), lod).rgb;
+  return c * c * uGlow + vec3(0.0006, 0.0007, 0.0010);
+}
+vec3 galaxy(vec3 d, float D, float lod) { vec3 c = galaxy(d, lod); return shift(c, vec2(1.1 * c.r, 0.5 * c.b), D); }
+vec3 sky(vec3 d, float D, mat3 hue, vec3 sun) {
+  vec3 c = stars(uSky * d, D) + max(hue * galaxy(d, 0.0), 0.0);
+  float a = acos(clamp(dot(d, uSun), -1.0, 1.0));
+  if (uLamp.w > 0.0) { float q = acos(clamp(dot(d, uLamp.xyz), -1.0, 1.0)); c += thermal(3000.0, D) * uLamp.w * (smoothstep(0.014, 0.008, q) * 7.0 + 0.12 * exp(-q * 45.0)); }
+  return c + sun * (900.0 * smoothstep(0.0125, 0.0105, a) + 0.0016 / (a * a + 0.0009) + 0.012 * exp(-a * 5.0));
+}`;
 const TRACE = /* glsl */ `
 precision highp float;
-${COLOUR}
-uniform sampler2D uGrain, uEarth, uNight, uMoon, uCloud, uWay, uStars;
-uniform mat3 uSky; // to the galaxy's own axes
-uniform float uGlow;
+${COLOUR} ${FILM} ${WAY} ${HUE}
+const float PI = 3.14159265;
+${SKY}
+uniform sampler2D uGrain, uEarth, uNight, uMoon, uCloud;
 uniform vec4 uBody[${N + FAR}]; // place, isotropic radius of the surface. The nearest is the origin.
 uniform int uRing; // which one has rings
 uniform float uMass[${N + FAR}], uDense[${N + FAR}]; // GM/2c²; 2GM/Rc²
 uniform int uKind[${N + FAR}];
 uniform vec4 uOrb[2];
 uniform vec4 uDial; uniform vec3 uDialV; uniform float uDialRate; uniform vec3 uDialHand; // a clock that was thrown
-uniform vec3 uEye, uVel, uSun;
+uniform vec3 uEye, uVel;
 uniform mat3 uTurn; // from the picture to the frame at rest
-uniform vec4 uView; // tangents: left, right, bottom, top
 uniform vec4 uPod; uniform mat3 uAboard; // the eyes in the ship, and rad to be on the safe side; from the eyes' axes to the ship's
-uniform float uWarp, uCell; uniform ivec2 uPart; // for a headset: finest in the middle; and which tiles are drawn now, of how many
-float pix; // rad to a pixel, here
-uniform float uPix, uClock, uGrid, uStride, uAura;
+uniform float uCell, uAll; // pixels to one of the few rays; whether all are followed
+uniform float uClock, uGrid, uStride, uAura;
 uniform float uTurned[${N + FAR}]; // how far each has turned
 uniform float uCatch; // no light comes back from that close to it
 uniform vec3 uTwist, uDrag; // 2GJ/c³ of the nearest; and how fast it drags space along here, times n
 uniform float uSoft; // of an invisible mass, that is spread out
-uniform vec4 uLamp; // a star behind it
-uniform int uSteps;
+uniform int uSteps, uNear, uMany; // the bodies that a ray may meet on its way come first, and of the others the heavy ones
+uniform float uLong, uHere; // steps may be longer where little bends; and S where the eye is
 uniform vec4 uIn; // beside a hole, or in it: which way is out, and how far from the middle, in rs; 0 elsewhere
 varying vec2 vUv;
 
-#define FOVEA ${f4(FOVEA)}
 const vec3 LUM = vec3(0.30, 0.45, 0.25);
-const float PI = 3.14159265;
 
 /** S and its gradient; and how far the nearest body is. */
 vec4 field(vec3 x, out float near) {
   vec3 g = vec3(0.0); float S = 0.0;
   near = 1e9;
-  for (int i = 0; i < ${N}; i++) {
-    if (uMass[i] <= 0.0 && uBody[i].w <= 0.0) continue;
+  for (int i = 0; i < uMany; i++) {
+    if (i >= uNear && uMass[i] <= 1e-7) break;
     vec3 d = x - uBody[i].xyz;
     float r2 = dot(d, d) + (i == 0 ? uSoft : 0.0), q = inversesqrt(r2), s = uMass[i] * q;
     S += s; g -= d * (s * q * q);
@@ -67,8 +155,8 @@ vec4 field(vec3 x, out float near) {
   }
   return vec4(g, S);
 }
-float index(float S) { return (1.0 + S) * (1.0 + S) * (1.0 + S) / (1.0 - S); }
-vec3 pull(vec4 f) { float n = index(f.w); return f.xyz * (n * n * (3.0 / (1.0 + f.w) + 1.0 / (1.0 - f.w))); }
+float index(float S) { S = min(S, 0.985); return (1.0 + S) * (1.0 + S) * (1.0 + S) / (1.0 - S); }
+vec3 pull(vec4 f) { float n = index(f.w); f.w = min(f.w, 0.985); return f.xyz * (n * n * (3.0 / (1.0 + f.w) + 1.0 / (1.0 - f.w))); }
 
 /** A spin drags light along: twist() of relativity.js. */
 vec3 twist(vec3 k, vec3 x) {
@@ -81,51 +169,6 @@ vec4 grain3(vec3 p, vec3 n) {
   vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z;
   return w.x * textureLod(uGrain, p.zy, 0.0) + w.y * textureLod(uGrain, p.xz, 0.0) + w.z * textureLod(uGrain, p.xy, 0.0);
 }
-float hash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
-
-/** The real stars, brightest first, one to a cell of a cube (Gaia, Tycho and Hipparcos, from
- *  NASA's Deep Star Maps). They are black bodies, so a shift by D shows them at D·T. */
-vec3 stars(vec3 d, float D, float crowd) {
-  vec3 a = abs(d), c = vec3(0.0);
-  int face = a.x > a.y && a.x > a.z ? (d.x > 0.0 ? 0 : 1) : a.y > a.z ? (d.y > 0.0 ? 2 : 3) : (d.z > 0.0 ? 4 : 5);
-  vec2 q = face < 2 ? d.zy / a.x : face < 4 ? d.xz / a.y : d.xy / a.z;
-  float s = max(pix * 0.60, 0.0005), far = 1.0 + dot(q, q);
-  vec2 g = (q * 0.5 + 0.5) * 64.0;
-  ivec2 i = ivec2(clamp(floor(g), 0.0, 63.0));
-  vec4 st = texelFetch(uStars, ivec2(i.x + 64 * face, i.y), 0);
-  if (st.b > 0.0) {
-    vec2 e = (g - vec2(i) - st.rg) / 32.0;
-    float r2 = dot(e, e) / (far * s * s), F = exp2(13.0 * st.b - 13.0) * smoothstep(0.05, 0.6, st.b);
-    // Bright ones are wider, as on film.
-    c += thermal(exp2(11.0 + 4.0 * st.a), D) * F * (exp(-r2) + 0.02 * F * exp(-r2 * 0.05) * smoothstep(0.5, 0.3, max(abs(g.x - float(i.x) - 0.5), abs(g.y - float(i.y) - 0.5)))) * 0.75e-4 / (s * s);
-  }
-  // Beyond the catalog: many more, too faint for it.
-  vec2 h = q * 90.0, j = floor(h);
-  float k = hash(vec3(j, float(face))), m = hash(vec3(j.yx, float(face) + 31.0));
-  if (k < 0.12 + 0.8 * crowd) {
-    vec2 e = (h - j - 0.15 - 0.7 * vec2(hash(vec3(j, 71.0)), hash(vec3(j, 13.0)))) / 90.0;
-    c += thermal(2700.0 + 26000.0 * m * m * m, D) * (0.15 + 0.85 * m * m * m) * exp(-dot(e, e) / (far * s * s)) * 1.1e-8 / (s * s);
-  }
-  return c;
-}
-/** The Milky Way, as Gaia measured it. */
-vec3 galaxy(vec3 d, float D, float lod) {
-  vec3 q = uSky * d;
-  vec2 uv = vec2(atan(-q.z, -q.x) / (2.0 * PI) + 0.5, asin(clamp(q.y, -1.0, 1.0)) / PI + 0.5);
-  vec3 c = textureLod(uWay, uv, lod).rgb;
-  c = c * c * uGlow + vec3(0.0006, 0.0007, 0.0010);
-  return shift(c, vec2(1.1 * c.r, 0.5 * c.b), D);
-}
-float crowdAt(vec3 d) { vec3 q = uSky * d; return textureLod(uWay, vec2(atan(-q.z, -q.x) / (2.0 * PI) + 0.5, asin(clamp(q.y, -1.0, 1.0)) / PI + 0.5), 3.0).g; }
-vec3 sky(vec3 d, float D) {
-  float s = dot(d, uSun);
-  vec3 g = galaxy(d, D, 0.0), c = stars(uSky * d, D, min(1.2 * crowdAt(d), 0.7)) + g;
-  float a = acos(clamp(s, -1.0, 1.0));
-  if (uLamp.w > 0.0) { float q = acos(clamp(dot(d, uLamp.xyz), -1.0, 1.0)); c += thermal(3000.0, D) * uLamp.w * (smoothstep(0.014, 0.008, q) * 7.0 + 0.12 * exp(-q * 45.0)); }
-  c += thermal(5800.0, D) * (900.0 * smoothstep(0.0125, 0.0105, a) + 0.0016 / (a * a + 0.0009) + 0.012 * exp(-a * 5.0));
-  return c;
-}
-
 /** Saturn's rings by their distance from its center, in Saturn's radii: C, B, Cassini, A, and
  *  beyond them the E ring, much brighter here than it is. */
 vec2 ringAt(float r) {
@@ -272,29 +315,40 @@ float well(float r, int i) {
   else { float k = at * at * at / rs, a = at; z = 2.0 * sqrt(max(rs * (at - rs), 0.0)) - sqrt(k) * (sqrt(max(1.0 - R_ * R_ / k, 0.0)) - sqrt(max(1.0 - a * a / k, 0.0))); }
   return -(2.0 * sqrt(rs * max(edge - rs, 0.0)) - z);
 }
-float sheetAt(vec2 p) { float h = -1.55; for (int i = 0; i < ${N}; i++) h += well(length(p - uBody[i].xz), i); return h; }
+float sheetAt(vec2 p) { float h = -1.55; for (int i = 0; i < uNear; i++) h += well(length(p - uBody[i].xz), i); return h; }
 
-/** The lines of the sheet at p, seen from far away and this steeply. */
-void inked(vec2 p, float far, float steep, inout vec3 c, inout float T) {
+/** The lines of the sheet at p, seen from far away and this steeply. least: half a pixel there at least, where gravity makes the picture small. */
+void inked(vec2 p, float far, float steep, vec2 least, inout vec3 c, inout float T) {
   float h0 = sheetAt(p);
   vec2 sl = vec2(sheetAt(p + vec2(0.02, 0.0)) - h0, sheetAt(p + vec2(0.0, 0.02)) - h0) / 0.02;
   float w = far * pix / max(steep, 0.06) * 0.5;
-  vec2 e2 = abs(fract(p * 2.0 - 0.5) - 0.5) / 2.0, w2 = vec2(w) * sqrt(1.0 / (1.0 + sl * sl)) + 1e-5;
+  vec2 e2 = abs(fract(p * 2.0 - 0.5) - 0.5) / 2.0, w2 = max(vec2(w) * sqrt(1.0 / (1.0 + sl * sl)), least) + 1e-5;
   vec2 on = (1.0 - smoothstep(vec2(0.6), vec2(1.9), e2 / w2)) * min(vec2(1.0), 0.10 / w2);
-  float S = 0.0; for (int j = 0; j < ${N}; j++) S += uMass[j] / max(length(p - uBody[j].xz), uMass[j]);
+  float S = 0.0; for (int j = 0; j < uNear; j++) S += uMass[j] / max(length(p - uBody[j].xz), uMass[j]);
   float rate = clamp((1.0 - S) / (1.0 + S), 0.0, 1.0); // how fast clocks run there
   vec3 ink = mix(vec3(2.6, 0.30, 0.04), mix(vec3(2.0, 1.15, 0.35), vec3(0.16, 0.62, 0.66), smoothstep(0.55, 0.95, rate)), smoothstep(0.0, 0.55, rate));
   float o = uGrid * smoothstep(13.5, 8.0, length(p)) * max(max(on.x, on.y) * 0.75, 0.05);
   c += T * ink * o * 0.8; T *= 1.0 - 0.6 * o;
 }
 
+// See MAP: what a ray went through on its way, up to two of them: 1 rings from above, 2 rings from below, 3 the sheet, 4 air; and where, or how high. Over 4 nothing is to be seen: rings where there is no ice, air too thin, and the far end of the sheet.
+int over = 0; bool bad = false; vec4 mark = vec4(0.0), mark2 = vec4(0.0);
+int ice(float down, float r, float m) { return (down < 0.0 ? 1 : 2) + (r > 5.21 || r < max(1.23, 11.4 * m) ? 4 : 0); }
+void note(int what, vec4 m) { if (over == 0) { over = what; mark = m; } else if (over < 8) { over += 8 * what; mark2 = m; } else bad = true; }
+
+/** Where the eye stands over the rings. A place in their plane is known by the way to it from there, which changes evenly even where they are seen from the edge. */
+vec3 stand() { return uEye - uBody[uRing].xyz; }
+bool flatly(float down) { return abs(down) < 0.01 || abs(stand().y) < 0.02; }
+vec2 toward(vec3 z) { return normalize(z - stand()).xz; }
+vec3 place(vec2 m) { vec3 e = stand(); return vec3(e.xz + m * abs(e.y) / sqrt(max(1.0 - dot(m, m), 1e-9)), 0.0).xzy; }
+
 /** Where a straight piece of a ray meets the sheet. The sheet is only a drawing, without any weight: no ray may depend on it. */
-void sheet(vec3 x, vec3 v, float l, float hit, float path, inout float above, inout vec3 c, inout float T, inout int over, inout bool bad, inout vec4 mark) {
+void sheet(vec3 x, vec3 v, float l, float hit, float path, inout float above, inout vec3 c, inout float T) {
   float from = 0.0;
-  for (int i = 0; i < 8 && from < 1.0; i++) {
-    float to = i == 7 ? 1.0 : min(1.0, from + max(0.22, 0.55 * abs(above)) / l); vec3 y = x + v * l * to;
+  for (int i = 0; i < 16 && from < 1.0; i++) {
+    float to = i == 15 ? 1.0 : min(1.0, from + max(0.22, 0.55 * abs(above)) / l); vec3 y = x + v * l * to;
     float now = y.y - sheetAt(y.xz);
-    if ((now > 0.0) != (above > 0.0) && length(y.xz) < 13.6) { // a ray that goes out ends at just 13.5, where the ink has faded
+    if ((now > 0.0) != (above > 0.0) && length(y.xz) < 14.6) { // a ray that goes out ends at just 14.5; the ink has faded before
       float lo = from, hi = to, t = 0.5 * (lo + hi);
       for (int w = 0; w < 6; w++) { t = 0.5 * (lo + hi); vec3 z = x + v * l * t; if ((z.y - sheetAt(z.xz) > 0.0) == (above > 0.0)) lo = t; else hi = t; }
       if (t < hit) {
@@ -302,9 +356,9 @@ void sheet(vec3 x, vec3 v, float l, float hit, float path, inout float above, in
         vec2 sl = vec2(sheetAt(z.xz + vec2(0.02, 0.0)) - z.y, sheetAt(z.xz + vec2(0.0, 0.02)) - z.y) / 0.02;
         float steep = abs(dot(v, normalize(vec3(-sl.x, 1.0, -sl.y))));
 #ifdef MAP
-        if (over != 0) bad = true; over = 3; mark = vec4(z.xz, path + t * l, steep);
+        float far = path + t * l; note(length(z.xz) > 13.3 ? 7 : 3, vec4((z.xz - uEye.xz) / far, 1.0 / far, steep)); // as in perspective: this changes evenly
 #else
-        inked(z.xz, path + t * l, steep, c, T);
+        inked(z.xz, path + t * l, steep, vec2(0.0), c, T);
 #endif
       }
     }
@@ -319,28 +373,18 @@ void sheet(vec3 x, vec3 v, float l, float hit, float path, inout float above, in
 #ifdef MAP
 layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec4 o3;
 #endif
-#if defined(EASY) || defined(HARD)
-uniform highp sampler2D uMap0, uMap1, uMap2, uMap3, uCell0, uCell1, uCell2, uCell3;
-#define FOUR(m) mix(mix(texelFetch(m, i, 0), texelFetch(m, i + ivec2(1, 0), 0), f.x), mix(texelFetch(m, i + ivec2(0, 1), 0), texelFetch(m, i + 1, 0), f.x), f.y)
-bool quick(out int code, out vec4 m0, out vec4 m1, out vec4 m2, out vec4 m3) {
-  ivec2 n = textureSize(uMap0, 0); vec2 p = vUv * vec2(n) - 0.5;
-  ivec2 i = clamp(ivec2(floor(p)), ivec2(1), n - 3); vec2 f = p - vec2(i), bend = 0.5 * f * (f - 1.0);
-  vec4 cell = texelFetch(uCell0, i, 0); code = int(cell.w + 0.5);
-  m0 = m1 = m2 = m3 = vec4(0.0);
-  if (code == 0) return false;
-  if (uOrb[0].w > 0.0) m2 = FOUR(uMap2);
-  if (code % 100 != 2) {
-    m0 = FOUR(uMap0); m1 = FOUR(uMap1);
-    vec3 more = cell.xyz * bend.x + texelFetch(uCell1, i, 0).xyz * bend.y;
-    if (code % 100 >= 10) m1.xyz += more; else m0.xyz += more;
-  }
-  if (code >= 100) m3 = FOUR(uMap3) + texelFetch(uCell2, i, 0) * bend.x + texelFetch(uCell3, i, 0) * bend.y;
-  return true;
-}
+#ifdef EASY
+${BETWEEN}
 #endif
 
-/** How much a ray that is on its way out will still be bent, all in one go. */
-vec3 rest(vec3 x, vec3 d) { vec3 turn = vec3(0.0); for (int j = 0; j < ${N}; j++) { vec3 o = x - uBody[j].xyz; float r = length(o), cs = dot(o, d) / r; turn -= 4.0 * uMass[j] * (o - d * dot(o, d)) / (r * r * max(1.0 + cs, 0.05)); } return turn; }
+/** How much a ray at o from a body, in the direction d, will still be bent by it, all in one go: to second order in m/r, by the
+ *  closed orbit of light where n² = 1 + 8S + 30S². From straight out to far past it that is within a thousandth of a radian at 30 m. */
+vec3 bending(vec3 o, vec3 d, float m) {
+  float r = length(o), q = m / r, c = dot(o, d) / r; vec3 e = o / r - d * c;
+  float s2 = max(dot(e, e), 1e-9), s = sqrt(s2), t = s / max(1.0 + c, 1e-3), one = 4.0 * q * t, h = one + clamp(q * q * (15.0 * (s2 > 2e-3 ? (atan(s, c) - c * s) / s2 : 0.667 * s) - 16.0 * t), 0.0, one);
+  return e * (-h * (1.0 + 0.333 * h * h) / s);
+}
+vec3 rest(vec3 x, vec3 d) { vec3 turn = vec3(0.0); for (int j = 0; j < uNear; j++) turn += bending(x - uBody[j].xyz, d, uMass[j]); return turn; }
 
 /** The view of someone who falls in: plunge() of relativity.js, with the rings on the way. */
 void plunge(inout vec3 d, float D, inout float T, inout vec3 c) {
@@ -356,7 +400,14 @@ void plunge(inout vec3 d, float D, inout float T, inout vec3 c) {
     vec3 er = uIn.xyz * cos(phi) + t * sin(phi);
     if (uRing == 0 && k == 1 && ya * er.y < 0.0) {
       float R_ = m4 / u;
-      if (R_ < 6.0) { vec4 ring = rings(er * 0.5 * (R_ - 0.5 * m4 + sqrt(R_ * max(R_ - m4, 0.0))), normalize(er * P + (t * cos(phi) - uIn.xyz * sin(phi)) * b * u), 0, D / E); c += T * ring.rgb; T *= 1.0 - ring.a; }
+      if (R_ < 6.0) {
+        vec3 z = er * 0.5 * (R_ - 0.5 * m4 + sqrt(R_ * max(R_ - m4, 0.0))), v = normalize(er * P + (t * cos(phi) - uIn.xyz * sin(phi)) * b * u);
+#ifdef MAP
+        if (flatly(v.y)) bad = true; note(ice(v.y, R_, uMass[0]), vec4(toward(z), v.xz));
+#else
+        vec4 ring = rings(z, v, 0, D); c += T * ring.rgb; T *= 1.0 - ring.a;
+#endif
+      }
     }
     ya = er.y;
   }
@@ -367,13 +418,24 @@ ${POD}
 /** Whether the ship itself hides what is there. */
 bool hidden(vec3 q) {
   if (uPod.w <= 0.0) return false;
-  vec3 d = uAboard * q, mid = vec3(0.0, 0.1, -0.995); float off = acos(clamp(dot(d, mid), -1.0, 1.0)), by = uPod.w;
-#ifdef MAP
-  by += 4.0 * uCell * pix;
-#endif
+  vec3 d = uAboard * q, mid = vec3(0.0, 0.1, -0.995); float off = acos(clamp(dot(d, mid), -1.0, 1.0)), by = uPod.w + 1.5 * uCell * pix;
   if (off <= by) return false;
   return !clearOf(uPod.xyz, (mid * sin(by) + d * sin(off - by)) / max(sin(off), 1e-4));
 }
+/** Blue air, this high over the ground and this much toward the sun. */
+vec3 air(float low, float sun, float D) {
+  float lit = smoothstep(-0.25, 0.5, uDense[0] + (1.0 - uDense[0]) * sun);
+  vec3 L = vec3(0.16, 0.42, 1.0) * uAura * exp(-max(low, 0.0) / (0.013 * uBody[0].w)) * lit * 1.5 * (1.0 - uDense[0]);
+  return shift(L, vec2(0.0, 0.4) * L.b, D);
+}
+#ifdef EASY
+/** What lies at a mark: see note(). */
+void passed(uint what, vec4 m, vec2 wide, float D, inout vec3 c, inout float T) {
+  if (what == 1u || what == 2u) { vec4 ring = rings(place(m.xy), vec3(m.z, (what == 1u ? -1.0 : 1.0) * sqrt(max(1.0 - dot(m.zw, m.zw), 0.0)), m.w), uRing, D); c += T * ring.rgb; T *= 1.0 - ring.a; }
+  else if (what == 3u) inked(uEye.xz + m.xy / m.z, 1.0 / m.z, m.w, wide, c, T);
+  else if (what == 4u) c += T * air(m.x, m.y, D);
+}
+#endif
 void trace(vec3 q) {
   // From the ship's frame to that of someone at rest here.
   vec3 e = uTurn * q;
@@ -382,48 +444,53 @@ void trace(vec3 q) {
   float near;
   vec3 x = uEye;
   vec4 f = field(x, near);
-  float alpha = (1.0 - f.w) / (1.0 + f.w);
+  float alpha = (1.0 - uHere) / (1.0 + uHere);
   float D = g * (1.0 + dot(uVel, d)) / (alpha * (1.0 - dot(uDrag, d))); // all I see from far away is shifted by this, as my clock is slow
   bool spun = uTwist.y != 0.0 && uIn.w <= 0.0;
   vec3 k = (spun ? normalize(d - uDrag) : d) * index(f.w), c = vec3(0.0);
-  float T = 1.0, path = 0.0, seen = 1e4, low = 1e9;
+  float T = 1.0, path = 0.0, low = 1e9;
   vec3 lowN = vec3(0.0, 1.0, 0.0);
   vec3 a = pull(f); if (spun) a += twist(k, x);
   float above = uGrid > 0.0 ? x.y - sheetAt(x.xz) : 1.0;
   bool done = false;
   bool deep = uIn.w > 0.0;
-  if (deep) { D = g * (1.0 + dot(uVel, d)); float E = 1.0 + inversesqrt(uIn.w) * dot(d, uIn.xyz); plunge(d, D, T, c); D /= max(E, 1e-6); }
-  bool easy = false;
-#ifdef EASY
-  int code = 0; vec4 m0, m1, m2, m3;
-  if (deep || !quick(code, m0, m1, m2, m3)) { discard; return; } else {
-    easy = true; k = m0.xyz; x = m1.xyz; path = m1.w; c = m2.rgb; f.w = 0.0;
-    int over = code / 100, end = code % 100;
-    if (over == 1 || over == 2) { vec4 ring = rings(vec3(m3.x, 0.0, m3.y), vec3(m3.z, (over == 1 ? -1.0 : 1.0) * sqrt(max(1.0 - dot(m3.zw, m3.zw), 0.0)), m3.w), uRing, D); c += T * ring.rgb; T *= 1.0 - ring.a; }
-    if (over == 3) inked(m3.xy, m3.z, m3.w, c, T);
-    if (end >= 10) c += T * surface(end - 10, normalize(m1.xyz), normalize(k), D);
-    if (end != 1) { T = 0.0; seen = path; done = true; }
+  if (deep) { D = g * (1.0 + dot(uVel, d)); float E = 1.0 + inversesqrt(uIn.w) * dot(d, uIn.xyz); D /= max(E, 1e-6);
+#ifndef EASY
+    plunge(d, D, T, c);
+#endif
   }
+  bool easy = false, beside = !deep; // whether one of those further off may be there
+#ifdef EASY
+  uint code; vec4 m0, m1, m2, m3; between(code, m0, m1, m2, m3);
+  easy = true; k = m0.xyz; x = m1.xyz; if (m2.w > 0.0) c = thermal(3000.0, D) * m2.w; f.w = 0.0;
+  uint end = code & 15u; if (end == 0u) { discard; return; } // it is not for this one
+  passed((code >> 4) & 7u, m3, wide1, D, c, T); passed(code >> 7, vec4(m2.xyz, m1.w), wide2, D, c, T);
+  if (end >= 10u) c += T * surface(int(end) - 10, normalize(m1.xyz), normalize(k), D);
+  if (end != 1u && end != 3u) { T = 0.0; done = true; } else pix = skyPix;
+  beside = end == 3u;
 #endif
 #ifdef MAP
-  int code = 1; float wide = uCell * pix;
+  int code = 1; float wide = uCell * pix, glow = 0.0;
 #endif
 #ifndef EASY
-  int over = 0; bool bad = false; vec4 mark = vec4(0.0);
+  // Steps after Nyström, of the fourth order, each in two pieces: to its middle, and on from there. So it takes a fifth of the
+  // steps that the plain way would take to be as exact, and the field only once for each piece.
+  float h = 0.0; vec3 x0 = x, a0 = a, am = a;
   for (int i = 0; i < (deep ? 0 : uSteps); i++) {
-    float n = index(f.w), h = uStride * near * (1.0 - 0.7 * f.w);
-    vec3 k1 = k + a * (0.5 * h / n), y = x + k1 * (h / n);
+    bool on = (i & 1) == 1; vec3 y; // on: the second piece
+    if (on) y = x0 + k * h + (a0 + 2.0 * am) * (h * h / 6.0);
+    else { h = uStride * uLong * near * (1.0 - 0.6 * f.w) / index(f.w); x0 = x; a0 = a; y = x + (k + a * (0.25 * h)) * (0.5 * h); }
     f = field(y, near);
     vec3 s = y - x;
     float l = length(s);
-    vec3 v = s / l;
+    vec3 v = s / l, sag = (on ? am : a0) * (-0.125 * h * h); // between its ends it lies this much, times t(1 - t), beside a straight line
     // What does this piece of the ray meet first?
     float hit = 2.0; int who = -1; vec3 hn = vec3(0.0);
-    for (int j = 0; j < ${N}; j++) {
+    for (int j = 0; j < uNear; j++) {
       float r = uBody[j].w;
       if (r <= 0.0) continue;
       vec3 o = x - uBody[j].xyz;
-      float b = dot(o, v), cc = dot(o, o) - r * r;
+      float b = clamp(-dot(o, v) / l, 0.0, 1.0); o += sag * (b * (1.0 - b)); b = dot(o, v); float cc = dot(o, o) - r * r;
       if (j == 0 && uAura > 0.0) { vec3 at = o + v * clamp(-b, 0.0, l); float z = length(at); if (z - r < low) { low = z - r; lowN = at / z; } }
       float disc = b * b - cc;
       if (disc < 0.0) continue;
@@ -450,19 +517,20 @@ void trace(vec3 q) {
     if (uRing >= 0) {
       float ya = x.y - uBody[uRing].y, yb = y.y - uBody[uRing].y;
       if ((ya > 0.0) != (yb > 0.0)) {
-        float t = ya / (ya - yb);
+        float t = ya / (ya - yb); t = clamp(t + sag.y * t * (1.0 - t) / (ya - yb), 0.0, 1.0);
+        vec3 z = x + s * t + sag * (t * (1.0 - t)) - uBody[uRing].xyz, v = normalize(s + sag * (1.0 - 2.0 * t)); z.y = 0.0;
 #ifdef MAP
-        vec3 z = x + s * t - uBody[uRing].xyz; float m = uMass[uRing], r = length(z.xz), R_ = r * (1.0 + m / r) * (1.0 + m / r);
-        if (t < hit && R_ < 6.0 && R_ > 1.0) { if (over != 0 || abs(v.y) < 0.06) bad = true; over = v.y < 0.0 ? 1 : 2; mark = vec4(z.xz, v.xz); }
+        float m = uMass[uRing], r = length(z.xz), R_ = r * (1.0 + m / r) * (1.0 + m / r);
+        if (t < hit && R_ < 6.0 && R_ > 1.0) { if (flatly(v.y)) bad = true; note(ice(v.y, R_, m), vec4(toward(z), v.xz)); }
 #else
-        if (t < hit) { vec4 ring = rings(x + s * t - uBody[uRing].xyz, v, uRing, D); c += T * ring.rgb; T *= 1.0 - ring.a; if (ring.a > 0.002) seen = min(seen, path + t * l); }
+        if (t < hit) { vec4 ring = rings(z, v, uRing, D); c += T * ring.rgb; T *= 1.0 - ring.a; }
 #endif
       }
 #ifdef MAP
-      else if (abs(v.y) < 0.06 && abs(yb) < 3.0 * wide * (path + l) && length(y.xz - uBody[uRing].xz) < 6.5) bad = true; // thin, seen from the edge
+      else if (abs(v.y) < 0.06 && abs(yb) < 1.5 * wide * (path + l) && length(y.xz - uBody[uRing].xz) < 6.5) bad = true; // thin, seen from the edge
 #endif
     }
-    if (uGrid > 0.0) sheet(x, v, l, hit, path, above, c, T, over, bad, mark);
+    if (uGrid > 0.0) sheet(x, v, l, hit, path, above, c, T);
     // Orbs: small glowing clouds, summed exactly along each piece.
     for (int j = 0; j < 2; j++) {
       if (uOrb[j].w <= 0.0) continue;
@@ -474,12 +542,16 @@ void trace(vec3 q) {
 #endif
       float s0 = -b, s1 = min(hit, 1.0) * l - b, hh = sqrt(h2);
       float I = (s1 / (s1 * s1 + h2) - s0 / (s0 * s0 + h2) + (atan(s1 / hh) - atan(s0 / hh)) / hh) / (2.0 * h2);
+#ifdef MAP
+      glow += I * 0.0022 * uOrb[j].w;
+#else
       c += T * thermal(3000.0, D) * I * 0.0022 * uOrb[j].w;
+#endif
     }
 #ifdef MAP
     if (who >= 0) {
       code = 10 + who; if (who == ${N} || uKind[who] == 3) bad = true;
-      if (who < ${N} && uDense[who] >= 0.99) { code = 2; bad = false; }
+      if (who < ${N} && (uDense[who] >= 0.99 || uKind[who] == 5)) { code = 2; bad = false; }
       k = v; x = hn; path += hit * l; done = true;
       break;
     }
@@ -487,10 +559,10 @@ void trace(vec3 q) {
     if (who >= 0) {
       if (who == ${N}) c += T * dial(hn, v, D, pix * (path + hit * l) / uDial.w);
       else if (uDense[who] < 0.99) c += T * surface(who, hn, v, D);
-      T = 0.0; seen = min(seen, path + hit * l); done = true;
+      T = 0.0; done = true;
       break;
     }
-    if (f.w > 0.985 || (spun && dot(y - uBody[0].xyz, k) < 0.0 && distance(y, uBody[0].xyz) < uCatch && uDense[0] >= 0.99)) {
+    if (f.w > 0.985 || (spun && dot(y - uBody[0].xyz, v) < 0.0 && distance(y, uBody[0].xyz) < uCatch && uDense[0] >= 0.99)) {
       T = 0.0; done = true;
 #ifdef MAP
       code = 2;
@@ -499,110 +571,146 @@ void trace(vec3 q) {
     }
     path += l;
     x = y;
-    a = pull(f); if (spun) a += twist(k1, x);
-    k = k1 + a * (0.5 * h / n);
+    a = pull(f); if (spun) a += twist(k + (on ? am * h : a0 * (0.5 * h)), x);
+    if (T < 0.01) break;
+    if (!on) { am = a; continue; }
+    k += (a0 + 4.0 * am + a) * (h / 6.0);
     k *= index(f.w) / length(k); // light stays light
     // Out in the open: the rest of the bending in one go.
     bool out_ = length(x) > 8.0;
-    for (int j = 0; j < ${N}; j++) if (uBody[j].w > 0.0 || uMass[j] > 0.0) {
+    for (int j = 0; j < uNear; j++) {
       vec3 o = x - uBody[j].xyz; float to = dot(o, k) / length(k), l2 = dot(o, o);
       if ((to < 0.0 && l2 - to * to < 60.0) || l2 < 196.0 * uMass[j] * uMass[j]) out_ = false;
     }
     if (out_) {
-      if (uGrid > 0.0 && length(x.xz) < 13.5) { // the sheet goes on a little farther
+      if (uGrid > 0.0 && length(x.xz) < 14.5) { // the sheet goes on a little farther
         vec3 w = normalize(k); float A = max(dot(w.xz, w.xz), 1e-3), B = dot(x.xz, w.xz);
-        sheet(x, w, min((sqrt(B * B + A * (182.25 - dot(x.xz, x.xz))) - B) / A, 40.0), 2.0, path, above, c, T, over, bad, mark);
+        sheet(x, w, min((sqrt(B * B + A * (210.25 - dot(x.xz, x.xz))) - B) / A, 40.0), 2.0, path, above, c, T);
       }
       break;
     }
-    if (T < 0.01) break;
   }
 #endif
 #ifdef MAP
-  if (!done && f.w > 0.55) code = 2;
-  if (!done && uAura > 0.0 && low < 0.12 * uBody[0].w) bad = true;
-  k = normalize(k); if (code == 1) k = normalize(k + rest(x, k));
-  o0 = vec4(k, bad ? 0.0 : float(code + 100 * over)); o1 = vec4(x, path); o2 = vec4(c, 1.0); o3 = mark;
+  if (deep) { k = d; if (T <= 0.0) code = 2; } else if (!done && f.w > 0.55) code = 2;
+  if (!done && uAura > 0.0 && low < 0.2 * uBody[0].w) note(low < 0.12 * uBody[0].w ? 4 : 7, vec4(low, dot(lowN, uSun), 0.0, 0.0));
+  k = normalize(k);
+  if (code == 1 && !deep) {
+    k = normalize(k + rest(x, k)); vec3 turn = vec3(0.0);
+    for (int j = uNear; j < uMany; j++) { // those further off: only right beside one is there more to do for each pixel than this
+      vec3 o = x - uBody[j].xyz; float b = dot(o, k), l2 = dot(o, o), p = sqrt(max(l2 - b * b, 0.0));
+      if (b < 0.0 && p < (uKind[j] == 0 ? 6.3 : uBody[j].w) + 1.0 + 4.0 * uMass[j]) code = 3;
+      turn += bending(o, k, uMass[j]);
+    }
+    if (code == 1) k = normalize(k + turn);
+  }
+  o0 = vec4(k, bad ? 0.0 : float(code + 16 * over)); o1 = vec4(x, mark2.w); o2 = vec4(mark2.xyz, glow); o3 = mark;
 #else
   if (!deep && !easy && !done && f.w > 0.55) T = 0.0; // still circling: it will not come out
   if (T > 0.0) {
-    if (!deep) d = normalize(k);
+    if (!deep || easy) d = normalize(k);
     vec3 turn = vec3(0.0);
     if (!deep && !easy) turn = rest(x, d);
     d = normalize(d + turn);
     // Those further off: as large as they look from afar, and with their bending all at once.
     int who = -1; float ft = 1e9; turn = vec3(0.0);
-    for (int j = ${N}; j < ${N + FAR}; j++) {
+    for (int j = uNear; j < uMany && beside; j++) {
       vec3 o = x - uBody[j].xyz;
       float b = dot(o, d), l2 = dot(o, o), p2 = l2 - b * b, r = uBody[j].w, t = -b - sqrt(max(r * r - p2, 0.0));
       if (p2 < r * r && t > 0.0 && t < ft) { ft = t; who = j; }
       if (uKind[j] == 0) { float z = -o.y / d.y; if (z > 0.0 && z < ft) { vec4 ring = rings(o + d * z, d, j, D); c += T * ring.rgb; T *= 1.0 - ring.a; } }
-      if (p2 > r * r) turn -= 4.0 * uMass[j] * (o - d * b) / (l2 * max(1.0 + b / sqrt(l2), 1e-4));
+      if (p2 > r * r) turn += bending(o, d, uMass[j]);
     }
     if (who >= 0) {
       if (uDense[who] < 0.99) c += T * surface(who, normalize(x + d * ft - uBody[who].xyz), d, D);
-      T = 0.0; seen = min(seen, path + ft);
+      T = 0.0;
     }
     d = normalize(d + turn);
-    if (T > 0.0) c += T * sky(d, D);
-    if (uAura > 0.0) {
-      float lit = smoothstep(-0.25, 0.5, uDense[0] + (1.0 - uDense[0]) * dot(lowN, uSun));
-      vec3 L = vec3(0.16, 0.42, 1.0) * uAura * exp(-max(low, 0.0) / (0.013 * uBody[0].w)) * lit * 1.5 * (1.0 - uDense[0]);
-      c += T * shift(L, vec2(0.0, 0.4) * L.b, D);
-    }
+#ifndef EASY
+    vec3 right = dFdx(d), up = dFdy(d); pix = clamp(sqrt(max(dot(right, right), dot(up, up))), pix, 0.003); // see widest()
+#endif
+    if (T > 0.0) c += T * sky(d, D, hueOf(D), thermal(5800.0, D));
+    if (uAura > 0.0 && !easy) c += T * air(low, dot(lowN, uSun), D);
   }
-  gl_FragColor = vec4(min(c, vec3(6000.0)), seen);
+  gl_FragColor = vec4(film(c), 1.0);
 #endif
 }
 void main() {
-  vec3 q; pix = uPix; bool go = true, wall = false;
-  if (uWarp > 0.5) { // uView: angles
-    ivec2 tile = ivec2(gl_FragCoord.xy) >> 4;
-    go = (tile.x + 2 * tile.y) % uPart.y == uPart.x;
-    vec2 v = vUv * 2.0 - 1.0, a = 0.5 * (uView.xz + uView.yw) + 0.5 * (uView.yw - uView.xz) * v * (FOVEA + (1.0 - FOVEA) * v * v);
-    pix *= FOVEA + 3.0 * (1.0 - FOVEA) * max(v.x * v.x, v.y * v.y);
-    q = normalize(vec3(tan(a), -1.0));
-  } else q = normalize(vec3(mix(uView.x, uView.y, vUv.x), mix(uView.z, uView.w, vUv.y), -1.0));
-#ifdef HARD
-  if (go) { ivec2 n = textureSize(uMap0, 0); go = int(texelFetch(uCell0, clamp(ivec2(floor(vUv * vec2(n) - 0.5)), ivec2(1), n - 3), 0).w + 0.5) == 0; }
-#endif
-  if (go) wall = hidden(q);
+  vec3 q = way(vUv);
 #ifdef MAP
-  if (wall) o0 = o1 = o2 = o3 = vec4(0.0);
-#else
-  if (wall) gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+  if (hidden(q)) { o0 = vec4(0.0, 0.0, 0.0, -1.0); o1 = o2 = o3 = vec4(0.0); } else
+#elif !defined(EASY)
+  if (uAll > 0.5 && hidden(q)) gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); else
 #endif
-  // All of the work inside of one if: after a discard or a return some graphics would go on with it.
-  else if (go) trace(q);
-  else discard;
+  trace(q);
+}`;
+/** Most of EASY is only sky. Its colors change so little from place to place that the corners of a mesh are enough for them. */
+const OPEN = [/* glsl */ `
+precision highp float;
+${COLOUR.split('float dither')[0]} ${WAY} ${HUE}
+uniform vec3 uVel, uDrag; uniform mat3 uTurn; uniform float uHere; uniform vec4 uIn;
+varying vec2 vUv; varying vec4 vSun; varying mat3 vHue;
+void main() {
+  vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, -0.5, 1.0);
+  // As in trace().
+  vec3 e = uTurn * way(vUv); float g = 1.0 / sqrt(1.0 - dot(uVel, uVel)), p = dot(e, uVel);
+  vec3 d = normalize(e + uVel * (g * g / (g + 1.0) * p - g));
+  float D = g * (1.0 + dot(uVel, d)); if (uIn.w > 0.0) D /= max(1.0 + inversesqrt(uIn.w) * dot(d, uIn.xyz), 1e-6); else D *= (1.0 + uHere) / ((1.0 - uHere) * (1.0 - dot(uDrag, d)));
+  vHue = hueOf(D); vSun = vec4(thermal(5800.0, D), D);
+}`, /* glsl */ `
+precision highp float;
+${COLOUR} ${FILM} ${WAY}
+const float PI = 3.14159265;
+uniform vec4 uOrb[2]; uniform float uCell;
+varying vec2 vUv; varying vec4 vSun; varying mat3 vHue;
+${SKY} ${BETWEEN}
+void main() {
+  way(vUv); CELL; vec4 x, y, o = four(uMap0, i, f, x, y); pix = widest(x.xyz, y.xyz);
+  vec3 c = sky(normalize(o.xyz + curve(texelFetch(uCell0, i, 0), bend)), vSun.w, vHue, vSun.rgb);
+  if (uOrb[0].w > 0.0) c += thermal(3000.0, vSun.w) * FOUR(uMap2).w;
+  gl_FragColor = vec4(film(c), 1.0);
+}`];
+/** Which program draws a pixel: this only writes a depth, and the others draw where it is theirs. What is black is done with that. */
+const PICK = /* glsl */ `
+precision highp float; uniform highp sampler2D uMap0; uniform highp usampler2D uCell0; uniform ivec2 uPart; uniform float uAll; varying vec2 vUv;
+void main() {
+  ivec2 tile = ivec2(gl_FragCoord.xy) >> 4; gl_FragDepth = 0.75; gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+  if ((tile.x + 2 * tile.y) % uPart.y != uPart.x) discard; // in another frame
+  if (uAll > 0.5) return;
+  ivec2 n = textureSize(uMap0, 0); uint code = texelFetch(uCell0, clamp(ivec2(floor(vUv * vec2(n) - 0.5)), ivec2(1), n - 3), 0).x;
+  gl_FragDepth = code == 1u ? 0.25 : code == 0u ? 0.75 : code == ${WALL}u || code == 2u ? 0.0 : 0.5;
 }`;
 
 /** One ray a pixel leaves stairs at the edges of things. This finds the edges and smooths along them.
  *  (After FXAA, by T. Lottes.) It works on what the eye makes of the light, so that suns stay small. */
 const SMOOTH = /* glsl */ `
-uniform sampler2D uMap; uniform vec2 uPx; uniform float uExposure; varying vec2 vUv;
-float eye(vec3 c) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)) * uExposure; return l / (1.0 + l); }
-vec3 pull(vec2 p) { vec3 c = texture2D(uMap, p).rgb; return c / (1.0 + dot(c, vec3(0.2126, 0.7152, 0.0722)) * uExposure); }
+precision highp float; precision highp int;
+uniform sampler2D uMap; uniform highp usampler2D uCell0; uniform vec2 uPx; uniform float uExposure, uAll; varying vec2 vUv;
+const vec3 LUM = vec3(0.2126, 0.7152, 0.0722); uniform float uFilm; // film: what is there has been developed already
+float eye(vec3 c) { float l = dot(c, LUM); if (uFilm > 0.5) return l * l; l *= uExposure; return l / (1.0 + l); }
+vec3 pull(vec2 p) { vec3 c = texture2D(uMap, p).rgb; return uFilm > 0.5 ? c : c / (1.0 + dot(c, LUM) * uExposure); }
 void main() {
-  vec4 m = texture2D(uMap, vUv);
+  vec4 m = texture2D(uMap, vUv); gl_FragColor = m;
+  if (uAll < 0.5) { ivec2 n = textureSize(uCell0, 0); uint code = texelFetch(uCell0, clamp(ivec2(floor(vUv * vec2(n) - 0.5)), ivec2(1), n - 3), 0).x; if (code == 1u || code == ${WALL}u) return; } // only sky: there is no edge
   float a = eye(texture2D(uMap, vUv + uPx * vec2(-1.0, -1.0)).rgb), b = eye(texture2D(uMap, vUv + uPx * vec2(1.0, -1.0)).rgb);
   float c = eye(texture2D(uMap, vUv + uPx * vec2(-1.0, 1.0)).rgb), d = eye(texture2D(uMap, vUv + uPx * vec2(1.0, 1.0)).rgb), e = eye(m.rgb);
   float lo = min(e, min(min(a, b), min(c, d))), hi = max(e, max(max(a, b), max(c, d)));
-  gl_FragColor = m;
   if (hi - lo < max(0.02, hi * 0.10) || e > max(max(a, b), max(c, d)) * 1.6) return; // no edge, or a star
   vec2 g = vec2(c + d - a - b, a + c - b - d);
   g = clamp(g / (min(abs(g.x), abs(g.y)) + max((a + b + c + d) * 0.03, 0.004)), -8.0, 8.0) * uPx;
   vec3 p = 0.5 * (pull(vUv - g / 6.0) + pull(vUv + g / 6.0)), q = 0.5 * p + 0.25 * (pull(vUv - g * 0.5) + pull(vUv + g * 0.5));
-  float l = dot(q, vec3(0.2126, 0.7152, 0.0722)) * uExposure;
-  if (l < lo || l > hi) { q = p; l = dot(p, vec3(0.2126, 0.7152, 0.0722)) * uExposure; }
-  gl_FragColor.rgb = q / max(1.0 - l, 1e-3);
+  float l = dot(q, LUM) * uExposure, of = uFilm > 0.5 ? eye(q) : l;
+  if (of < lo || of > hi) { q = p; l = dot(p, LUM) * uExposure; }
+  gl_FragColor.rgb = uFilm > 0.5 ? q : q / max(1.0 - l, 1e-3);
 }`;
 /** See MAP: what is between four rays, from the 16 around it. How they bend along x and y, and what they met, or 0. */
 const CELLS = /* glsl */ `
-uniform highp sampler2D uMap0, uMap1, uMap3; varying vec2 vUv;
-layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec4 o3;
+precision highp float; precision highp int;
+uniform highp sampler2D uMap0, uMap1, uMap2, uMap3;
+layout(location = 0) out highp uvec4 o0; layout(location = 1) out highp uvec4 o1; layout(location = 2) out highp uvec4 o2;
 int met[16];
-bool even(vec4 p[16], out vec4 x, out vec4 y) {
+/** most: a surface bends away at its edge, where it is seen so flatly that no more harm is done. */
+bool even(vec4 p[16], float most, out vec4 x, out vec4 y) {
   float bent = 0.0, on = 0.0; vec2 n = vec2(0.0); x = y = vec4(0.0);
   for (int j = 1; j < 3; j++) for (int i = 1; i < 3; i++) {
     int k = 4 * j + i, l = i == 1 ? k - 1 : k + 1, m = j == 1 ? k - 4 : k + 4; // the one further out may have met something else
@@ -612,25 +720,46 @@ bool even(vec4 p[16], out vec4 x, out vec4 y) {
     if (met[m] == met[5]) { vec4 a = p[m] - p[k] + p[2 * k - m] - p[k]; y += a; n.y += 1.0; bent = max(bent, dot(a.xyz, a.xyz)); }
   }
   x /= max(n.x, 1.0); y /= max(n.y, 1.0);
-  return min(n.x, n.y) > 0.0 && bent < 0.20 * on;
+  return min(n.x, n.y) > 0.0 && bent < most * on;
 }
+uvec4 pack(vec4 x, vec4 y) { return uvec4(packHalf2x16(x.xy), packHalf2x16(x.zw), packHalf2x16(y.xy), packHalf2x16(y.zw)); }
+/** Without what cannot be seen. */
+int bare(int c) { if (c <= 0) return c; int a = (c >> 4) & 7, b = c >> 7; if (b > 4) b = 0; if (a > 4) { a = b; b = 0; } return (c & 15) + 16 * a + 128 * b; }
+/** Whether only the second can be seen. */
+bool late(int c) { int b = c >> 7; return c > 0 && (c >> 4 & 7) > 4 && b > 0 && b < 5; }
 void main() {
-  ivec2 n = textureSize(uMap0, 0), i = clamp(ivec2(gl_FragCoord.xy), ivec2(1), n - 3); vec4 a[16];
+  ivec2 n = textureSize(uMap0, 0), i = clamp(ivec2(gl_FragCoord.xy), ivec2(1), n - 3); vec4 a[16], x, y;
 #define SIXTEEN(m) for (int k = 0; k < 16; k++) a[k] = texelFetch(m, i + ivec2((k & 3) - 1, (k >> 2) - 1), 0)
-  SIXTEEN(uMap0);
-  for (int k = 0; k < 16; k++) met[k] = int(a[k].w + 0.5);
-  int code = met[5], end = code % 100;
-  if (met[6] != code || met[9] != code || met[10] != code) code = 0;
-  o0 = o1 = o2 = o3 = vec4(0.0);
-  if (code != 0 && end >= 10) SIXTEEN(uMap1); // on a surface: the way it faces there
-  if (code != 0 && end != 2 && !even(a, o0, o1)) code = 0;
-  if (code >= 100) { SIXTEEN(uMap3); if (!even(a, o2, o3)) code = 0; }
-  o0.w = float(code);
+  SIXTEEN(uMap0); o0 = o1 = o2 = uvec4(0u);
+  for (int k = 0; k < 16; k++) met[k] = int(a[k].w + 2.5) - 2;
+  if (min(min(met[5], met[6]), min(met[9], met[10])) < 0) { o0.x = ${WALL}u; return; }
+  int code = met[5], end = code & 15;
+  if (!(late(code) && met[6] == code && met[9] == code && met[10] == code)) { // what cannot be seen does not count
+    for (int k = 0; k < 16; k++) met[k] = late(met[k]) ? -9 : bare(met[k]);
+    code = met[5]; if (code <= 0 || met[6] != code || met[9] != code || met[10] != code) return;
+  }
+  if (end >= 10) SIXTEEN(uMap1); // on a surface: the way it faces there
+  if (end != 2) { if (!even(a, end >= 10 ? 2.0 : 0.3, x, y)) return; o0.yzw = uvec3(packHalf2x16(x.xy), packHalf2x16(vec2(x.z, y.x)), packHalf2x16(y.yz)); }
+  if (code >= 16) { SIXTEEN(uMap3); if (!even(a, 0.3, x, y)) { o0 = uvec4(0u); return; } o1 = pack(x, y); }
+  if (code >= 128) { for (int k = 0; k < 16; k++) { ivec2 at = i + ivec2((k & 3) - 1, (k >> 2) - 1); a[k] = vec4(texelFetch(uMap2, at, 0).xyz, texelFetch(uMap1, at, 0).w); } if (!even(a, 0.3, x, y)) { o0 = uvec4(0u); return; } o2 = pack(x, y); }
+  o0.x = uint(code);
 }`;
-const FULL = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
-const CUBE = FOVEA / (1 - FOVEA);
+const at = (z) => `varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, ${(z ?? 0).toFixed(1)}, 1.0); }`;
 const triangle = () => { const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); return g; };
+
+/** The stars beyond the catalog: 180 × 180 cells to each side of a cube, and in each one or none. Where the Milky Way is bright there are more. */
+function faint(image) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(image, 0, 0, 256, 128);
+  const { data } = g.getImageData(0, 0, 256, 128), out = new Uint8Array(4 * 1080 * 180), part = (x) => x - Math.floor(x);
+  const hash = (x, y, z) => { x = part(x * 0.1031); y = part(y * 0.1030); z = part(z * 0.0973); const k = x * (y + 33.33) + y * (x + 33.33) + z * (z + 33.33); return part((x + y + 2 * k) * (z + k)); };
+  for (let side = 0, o = 0; side < 6; side++) for (let b = -90; b < 90; b++) for (let a = -90; a < 90; a++) {
+    const [p, q] = [(a + 0.5) / 90, (b + 0.5) / 90], s = side % 2 ? -1 : 1, d = side < 2 ? [s, q, p] : side < 4 ? [p, s, q] : [p, q, s], x = Math.floor((Math.atan2(-d[2], -d[0]) / 2 / Math.PI + 0.5) * 255.99), y = Math.floor((0.5 - Math.asin(d[1] / Math.hypot(...d)) / Math.PI) * 127.99);
+    o = 4 * ((b + 90) * 1080 + 180 * side + a + 90);
+    if (hash(a, b, side) < 0.12 + 0.8 * Math.min((1.2 * data[4 * (256 * y + x) + 1]) / 255, 0.7)) out.set([255 * (0.15 + 0.7 * hash(a, b, 71)), 255 * (0.15 + 0.7 * hash(a, b, 13)), 255 * hash(b, a, side + 31), 255], o);
+  }
+  const t = new DataTexture(out, 1080, 180); t.needsUpdate = true; return t;
+}
 
 export class Space {
   x = [0, 0, 5];
@@ -648,56 +777,49 @@ export class Space {
   grid = 0;
 
   constructor() {
-    this.target = new WebGLRenderTarget(8, 8, { type: HalfFloatType, format: RGBAFormat, depthBuffer: false });
-    this.smooth = new WebGLRenderTarget(8, 8, { type: HalfFloatType, format: RGBAFormat, depthBuffer: false });
-    this.spare = new WebGLRenderTarget(8, 8, { type: HalfFloatType, format: RGBAFormat, depthBuffer: false }); // a headset sees one while the next is made
+    // For the lens it is light; for a headset it is developed at once, in half the memory. One of those is seen while the next is made.
+    const light = { type: HalfFloatType, format: RGBAFormat }, film = { type: 'UNSIGNED_INT_2_10_10_10_REV', format: RGBAFormat, internalFormat: 'RGB10_A2' }, plain = { depthBuffer: false };
+    [this.light, this.smooth, this.wide, this.ready, this.spare] = [[light], [light, plain], [film], [film, plain], [film, plain]].map((o) => new WebGLRenderTarget(8, 8, Object.assign({}, ...o))); this.target = this.light;
     const vec4s = (n) => ({ value: Array.from({ length: n }, () => new Vector4()) });
     this.uniforms = {
       uSpec: rel.uSpec, uColor: rel.uColor, uBeam: rel.uBeam, uExposure: { value: 1 }, uPost: { value: 1 }, uGrain: day.uGrain,
       uSky: { value: new Matrix3() }, uGlow: { value: 0.34 }, uWay: { value: null }, uStars: { value: null }, uEarth: { value: null }, uNight: { value: null }, uMoon: { value: null }, uCloud: { value: null },
       uBody: vec4s(N + FAR), uMass: { value: new Float32Array(N + FAR) }, uDense: { value: new Float32Array(N + FAR) }, uKind: { value: new Int32Array(N + FAR) }, uRing: { value: -1 }, uOrb: vec4s(2), uDial: { value: new Vector4() }, uDialV: { value: new Vector3() }, uDialRate: { value: 1 }, uDialHand: { value: new Vector3() },
       uEye: { value: new Vector3() }, uVel: { value: new Vector3() }, uSun: { value: new Vector3(0, 1, 0) }, uTurn: { value: new Matrix3() }, uView: { value: new Vector4(-1, 1, -1, 1) },
-      uPod: { value: new Vector4() }, uAboard: { value: new Matrix3() }, uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uTurned: { value: new Float32Array(N + FAR) }, uTwist: { value: new Vector3() }, uCatch: { value: 0 }, uDrag: { value: new Vector3() }, uSoft: { value: 0 }, uLamp: { value: new Vector4() }, uSteps: { value: 90 }, uWarp: { value: 0 }, uCell: { value: 4 }, uPart: { value: new Vector2(0, 1) }, uIn: { value: new Vector4() }, uMap0: { value: null }, uMap1: { value: null }, uMap2: { value: null }, uMap3: { value: null }, uCell0: { value: null }, uCell1: { value: null }, uCell2: { value: null }, uCell3: { value: null },
+      uPod: { value: new Vector4() }, uAboard: { value: new Matrix3() }, uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uTurned: { value: new Float32Array(N + FAR) }, uTwist: { value: new Vector3() }, uCatch: { value: 0 }, uDrag: { value: new Vector3() }, uSoft: { value: 0 }, uLamp: { value: new Vector4() }, uSteps: { value: 90 }, uNear: { value: 1 }, uMany: { value: 5 }, uLong: { value: 2 }, uHere: { value: 0 }, uWarp: { value: 0 }, uFovea: { value: 0.65 }, uCell: { value: 4 }, uPart: { value: new Vector2(0, 1) }, uIn: { value: new Vector4() }, uMap0: { value: null }, uMap1: { value: null }, uMap2: { value: null }, uMap3: { value: null }, uCell0: { value: null }, uCell1: { value: null }, uCell2: { value: null }, uFaint: { value: null }, uFilm: { value: 0 }, uAll: { value: 0 },
     };
-    this.material = new ShaderMaterial({ uniforms: this.uniforms, vertexShader: FULL, fragmentShader: TRACE, depthTest: false, depthWrite: false });
-    const quad = new Mesh(triangle(), this.material);
-    quad.frustumCulled = false;
-    this.scene = new Scene();
-    this.scene.add(quad);
-    this.quad = quad;
-    // One ray in 16 first, and then the pixels between them.
-    const make = (defines, more) => new ShaderMaterial({ uniforms: this.uniforms, defines, vertexShader: FULL, fragmentShader: TRACE, depthTest: false, depthWrite: false, ...more });
-    this.whole = this.material; this.few = make({ MAP: 1 }, { glslVersion: GLSL3 }); this.easy = make({ EASY: 1 }); this.hard = make({ HARD: 1 }); // the few that are left are traced, by a program of their own, so that the other stays small
-    this.sort = new ShaderMaterial({ uniforms: this.uniforms, glslVersion: GLSL3, vertexShader: FULL, fragmentShader: CELLS, depthTest: false, depthWrite: false });
-    [this.map, this.cells] = ['uMap', 'uCell'].map((name) => {
-      const t = new WebGLRenderTarget(8, 8, { count: 4, type: FloatType, format: RGBAFormat, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false });
+    // A few rays first, and then the pixels between them: what is only sky, what is more, and the few that have to be followed, each by a program of its own.
+    const make = (fragmentShader, z, { vertexShader = at(z), ...more } = {}) => new ShaderMaterial({ uniforms: this.uniforms, vertexShader, fragmentShader, depthTest: z !== null, depthWrite: false, depthFunc: EqualDepth, ...more });
+    this.few = make(TRACE, null, { defines: { MAP: 1 }, glslVersion: GLSL3 }); this.sort = make(CELLS, null, { glslVersion: GLSL3 });
+    this.pick = make(PICK, 0, { depthWrite: true, depthFunc: AlwaysDepth }); this.open = make(OPEN[1], -0.5, { vertexShader: OPEN[0] }); this.easy = make(TRACE, 0, { defines: { EASY: 1 } }); this.hard = make(TRACE, 0.5);
+    const show = (m, g = triangle(), order = 0) => { const q = new Mesh(g, m); q.frustumCulled = false; q.renderOrder = order; return q; };
+    this.scene = new Scene(); this.scene.add(...[this.pick, this.open, this.easy, this.hard].map((m, i) => show(m, m === this.open ? new PlaneGeometry(2, 2, 40, 36) : triangle(), i)));
+    this.first = [this.few, this.sort].map((m) => new Scene().add(show(m)));
+    const ints = { type: UnsignedIntType, format: RGBAIntegerFormat }, floats = { type: FloatType, format: RGBAFormat };
+    [this.map, this.cells] = ['uMap', 'uCell'].map((name, k) => {
+      const t = new WebGLRenderTarget(8, 8, { count: k ? 3 : 4, ...(k ? ints : floats), minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false });
       t.textures.forEach((x, i) => { this.uniforms[name + i].value = x; }); return t;
     });
     this.camera = new Camera();
-    this.edges = new Mesh(triangle(), new ShaderMaterial({ uniforms: { uMap: { value: this.target.texture }, uPx: { value: new Vector2() }, uExposure: rel.uExposure }, vertexShader: FULL, fragmentShader: SMOOTH, depthTest: false, depthWrite: false }));
-    this.edges.frustumCulled = false;
+    this.edges = show(new ShaderMaterial({ uniforms: { uMap: { value: null }, uPx: { value: new Vector2() }, uExposure: rel.uExposure, uFilm: this.uniforms.uFilm, uAll: this.uniforms.uAll, uCell0: this.uniforms.uCell0 }, vertexShader: at(0), fragmentShader: SMOOTH, depthTest: false, depthWrite: false }));
 
     // How the picture is put behind the cockpit, by direction, so that it also fits an eye that has turned a little since.
+    // In a headset this fills all of both screens in every frame. So the corners of a mesh find the place, and a pixel has hardly anything to do.
     this.back = {
-      uMap: { value: this.smooth.texture }, uFrom: { value: new Matrix3() }, uView: { value: new Vector4(-1, 1, -1, 1) }, uWarp: { value: 0 }, uExposure: rel.uExposure, uPost: rel.uPost, uSpec: rel.uSpec, uColor: rel.uColor, uBeam: rel.uBeam, uDim: { value: 1 },
+      uMap: { value: this.smooth.texture }, uFrom: { value: new Matrix3() }, uView: { value: new Vector4(-1, 1, -1, 1) }, uWarp: { value: 0 }, uFovea: { value: 0.65 }, uExposure: rel.uExposure, uPost: rel.uPost, uSpec: rel.uSpec, uColor: rel.uColor, uBeam: rel.uBeam, uDim: { value: 1 },
     };
-    this.dome = new Mesh(triangle(), new ShaderMaterial({
+    this.dome = show(new ShaderMaterial({
       uniforms: this.back, depthWrite: false, depthFunc: 3,
-      vertexShader: `varying vec3 vQ; void main() { vec2 q = position.xy;
-  vQ = transpose(mat3(viewMatrix)) * vec3((q.x + projectionMatrix[2][0]) / projectionMatrix[0][0], (q.y + projectionMatrix[2][1]) / projectionMatrix[1][1], -1.0);
-  gl_Position = vec4(q, 0.99999, 1.0); }`,
-      fragmentShader: `${COLOUR} uniform sampler2D uMap; uniform mat3 uFrom; uniform vec4 uView; uniform float uDim, uWarp; varying vec3 vQ;
-void main() {
-  vec3 q = uFrom * vQ; vec2 t = q.xy / -q.z, uv = (t - uView.xz) / (uView.yw - uView.xz);
+      vertexShader: `uniform mat3 uFrom; uniform vec4 uView; uniform float uWarp, uFovea; varying vec2 vAt; void main() { vec2 p = position.xy;
+  vec3 q = uFrom * (transpose(mat3(viewMatrix)) * vec3((p.x + projectionMatrix[2][0]) / projectionMatrix[0][0], (p.y + projectionMatrix[2][1]) / projectionMatrix[1][1], -1.0));
   if (uWarp > 0.5) { // from angles back to where the picture has them: the root of a cubic
-    vec2 a = clamp((atan(t) - 0.5 * (uView.xz + uView.yw)) / (0.5 * (uView.yw - uView.xz)), -1.0, 1.0);
-    uv = 0.5 + 0.5 * ${f4(2 * Math.sqrt(CUBE / 3))} * sinh(asinh(a * ${f4((1.5 / CUBE / (1 - FOVEA)) * Math.sqrt(3 / CUBE))}) / 3.0);
-  }
-  gl_FragColor = develop(texture2D(uMap, uv).rgb * uDim);
-}`,
-    }));
-    this.dome.frustumCulled = false;
-    this.dome.renderOrder = 5;
+    vec2 a = clamp((atan(q.xy, vec2(-q.z)) - 0.5 * (uView.xz + uView.yw)) / (0.5 * (uView.yw - uView.xz)), -1.0, 1.0);
+    float k = sqrt(uFovea / (3.0 - 3.0 * uFovea)); vAt = 0.5 + k * sinh(asinh(a * 0.5 / ((1.0 - uFovea) * k * k * k)) / 3.0);
+  } else vAt = (q.xy / -q.z - uView.xz) / (uView.yw - uView.xz);
+  gl_Position = vec4(p, 0.99999, 1.0); }`,
+      fragmentShader: `${COLOUR} uniform sampler2D uMap; uniform float uDim, uWarp; varying vec2 vAt;
+void main() { vec3 c = texture2D(uMap, vAt).rgb; gl_FragColor = uWarp > 0.5 ? vec4(c * uDim + (dither() - 0.5) / 255.0, 1.0) : develop(c); }`,
+    }), new PlaneGeometry(2, 2, 64, 64), 5);
     this.shuttle = new Shuttle(this.uniforms, MAN);
   }
 
@@ -707,7 +829,7 @@ void main() {
     const [a, b, c, way, cloud, bytes] = await Promise.all([...['earth', 'earth-night', 'moon', 'milkyway', 'clouds'].map((n) => get(`./sky/${n}.jpg`)), fetch('./sky/stars.bin').then((r) => r.arrayBuffer())]);
     const stars = new DataTexture(new Uint8Array(bytes), 384, 64);
     stars.needsUpdate = true;
-    this.uniforms.uWay.value = way; this.uniforms.uCloud.value = cloud; this.uniforms.uStars.value = stars;
+    this.uniforms.uFaint.value = faint(way.image); this.uniforms.uWay.value = way; this.uniforms.uCloud.value = cloud; this.uniforms.uStars.value = stars;
     this.uniforms.uEarth.value = a; this.uniforms.uNight.value = b; this.uniforms.uMoon.value = c;
   }
 
@@ -945,15 +1067,18 @@ void main() {
     U.uRing.value = -1;
     const deep = this.inside ?? (this.bodies[0].gone && this.bodies[0].rs > 0.99 ? this.beside(this.bodies[0]) : null);
     if (deep && deep.R < 1.12) { U.uIn.value.set(...deep.n, deep.R); U.uVel.value.set(...R.mul(deep.w, 1 / Math.sqrt(1 + R.dot(deep.w, deep.w)))); } else U.uIn.value.w = 0;
-    [...this.bodies.slice(0, 2), this.you, ...this.bodies.slice(2)].forEach((b, k) => {
+    // Rays are traced through the field of few things: the nearest, the next while one is between them, and you, when you weigh enough.
+    const second = R.len(R.add(this.bodies[1].x, this.x, -1)) < 18, near = [this.bodies[0], ...(second ? [this.bodies[1]] : []), ...(this.heavy ? [this.you] : [])], all = [...near, ...this.bodies.slice(second ? 2 : 1).sort((a, b) => b.m - a.m)], n = near.length;
+    U.uNear.value = n; U.uMany.value = all.length; let most = 0;
+    all.forEach((b, k) => {
       // From afar a compact thing looks larger, as light from beside it is bent toward you.
-      const size = k >= N ? (b.rs < 2 / 3 ? (b.gone ? 0 : 1) / Math.sqrt(1 - b.rs) : 2.598 * b.rs) : b === this.you ? b.r * 0.985 : b.r * (b.gone ? 1.02 : 1);
-      U.uBody.value[k].set(...from(b.x), size);
+      const size = k >= n ? (b.rs < 2 / 3 ? (b.gone ? 0 : 1) / Math.sqrt(1 - b.rs) : 2.598 * b.rs) : b === this.you ? b.r * 0.985 : b.r * (b.gone ? 1.02 : 1);
+      U.uBody.value[k].set(...from(b.x), size); if (k < n) most = Math.max(most, this.dark && !k ? 1 : b.m / size);
       U.uMass.value[k] = b.m; U.uDense.value[k] = b.gone ? 0.9999 : b.dense; U.uKind.value[k] = b.kind;
       U.uTurned.value[k] = b.day ? (-this.turned / b.day) % 1 * 2 * Math.PI : 0; // to the east
-      if (this.dark && !k) U.uBody.value[k].w = 0; else if (b.kind === 0 && k < 2) U.uRing.value = k;
+      if (this.dark && !k) U.uBody.value[k].w = 0; else if (b.kind === 0 && k < n) U.uRing.value = k;
     });
-    if (!this.heavy) { U.uBody.value[2].w = 0; U.uMass.value[2] = 0; }
+    U.uLong.value = Math.min(0.9, 0.38 * Math.max(most, 1e-6) ** -0.16) / 0.19; // the stronger the field that a ray can come to, the shorter its steps
     const orbs = this.dark || this.watch ? [] : this.orbs();
     [0, 1].forEach((k) => { const o = orbs[k]; if (o) U.uOrb.value[k].set(...from(o.x), 1 + 0.25 * Math.sin(U.uClock.value * 3 + k)); else U.uOrb.value[k].w = 0; });
     const p = this.probe.seen;
@@ -965,7 +1090,7 @@ void main() {
     }
     U.uSun.value.set(...SUNWARD).normalize();
     U.uAura.value = this.bodies[0].kind === 1 && !this.bodies[0].gone ? 1 - this.fallen.earth : 0;
-    U.uClock.value += dt; const { x, bodies: [b] } = this, S = Math.min(R.field(x, this.feltAll).S, 0.95);
+    U.uClock.value += dt; const { x, bodies: [b] } = this, S0 = R.field(x, this.feltAll).S, S = Math.min(S0, 0.95); U.uHere.value = Math.min(S0, 0.9995);
     U.uCatch.value = b.spin && b.m > 0 ? R.noReturn(b) : 0; U.uTwist.value.set(...(b.spin ?? [0, 0, 0])); U.uDrag.value.set(...R.mul(R.drag(x, [b]), (1 + S) ** 3 / (1 - S))).clampLength(0, 0.9);
     U.uSoft.value = this.dark ? 0.5 : 0; U.uLamp.value.set(...(this.lamp ?? [0, 0, 0]), this.dark ? 1 : 0);
     // The sheet belongs to the nearest thing, and fades on the way to the next.
@@ -973,30 +1098,33 @@ void main() {
     U.uGrid.value += (grid - U.uGrid.value) * Math.min(1, dt * 5);
     if (U.uGrid.value < 0.01 && !grid) U.uGrid.value = 0;
   }
-  size(w, h) { this.target.setSize(w, h); this.smooth.setSize(w, h); this.edges.material.uniforms.uPx.value.set(1 / w, 1 / h); }
-  /** Rays, and at the end smooth edges. */
-  draw(renderer, last = true, target = this.target) {
+  /** What is drawn next: for the lens, or for a headset. The other keeps no memory. */
+  size(w, h, wide = false) {
+    this.target = wide ? this.wide : this.light;
+    for (const t of [this.light, this.smooth]) if (wide) t.setSize(8, 8); else t.setSize(w, h);
+    for (const t of [this.wide, this.ready]) if (wide) t.setSize(w, h); else t.setSize(8, 8);
+    this.edges.material.uniforms.uPx.value.set(1 / w, 1 / h); this.uniforms.uFilm.value = wide ? 1 : 0;
+  }
+  draw(renderer, scene, target) {
     const [xr, to, clear] = [renderer.xr.enabled, renderer.getRenderTarget(), renderer.autoClear];
     renderer.xr.enabled = renderer.autoClear = false;
-    renderer.setRenderTarget(target); renderer.render(this.scene, this.camera);
+    renderer.setRenderTarget(target); if (scene === this.scene) renderer.clear(false, true, false); renderer.render(scene, this.camera);
     renderer.setRenderTarget(to); renderer.xr.enabled = xr; renderer.autoClear = clear;
-    if (last) this.polish(renderer);
   }
+  /** The pixels of this frame. */
+  fill(renderer) { const [, open, easy] = this.scene.children; open.visible = easy.visible = this.mapped; this.draw(renderer, this.scene, this.target); }
   /** Smooth edges. */
-  polish(renderer) {
-    const [xr, to] = [renderer.xr.enabled, renderer.getRenderTarget()]; renderer.xr.enabled = false;
-    renderer.setRenderTarget(this.smooth); renderer.render(this.edges, this.camera); renderer.setRenderTarget(to); renderer.xr.enabled = xr;
-  }
+  polish(renderer) { this.edges.material.uniforms.uMap.value = this.target.texture; this.draw(renderer, this.edges, this.target === this.wide ? this.ready : this.smooth); }
   /** All programs, built side by side while the game loads. */
   async build(renderer) {
     const to = renderer.getRenderTarget(), all = [];
-    for (const [m, t] of [[this.whole, this.target], [this.easy, this.target], [this.hard, this.target], [this.few, this.map], [this.sort, this.cells]]) { this.quad.material = m; renderer.setRenderTarget(t); all.push(renderer.compileAsync(this.scene, this.camera)); }
-    this.quad.material = this.whole; renderer.setRenderTarget(to); await Promise.all(all);
+    for (const [q, t] of [[this.scene, this.light], [this.first[0], this.map], [this.first[1], this.cells], [this.edges, this.smooth]]) { renderer.setRenderTarget(t); all.push(renderer.compileAsync(q, this.camera)); }
+    renderer.setRenderTarget(to); await Promise.all(all);
   }
   /** Builds all that a headset needs before it is needed: later it would be felt. */
   warm(renderer) {
-    this.size(8, 8); this.map.setSize(8, 8); this.cells.setSize(8, 8); this.uniforms.uIn.value.w = 0; if (!this.bodies) return;
-    for (const [m, t] of [[this.few, this.map], [this.sort, this.cells], [this.easy, this.target], [this.hard, this.target], [this.whole, this.target]]) { this.quad.material = m; this.draw(renderer, t === this.target, t); }
+    this.size(8, 8, true); this.uniforms.uIn.value.w = 0; if (!this.bodies) return;
+    this.mapped = true; this.sketch(renderer); this.fill(renderer); this.polish(renderer);
   }
   /** Your ship as it falls in, over the picture that was just traced. */
   ship(renderer) { const w = this.watch; if (w) { this.shuttle.build(renderer); this.shuttle.show(renderer, { hole: w.b, eye: _v.set(...R.add(this.x, w.b.x, -1)), n: w.n, front: w.front, nose: w.q, tail: w.tail, thin: w.thin, more: w.more, turn: this.turn, tau: this.own / this.scale }); } else this.shuttle.visible = false; }
@@ -1005,52 +1133,50 @@ void main() {
     this.size(w, h); this.tell(dt); U.uPod.value.w = 0;
     U.uTurn.value.setFromMatrix4(_m.makeRotationFromQuaternion(_q.copy(this.turn).multiply(look)));
     U.uView.value.copy(view); B.uView.value.copy(view); U.uWarp.value = B.uWarp.value = 0; this.part = 0; this.shown = null;
-    U.uPix.value = (view.w - view.z) / h;
+    U.uPix.value = (view.w - view.z) / h; U.uPart.value.set(0, 1);
     B.uFrom.value.setFromMatrix4(_m.makeRotationFromQuaternion(look)).transpose(); B.uMap.value = this.smooth.texture;
-    this.mapped = this.quick !== false && !this.inside && renderer.extensions.has('EXT_color_buffer_float');
-    if (this.mapped) { U.uPart.value.set(0, 1); this.sketch(renderer); for (const m of [this.easy, this.hard]) { this.quad.material = m; this.draw(renderer, m === this.hard); } this.quad.material = this.whole; } else { this.quad.material = this.whole; this.draw(renderer); }
+    this.sketch(renderer); this.fill(renderer); this.polish(renderer);
   }
   /** The first few rays, and where the picture between them is plain. */
   sketch(renderer) {
-    const { width: w, height: h } = this.target, cell = this.uniforms.uCell.value = Math.max(4, Math.max(w, h) / RAYS); this.map.setSize(Math.ceil(w / cell), Math.ceil(h / cell));
-    this.quad.material = this.few; this.draw(renderer, false, this.map);
-    this.cells.setSize(this.map.width, this.map.height); this.quad.material = this.sort; this.draw(renderer, false, this.cells);
+    const U = this.uniforms, { width: w, height: h } = this.target; this.mapped = this.quick !== false && renderer.extensions.has('EXT_color_buffer_float');
+    U.uAll.value = this.mapped ? 0 : 1; U.uCell.value = 0; if (!this.mapped) return;
+    const cell = U.uCell.value = Math.max(4, Math.max(w, h) / RAYS); for (const t of [this.map, this.cells]) t.setSize(Math.ceil(w / cell), Math.ceil(h / cell));
+    this.draw(renderer, this.first[0], this.map); this.draw(renderer, this.first[1], this.cells);
   }
   /** For a headset: one picture, `size` pixels long, in `parts` frames, each of which draws some of its tiles. It is of
    *  one moment and holds a little more than the eyes see; in every frame it is turned with the head and the ship. */
-  renderWide(renderer, look, view, size, parts, dt, { head = null, spin = 0 } = {}) {
+  renderWide(renderer, look, view, size, parts, dt, { head = null, spin = 0, dim = 1 } = {}) {
     const U = this.uniforms, B = this.back;
     this.waits = (this.waits ?? 0) + dt;
     if (!this.part) {
       const a = [view.x, view.y, view.z, view.w].map((t, i) => Math.max(-1.35, Math.min(1.35, Math.atan(t) + (i % 2 ? 0.1 : -0.1)))), [w, h] = [a[1] - a[0], a[3] - a[2]], k = size / Math.max(w, h);
-      this.size(Math.round(w * k), Math.round(h * k)); this.tell(this.waits); this.waits = 0; this.parts = parts;
+      this.size(Math.round(w * k), Math.round(h * k), true); this.tell(this.waits); this.waits = 0; this.parts = parts; if (dim > 0.05 || !this.shown) U.uExposure.value = rel.uExposure.value / Math.max(dim, 0.05) ** 2;
       // Where the eyes will look when this is seen, if they go on turning as they did.
       const now = new Quaternion().copy(this.turn).multiply(look), by = (this.last ?? now).clone().invert().premultiply(now), way = 2 * Math.acos(Math.min(1, Math.abs(by.w)));
       this.next = now.clone(); this.last = now;
       if (way > 1e-4 && way < 0.5) this.next.premultiply(new Quaternion().slerp(by, Math.min(1.2, 0.12 / way)));
-      U.uTurn.value.setFromMatrix4(_m.makeRotationFromQuaternion(this.next)); U.uView.value.set(...a); U.uWarp.value = 1; U.uPix.value = 1 / k;
+      U.uTurn.value.setFromMatrix4(_m.makeRotationFromQuaternion(this.next)); U.uView.value.set(...a); U.uWarp.value = 1; U.uPix.value = 1 / k; U.uFovea.value = fovea(k);
       // Behind the walls of the ship nothing needs to be traced, with room for two eyes, and for how all moves until the next picture.
       U.uAboard.value.setFromMatrix4(_m.makeRotationFromQuaternion(_q.copy(this.turn).invert().multiply(this.next)));
       if (head && head.length() < 0.35 && head.z > -0.22) U.uPod.value.set(head.x, head.y, head.z, 0.10 + 0.25 * spin); else U.uPod.value.w = 0;
     }
     // First the few rays, then the tiles, and at the end the edges: about the same work in each frame.
     if (!this.part) {
-      this.mapped = this.quick !== false && !this.inside && renderer.extensions.has('EXT_color_buffer_float'); this.part = 1;
-      if (this.mapped) { U.uPart.value.set(0, 1); this.sketch(renderer); }
+      this.part = 1; this.sketch(renderer);
       this.soon = this.parts < 3; // when what one sees changes fast: no frame for the first rays alone
     }
     if (this.soon || this.begun) {
       if (this.part <= this.parts) {
-        U.uPart.value.set(this.part - 1, this.parts);
-        for (const m of this.mapped ? [this.easy, this.hard] : [this.whole]) { this.quad.material = m; this.draw(renderer, false); }
+        U.uPart.value.set(this.part - 1, this.parts); this.fill(renderer);
       }
       if (this.part++ >= this.parts + (this.parts > 2 ? 1 : 0)) {
-        this.polish(renderer); this.part = 0;
-        [this.smooth, this.spare] = [this.spare, this.smooth]; this.shown = this.next; B.uMap.value = this.spare.texture; B.uView.value.copy(U.uView.value); B.uWarp.value = 1;
+        this.polish(renderer); this.part = 0; this.developed = U.uExposure.value;
+        [this.ready, this.spare] = [this.spare, this.ready]; this.shown = this.next; B.uMap.value = this.spare.texture; B.uView.value.copy(U.uView.value); B.uFovea.value = U.uFovea.value; B.uWarp.value = 1;
       }
     }
     this.soon = false; this.begun = this.part > 0;
-    this.quad.material = this.whole;
+    B.uDim.value = dim * Math.min(2, (rel.uExposure.value / Math.max(dim, 0.05) ** 2 / (this.developed || 1)) ** 0.45); // it fades, and the light meter goes on
     if (this.shown) B.uFrom.value.setFromMatrix4(_m.makeRotationFromQuaternion(_q.copy(this.shown).invert().multiply(this.turn)));
   }
 }

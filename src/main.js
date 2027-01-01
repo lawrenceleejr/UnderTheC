@@ -884,7 +884,7 @@ function resize(force) {
 }
 function quality(vr) {
   const l = pace.now;
-  if (vr) headset.edge(0.67);
+  if (vr) headset.edge(...(game.mode === 'fly' ? [eyes.edge, eyes.size] : [0.67, 1]));
   day.uShafts.value = vr ? 0 : l.shafts; day.uFine.value = vr ? 0 : l.fine;
   space.uniforms.uSteps.value = vr ? 64 : l.steps; space.uniforms.uStride.value = vr ? 0.19 : l.steps > 85 ? 0.15 : 0.19;
   lens.taps = Math.max(5, l.taps); lens.bokeh = l.bokeh; lens.samples = l.msaa;
@@ -1216,7 +1216,7 @@ function aboard(run, dt, look, vr, was) {
   const to = orb ? see(orb.x, _v) : ending || space.lost ? null : see(STOPS[game.goal].at, _v);
   if (vr) {
     rig.position.copy(headset.seat).negate(); rig.updateMatrixWorld();
-    space.renderWide(renderer, headset.look, headset.view, ...eyes.now, run, { head: fly.cabin.visible ? _d.copy(headset.head).sub(headset.seat) : null, spin: fly.spin.length() });
+    space.renderWide(renderer, headset.look, headset.view, ...eyes.now, run, { head: fly.cabin.visible ? _d.copy(headset.head).sub(headset.seat) : null, spin: fly.spin.length(), dim: game.dark * game.dip });
     space.ship(renderer); headset.place(state(), dt, to);
     expose(0.9, space.inside ? 1 : 1 / Math.max(here.alpha, 0.1), dt);
     renderer.render(scenes.fly, camera);
