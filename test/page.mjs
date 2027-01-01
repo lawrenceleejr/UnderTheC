@@ -438,6 +438,16 @@ const tests = {
     return page;
   },
 
+  async 'silence while nobody looks'() {
+    const page = await open(small); await page.click('#walk'); await until(page, () => game.mode === 'walk' && game.sound.ctx?.state === 'running');
+    const look = (away) => page.evaluate((h) => { Object.defineProperty(document, 'hidden', { value: h, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, away), loud = () => page.evaluate(() => game.sound.out.gain.value);
+    await until(page, () => game.sound.out.gain.value > 0.4); await look(true);
+    await until(page, () => game.sound.ctx.state === 'suspended'); assert(await loud() < 1e-6, 'it faded before it stopped');
+    await look(false); await until(page, () => game.sound.ctx.state === 'running' && game.sound.out.gain.value > 0.46); // 1.3 · 0.6²
+    await look(true); await look(false); await page.waitForTimeout(700); assert(await loud() > 0.46 && await page.evaluate(() => game.sound.ctx.state === 'running'), 'away and back at once');
+    await page.evaluate(() => { game.sound.ctx.suspend(); }); await until(page, () => game.sound.ctx.state === 'suspended'); await page.mouse.click(200, 130); await until(page, () => game.sound.ctx.state === 'running');
+    return page;
+  },
   async 'the whole game is reset'() {
     const kept = (page) => page.evaluate(() => [...game.path.done, ...game.path.town, ...['under-the-c-way', 'under-the-c-sound'].filter((k) => localStorage.getItem(k))].length);
     const play = (page) => page.evaluate(() => { localStorage.setItem('of another page', 1); game.path.done.push(game.levels[0].id); game.path.town.push(1); game.keep(); game.set('flare', false); game.sound.set(0.1); window.old = true; });

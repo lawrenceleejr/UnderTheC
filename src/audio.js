@@ -10,17 +10,29 @@ export class Sound {
   volume = 0.6;
   constructor() {
     try { this.volume = JSON.parse(localStorage.getItem(KEY)) ?? 0.6; } catch { /* private window */ }
-    document.addEventListener('visibilitychange', () => { if (this.ctx) document.hidden ? this.ctx.suspend() : this.ctx.resume(); });
+    const look = () => this.hush(document.hidden);
+    document.addEventListener('visibilitychange', look); addEventListener('pagehide', () => this.hush(true)); addEventListener('pageshow', look); addEventListener('focus', look);
+    // An iPhone freezes the page soon after it says that it is hidden. It says sooner that it has lost the focus.
+    if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1)) addEventListener('blur', () => this.hush(true));
+    addEventListener('pointerup', look); // and after a call it may want a touch
   }
   set(v) {
     this.volume = v;
     try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private window */ }
-    this.out?.gain.setTargetAtTime(v * v * 1.3, this.ctx.currentTime, 0.05);
+    if (!this.quiet) this.out?.gain.setTargetAtTime(v * v * 1.3, this.ctx.currentTime, 0.05);
+  }
+  /** While nobody looks there is silence. The sound fades first: stopped in the middle of a wave it clicks, or its last moment is heard again. */
+  hush(on) {
+    const { ctx } = this;
+    if (!ctx || (on === !!this.quiet && (on || ctx.state === 'running'))) return;
+    const was = this.quiet, { gain } = this.out, t = ctx.currentTime; this.quiet = on; clearTimeout(this.rest);
+    if (on !== !!was) { gain.cancelScheduledValues(t); gain.setValueAtTime(gain.value, t); gain.linearRampToValueAtTime(on ? 0 : this.volume ** 2 * 1.3, t + (on ? 0.04 : 0.4)); }
+    if (on) this.rest = setTimeout(() => ctx.suspend().catch(() => {}), 120); else ctx.resume().catch(() => {});
   }
 
   /** From a touch: browsers ask for one. */
   start() {
-    if (this.ctx) { this.ctx.resume(); return; }
+    if (this.ctx) { this.hush(false); return; }
     if (!window.AudioContext) return;
     const ctx = this.ctx = new AudioContext({ latencyHint: 'interactive' });
     this.out = new GainNode(ctx, { gain: this.volume ** 2 * 1.3 });
