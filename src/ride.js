@@ -42,7 +42,7 @@ export class Ride {
   /** dt: s of the ride. */
   step(dt) {
     const scene = RIDE[this.n], { drives } = this;
-    if (!this.here) { drives.place(scene.place, () => { this.here = true; this.t = 0; }); return; }
+    if (!this.here) { const { n } = this; drives.place(scene.place, () => { if (this.n === n) { this.here = true; this.t = 0; } }); return; }
     this.t += dt;
     while (this.next < scene.cues.length && scene.cues[this.next].at <= this.t) this.cue(scene.cues[this.next++]);
     if (this.slide) { const { from, s, over, t } = this.slide, k = Math.min(1, (this.t - t) / over); drives.light(from + (s - from) * k); if (k >= 1) this.slide = null; }

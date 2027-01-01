@@ -575,6 +575,30 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await until(vr, () => game.mode === 'walk' && !game.lesson && game.dark > 0.9 && /sit down/.test(game.headset.text)); assert(await fresh(vr), 'and then, too');
     return vr;
   },
+  async 'the ride, on a screen'() {
+    const page = await open(small), ride = (f) => page.evaluate(f); await ride(() => { game.exhibit(true, true); }); await page.reload(); await page.waitForFunction('window.game?.ready');
+    await ride(() => { game.pace.level = 8; game.pace.tick = () => false; game.eyes.tick = () => {}; Object.defineProperty(game.eyes, 'now', { value: [64, 1] }); });
+    await until(page, () => game.ride.on && game.ride.here); // by itself
+    const kept = await ride(() => localStorage.getItem('under-the-c')), to = (n, t) => ride(`{ const r = game.ride; if (r.n !== ${n}) r.to(${n}); ${t ? `r.t = ${t};` : ''} }`);
+    await to(0, 7.9); await until(page, () => game.walk.w.length() > 1.5 && game.orbs === 0); await ride(() => { game.walk.x.z = 22.5; }); await until(page, () => game.orbs === 1 && game.s === 7); // it moves, and the orb slows light
+    for (const [n, mode] of [[1, 'lab'], [2, 'barn'], [3, 'bell'], [4, 'fly'], [5, 'fly']]) { await to(n); await page.waitForFunction(([n, mode]) => game.ride.n === n && game.ride.here && game.mode === mode && game.ride.t > 1.1, [n, mode], { timeout: 60000 }); }
+    await to(5, 15.9); await until(page, () => game.space.bodies[0].gone); await to(6); await until(page, () => game.space.inside); await until(page, () => game.ride.n === 7); await until(page, () => game.space.watch && game.ride.n === 8);
+    await to(8, 16.5); await until(page, () => game.ride.n === 9 && game.ride.here && !game.space.watch); await to(9, 23.5); await until(page, () => !game.ride.on && game.mode === 'title' && game.dark > 0.9);
+    assert.equal(await ride(() => localStorage.getItem('under-the-c')) ?? kept, kept, 'the settings are as they were'); assert(await ride(() => game.path.town.length + game.path.sky.length === 0 && game.town.orbs.every((o) => o.left)), 'and nothing is collected');
+    await until(page, () => game.ride.on && game.ride.here); await page.mouse.click(300, 120); await until(page, () => !game.ride.on && game.mode === 'title'); // somebody wants to play
+    return page;
+  },
+  async 'the ride, in a headset'() {
+    const vr = await open(small, async (p) => { await p.addInitScript({ path: IWER }); await p.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.position.set(0.3, 1.18, 0.2); d.quaternion.set(0, Math.sin(0.5), 0, Math.cos(0.5)); }); });
+    await vr.evaluate(() => { game.exhibit(true, true); }); await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting && /starts in a moment/.test(game.headset.text)); await until(vr, () => game.ride.on && game.ride.here && game.ride.t > 1.2);
+    assert(await vr.evaluate(() => /Hello/.test(game.headset.text) && Math.abs(game.headset.look.y) < 0.05 && Math.hypot(game.headset.head.x, game.headset.head.z) < 0.05 && Math.abs(game.camera.getWorldPosition(game.walk.x.clone()).x) < 0.2), 'ahead is where the visitor looks, and the words are there');
+    const wear = (on) => vr.evaluate((w) => { device.updateVisibilityState(w ? 'visible' : 'hidden'); }, on);
+    await vr.evaluate(() => { game.ride.t = 7.9; device.controllers.left.updateAxes('thumbstick', 1, 0); }); await until(vr, () => game.walk.w.length() > 1.5); assert(await vr.evaluate(() => Math.abs(game.walk.w.x) < 0.3 && !Object.values(game.headset.hands).some((h) => h.visible)), 'hands do nothing'); await vr.evaluate(() => device.controllers.left.updateAxes('thumbstick', 0, 0));
+    assert(await vr.evaluate(() => { game.act('menu'); return !game.headset.menu.visible; })); assert(await vr.evaluate(() => { game.act('menu'); game.act('menu'); return game.headset.menu.visible; }), 'Y three times is for those who know'); await vr.evaluate(() => game.act('menu')); await until(vr, () => !game.headset.menu.visible && game.headset.bare);
+    await wear(false); await vr.waitForFunction(() => game.headset.done, null, { polling: 100 }); await wear(true); await until(vr, () => !game.ride.on && game.mode === 'walk'); await until(vr, () => game.ride.on && game.ride.n === 0 && game.ride.here && game.ride.t < 3); // for the next one
+    await vr.evaluate(() => { game.ride.to(9); }); await until(vr, () => game.ride.here && game.mode === 'fly'); await vr.evaluate(() => { game.ride.t = 23.8; }); await until(vr, () => !game.ride.on && game.mode === 'walk' && /Thank you/.test(game.headset.text)); assert(await vr.evaluate(() => game.renderer.xr.isPresenting));
+    return vr;
+  },
   async 'a headset'() {
     const page = await open({ viewport: { width: 640, height: 360 } }, async (p) => {
       await p.addInitScript({ path: IWER });

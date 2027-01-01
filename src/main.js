@@ -3,7 +3,7 @@ import { PerspectiveCamera, Group, Quaternion, Scene, Vector2, Vector3, Vector4,
 import { Piazza } from './piazza.js';
 import { Space } from './space.js';
 import { Lens } from './lens.js';
-import { Walk } from './walk.js';
+import { STROLL, Walk } from './walk.js';
 import { Fly } from './fly.js';
 import { Input, STICK } from './input.js';
 import { Eyes, Pace } from './pace.js';
@@ -502,7 +502,11 @@ function openOptions(on) {
 function act(what, own = false) {
   if (what === 'anew') { if (kiosk) return startOver(); what = 'home'; }
   if (what === 'home') return goHome();
-  if (ride.on && (headset.session || !['options', 'freed', 'full'].includes(what))) return; // hands off
+  if (ride.on && headset.session && !headset.menu.visible) { // hands off; but who knows it can press Y three times to have the menu
+    if (what !== 'menu') return;
+    const now = performance.now(); ride.ys = [...(ride.ys ?? []), now].slice(-3); if (ride.ys.length < 3 || now - ride.ys[0] > 1600) return; ride.ys = [];
+  }
+  if (ride.on && !headset.session && !['options', 'freed', 'full'].includes(what)) return;
   if (what === 'menu') { sound.click(); headset.toggle(); if (!headset.menu.visible) shut(); return; }
   if (what === 'options') return openOptions(!game.options);
   if (what === 'freed') { escaped(); return; }
@@ -656,7 +660,7 @@ headset.rows = () => {
     rows.push({ title: 'Left hand' }, { pairs: [['Stick', ship ? 'Fly' : 'Walk'], ['Trigger', 'Faster light'], ['Grip', ship ? 'Fly faster' : 'Run'], ['X', 'Set the clocks, when you stand still'], ['Y', 'Menu'], ['Click the stick', 'Clear view'], ...(ship ? [] : [['Raise it to your face', 'Speed of light']])] },
       { title: 'Right hand' }, { pairs: [['Stick', ship ? 'Steer' : 'Turn'], ['Trigger', 'Press a button, or slower light'], ...(ship ? [['Grip', 'Launch a clock']] : []), ['A', 'Mesh'], ['B', ship ? 'Engines on, off' : 'Delay of light on, off'], ...(ship ? [] : [['Raise it to your face', 'Watch, ruler, metric']])] });
   } else {
-    rows.push({ cols: 2, size: 36, buttons: [tick('Mesh', 'mesh'), tick('Delay of light', 'see'), tick('Doppler shift of colors', 'color'), tick('Doppler shift of brightness', 'beam'), tick('Hints', 'hints'), tick('Engines cancel gravity', 'assist'), tick('Turn in steps of 30°', 'steps'), tick('My head\'s own motion counts', 'head'), tick('All chapters, all of light', 'open'), { label: 'Kiosk mode', tick: 1, on: !!kiosk, run: () => { exhibit(!kiosk); sound.click(); } }, tick('Always draw space finely', 'fine'),
+    rows.push({ cols: 2, size: 36, buttons: [tick('Mesh', 'mesh'), tick('Delay of light', 'see'), tick('Doppler shift of colors', 'color'), tick('Doppler shift of brightness', 'beam'), tick('Hints', 'hints'), tick('Engines cancel gravity', 'assist'), tick('Turn in steps of 30°', 'steps'), tick('My head\'s own motion counts', 'head'), tick('All chapters, all of light', 'open'), { label: 'Kiosk mode', tick: 1, on: !!kiosk, run: () => { exhibit(!kiosk); sound.click(); } }, { label: 'Automatic ride', tick: 1, on: !!kiosk?.tour, run: () => { exhibit(true, !kiosk?.tour); sound.click(); } }, tick('Always draw space finely', 'fine'),
       { label: `Metric signs ${set.sign === '+' ? '+ − − −' : '− + + +'}`, run: () => { show('sign', set.sign === '+' ? '-' : '+'); sound.click(); } }] });
     if (game.mode === 'fly') rows.push({ title: `Space is drawn ${space.target.width} × ${space.target.height}, at ${Math.round(eyes.fps) || '…'} frames a second.` });
     rows.push({ slider: { label: 'Volume', text: `${Math.round(sound.volume * 100)}%`, v: sound.volume, set: (v) => { sound.set(v); $('o-volume').value = v; } } }, { slider: { label: 'Turning speed', text: `${set.turn.toFixed(1)}×`, v: (set.turn - 0.4) / 1.6, set: (v) => { show('turn', 0.4 + 1.6 * v); $('o-turn').value = set.turn; } } });
@@ -784,9 +788,10 @@ ride.end = () => {
 /** In kiosk mode with the ride: it begins when somebody has worn the headset for a moment, and on a screen when nobody touches it. */
 let worn = 0, touched = -Infinity;
 function idle(dt, vr) {
-  if (!kiosk?.tour || ride.on || turning || game.dark < 0.9) { worn = 0; return; }
+  const open = vr && headset.menu.visible; headset.bare = ride.on && !open;
+  if (!kiosk?.tour || (ride.on && !open) || turning || game.dark < 0.9) { worn = 0; return; }
   worn += dt;
-  if (vr) { if (headset.menu.visible) { if (worn > 25) { headset.toggle(false); worn = 0; } } else if (worn > Math.max(2.5, ride.pause)) ride.begin(); return; }
+  if (vr) { if (open) { if (worn > 25) { headset.toggle(false); worn = 0; } } else if (worn > Math.max(2.5, ride.pause)) ride.begin(); return; }
   const still = (performance.now() - touched) / 1000;
   if (game.mode === 'title') { if (!game.options && worn > 5 && still > 12) ride.begin(); } else if (still > 120) anew();
 }
