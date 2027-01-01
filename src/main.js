@@ -14,6 +14,7 @@ import { Headset } from './xr.js';
 import { metric, Panel, chart, fall, matrix, race, reading, speed, watch } from './hud.js';
 import { rel, day } from './glsl.js';
 import { GOLD, LANE, reads, Ride, RIDE, WORDS } from './ride.js';
+import { Steer } from './steer.js';
 import { awake, Peek } from './watcher.js';
 import * as R from './relativity.js';
 import { STOPS, SPACE_LIGHT, kg, WALK, WALK_LIGHT, YOU, BUCHDAHL, escape, lightAt } from './stops.js';
@@ -757,17 +758,19 @@ game.exhibit = exhibit; game.anew = anew;
 /* ---------- the ride ---------- */
 ride.drives = {
   /** Goes there in the dark, and calls `there`. */
-  place(name, there) { if (!turning) cut(() => { ride.push = ride.orbit = ride.spin = null; RIDES[name](); there(); }); },
+  place(name, there) { if (!turning) cut(() => { ride.steer = null; RIDES[name](); if (game.mode === 'fly') ride.steer = new Steer(space, room()); there(); }); },
   light(s, now) { if (s !== undefined) tune(s, now); return game.s; },
   happened: (what) => !turning && (what === 'inside' ? !!space.inside : what === 'outside' ? !!space.watch : space.fallen.me >= 1),
-  cue({ say: line, screen, go, turn, mesh, push, orbit, spin, swing, stars, offer }) {
+  cue({ say: line, screen, go, turn, mesh, near, over, orbit, behind, dive, swing, stars, offer }) {
+    const { steer } = ride;
     if (line) { const name = (!headset.session && screen) || line; ride.speaks = true; say(WORDS[name], offer ? { action: { on: true, label: 'Keep exploring', run: () => ride.stay() } } : { hold: reads(WORDS[name]) * 1000 + 1200 }); ride.offer = !!offer; ride.speaks = false; }
     if (go !== undefined) ride.go = go;
     if (turn !== undefined) ride.turnTo(turn);
     if (mesh !== undefined) show('mesh', mesh);
-    if (push) ride.push = push;
-    if (orbit !== undefined) ride.orbit = orbit ? { rate: orbit, k: 0 } : null;
-    if (spin) ride.spin = spin;
+    if (near) steer.near(near, over);
+    if (orbit !== undefined) steer.orbit(orbit);
+    if (behind) steer.behind(behind);
+    if (dive) steer?.dive();
     if (stars !== undefined) ride.stars = stars;
     if (swing && headset.session) cut(() => {
       if (!space.inside) return;
@@ -778,21 +781,9 @@ ride.drives = {
   over() { cut(() => { const vr = !!headset.session; if (kiosk) clean(); else title(); if (!vr) return; goWalk(); if (kiosk) { greet(); ride.pause = 6; } else headset.toggle(true); }); }, // who still wears it may ride again
 };
 game.ride = ride;
-Object.assign(ride, { push: null, orbit: null, spin: null, speaks: false, pause: 0, stars: false, offer: false, free: false });
-/** What the engines do to go to the thing beside one. */
-const towards = (k) => _v.set(...R.unit(R.add(space.bodies[0].x, space.x, -1))).applyQuaternion(_q.copy(space.turn).invert()).multiplyScalar(k).toArray();
-/** To where the lamp is right behind the dark thing. */
-const behind = () => { const b = space.bodies[0].x, far = R.len(R.add(space.x, b, -1)), to = R.add(R.add(b, space.lamp, -far), space.x, -1), l = R.len(to); return _v.set(...to).multiplyScalar(Math.min(0.24, 0.7 * l) / Math.max(l, 1e-6)).applyQuaternion(_q.copy(space.turn).invert()).toArray(); };
-/** Around the thing beside one, which stays where it is in the window while the sky goes by. */
-function circle(o, dt) {
-  const b = R.add(space.bodies[0].x, space.x, -1), far = R.len(b), to = R.mul(b, 1 / far), c = space.speed, sees = new Vector3(...R.unit(R.seen(to, R.mul(space.u, 1 / Math.sqrt(1 + R.dot(space.u, space.u)))))); o.k = Math.min(1, o.k + dt / 2.5); o.far ??= far;
-  const k = o.k * o.k * (3 - 2 * o.k), here = _v.set(...to), side = _d.set(1, 0, 0).applyQuaternion(space.turn); side.addScaledVector(here, -side.dot(here)).normalize();
-  const v = R.add(R.mul(side.toArray(), k * Math.min(o.rate * far, 0.35 * c)), to, far - o.far);
-  o.at ??= sees.clone().applyQuaternion(_q.copy(space.turn).invert()); // where it is, in the ship
-  space.turn.premultiply(_q.setFromUnitVectors(side.copy(o.at).applyQuaternion(space.turn), sees)).normalize();
-  const a = _v.set(...R.add(R.mul(v, 2), space.u, -0.3 * c)).applyQuaternion(_q.copy(space.turn).invert()); // the brakes of the ship do the rest
-  return [a.x / 0.875, a.y / 0.875, a.z / 1.25];
-}
+Object.assign(ride, { steer: null, speaks: false, pause: 0, stars: false, offer: false, free: false });
+/** rad that one sees to the side, and up or down. */
+const room = () => (headset.session ? [1, 0.8] : [sides(), (camera.fov * Math.PI) / 360]);
 /** Somebody wants to play: now everything is as in the game. */
 ride.stay = () => { if (!headset.session) return void (ride.quit = true); cut(() => { title(); ride.free = true; goWalk(); if (!knows('walk-xr') && headset.grips.left) teach('walk'); else headset.toggle(true); }); };
 const RIDES = {
@@ -935,9 +926,8 @@ function frame(now, xrFrame) {
   }
   input.light = 0;
   idle(Math.min(0.5, ms / 1000), vr); // real seconds, also where pictures are slow
-  if (ride.on) { if (!turning && run) ride.step(Math.min(0.25, ms / 1000)) /* the words keep real time, also where pictures are slow */; peek.step(dt); look.x = look.y = 0; Object.assign(headset, { move: { x: 0, y: 0, z: 0, roll: 0 }, turn: { x: 0, y: 0 }, boost: false }); Object.assign(input.move, { x: 0, y: 0, z: 0, roll: 0 }); input.boost = false; if (game.mode === 'fly' && ride.push) [input.move.x, input.move.y, input.move.z] = ride.push === 'in' ? towards(1.3) : ride.push === 'behind' ? behind() : ride.push;
-    if (game.mode === 'fly' && ride.orbit && !turning) [input.move.x, input.move.y, input.move.z] = circle(ride.orbit, run);
-    if (game.mode === 'fly' && ride.spin) { const [x, y, roll] = ride.spin; look.x = -y * run; look.y = -x * run; input.move.roll = roll; } }
+  if (ride.on) { if (!turning && run) ride.step(Math.min(0.25, ms / 1000)) /* the words keep real time, also where pictures are slow */; peek.step(dt); look.x = look.y = 0; Object.assign(headset, { move: { x: 0, y: 0, z: 0, roll: 0 }, turn: { x: 0, y: 0 }, boost: false }); Object.assign(input.move, { x: 0, y: 0, z: 0, roll: 0 }); input.boost = false;
+    if (game.mode === 'fly' && ride.steer && !turning && run && !space.lost) [input.move.x, input.move.y, input.move.z] = ride.steer.step(run); }
   if (game.mode === 'fly' && !game.level) game.sky = game.s;
   if (vr && !ride.on) { Object.assign(input.move, headset.move); input.boost = headset.boost; }
   const f = game.mode === 'walk' ? onFoot : game.mode === 'barn' || game.mode === 'lab' ? beside : game.mode === 'bell' ? astern : game.mode === 'title' ? opening : aboard;

@@ -1,0 +1,48 @@
+// The ride through space without pictures: on every screen the thing the words speak of stays in the middle, and the sky never goes by fast.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { Space } from '../src/space.js';
+import { Fly } from '../src/fly.js';
+import { Ride } from '../src/ride.js';
+import { Steer } from '../src/steer.js';
+import { SPACE_LIGHT, lightAt } from '../src/stops.js';
+import * as R from '../src/relativity.js';
+
+const DEG = 180 / Math.PI, dt = 1 / 30, WHO = ['', 'the Earth', 'Saturn', 'the dark thing', 'the hole', 'the way in', '', '', 'the ball'];
+/** One scene after the other. `room`: what one sees to the side and up, rad. Gives for each what was seen of its thing. */
+function fly(room) {
+  const space = new Space(), ship = new Fly(space), ride = new Ride(), seen = {}; let s = 0, c, aim, steer = null, was = null;
+  const light = (v, now) => { s = v; aim = lightAt(SPACE_LIGHT, s); if (now) c = aim; };
+  const to = (i, v, dark) => { light(v, true); space.hide(false); space.arrive(i, c); space.arrive(i, c); if (dark) space.hide(true, room[0]); for (const k of [ship.spin, ship.push]) k.set(0, 0, 0); };
+  const there = { earth: () => to(1, 0), saturn: () => to(0, 0), dark: () => to(0, 4, true), hole: () => to(0, 4), ball: () => to(4, 20) };
+  ride.drives = {
+    place(name, go) { if (!there[name]) { ride.on = false; return; } there[name](); steer = new Steer(space, room); go(); }, light: (v, now) => { if (v !== undefined) light(v, now); return s; },
+    happened: (what) => (what === 'inside' ? !!space.inside : what === 'outside' ? true : space.fallen.me >= 1), over() {},
+    cue({ near, over, orbit, behind, dive }) { if (near) steer.near(near, over); if (orbit !== undefined) steer.orbit(orbit); if (behind) steer.behind(behind); if (dive) steer.dive(); },
+  };
+  ride.on = true;
+  for (const first of [1, 8]) { if (first === 8) space.inside = null; ride.on = true; ride.to(first); was = null;
+    while (ride.on && !(first === 1 && ride.n > 5)) {
+      ride.step(dt); if (!ride.on || !ride.here || (first === 1 && ride.n > 5)) continue;
+      const left = Math.log(aim / c); c = Math.abs(left) < 1e-4 ? aim : c * Math.exp(left * (1 - Math.exp(-dt * 5)));
+      const [x, y, z] = steer.step(dt); space.pace(c, true); ship.step(dt, { x: 0, y: 0 }, { x, y, z, roll: 0 }, false, false); space.collapse(dt); space.clear(); space.pace(c, true); if (space.inside) continue;
+      const b = space.bodies[0], beta = R.mul(space.u, 1 / Math.sqrt(1 + R.dot(space.u, space.u))), back = space.turn.clone().invert(), view = (w) => new Vector3(...R.unit(R.seen(w, beta))).applyQuaternion(back), at = R.add(b.x, space.x, -1);
+      // How fast stars go by, near the middle of the window.
+      const flow = was?.n === ride.n ? Math.max(...was.stars.map(([w, p]) => (view(w).angleTo(p) / dt) * DEG)) : 0;
+      was = { n: ride.n, stars: [[0.25, 0, -1], [-0.25, 0, -1], [0, 0.3, -1]].map((v) => { const w = R.unit(new Vector3(...v).applyQuaternion(space.turn).toArray()); return [w, view(w)]; }) };
+      const d = view(R.unit(at)), o = (seen[ride.n] ??= { off: 0, flow: 0, size: 0, first: d }); o.off = Math.max(o.off, d.angleTo(o.first) * DEG); o.flow = Math.max(o.flow, flow); o.size = Math.asin(Math.min(1, Math.max(b.r, 2.6 * b.rs) / R.len(at))); o.t = ride.t; o.images = space.dark ? space.images().map((w) => new Vector3(...w).applyQuaternion(back).angleTo(d) * DEG) : null;
+    }
+  }
+  return { seen, inside: !!space.inside, me: space.fallen.me };
+}
+for (const [name, room] of Object.entries({ 'a headset': [1, 0.8], 'a laptop': [0.78, 0.506], 'a phone upright': [0.42, 0.77], 'a phone on its side': [0.88, 0.506] })) test(`the ride through space, on ${name}`, () => {
+  const { seen } = fly(room), least = Math.min(...room);
+  for (const [n, o] of Object.entries(seen)) {
+    assert(o.off < 3, `${WHO[n]} stays where it is in the window: ${o.off.toFixed(1)}°`);
+    assert(o.flow < 9, `the sky goes by slowly at ${WHO[n]}: ${o.flow.toFixed(1)}°/s`);
+  }
+  for (const n of [1, 2, 4]) assert(seen[n].size > Math.min(0.24, 0.5 * least) && seen[n].size < 0.75 * least, `${WHO[n]} is large, and all of it is in view: ${(seen[n].size * DEG).toFixed(0)}°`);
+  assert(Math.abs(seen[3].images[0] - seen[3].images[1]) < 4, 'the star is right behind the dark thing at the end');
+  assert(seen[5].t > 7 && seen[5].t < 15, `it takes a while to fall in: ${seen[5].t.toFixed(1)} s`);
+});

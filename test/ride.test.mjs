@@ -6,6 +6,7 @@ test('the ride takes less than five minutes, and there is time to read every lin
   const change = 1.5; // s, dark and back
   assert(RIDE.reduce((t, s) => t + s.long + (s.place ? change : 0), 0) < 300);
   for (const { cues, long } of RIDE) {
+    assert(cues.every((c, i) => !i || c.at >= cues[i - 1].at), 'cues are in order');
     const said = cues.filter((c) => c.say);
     said.forEach((c, i) => { const end = said[i + 1]?.at ?? long; const over = c.at + Math.max(reads(WORDS[c.say]), reads(WORDS[c.screen ?? c.say])); assert(over < end, `${c.say} is read at ${over}, ${end} comes next`); });
   }

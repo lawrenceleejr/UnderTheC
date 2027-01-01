@@ -1,9 +1,9 @@
 // A ride through all of it for someone who has never held a controller. One sits; it moves, and a few words tell what to look at.
 // Each scene has a place and cues, `at` s after it comes into view. What a cue can do is in main.js, at `drives`:
-// `say`: a line of words.json; `s`: where the slider of light goes, in `over` s; `go`: m/s along the avenue; `turn`: on a
-// screen, where to look, in rad; `mesh`; `push`: of the ship's engines, 'in' is toward the planet, and 'behind' to where the star is right behind the dark thing.
-// `orbit`: rad/s around the thing beside the ship, which stays in sight; `spin`: of the ship, in rad/s.
-// `stars`: circles around the two pictures of it; `offer`: whoever presses something may stay.
+// `say`: a line of words.json; `s`: where the slider of light goes, in `slide` s; `go`: m/s along the avenue; `turn`: on a
+// screen, where to look, in rad; `mesh`. In space, where steer.js flies: `near`: so close that the thing reaches that many rad from its
+// middle, or as many as a small screen has room for, in `over` s; `orbit`: rad/s around it; `behind`: in so many s to where the
+// star is right behind the dark thing; `dive`: into it. `stars`: circles around the two pictures of the star; `offer`: whoever presses something may stay.
 // `swing`: in a headset, the ship turns in the dark until the light is on one side.
 // A scene lasts `long` s, or until something has happened, and then at most `long`.
 import WORDS from './words.json' with { type: 'json' };
@@ -22,14 +22,14 @@ export const RIDE = [
     { at: 1, say: 'hello' }, { at: 6.5, say: 'town' }, { at: 8, go: 1.9 }, { at: 12, say: 'orbs' },
     { at: 22, go: 2.3, say: 'ahead' }, { at: 28.5, say: 'side', turn: 1.4 }, { at: 35.5, say: 'behind', turn: 2.9 }, { at: 39, turn: 0 }, { at: 40, go: 0, say: 'stop' },
   ] },
-  { place: 'earth', long: 22, cues: [{ at: 1, say: 'earth' }, { at: 6.5, mesh: true, say: 'bend', orbit: 0.10 }, { at: 12.5, s: 8, over: 5, say: 'more' }] },
-  { place: 'saturn', long: 22.5, cues: [{ at: 1, say: 'saturn' }, { at: 3, orbit: 0.12 }, { at: 4.5, s: 4, over: 6, say: 'rings' }, { at: 15.5, say: 'live' }] },
-  { place: 'dark', long: 28, cues: [{ at: 1, say: 'dark' }, { at: 8, stars: true, say: 'twice' }, { at: 15, push: 'behind' }, { at: 22, stars: false, say: 'ring' }] },
-  { place: 'hole', long: 20, cues: [{ at: 1, s: 5, over: 1, say: 'hole' }, { at: 8.5, orbit: 0.20, say: 'circle' }, { at: 18.5, orbit: 0 }] },
-  { long: 20, until: 'inside', cues: [{ at: 0, say: 'dive' }, { at: 2, push: 'in' }] },
-  { long: 25, until: 'outside', cues: [{ at: 0, push: [0, 0, 0], swing: true }, { at: 1.5, say: 'inside' }] },
+  { place: 'earth', long: 22, cues: [{ at: 1, say: 'earth' }, { at: 1, near: 0.34, over: 11 }, { at: 6.5, mesh: true, say: 'bend', orbit: 0.10 }, { at: 12.5, s: 8, slide: 5, say: 'more' }] },
+  { place: 'saturn', long: 22.5, cues: [{ at: 0.5, near: 0.24, over: 11 }, { at: 1, say: 'saturn' }, { at: 4.5, s: 4, slide: 6, say: 'rings' }, { at: 10, orbit: 0.10 }, { at: 15.5, say: 'live' }] },
+  { place: 'dark', long: 28, cues: [{ at: 1, say: 'dark' }, { at: 8, stars: true, say: 'twice' }, { at: 15, behind: 7 }, { at: 22, stars: false, say: 'ring' }] },
+  { place: 'hole', long: 20, cues: [{ at: 1, s: 5, slide: 1, say: 'hole' }, { at: 6, near: 0.42, over: 9 }, { at: 8.5, orbit: 0.16, say: 'circle' }] },
+  { long: 20, until: 'inside', cues: [{ at: 0, dive: true, say: 'dive' }] },
+  { long: 25, until: 'outside', cues: [{ at: 0, swing: true }, { at: 1.5, say: 'inside' }] },
   { long: 18, cues: [{ at: 1.5, say: 'outside' }, { at: 11.5, say: 'magic' }] },
-  { place: 'ball', long: 45, until: 'me', cues: [{ at: 1, say: 'ball' }, { at: 8, s: 25, over: 4 }, { at: 12, say: 'you', spin: [0, 0.10, 0.05] }] },
+  { place: 'ball', long: 45, until: 'me', cues: [{ at: 1, say: 'ball' }, { at: 1, near: 0.22, over: 8 }, { at: 3, s: 24, slide: 6 }, { at: 9, orbit: 0.10 }, { at: 12, s: 25, slide: 1, say: 'you' }] },
   { place: 'credits', long: 35, cues: [{ at: 0.5, say: 'end' }, { at: 9, say: 'stay', screen: 'stay2', offer: true }] },
 ];
 export { WORDS };
@@ -56,7 +56,7 @@ export class Ride {
     if (RIDE[this.n + 1]) this.to(this.n + 1); else { this.here = false; this.t = 0; drives.over(); }
   }
   cue(c) {
-    if (c.s !== undefined) { if (c.over) this.slide = { from: this.drives.light(), s: c.s, over: c.over, t: this.t }; else this.drives.light(c.s, true); }
+    if (c.s !== undefined) { if (c.slide) this.slide = { from: this.drives.light(), s: c.s, over: c.slide, t: this.t }; else this.drives.light(c.s, true); }
     this.drives.cue(c);
   }
 }
