@@ -77,7 +77,7 @@ export const LEVELS = [
   {
     id: 'warp', title: 'Curved spacetime', recall: { text: 'One clock is at the beach and one is on a mountain. Which runs slower?', go: 'At the beach', stay: 'On the mountain', second: true, why: 'It is closer to the Earth. Satellite navigation has to correct for this every day.' }, mode: 'fly', need: 4, sky: true, stop: 1, slider: 'Change the speed of light, fly around, or launch a clock.', steps: [
       { s: 0, mesh: true, text: 'Energy and mass warp spacetime. The mesh is flat far from the Earth. Close to it, there is more space than you would expect.', go: 'Go on' },
-      { s: 0, mesh: true, formula: true, text: "This is Einstein's equation. Curvature is on the left, and energy and mass are on the right. What does a slower speed of light do?", go: 'More curvature', stay: 'Less curvature', second: true, ask: true },
+      { s: 0, mesh: true, formula: true, text: "This is Einstein's equation. Curvature is on the left, and energy and mass are on the right. What does slower light do?", go: 'More curvature', stay: 'Less curvature', second: true, ask: true },
       { s: 0, mesh: true, try: 'curve', text: 'Find out. {light} and watch the mesh.' },
       { s: 3, mesh: true, yes: 'Right, it curves more. The c is at the bottom of the fraction, so the same Earth warps spacetime more when light is slow.', no: 'It curves more. The c is at the bottom of the fraction, so the same Earth warps spacetime more when light is slow.', go: 'What about time?' },
       { s: 4, mesh: true, text: 'You are about to launch a clock towards the Earth. Which clock will show less time?', go: 'The one near the Earth', stay: 'Yours', ask: true },

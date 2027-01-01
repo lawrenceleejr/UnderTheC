@@ -30,6 +30,7 @@ The first time you play, a short tutorial shows how to look and move. Later cont
 | Engines on, off (space) | F | rocket | B | B |
 | Up, down, roll (space) | Space, C, Q, E | | left grip: down; right grip: up | triggers, bumpers |
 | Stay when asked to go on | K; 1 or 2 answers a question | button | button | B |
+| One step back (chapters) | B | arrow | | |
 | Full screen | G | in the options | | |
 | Clear view | U | | press left stick | |
 | Options, and the mouse back | Esc (or O) | sliders | menu | Start |
