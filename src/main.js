@@ -64,6 +64,7 @@ function glow([show, at] = []) {
   if (show) document.querySelector(show).classList.add('teach');
   headset.ringAt(headset.session ? at : null);
 }
+const ARROW = '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 function say(text, { action = null, hold = 0, hint = false, formula = false, glow: on, where = null } = {}) {
   if (hint && !set.hints) return;
   if (asked && !action) return; // a question stays until it is answered
@@ -74,17 +75,21 @@ function say(text, { action = null, hold = 0, hint = false, formula = false, glo
   $('formula').hidden = !formula;
   $('go').hidden = !action?.label;
   $('stay').hidden = !action?.stay;
-  // A question is answered with 1 or 2. `second`: the second answer is the right one.
-  const keys = hands() === 'keys', put = (el, label, no, key) => { el.textContent = keys && !action.ask ? `${label}  ${key}` : label; if (keys && action.ask) { const b = document.createElement('b'); b.textContent = no; el.prepend(b); } };
+  // A question is answered with 1 or 2. `second`: the second answer is the right one. Otherwise the way back is on the left, and the way on is on the right, with an arrow.
+  const keys = hands() === 'keys', on = !!action && !action.ask && !action.lesson && !!(where || action.on), put = (el, label, key, arrow) => {
+    el.textContent = arrow && label === 'Go on' ? '' : label; el.ariaLabel = label; if (arrow) el.insertAdjacentHTML('beforeend', ARROW);
+    if (keys) { const b = document.createElement('b'); b.textContent = key; el.prepend(b); }
+  };
   if (action?.ask) action.swap = !!action.second;
-  $('say').classList.toggle('swap', !!action?.swap);
-  if (action?.label) put($('go'), action.label, action.swap ? 2 : 1, '↵');
-  if (action?.stay) put($('stay'), action.stay, action.swap ? 1 : 2, action.lesson ? '(K)' : 'K');
+  $('say').classList.toggle('first', !!action?.ask && !action.swap);
+  if (action?.label) put($('go'), action.label, action.ask ? (action.swap ? 2 : 1) : '↵', on);
+  if (action?.stay) put($('stay'), action.stay, action.ask ? (action.swap ? 1 : 2) : 'K');
   $('stay').classList.toggle('plain', !!action?.lesson);
   asked = action; document.body.classList.toggle('asks', !!action && (!action.lesson || !!action.still)); // `still`: nobody has to move
   $('say').classList.add('up'); fit();
-  const answers = action ? [action.label && { label: action.label, run: () => act('go', true) }, action.stay && { label: action.stay, run: () => act('stay', true) }].filter(Boolean) : [];
-  headset.say(text, action?.swap ? answers.reverse() : answers, !!action?.ask, formula);
+  const answers = action ? [action.back && { label: '←', w: 120, run: () => act('back', true) }, action.stay && { label: action.stay, run: () => act('stay', true) }, action.label && { label: on ? (action.label === 'Go on' ? '→' : `${action.label} →`) : action.label, run: () => act('go', true) }].filter(Boolean) : [];
+  if (action?.ask && !action.swap) answers.push(answers.splice(-2, 1)[0]);
+  headset.say(text, answers, !!action?.ask, formula);
   hush = action ? Infinity : performance.now() + (hold || 1900 + text.length * 55 + (names ? 3000 : 0)); // time to try it
 }
 function quiet() { glow(); $('say').classList.remove('up'); fit(); headset.say(''); asked = null; document.body.classList.remove('asks'); hush = Infinity; }
@@ -319,7 +324,7 @@ function done() {
   const n = i + 1, w = n < LEVELS.length && waits(n);
   if (n >= LEVELS.length) return say(l.slider, { hold: 6000 });
   if (w && path.done.includes(LEVELS[n].id)) return;
-  say(w ? `The next chapter needs slower light. Find ${orbsMore(w)}.` : 'Go on to the next chapter, or stay here.', { action: { label: w ? 'Find them' : 'Go on', stay: 'Stay here', run: () => cut(w ? (w.sky ? toSpace : toTown) : () => toLevel(n)), no: () => say(l.slider, { hint: true }) } });
+  say(w ? `The next chapter needs slower light. Find ${orbsMore(w)}.` : 'Go on to the next chapter, or stay here.', { action: { on: true, label: w ? 'Find them' : 'Next chapter', stay: 'Stay here', run: () => cut(w ? (w.sky ? toSpace : toTown) : () => toLevel(n)), no: () => say(l.slider, { hint: true }) } });
 }
 const orbsMore = (w) => `${w.orbs} more ${w.orbs === 1 ? 'orb' : 'orbs'} from ${w.sky ? 'space' : 'the town'}`;
 /** Free to look around: all frames, the slider, one's own feet. */
@@ -334,7 +339,7 @@ function explore(silent) {
 function readTable(back, from = 0) { // from 1: a chapter has said the first of them
   const TABLE = space.inside ? INSIDE : OUTSIDE;
   if (!set.mesh) show('mesh', true);
-  const go = (n) => { const s = TABLE[n], end = () => { game.lit = null; quiet(); back?.(); }; game.lit = s.on; say(s.text, { action: { label: s.go, stay: n < TABLE.length - 1 && 'Enough', run: () => (TABLE[n + 1] ? go(n + 1) : end()), no: end } }); };
+  const go = (n) => { const s = TABLE[n], end = () => { game.lit = null; quiet(); back?.(); }; game.lit = s.on; say(s.text, { action: { on: true, label: s.go, stay: n < TABLE.length - 1 && 'Enough', run: () => (TABLE[n + 1] ? go(n + 1) : end()), no: end } }); };
   quiet(); go(from);
 }
 /** The diagram explained, wherever one is; and back to that level. */
@@ -398,7 +403,7 @@ const nearest = () => Math.max(0, space.left.findIndex((l) => l.some(Boolean)));
 function opens(sky) {
   const i = nextLevel(), l = LEVELS[i];
   if (lesson || i < 0 || !!l.sky !== sky || l.need !== (sky ? path.sky : path.town).length) return null;
-  return { action: { label: 'Go', stay: 'Later', run: () => cut(() => toLevel(i)) }, text: `Light is slow enough now for chapter ${i}, ${l.title}.` };
+  return { action: { on: true, label: 'Go', stay: 'Later', run: () => cut(() => toLevel(i)) }, text: `Light is slow enough now for chapter ${i}, ${l.title}.` };
 }
 /** From where to where the ladder runs. In its own frame the slams are apart in time, and one waits for both. */
 /** m: in a chapter a thing of this length comes back as soon as it is out of sight. */
@@ -938,7 +943,7 @@ function onFoot(run, dt, look, vr) {
       path.town.push(i); keep();
       const open = opens(false);
       if (open) say(open.text, open);
-      else if (WALK_NOTES[game.orbs]) say(WALK_NOTES[game.orbs], done ? { action: { label: 'Fly', stay: 'Keep walking', run: () => cut(toSpace) } } : { hint: true });
+      else if (WALK_NOTES[game.orbs]) say(WALK_NOTES[game.orbs], done ? { action: { on: true, label: 'Fly', stay: 'Keep walking', run: () => cut(toSpace) } } : { hint: true });
     } else if (d < best) { best = d; near = o; }
   });
   const to = near && _v.set(...R.seen([near.x.x - head.x, near.x.y - head.y, near.x.z - head.z], walk.beta.toArray())).normalize();
@@ -1106,7 +1111,7 @@ function read() {
   const s = input.active ? state() : null;
   const on = { chart: !!s?.chart, race: !!s?.race, fall: !!s?.fall, metric: !!s && set.mesh, watch: !!s && set.watch };
   for (const k in on) { if ($(k).hidden === on[k]) $(k).hidden = !on[k]; if (on[k]) panels[k].draw(s); }
-  if (s) { const t = `c = ${speed(game.c)}`, el = $('count').firstElementChild; if (el.textContent !== t) el.textContent = t; }
+  if (s) { const t = `${narrow.matches && innerWidth < 440 ? '' : 'c = '}${speed(game.c)}`, el = $('count').firstElementChild; if (el.textContent !== t) el.textContent = t; }
   if (game.mode === 'fly') [...ways.children].forEach((b, i) => { b.classList.toggle('here', space.near < 10 && i === space.order[0]); b.classList.toggle('goal', i === fly.course); });
   $('learn').hidden = !(on.chart && game.step === null); $('read').hidden = !!game.lit || !!space.watch;
   if (on.watch) $('sync').disabled = !still();

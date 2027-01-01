@@ -114,8 +114,8 @@ export const LEVELS = [
 
 /** How to read the metric: what is said, and which numbers light up. */
 export const OUTSIDE = [
-  { on: [], text: 'This table is the metric. It turns small steps in time and space into one number that everyone agrees on.', go: 'Go on' },
-  { on: ['00'], text: 'The number at the top left is for time. Far from any mass it is c². Near a mass it is smaller, because clocks run slow there.', go: 'Go on' },
+  { on: [], text: 'This table is the metric. Each row and column is a direction in spacetime. Time is written as ct, so that it is in meters like x, y and z.', go: 'Go on' },
+  { on: ['00'], text: 'The number at the top left is for time. Far from any mass it is 1. Near a mass it is smaller, because clocks run slow there.', go: 'Go on' },
   { on: ['11', '22', '33'], text: 'The rest of the diagonal is for the three directions of space. These numbers grow near a mass, because there is more space than you would measure from outside.', go: 'Go on' },
   { on: ['00', '11', '22', '33'], text: 'Time has the opposite sign from space. For light, the two parts add up to exactly 0.', go: 'Go on' },
   { on: ['01', '02', '03', '10', '20', '30'], text: 'The rest of the top row and left column mix time and space. They are 0 unless something spins, because a spinning mass drags space around with it.', go: 'Go on' },

@@ -75,12 +75,12 @@ export function words(m, text, actions, hover, formula) {
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, canvas.height); if (!text) { map.needsUpdate = true; return; }
   g.font = '400 48px Inter, sans-serif'; const rows = [''];
   for (const word of text.split(' ')) { const t = `${rows[rows.length - 1]} ${word}`.trim(); if (g.measureText(t).width > 1260) rows.push(word); else rows[rows.length - 1] = t; }
-  const extra = formula ? 190 : 0, tall = 62 + extra + rows.length * 64 + (actions.length ? 126 : 0), wide = Math.max(...rows.map((r) => g.measureText(r).width), actions.length * 420) + 120;
+  const extra = formula ? 190 : 0, tall = 62 + extra + rows.length * 64 + (actions.length ? 126 : 0), wide = Math.max(...rows.map((r) => g.measureText(r).width), actions.reduce((n, z) => n + (z.w ?? 400) + 20, 0)) + 120;
   m.used = [wide / W, tall / canvas.height];
   g.fillStyle = 'rgba(16,13,12,0.62)'; box(g, (W - wide) / 2, 0, wide, tall, 38); g.fill();
   g.fillStyle = INK; g.textAlign = 'center'; rows.forEach((r, i) => g.fillText(r, W / 2, 80 + i * 64)); if (formula) einstein(g, W / 2, 120 + rows.length * 64, 84);
-  const w = 400, all = actions.length * (w + 20) - 20;
-  actions.forEach((z, i) => { const [x, y] = [(W - all) / 2 + i * (w + 20), 58 + extra + rows.length * 64], id = `a${z.label}`; g.font = '400 40px Inter, sans-serif'; button(g, z, x, y, w, 92, hover === id); m.zones.push({ id, x, y, w, h: 92, run: z.run }); });
+  const all = actions.reduce((n, z) => n + (z.w ?? 400) + 20, -20); let x = (W - all) / 2;
+  actions.forEach((z) => { const y = 58 + extra + rows.length * 64, w = z.w ?? 400, id = `a${z.label}`; g.font = '400 40px Inter, sans-serif'; button(g, z, x, y, w, 92, hover === id); m.zones.push({ id, x, y, w, h: 92, run: z.run }); x += w + 20; });
   map.needsUpdate = true;
 }
 /** Where a ray (from, along) meets a sheet: { d: how far, u, v: in pixels, zone }, or null. */

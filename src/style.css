@@ -72,7 +72,7 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
 @media (prefers-reduced-motion: reduce) { .glass { animation: none; } }
 #panels > * { position: fixed; z-index: 1; }
 #race, #fall { top: max(20px, env(safe-area-inset-top)); left: calc(50% - 210px); width: 420px; }
-#metric { left: var(--edge); bottom: 24px; width: 412px; padding-right: 44px; }
+#metric { left: var(--edge); bottom: 24px; width: 436px; padding-right: 44px; }
 #learn { right: auto; left: 2px; }
 #chart { right: 24px; bottom: 20px; width: 272px; padding: 10px 16px; }
 #watch { left: calc(50% - 228px); bottom: 24px; width: 456px; }
@@ -97,7 +97,7 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
 body.drag #gl { cursor: grab; } body.drag #gl:active { cursor: grabbing; }
 body.held #gl { cursor: none; }
 kbd { display: none; font: 400 12px/1 'IBM Plex Mono', monospace; color: #ddd5cc; } .keys kbd { display: block; } .keys #sync kbd { display: inline; }
-.icon { text-decoration: none; } #say.swap .row { flex-direction: row-reverse; } #say b { font: 400 14px 'IBM Plex Mono', monospace; color: #ffc46b; margin-right: 9px; }
+.icon { text-decoration: none; } #say b { font: 400 14px 'IBM Plex Mono', monospace; color: #ffc46b; margin-right: 9px; }
 .keys .icon { height: 62px; align-content: center; gap: 5px; }
 .keys #k-light { position: absolute; right: 8px; top: -17px; }
 #esc { display: none; position: absolute; right: 8px; top: 66px; font-size: 14px; white-space: nowrap; text-shadow: 0 0 4px rgba(8, 6, 4, 0.9), 0 0 12px rgba(8, 6, 4, 0.8); }
@@ -117,9 +117,10 @@ body.title #tools > :not(#t-full) { display: none; }
 #say { position: fixed; left: 50%; bottom: max(12vh, 60px); transform: translateX(-50%); width: min(46ch, calc(100% - 48px)); text-align: center; pointer-events: none; font-size: 19px; line-height: 1.45; text-wrap: balance; text-shadow: 0 0 4px rgba(8, 6, 4, 0.8), 0 0 18px rgba(8, 6, 4, 0.9); opacity: 0; transition: opacity 0.45s; }
 #say.up { opacity: 1; }
 #say::before { content: ''; position: absolute; z-index: -1; inset: -34px -56px -30px; background: radial-gradient(closest-side, rgba(10, 8, 7, 0.62), rgba(10, 8, 7, 0.45) 55%, transparent); } /* white on bright grass is hard to read */
-@media (max-height: 620px) and (max-width: 720px) { #say #where { height: 16px; margin-bottom: 2px; font-size: 13px; } #say #where #back { height: 20px; } }
+@media (max-height: 620px) and (max-width: 720px) { #say #where { height: 16px; margin-bottom: 2px; font-size: 13px; } }
 #where { display: flex; justify-content: center; align-items: center; height: 20px; margin-bottom: 6px; font-size: 14px; color: #ddd5cc; } #where[hidden] { display: none; }
-#say #back { width: 44px; height: 34px; min-width: 0; min-height: 0; padding: 0; margin: 0 -6px 0 -38px; background: none; border: 0; color: inherit; } #back svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; margin: auto; } #back:hover { color: #fff; }
+#say #back { width: 48px; min-width: 0; padding: 0; } #say .key svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; } #go svg:not(:only-child) { margin-left: 8px; } #go b + svg { margin-left: 0; }
+#say #go { order: 2; } #say #stay { order: 1; } #say.first #stay { order: 3; } /* back on the left, on to the right */
 #formula { font: 400 30px/1.1 'Times New Roman', Tinos, serif; color: #ffc46b; margin: 14px 0 0; } #formula sub, #formula sup { font-size: 0.58em; line-height: 0; }
 #formula span { display: inline-block; vertical-align: middle; font-size: 0.8em; } #formula span b { display: block; font: inherit; padding: 2px 5px; } #formula span b + b { border-top: 1.5px solid; }
 #names i { display: block; font: 400 15px/1 Inter, sans-serif; margin-top: 6px; opacity: 0.9; }
@@ -152,7 +153,7 @@ body.title #tools > :not(#t-full) { display: none; }
   #panels { position: fixed; z-index: 1; left: max(16px, env(safe-area-inset-left)); right: 16px; top: calc(max(10px, env(safe-area-inset-top)) + 134px); display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
   /* --fit: they get smaller where there is no room for all of them; main.js finds out. */
   #panels > * { position: relative; inset: auto; width: calc(min(100%, 400px) * var(--fit, 1)); padding: 10px 14px; }
-  #panels #metric { width: calc(318px * var(--fit, 1)); padding-right: 40px; } #panels #race, #panels #fall { width: calc(300px * var(--fit, 1)); } #panels #chart { width: 250px; }
+  #panels #metric { width: calc(330px * var(--fit, 1)); padding-right: 40px; } #panels #race, #panels #fall { width: calc(300px * var(--fit, 1)); } #panels #chart { width: 250px; }
   #panels #watch { padding-right: 112px; } #sync { right: 8px; top: 8px; width: 96px; font-size: 13px; padding: 0 6px; }
 }
 @media (max-width: 720px) and (min-height: 481px) { /* a phone held upright: the diagram lies on the grass */
@@ -167,7 +168,7 @@ body.title #tools > :not(#t-full) { display: none; }
 @media (max-height: 480px) {
   #levels { grid-template-columns: 1fr 1fr 1fr; margin-top: 12px; column-gap: 20px; } #levels button { min-height: 36px; font-size: 14.5px; } body.title #keys { display: none; }
   #say, .watching #say { bottom: 18px; width: calc(100% - 400px); min-width: 300px; left: 50%; right: auto; transform: translateX(-50%); font-size: 15px; }
-  #panels { width: 330px; right: auto; gap: 8px; } #panels #metric { width: calc(246px * var(--fit, 1)); padding-right: 38px; } #panels #race, #panels #fall { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 52px); right: max(14px, env(safe-area-inset-right)); width: 176px; padding: 5px 10px; } #panels #chart { position: fixed; left: auto; right: 14px; bottom: 12px; width: 178px; padding: 8px 12px; }
+  #panels { width: 330px; right: auto; gap: 8px; } #panels #metric { width: calc(260px * var(--fit, 1)); padding-right: 38px; } #panels #race, #panels #fall { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 52px); right: max(14px, env(safe-area-inset-right)); width: 176px; padding: 5px 10px; } #panels #chart { position: fixed; left: auto; right: 14px; bottom: 12px; width: 178px; padding: 8px 12px; }
   #say { left: calc(50% + 40px); width: calc(100% - 480px); } .diagram #say, .watching #say { left: 50%; } #formula { font-size: 23px; margin-top: 8px; } #say .row { margin-top: 8px; } /* beside the metric */
   .diagram.feet #panels #chart { right: calc(50% - 76px); width: 152px; padding: 6px 10px; } .diagram.feet #say { bottom: 156px; }
   #panels #watch { position: fixed; left: calc(50% - 165px); bottom: 14px; width: 330px; } .watching #say { bottom: 146px; }

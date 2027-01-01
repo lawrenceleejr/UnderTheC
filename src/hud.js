@@ -32,17 +32,17 @@ export function length(m) {
 const sup = (e) => String(e).replace(/[-0-9]/g, (k) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[k] ?? '⁻');
 /** Three figures, and no exponent as long as that is short. */
 const figure = (x) => { const e = Math.floor(Math.log10(x)); return e >= 5 || e < -3 ? `${(x / 10 ** e).toFixed(2)}·10${sup(e)}` : digits(x); };
-/** The metric g of ds² = g dx dx, for t in seconds and x, y, z in meters: 4 × 4 numbers, as they are written.
+/** The metric g of ds² = g dx dx, for ct, x, y and z, all in meters: 4 × 4 numbers, as they are written.
  *  `plus`: time counts as +, as particle physicists have it, or space does. */
 export function metric(s, plus = true) {
   if (s.inside) { // of someone who falls in: time and space mix, and inside time has the sign of space
     const { n, R } = s.inside, v = R ** -0.5, k = plus ? 1 : -1;
     const put = (x) => { const a = Math.abs(x), e = Math.floor(Math.log10(a)); return a < 5e-3 ? '0' : `${x < 0 ? '−' : ''}${a === 1 ? 1 : e >= 4 ? `${(a / 10 ** e).toFixed(1)}·10${sup(e)}` : digits(a)}`; };
-    return [0, 1, 2, 3].map((i) => [0, 1, 2, 3].map((j) => put(k * (i && j ? -(i === j) : i || j ? -v * s.c * n[i + j - 1] : s.c ** 2 * (1 - v * v)))));
+    return [0, 1, 2, 3].map((i) => [0, 1, 2, 3].map((j) => put(k * (i && j ? -(i === j) : i || j ? -v * n[i + j - 1] : 1 - v * v))));
   }
-  const k = plus ? 1 : -1, w = s.drag ?? [0, 0, 0]; // m/s: how space is dragged along by what spins
-  const mix = (v) => { const x = k * v * s.psi ** 4 * s.c, a = Math.abs(x); return a < 5e-5 ? '0' : `${x < 0 ? '−' : ''}${a < 0.1 ? a.toFixed(4) : digits(a)}`; };
-  const time = `${plus ? '' : '−'}${figure(s.alpha ** 2 * s.c ** 2)}`, space = `${plus ? '−' : ''}${s.psi ** 4 < 1.0005 ? '1' : digits(s.psi ** 4, 4)}`;
+  const k = plus ? 1 : -1, w = s.drag ?? [0, 0, 0]; // over c: how space is dragged along by what spins
+  const mix = (v) => { const x = k * v * s.psi ** 4, a = Math.abs(x), e = Math.floor(Math.log10(a)); return a < 1e-9 ? '0' : `${x < 0 ? '−' : ''}${a < 1e-3 ? `${Math.round(a / 10 ** e)}·10${sup(e)}` : a < 0.1 ? a.toFixed(4) : digits(a)}`; };
+  const time = `${plus ? '' : '−'}${s.alpha ** 2 > 0.9995 ? '1' : s.alpha ** 2 < 1e-3 ? figure(s.alpha ** 2) : digits(s.alpha ** 2, s.alpha ** 2 < 0.1 ? 2 : 3)}`, space = `${plus ? '−' : ''}${s.psi ** 4 < 1.0005 ? '1' : digits(s.psi ** 4, 4)}`;
   return [0, 1, 2, 3].map((i) => [0, 1, 2, 3].map((j) => (i !== j ? (i && j ? '0' : mix(w[i + j - 1])) : i ? space : time)));
 }
 /** By a watch: with tenths in the town; without them in a ship, where time is sped up. */
@@ -64,12 +64,13 @@ const pens = (g) => ({
 
 /** The metric where I am, as a matrix. What is not zero stands out. */
 export function matrix(g, s) {
-  const { text, line } = pens(g), right = [144, 208, 272, 336];
-  text('g', 0, 46, `400 22px ${MONO}`, TEAL); text('μν', 14, 52, `400 12px ${SANS}`, TEAL); text('=', 34, 47, `400 20px ${MONO}`, TEAL);
-  metric(s, s.plus).forEach((r, i) => r.forEach((v, j) => text(v, right[j], 15 + i * 20, `${s.lit?.includes(`${i}${j}`) ? 600 : 400} ${s.inside ? 12 : 14}px ${MONO}`, s.lit?.length ? (s.lit.includes(`${i}${j}`) ? GOLD : FAINT) : v === '0' ? FAINT : TEAL, 'right')));
-  for (const [x, k] of [[58, 1], [346, -1]]) line(TEAL, 1.2, [x + 5 * k, 1], [x, 1], [x, 83], [x + 5 * k, 83]);
+  const { text, line } = pens(g), right = [166, 230, 294, 358], top = 16; // rows and columns have names
+  ['ct', 'x', 'y', 'z'].forEach((n, i) => { const f = `italic 400 14px ${SANS}`; text(n, right[i] - 14, 11, f, DIM, 'center'); text(n, 62, top + 15 + i * 20, f, DIM, 'center'); });
+  text('g', 0, top + 46, `400 22px ${MONO}`, TEAL); text('μν', 14, top + 52, `400 12px ${SANS}`, TEAL); text('=', 32, top + 47, `400 20px ${MONO}`, TEAL);
+  metric(s, s.plus).forEach((r, i) => r.forEach((v, j) => text(v, right[j], top + 15 + i * 20, `${s.lit?.includes(`${i}${j}`) ? 600 : 400} ${s.inside ? 12 : 14}px ${MONO}`, s.lit?.length ? (s.lit.includes(`${i}${j}`) ? GOLD : FAINT) : v === '0' ? FAINT : TEAL, 'right')));
+  for (const [x, k] of [[76, 1], [368, -1]]) line(TEAL, 1.2, [x + 5 * k, top + 1], [x, top + 1], [x, top + 83], [x + 5 * k, top + 83]);
 }
-matrix.size = [348, 86];
+matrix.size = [370, 102];
 
 /** My watch and my ruler, white; beside them, gold, those of the town, or of someone far away. */
 export function watch(g, s) {
