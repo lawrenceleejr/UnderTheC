@@ -920,7 +920,7 @@ function frame(now, xrFrame) {
     if (by) { if (!lesson) glow(); tune(game.s + by); if (vr) headset.tuned = 1.4; }
   }
   input.light = 0;
-  idle(dt, vr);
+  idle(Math.min(0.5, ms / 1000), vr); // real seconds, also where pictures are slow
   if (ride.on) { if (!turning) ride.step(run); look.x = look.y = 0; Object.assign(headset, { move: { x: 0, y: 0, z: 0, roll: 0 }, turn: { x: 0, y: 0 }, boost: false }); Object.assign(input.move, { x: 0, y: 0, z: 0, roll: 0 }); input.boost = false; if (game.mode === 'fly' && ride.push) [input.move.x, input.move.y, input.move.z] = ride.push === 'in' ? towards(1.3) : ride.push === 'behind' ? behind() : ride.push;
     if (game.mode === 'fly' && ride.orbit && !turning) [input.move.x, input.move.y, input.move.z] = circle(ride.orbit, run);
     if (game.mode === 'fly' && ride.spin) { const [x, y, roll] = ride.spin; look.x = -y * run; look.y = -x * run; input.move.roll = roll; } }
