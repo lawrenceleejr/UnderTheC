@@ -5,26 +5,36 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rel, COLOUR } from './glsl.js';
 import * as R from './relativity.js';
 import { STOPS, SUNWARD } from './stops.js';
-import { pod } from './pod.js';
+import { LIT, pod } from './pod.js';
 
 const THRUST = 1.25; // L/s²
 
 const METAL = new ShaderMaterial({
   side: 2,
   uniforms: { ...rel, uSun: { value: new Vector3() }, uSunD: { value: 1 }, uSunOn: { value: 1 }, uPlanet: { value: new Vector3() }, uGlow: { value: new Vector3() }, uThrust: { value: 0 }, uOut: { value: 0 } },
-  vertexShader: 'attribute vec4 aCol; varying vec3 vN, vP; varying vec4 vC; void main() { vN = normal; vP = position; vC = aCol; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  vertexShader: `attribute vec4 aCol; varying vec3 vN, vP; varying vec4 vC;
+#ifdef LIGHTED
+varying vec4 vL; ${LIT}
+#endif
+void main() { vN = normal; vP = position; vC = aCol; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+#ifdef LIGHTED
+  vL = lit();
+#endif
+}`,
   fragmentShader: `${COLOUR}
 uniform vec3 uSun, uPlanet, uGlow; uniform float uSunD, uSunOn, uThrust; varying vec3 vN, vP; varying vec4 vC;
+#ifdef LIGHTED
+varying vec4 vL;
+#endif
 float ggx(float h, float a) { float d = h * h * (a - 1.0) + 1.0; return a / (3.14159 * d * d); }
 void main() {
   if (vC.a > 0.5) { gl_FragColor = develop(vC.rgb * (0.5 + 2.2 * uThrust * step(0.85, vC.a))); return; }
   vec3 n = normalize(vN), v = normalize(cameraPosition - vP);
   if (dot(n, v) < 0.0) n = -n;
-  float grain = 0.94 + 0.06 * sin(vP.x * 900.0) * sin(vP.x * 311.0);
   vec3 sun = thermal(5800.0, uSunD) * uSunOn;
   float k = max(dot(n, uSun), 0.0), h = max(dot(n, normalize(uSun + v)), 0.0), f = 0.55 + 0.45 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
   vec3 c = vC.rgb;
-  vec3 L = c * sun * k * 0.55 * grain + c * f * sun * ggx(h, 0.10) * k * 0.55;
+  vec3 L = c * sun * k * 0.55 + c * f * sun * ggx(h, 0.10) * k * 0.55;
   float p = max(0.5 + 0.5 * dot(n, uPlanet), 0.0), q = pow(max(dot(reflect(-v, n), uPlanet), 0.0), 6.0);
   L += c * uGlow * (p * p + 1.6 * q * f);
   L += c * vec3(0.004, 0.005, 0.009) * (1.2 + n.y) + c * vec3(0.030, 0.014, 0.004) * max(-n.y * 0.5 + 0.5, 0.0) * smoothstep(0.3, -0.5, vP.y); // starlight, and the glow of the dials
@@ -32,9 +42,14 @@ void main() {
     vec3 h = normalize(v + vec3(0.0, 0.8, 0.35));
     L += c * (vec3(0.10, 0.085, 0.070) * (0.35 + 0.65 * max(n.y, 0.0)) + vec3(0.040, 0.055, 0.060) * max(n.z, 0.0)) + c * f * vec3(1.0, 0.72, 0.45) * 0.10 * ggx(max(dot(n, h), 0.0), 0.06);
   }
+#ifdef LIGHTED
+  L = L * (0.25 + 0.75 * smoothstep(0.0, 0.45, vL.a + 1.5 * vL.g)) + c * vL.rgb; // in the nooks it is dark
+  L *= 1.0 - 0.65 * smoothstep(-0.52, -0.58, vP.y) * smoothstep(-1.25, -0.60, vP.y); // and under the padded edge
+#endif
   gl_FragColor = develop(L);
 }`,
 });
+const LIGHTED = new ShaderMaterial({ side: 2, defines: { LIGHTED: 1 }, uniforms: { ...METAL.uniforms, uLight: { value: null } }, vertexShader: METAL.vertexShader, fragmentShader: METAL.fragmentShader }); // the dashboard, in the light of the pod
 
 const paint = (g, c, e = 0) => { if (g.index) g = g.toNonIndexed(); g.deleteAttribute('uv'); g.setAttribute('aCol', new BufferAttribute(Float32Array.from({ length: g.attributes.position.count * 4 }, (_, i) => [...c, e][i % 4]), 4)); return g; };
 function surface(nu, nv, f) {
@@ -118,7 +133,7 @@ function dashboard() {
     const out = on(s * 0.86, 0); for (let i = 0; i < 9; i++) out(new CapsuleGeometry(0.0022, 0.062, 4, 8).rotateZ(Math.PI / 2), STEEL, 0.3, 0, 0.076 - i * 0.0105, 0.002);
     for (const x of [-0.021, 0.021]) knob(((q) => (g, c, e, dx, dy, dz) => q(g, c, e, dx + x, dy, dz))(out), 0.0135, -0.062);
   }
-  const m = new Mesh(mergeGeometries(parts), METAL); m.frustumCulled = false; m.visible = false;
+  const m = new Mesh(mergeGeometries(parts), LIGHTED); m.frustumCulled = false; m.visible = false;
   return m;
 }
 
@@ -132,7 +147,7 @@ export class Fly {
   looked = 9; // s since somebody steered
   cabin = new Group();
 
-  constructor(space) { this.space = space; const [frame, plain] = cockpit(); this.plain = plain; this.cabin.add(frame, plain, pod(METAL.uniforms)); }
+  constructor(space) { this.space = space; const [frame, plain] = cockpit(); this.plain = plain; this.pod = pod(METAL.uniforms); this.cabin.add(frame, plain, this.pod); }
 
   /** Where the engines push to get there: straight on, but round what is in the way. In L/s². */
   pilot(dt, face) {

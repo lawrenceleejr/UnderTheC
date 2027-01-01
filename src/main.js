@@ -562,7 +562,7 @@ function sit() {
 $('vr').onclick = async () => {
   sound.start();
   try {
-    space.warm(renderer);
+    space.warm(renderer); fly.pod.light(renderer, [fly.board]);
     await headset.start(() => { headset.tools.visible = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); lens.cut(); resize(true); if (input.active) openOptions(true); });
     headset.tools.visible = true;
     if (game.options) openOptions(false);
@@ -896,7 +896,7 @@ function aboard(run, dt, look, vr, was) {
   }
   if (probe.done && probe.after > 1.5) probe.clear();
   if ($('launch').hidden !== !!(ending || space.lost)) $('launch').hidden = !!(ending || space.lost);
-  fly.shine(); fly.board.visible = vr && !space.watch; fly.plain.visible = !vr; if (space.watch) fly.cabin.visible = false; // only an eye is left
+  fly.shine(); fly.board.visible = vr && !space.watch; fly.plain.visible = !vr; fly.pod.visible = vr; if (space.watch) fly.cabin.visible = false; // only an eye is left
   space.grid = set.mesh ? 1 : 0;
   rel.uBeta.value.set(0, 0, 0); rel.uGamma.value = 1; rel.uSee.value = 1; rel.uMesh.value = 0;
 
