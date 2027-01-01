@@ -1325,7 +1325,7 @@ async function load() {
   // Shaders are made ready behind the title, not in the middle of a step.
   await Promise.all([renderer.compileAsync(scenes.walk, camera), renderer.compileAsync(scenes.fly, camera), space.build(renderer)]).catch(() => {});
   $('load').hidden = true; $('start').hidden = false;
-  if (await vr) $('vr').hidden = false;
+  if (await vr) $('vr').hidden = false; fly.dawn(renderer, await vr);
   title(); if (kiosk) clean();
   game.loop = frame;
   renderer.setAnimationLoop(frame);
