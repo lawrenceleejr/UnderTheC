@@ -104,12 +104,12 @@ export class Headset {
       // The triggers are for light: the right one slows it down, the left one speeds it up. The first thing a trigger does is press what the laser is on.
       const trigger = (way) => { if (on(0) < 0.1) this.busy[s.handedness] = false; else if (!this.busy[s.handedness] && !this.menu.visible && !this.must) this.light += (way * (on(0) - 0.1)) / 0.9; };
       if (s.handedness === 'left') {
-        this.move.x += x; this.move.z += y; this.boost ||= on(1) > 0.5;
+        this.move.x += x; this.move.z += y;
         press(0, () => { if (this.menu.visible) { this.busy.left = true; this.pick('left'); } }); trigger(-1);
         press(3, () => { this.clear = !this.clear; this.tick = 1; this.knock(0.3, 20); }); press(4, 'sync'); press(5, 'menu');
       } else {
         this.turn.x += x; if (this.ship) { this.turn.y += y; press(1, 'launch'); }
-        press(0, () => { if (this.pick('right', true)) this.busy.right = true; }); trigger(1); press(4, 'mesh'); press(5, this.ship ? 'assist' : 'see');
+        press(0, () => { if (this.pick('right', true)) this.busy.right = true; }); trigger(1); this.boost ||= !!pad.buttons[4]?.pressed; press(5, 'mesh');
       }
     }
     return true;
@@ -205,7 +205,7 @@ export class Headset {
     if (lit) { this.ray.position.copy(aim[0]); this.ray.quaternion.setFromUnitVectors(_v.set(0, 0, -1), aim[1]); this.ray.scale.set(1, 1, this.on?.d ?? 2.5); if (this.on) this.dot.position.copy(aim[0]).addScaledVector(aim[1], this.on.d); }
     for (const k of ['left', 'right']) { const h = this.hands[k], t = this.grips[k]; h.visible = !!t && !this.bare && (!this.clear || open); if (!h.visible) { h.label.visible = false; continue; } h.position.copy(t.position); h.quaternion.copy(t.orientation); h.label.visible = true; this.at(h.label, t, 0, -0.10); }
     for (const k of ['left', 'right']) this.tips[k].show(dt, this.up[k] > 0 && !open, this.head, { ship: this.ship, eye: this.eye });
-    const b = this.eye ? '' : this.ship ? 'B  Engines' : 'B  Delay of light'; if (this.named !== b) { this.named = b; this.hands.right.write('A  Mesh', b, 'Trigger  Slower light'); }
+    const a = this.ship ? 'A  Fly faster' : 'A  Run'; if (this.named !== a) { this.named = a; this.hands.right.write(a, 'B  Mesh', 'Trigger  Slower light'); }
   }
 
   /** The sheets that change. Each has its own pace, only one of them is drawn in a frame, and none that would look the same. */

@@ -21,7 +21,7 @@ export const RIDE = [
     { at: 22, go: 2.3, say: 'ahead' }, { at: 28.5, say: 'side', turn: 1.4 }, { at: 35.5, say: 'behind', turn: 2.9 }, { at: 39, turn: 0 }, { at: 40, go: 0, say: 'stop' },
   ] },
   { place: 'earth', long: 22, cues: [{ at: 1, say: 'earth' }, { at: 6.5, mesh: true, say: 'bend', orbit: 0.10 }, { at: 12.5, s: 8, over: 5, say: 'more' }] },
-  { place: 'saturn', long: 17, cues: [{ at: 1, say: 'saturn' }, { at: 3, orbit: 0.12 }, { at: 4.5, s: 4, over: 6, say: 'rings' }] },
+  { place: 'saturn', long: 22.5, cues: [{ at: 1, say: 'saturn' }, { at: 3, orbit: 0.12 }, { at: 4.5, s: 4, over: 6, say: 'rings' }, { at: 15.5, say: 'live' }] },
   { place: 'dark', long: 28, cues: [{ at: 1, say: 'dark' }, { at: 8, stars: true, say: 'twice' }, { at: 15, push: 'behind' }, { at: 22, stars: false, say: 'ring' }] },
   { place: 'hole', long: 20, cues: [{ at: 1, s: 5, over: 1, say: 'hole' }, { at: 8.5, orbit: 0.20, say: 'circle' }, { at: 18.5, orbit: 0 }] },
   { long: 20, until: 'inside', cues: [{ at: 0, say: 'dive' }, { at: 2, push: 'in' }] },

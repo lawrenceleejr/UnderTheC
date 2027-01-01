@@ -8,8 +8,8 @@ const K = 4400, PX = [W * K, (MAX * ROW + 0.01) * K]; // units of the sheet
 const SPOTS = ['high', 'low', 'stick', 'trigger', 'grip'];
 /** What to write: { spot: [name, and with a click] }. */
 export function names(hand, { ship, eye }) {
-  if (hand === 'left') return { high: ['Menu'], low: ship ? null : ['Set clocks'], stick: [ship ? 'Fly' : 'Walk', 'click: clear view'], trigger: ['Faster light'], grip: [ship ? 'Fly faster' : 'Run'] };
-  return { high: eye ? null : [ship ? 'Engines' : 'Delay of light'], low: ['Mesh'], stick: [ship ? 'Look around' : 'Turn'], trigger: ['Slower light'], grip: ship && !eye ? ['Throw a clock'] : null };
+  if (hand === 'left') return { high: ['Menu'], low: ship ? null : ['Set clocks'], stick: [ship ? 'Fly' : 'Walk', 'click: clear view'], trigger: ['Faster light'] };
+  return { high: ['Mesh'], low: [ship ? 'Fly faster' : 'Run'], stick: [ship ? 'Look around' : 'Turn'], trigger: ['Slower light'], grip: ship && !eye ? ['Throw a clock'] : null };
 }
 
 const _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _d = new Vector3(), _e = new Vector3(), X = new Vector3(), Y = new Vector3(), Z = new Vector3();
