@@ -45,7 +45,7 @@ const BOXES = [
 ];
 /** A rounded box with enough points for light to change along it. */
 function box({ at, b, r }, side = 1) {
-  const line = (h) => { const n = Math.max(1, Math.round((h - r) / 0.03)), L = []; for (const q of [1, 0.55, 0.2]) L.push(-h + r * (1 - q)); for (let i = 0; i <= n; i++) L.push((-1 + (2 * i) / n) * (h - r)); return [...L, ...[0.2, 0.55, 1].map((q) => h - r * (1 - q))]; };
+  const line = (h) => { const n = Math.max(1, Math.round((h - r) / 0.05)), L = []; for (const q of [1, 0.45]) L.push(-h + r * (1 - q)); for (let i = 0; i <= n; i++) L.push((-1 + (2 * i) / n) * (h - r)); return [...L, ...[0.45, 1].map((q) => h - r * (1 - q))]; };
   const lines = b.map(line), [p, nn, idx] = [[], [], []];
   for (let k = 0; k < 3; k++) for (const s of [-1, 1]) {
     const [u, v] = [(k + 1) % 3, (k + 2) % 3], first = p.length / 3;
@@ -62,7 +62,7 @@ const inked = (g, c, of) => { g.deleteAttribute('uv'); const n = g.attributes.po
 const WALL = 3;
 
 function build() {
-  const parts = [], [nu, nv] = [176, 104], [p, idx] = [[], []];
+  const parts = [], [nu, nv] = [128, 72], [p, idx] = [[], []];
   for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
     const [a, b] = [(i / nu) * 2 * Math.PI, (j / nv) * Math.PI], d = [Math.sin(b) * Math.cos(a), Math.sin(b) * Math.sin(a), Math.cos(b)], l = d.reduce((s, x, k) => s + (x / HALF[k]) ** 4, 0) ** -0.25;
     p.push(...d.map((x, k) => MID[k] + x * l));
@@ -72,15 +72,14 @@ function build() {
   parts.push(inked(shape(p, n, idx), [0, 0, 0], WALL));
   // Flat arches, padded, and a thicker one round the opening.
   const arch = (z, wide, deep, c, of, from = -Math.PI / 2, to = 1.5 * Math.PI) => {
-    const [N, M] = [112, 14], q = [], at = [];
+    const [N, M] = [72, 8], q = [], at = [], m = [];
     for (let i = 0; i <= N; i++) for (let k = 0; k <= M; k++) {
       const a = from + ((to - from) * i) / N, t = (k / M) * Math.PI, e = (x) => Math.sign(x) * Math.abs(x) ** 0.45, dz = -Math.cos(t), zz = z + wide * e(dz), up = deep * e(Math.sin(t));
       const w = (1 - ((zz - MID[2]) / HALF[2]) ** 4) ** 0.25, [C, S] = [Math.cos(a), Math.sin(a)], l = (C ** 4 + S ** 4) ** -0.25 * w; q.push(MID[0] + (HALF[0] + 0.012) * C * l - up * C * l, MID[1] + (HALF[1] + 0.012) * S * l - up * S * l, zz);
+      const r = [-(C ** 3) / HALF[0], -(S ** 3) / HALF[1]], h = Math.hypot(...r), o = [r[0] / h * Math.sin(t) * 1.6, r[1] / h * Math.sin(t) * 1.6, dz], L = Math.hypot(...o); m.push(...o.map((x) => x / L)); // inwards, and rounded
     }
     for (let i = 0; i < N; i++) for (let k = 0; k < M; k++) { const a = i * (M + 1) + k; at.push(a, a + M + 1, a + 1, a + 1, a + M + 1, a + M + 2); }
-    const g = shape(q, null, at), m = g.attributes.normal, o = g.attributes.position; // inwards
-    for (let i = 0; i < m.count; i++) if (m.getX(i) * o.getX(i) + m.getY(i) * (o.getY(i) - MID[1]) > 0.02) m.setXYZ(i, -m.getX(i), -m.getY(i), -m.getZ(i));
-    parts.push(inked(g, c, of));
+    parts.push(inked(shape(q, m, at), c, of));
   };
   arch(FRONT + 0.035, 0.045, 0.045, DARK, METAL, -0.42, Math.PI + 0.42); for (const z of [0.16, 0.52, 0.88, 1.24]) arch(z, 0.018, 0.020, STEEL, METAL);
   for (const one of BOXES) for (const s of one.two ? [1, -1] : [1]) parts.push(inked(box(one, s), one.c, one.of ?? METAL));
@@ -123,7 +122,7 @@ void main() {
   const int RAYS = 72;
   for (int i = 0; i < RAYS; i++) { // what comes from the walls and from the things, and how much one sees of outside
     float u = (float(i) + 0.5) / float(RAYS), f = float(i) * 2.399963; vec3 d = normalize((a * cos(f) + b * sin(f)) * sqrt(u) + n * sqrt(1.0 - u));
-    if (clearOf(p, d) && free(p, d, 1.2) > 0.3) { open += 1.0; continue; }
+    if (opening(p, d) > 0.0 && (uDesk < 0.5 || !dashed(p, d)) && free(p, d, 1.2) > 0.3) { open += 1.0; continue; }
     float t = 0.02, h = 1.0; bool thing = false;
     for (int k = 0; k < 26; k++) { vec3 q = p + d * t; float w = room(q), o = things(q); h = min(w, o); thing = o < w; if (h < 0.006) break; t += clamp(h * 0.9, 0.01, 0.4); }
     vec3 q = p + d * t, g = (q - ${v3(MID)}) / ${v3(HALF)}, m = thing ? -d : -normalize(g * g * g / ${v3(HALF)});
@@ -150,9 +149,9 @@ export const LIT = `uniform highp sampler2D uLight; vec4 lit() { return texelFet
 export function pod(uniforms) {
   const own = { ...uniforms, uLight: { value: null } }, m = new Mesh(new BufferGeometry(), new ShaderMaterial({
     uniforms: own, side: 2,
-    vertexShader: `${LIT} attribute vec4 aCol; varying vec3 vN, vP; varying vec4 vC, vL; void main() { vN = normal; vP = position; vC = aCol; vL = lit(); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    vertexShader: `${LIT} attribute vec4 aCol; varying vec3 vN, vP; varying vec4 vC, vL; flat varying vec3 vSun; uniform float uSunD, uSunOn; ${COLOUR.split('float dither')[0]} void main() { vSun = thermal(5800.0, uSunD) * uSunOn; vN = normal; vP = position; vC = aCol; vL = lit(); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `${COLOUR}
-uniform vec3 uSun, uPlanet, uGlow; uniform float uSunD, uSunOn; varying vec3 vN, vP; varying vec4 vC, vL;
+uniform vec3 uSun, uPlanet, uGlow; varying vec3 vN, vP; varying vec4 vC, vL; flat varying vec3 vSun;
 ${POD}
 float seam(float d, float w) { float px = max(fwidth(d), 1e-5); return clamp((w - abs(d)) / px + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / px); }
 float slab(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
@@ -190,9 +189,9 @@ void main() {
   vec3 r = reflect(-v, n); float edge = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
   if (r.y > 0.02) { float t = (0.855 - vP.y) / r.y; vec3 at = vP + r * t; float s = rough * t + 0.01, x = abs(abs(at.x) - 0.44) - 0.022, z = abs(at.z - 0.63) - 0.46, near = smoothstep(s, -s, x) * smoothstep(s, -s, z) * min(1.0, 0.05 / s); L += vec3(1.0, 0.94, 0.86) * gloss * (edge + 0.03) * near * 2.2 * nook * smoothstep(0.0, 0.06, dot(vL.rgb, vec3(0.33))); }
   // What falls in through the front: the sun as a patch, the light of what is near, and the stars.
-  float open = vL.a * nook, patch_ = smoothstep(0.0, 0.10, opening(vP, uSun)) * (dashed(vP, uSun) ? 0.0 : 1.0);
-  vec3 sun = thermal(5800.0, uSunD) * uSunOn;
-  L += c * sun * (0.55 * max(dot(n, uSun), 0.0) * patch_ * min(1.0, 4.0 * vL.a) + 0.12 * open * max(-uSun.z, 0.0)) + c * uGlow * 2.6 * open * (0.4 + 0.6 * max(-uPlanet.z, 0.0)) + c * vec3(0.014, 0.018, 0.028) * open;
+  float open = vL.a * nook, patch_ = 0.0, facing = dot(n, uSun); vec3 sun = vSun;
+  if (uSun.z < 0.0 && facing > 0.0 && vL.a > 0.0) patch_ = smoothstep(0.0, 0.10, opening(vP, uSun)) * (dashed(vP, uSun) ? 0.0 : 1.0);
+  L += c * sun * (0.55 * facing * patch_ * min(1.0, 4.0 * vL.a) + 0.12 * open * max(-uSun.z, 0.0)) + c * uGlow * 2.6 * open * (0.4 + 0.6 * max(-uPlanet.z, 0.0)) + c * vec3(0.014, 0.018, 0.028) * open;
   L += gloss * edge * (uGlow * 0.5 + vec3(0.008, 0.010, 0.016)) * smoothstep(0.1, 0.9, -r.z) * smoothstep(0.0, 0.1, open);
   gl_FragColor = develop(L + glow);
 }`,
