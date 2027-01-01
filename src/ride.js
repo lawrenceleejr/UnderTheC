@@ -22,14 +22,14 @@ export const RIDE = [
     { at: 1, say: 'hello' }, { at: 6.5, say: 'town' }, { at: 8, go: 1.9 }, { at: 12, say: 'orbs' },
     { at: 22, go: 2.3, say: 'ahead' }, { at: 28.5, say: 'side', turn: 1.4 }, { at: 35.5, say: 'behind', turn: 2.9 }, { at: 40, go: 0, say: 'stop' },
   ] },
-  { place: 'earth', long: 22, cues: [{ at: 1, say: 'earth' }, { at: 1, near: 0.30, over: 11 }, { at: 6.5, mesh: true, say: 'bend', orbit: 0.10 }, { at: 12.5, s: 8, slide: 5, say: 'more' }] },
-  { place: 'saturn', long: 22.5, cues: [{ at: 0.5, near: 0.24, over: 11 }, { at: 1, say: 'saturn' }, { at: 4.5, s: 4, slide: 6, say: 'rings' }, { at: 10, orbit: 0.10 }, { at: 15.5, say: 'live' }] },
+  { place: 'earth', long: 22, cues: [{ at: 1, say: 'earth' }, { at: 1, near: 0.30, over: 11 }, { at: 6.5, mesh: true, say: 'bend', orbit: 0.09 }, { at: 12.5, s: 8, slide: 5, say: 'more' }] },
+  { place: 'saturn', long: 22.5, cues: [{ at: 0.5, near: 0.24, over: 11 }, { at: 1, say: 'saturn' }, { at: 4.5, s: 4, slide: 6, say: 'rings' }, { at: 10, orbit: 0.09 }, { at: 15.5, say: 'live' }] },
   { place: 'dark', long: 28, cues: [{ at: 1, say: 'dark' }, { at: 8, stars: true, say: 'twice' }, { at: 15, behind: 7 }, { at: 22, stars: false, say: 'ring' }] },
-  { place: 'hole', long: 20, cues: [{ at: 1, s: 5, slide: 1, say: 'hole' }, { at: 6, near: 0.37, over: 9 }, { at: 8.5, orbit: 0.16, say: 'circle' }] },
+  { place: 'hole', long: 20, cues: [{ at: 1, s: 5, slide: 1, say: 'hole' }, { at: 6, near: 0.37, over: 9 }, { at: 8.5, orbit: 0.095, say: 'circle' }] },
   { long: 20, until: 'inside', cues: [{ at: 0, dive: true, say: 'dive' }] },
   { long: 25, until: 'outside', cues: [{ at: 0, swing: true }, { at: 1.5, say: 'inside' }] },
   { long: 18, cues: [{ at: 1.5, say: 'outside' }, { at: 11.5, say: 'magic' }] },
-  { place: 'ball', long: 45, until: 'me', cues: [{ at: 1, say: 'ball' }, { at: 1, near: 0.22, over: 8 }, { at: 3, s: 24, slide: 6 }, { at: 9, orbit: 0.10 }, { at: 12, s: 25, slide: 1, say: 'you' }, { at: 13, tilt: 0.3, over: 13 }, { at: 19, orbit: 0.02 }] },
+  { place: 'ball', long: 45, until: 'me', cues: [{ at: 1, say: 'ball' }, { at: 1, near: 0.22, over: 8 }, { at: 3, s: 24, slide: 6 }, { at: 9, orbit: 0.09 }, { at: 12, s: 25, slide: 1, say: 'you' }, { at: 13, tilt: 0.3, over: 13 }, { at: 19, orbit: 0.02 }] },
   { place: 'credits', long: 35, cues: [{ at: 0.5, say: 'end' }, { at: 9, say: 'stay', screen: 'stay2', offer: true }] },
 ];
 export { WORDS };
