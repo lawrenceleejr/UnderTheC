@@ -77,10 +77,10 @@ Whatever spins drags space around with it, and the metric shows this as numbers 
 ## Accuracy
 
 - On the ground, every vertex is drawn where its light comes from, using the Lorentz transform of the event where that light was emitted.
-- Colors are spectra from infrared to ultraviolet. The Doppler factor shifts them, and brightness scales as D³.
+- Colors are spectra from infrared to ultraviolet. The Doppler factor shifts them, and the intensity at each frequency scales as D³, so the total scales as D⁴. Sunlight is shifted on its way to anything that moves, such as the train or a planet that spins, and again on its way to you.
 - Your legs and engines change γv, so you never reach c.
 - Your watch shows the real time. The town's clocks run ahead of it by γ − 1 seconds per second while you move.
-- In space, each pixel is a ray traced through the metric around bodies with their real masses and sizes. Anything more compact than 8/9 of its Schwarzschild radius collapses.
+- In space, each pixel is a ray traced through the metric around bodies with their real masses and sizes. Nothing at rest can be smaller than 9/8 of its Schwarzschild radius. Whatever gets that compact collapses.
 - A launched clock follows a geodesic, and you see it with the delay of its light. Its color is exact, but its lamp turns itself up as it flees. Without that it would look black when light is slow, because its light would reach you as infrared.
 - Inside a black hole the fall is shown in ever slower motion, so it never ends. Your clock shows the true time. By the clocks of the flat lab frame it takes forever to reach the edge. The metric shown in there is that of someone in free fall (Gullstrand and Painlevé), because the one from outside stops at the edge.
 - Seen from outside, your ship is stretched far more than it should be. Loose dust would only become about twice as long before the edge, and its light would soon be too faint to see. The paths of the light are exact.
@@ -88,7 +88,9 @@ Whatever spins drags space around with it, and the metric shows this as numbers 
 Approximations:
 
 - The curvature from the town's own gravity is ignored.
-- One body has the exact Schwarzschild metric. Two bodies together are correct to first post-Newtonian order. Spin is correct to first order, as in the slow limit of Kerr. At the fastest spin here, one edge of the shadow is 8% off.
+- One body has the exact Schwarzschild metric. The size of a shadow is right to 0.6%. Two bodies together are correct to first post-Newtonian order. Spin is correct to first order, as in the slow limit of Kerr, and light follows that metric exactly. At the fastest spin here, the edges of the shadow are within 1% of those of Kerr. Bodies are drawn as spheres, though spin would flatten them.
+- The mesh in space shows the curvature of the plane of the equator (Flamm's paraboloid). Distances outward along it are right to 3%. Its circles are drawn narrower than rulers would find them, up to 4 times at the edge of a hole.
+- What the shiny parts of a moving thing reflect is drawn as if they stood still.
 - Your own mass is a ball of water, and it does not move you.
 - Only GM/Rc² matters to the metric, so each body is magnified by its own factor, and they stand side by side. The bowling ball and you are to scale with each other. Each one pulls on you only when you are near it.
 - Time in space is sped up, and the clock and orbs are drawn larger than they could be.
