@@ -8,6 +8,7 @@ import { Fly } from './fly.js';
 import { Input, STICK } from './input.js';
 import { Eyes, Pace } from './pace.js';
 import { Sound } from './audio.js';
+import { Ears } from './ears.js';
 import { BASICS, knows, learned, unlearn } from './basics.js';
 import { covers, overlap } from './sheet.js';
 import { Headset } from './xr.js';
@@ -294,7 +295,7 @@ function tour(n) {
   if (s.try) { game.tried = { for: 0, off: false }; }
   const back = n > 0 && (() => pass(n - 1)), where = `${n + 1} of ${l.steps.length}`;
   if (s.try) return say(s.text, { where, action: { lesson: true, still: s.try !== 'ring', back, stay: 'Skip', no: () => pass(n + 1) } });
-  const go = (right) => () => { if (s.ask) game.guess = right; if (l.steps[n + 1]) pass(n + 1); else done(); };
+  const go = (right) => () => { if (s.ask) { game.guess = right; sound.answer(right); } if (l.steps[n + 1]) pass(n + 1); else done(); };
   const no = () => { if (s.ask) go(false)(); else if (s.table) readTable(() => tour(n), 1); else pass(0); };
   say(s.text ?? (game.guess ? s.yes : s.no), { formula: s.formula, where, action: { back, ask: s.ask, second: s.second, label: s.go, stay: s.stay, run: go(true), no: s.stay && no } });
 }
@@ -310,11 +311,11 @@ function attempt(dt) {
   const is = TRY[s.try](); t.off ||= !is; t.for = is && t.off ? t.for + dt : 0;
   if (t.for > (s.try === 'ring' ? 0 : 0.6)) { // one flies through the line in no time, and then it is time to stop
     if (s.try === 'ring') space.u = [0, 0, 0];
-    quiet(); sound.orb(12, 24); headset.knock(); pass(game.step + 1); }
+    quiet(); sound.well(); headset.knock(); pass(game.step + 1); }
 }
 /** A question about the chapter before, when the next one begins: by then one has to remember it. */
 function recall(q, then) {
-  const where = 'From the last chapter', on = (right) => () => say(`${right ? 'Right.' : `The answer is "${q.go}".`} ${q.why}`, { where, action: { label: 'Begin the chapter', run: then } });
+  const where = 'From the last chapter', on = (right) => () => { sound.answer(right); say(`${right ? 'Right.' : `The answer is "${q.go}".`} ${q.why}`, { where, action: { label: 'Begin the chapter', run: then } }); };
   say(q.text, { where, action: { ask: true, second: q.second, label: q.go, stay: q.stay, run: on(true), no: on(false) } });
 }
 /** From one step to another; through the dark, if the frame changes. */
@@ -322,7 +323,7 @@ function pass(n) { if (((game.level.steps[n].frame ?? 0) === game.frame && !(hea
 /** Through with it. It is yours to play with, and the next one may be open now. */
 function done() {
   const { level: l } = game, i = LEVELS.indexOf(l);
-  if (!path.done.includes(l.id)) { path.done.push(l.id); keep(); sound.orb(12, 24); }
+  if (!path.done.includes(l.id)) { path.done.push(l.id); keep(); sound.well(true); headset.knock(0.5, 120); }
   if (game.back) { const back = LEVELS.indexOf(game.back); quiet(); return cut(() => enter(back)); }
   explore(true);
   const n = i + 1, w = n < LEVELS.length && waits(n);
@@ -400,7 +401,7 @@ function learn(dt) {
     if (vr) add('watch', headset.up.right ? dt : 0);
   }
   lesson.was = now;
-  if (lesson.done) { if (!now.open && (lesson.done -= dt) <= 0) teachStep(n + 1); } else if ((sum[s.of] ?? 0) >= s.need) { lesson.done = s.rest ?? 0.9; sound.click(); headset.knock(0.3, 30); tell('✓ '); }
+  if (lesson.done) { if (!now.open && (lesson.done -= dt) <= 0) teachStep(n + 1); } else if ((sum[s.of] ?? 0) >= s.need) { lesson.done = s.rest ?? 0.9; sound.well(); headset.knock(0.3, 30); tell('✓ '); }
 }
 const nearest = () => Math.max(0, space.left.findIndex((l) => l.some(Boolean)));
 /** Has this orb opened a level? */
@@ -554,7 +555,7 @@ const today = () => { const d = new Date(); return d.getHours() * 3600 + d.getMi
 const still = () => (onGround() ? walk.w.length() < 0.06 : R.len(space.u) * space.speed < 0.08);
 const input = new Input($('gl'), act);
 const headset = new Headset(renderer, act);
-game.input = input; game.headset = headset; game.act = act; game.set = show; game.cut = cut; game.goFly = goFly; game.goWalk = goWalk; game.goBarn = goBarn; game.goBell = goBell; game.enter = enter; game.levels = LEVELS; game.path = path; game.keep = keep; game.covers = covers; game.overlap = overlap; game.tour = tour; game.explore = explore; game.tune = tune;
+game.input = input; game.headset = headset; game.most = () => list().length - 1; const ears = game.ears = new Ears(game); game.act = act; game.set = show; game.cut = cut; game.goFly = goFly; game.goWalk = goWalk; game.goBarn = goBarn; game.goBell = goBell; game.enter = enter; game.levels = LEVELS; game.path = path; game.keep = keep; game.covers = covers; game.overlap = overlap; game.tour = tour; game.explore = explore; game.tune = tune;
 rig.add(headset.tools);
 headset.tools.visible = false;
 
@@ -927,7 +928,7 @@ function frame(now, xrFrame) {
   if (game.mode === 'fly' && !game.level) game.sky = game.s;
   if (vr && !ride.on) { Object.assign(input.move, headset.move); input.boost = headset.boost; }
   const f = game.mode === 'walk' ? onFoot : game.mode === 'barn' || game.mode === 'lab' ? beside : game.mode === 'bell' ? astern : game.mode === 'title' ? opening : aboard;
-  f(run, dt, look, vr, was);
+  f(run, dt, look, vr, was); ears.step(run, dt);
   if (lesson && !turning && game.dark > 0.9) learn(dt);
   attempt(run);
 }
@@ -1017,13 +1018,13 @@ const thrust = () => (game.mode === 'bell' && town.rockets.run && town.time > to
 /** What reaches me now: a slam, or the tear. */
 function hear(head, dt) {
   if (game.mode === 'lab') {
-    for (const e of town.train.news(head, walk.beta, game.c, town.time, set.see)) { sound.snap(Math.min(1, 14 / Math.max(6, e.far)), Math.max(-0.9, Math.min(0.9, e.x / e.far))); (game.heard ??= []).push([e.end, walk.own]); headset.knock(0.5, 50); navigator.vibrate?.(12); }
+    for (const e of town.train.news(head, walk.beta, game.c, town.time, set.see)) { sound.snap(Math.min(1, 14 / Math.max(6, e.far)), ears.from(e)); (game.heard ??= []).push([e.end, walk.own]); headset.knock(0.5, 50); navigator.vibrate?.(12); }
     return;
   }
   if (game.mode !== 'bell') return hearDoors(head, dt);
   const e = town.rockets.news(head, walk.beta, game.c, town.time, set.see);
   if (!e) return;
-  const loud = Math.min(1, 14 / Math.max(6, e.far)); sound.snap(loud, Math.max(-0.8, Math.min(0.8, e.x / e.far))); headset.knock(0.4, 40); navigator.vibrate?.(12);
+  const loud = Math.min(1, 14 / Math.max(6, e.far)); sound.snap(loud, ears.from(e)); headset.knock(0.4, 40); navigator.vibrate?.(12);
   game.tears = (game.tears ?? 0) + 1;
 }
 /** A slam reaches me: one hears it, feels it, and the camera takes the blow. */
@@ -1032,8 +1033,7 @@ function hearDoors(head, dt) {
   for (const e of s.news(head, walk.beta, game.c, town.time, set.see)) {
     const loud = Math.min(1.2, 13 / Math.max(6, e.far)) ** 1.4;
     if (loud < 0.04) continue;
-    const yaw = headset.session ? rig.rotation.y : camera.rotation.y;
-    sound.slam(loud, Math.max(-0.9, Math.min(0.9, (e.x * Math.cos(yaw) - e.z * Math.sin(yaw)) / e.far)));
+    sound.slam(loud, ears.from(e));
     if (e.broke) { sound.snap(loud, 0); setTimeout(() => sound.snap(loud * 0.7, 0.2), 70); setTimeout(() => sound.snap(loud * 0.5, -0.2), 160); game.breaks = (game.breaks ?? 0) + 1; }
     game.jolt = Math.min(1.3, game.jolt + loud); game.slams = (game.slams ?? 0) + 1; (game.heard ??= []).push([e.end, walk.own]);
     if (loud > 0.4) { headset.knock(loud, 90); navigator.vibrate?.(25); }
@@ -1072,7 +1072,7 @@ function onFoot(run, dt, look, vr) {
   _d.set(m.x, 0, m.z).applyAxisAngle(UP, yaw);
   if (ride.on) _d.set(Math.max(-0.1, Math.min(0.1, (LANE.x - walk.x.x) * 0.2)), 0, -ride.go).multiplyScalar(1 / STROLL);
   if (run) { walk.step(run, _d, input.boost, game.c); if (game.mode === 'walk' && !game.tracks && !asked && game.orbs > 0 && Math.abs(walk.x.z - town.info.track) < 3.2 && Math.abs(walk.x.x) > 8) { game.tracks = true; say(TRACKS, { hint: true, hold: 7500 }); } }
-  if (walk.foot && !ride.on) sound.step(Math.min(1, walk.w.length() / 8));
+  if (walk.foot && !ride.on) sound.step(Math.min(1, walk.w.length() / 8), ears.floor(walk.x.x, walk.x.z));
 
   let head;
   if (vr) {
@@ -1182,7 +1182,7 @@ function aboard(run, dt, look, vr, was) {
   }
   const { probe } = space;
   if (probe.done && !game.told) {
-    game.told = true; if (probe.done.why === 'ground') sound.thud();
+    game.told = true; if (probe.done.why === 'ground') ears.hit(probe.done);
     const [hit, light] = [probe.done.mine * probe.scale, (probe.mine - probe.done.mine) * probe.scale];
     if (probe.done.why === 'hole') say('You see the clock stop at the horizon.');
     else if (probe.done.why === 'ground' && light > 0.06 * hit) say(`It hit ${probe.done.name} at ${reading(hit)}. The light took another ${reading(light)} to reach you.`);
@@ -1230,7 +1230,7 @@ function aboard(run, dt, look, vr, was) {
     });
     space.ship(renderer); picture(scenes.fly, dt, { iris: 0.0026, focus: 400, most: 0.95, glare: 11, turn: space.turn, cabin: 8 });
   }
-  sound.hear({ wind: 0, thrust: run && !space.watch ? fly.thrust ?? 0 : 0, ship: !space.heavy && !ending && !space.watch });
+  sound.hear({ wind: 0, thrust: run && !space.watch ? fly.thrust ?? 0 : 0, ship: !space.heavy && !ending && !space.watch, idle: engines });
 }
 
 /** Without a light meter, in a headset: from what the Doppler shift ahead must do. */
