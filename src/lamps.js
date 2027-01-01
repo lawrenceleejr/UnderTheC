@@ -70,9 +70,9 @@ function points() {
   const line = (a, b, to, n, c, r = 0.03) => { for (let i = 0; i < n; i++) { const f = (i + 0.5) / n; all.push({ at: a.map((x, k) => x + (b[k] - x) * f), r, to: unit(to), edge: -1, c: many(c, 1 / n) }); } };
   for (const s of [-1, 1]) {
     line([s * 0.600, -0.845, 0.20], [s * 0.600, -0.845, 1.20], [-s, -0.5, 0], 6, many(RED, 0.050), 0.03);
-    line([s * 0.30, DASH.y + 0.085, -0.90], [s * 0.95, DASH.y + 0.20, -0.58], [-0.3 * s, -0.5, 0.8], 2, [0.003, 0.0016, 0.0006], 0.05); // the strip under the hood, for what is far from it
+    line([s * 0.30, DASH.y + 0.085, -0.90], [s * 0.95, DASH.y + 0.20, -0.58], [-0.3 * s, -0.5, 0.8], 2, [0.006, 0.0030, 0.0010], 0.05); // the strip under the hood, for what is far from it
   }
-  for (const x of [-1, 0, 1]) for (const k of [-0.11, 0.11]) spot([0.542 * x + k * (x ? 0.88 : 1), DASH.y + rise(0.542 * x + k) + 0.01, -0.925 + 0.135 * Math.abs(x) + k * x * 0.48], [0.18 * x, 0.1, 0.4], -1, many(GLASS, 0.030), 0.07); // the screens
+  for (const x of [-1, 0, 1]) for (const k of [-0.11, 0.11]) spot([0.542 * x + k * (x ? 0.88 : 1), DASH.y + rise(0.542 * x + k) + 0.01, -0.925 + 0.135 * Math.abs(x) + k * x * 0.48], [0.18 * x, 0.1, 0.4], -1, many(GLASS, 0.050), 0.07); // the screens
   spot([-0.70, -0.58, 1.415], [0.35, 0.5, -0.9], -1, many(SICK, 0.075), 0.030); spot([0.545, 0.10, 1.48], [0.4, 0.1, 0.6], -1, many(RED, 0.004), 0.02);
   all.steady = all.length; line([-0.13, 0.728, 1.30], [0.13, 0.728, 1.30], [0, -1, 0.12], 3, [0.20, 0.20, 0.20], 0.04); // the one that flickers: only how much
   return all;
@@ -264,7 +264,7 @@ uniform sampler2D uA, uB, uC; uniform vec4 uKey; uniform vec3 uKeyC, uSky, uFlic
 ${SHADE}
 void main() {
   vec4 A = texture(uA, vM), B = texture(uB, vM), C = texture(uC, vM); A *= A; B.rgb *= B.rgb; B.a *= B.a;
-  float metal = step(0.5, C.a), K = exp2(20.0 * (C.a - 0.5 * metal) + 10.0 * vN.a); metal += vC.a;
+  float metal = clamp(2.0 * C.a - 0.5, 0.0, 1.0) + vC.a, K = exp2(clamp(40.0 * abs(C.a - 0.5) - 10.0, 0.0, 10.0) + 10.0 * vN.a);
   vec3 E = (A.rgb * A.rgb + uFlick * (B.a * B.a)) * 2.0 + vL.rgb, c = B.rgb + vC.rgb, n = normalize(C.xyz * 2.0 - 1.0 + vN.xyz), v = normalize(vV); float open = A.a + vL.a;
   float nv = dot(n, v), f = 1.0 - max(nv, 0.0), f2 = f * f; vec3 r = 2.0 * nv * n - v, F = mix(vec3(0.04), c, metal); F += (1.0 - F) * 0.6 * f2 * f2 * f * min(0.02 * K + 0.2, 1.0); c *= 1.0 - metal;
   // The lamps: what falls here, and their blurred mirror image, where most of it comes from.
@@ -273,7 +273,7 @@ void main() {
   float s = clamp(0.3 - 2.0 * r.z, 0.0, 1.0) * open;
   L += (c * open + F * s * 2.0) * uSky;
   // And what falls in, unless something is in the way.
-  float d = dot(n, uKey.xyz); if (d > 0.0 && uKeyC.g > 1e-4) { float k = min(K, uKey.w); L += uKeyC * (lets(vS) * d) * (c * 2.2 + F * min((0.1 + 0.10 * k) * exp2(k * (dot(r, uKey.xyz) - 1.0)), 20.0)); }
+  float d = dot(n, uKey.xyz); if (d > 0.0 && uKeyC.g > 1e-4) { float k = min(K, uKey.w); L += uKeyC * (lets(vS) * d) * (c * 1.1 + F * min((0.1 + 0.10 * k) * exp2(k * (dot(r, uKey.xyz) - 1.0)), 20.0)); }
   gl_FragColor = develop(L);
 }`,
 });

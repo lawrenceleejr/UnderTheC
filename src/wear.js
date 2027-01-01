@@ -70,7 +70,7 @@ void main() {
   vec2 at = vU.xy; if (of == ${HULL}) at = abs(n0.z) > 0.6 ? vP.xy : n0.y > 0.75 ? vP.xz : vec2(vP.z, abs(n0.y) > 0.75 ? vP.x : vP.y);
   vec2 u1 = dFdx(at), u2 = dFdy(at); float det = u1.x * u2.y - u1.y * u2.x, sg = det < 0.0 ? -1.0 : 1.0, warm = 0.0; vec3 T = (p1 * u2.y - p2 * u1.y) * sg, B = (p2 * u1.x - p1 * u2.x) * sg; T /= max(length(T), 1e-9); B /= max(length(B), 1e-9); // along and across
   vec4 g = textureGrad(uFine, at * 9.0, vec2(px * 9.0, 0.0), vec2(0.0, px * 9.0)), w = textureGrad(uWorn, at * 2.0, vec2(px * 2.0, 0.0), vec2(0.0, px * 2.0));
-  if (of == ${BLANK}) { o0 = o1 = vec4(0.0); o2 = vec4(0.5, 0.5, 0.5, 0.0); return; }
+  if (of == ${BLANK}) { o0 = o1 = vec4(0.0); o2 = vec4(0.5, 0.5, 0.5, 0.25); return; }
   if (of == ${LEATHER}) {
     warm = vU.w; lean = (g.rg - 0.5) * 1.25 + vec2(0.0, (w.b - 0.5) * 0.14); nook = 1.0 - 0.45 * dot(lean, lean); // darker where it was touched, and glossier
     c *= (0.60 + 0.80 * w.b) * (1.0 - 0.35 * w.g); rough = 0.46 + 0.10 * g.a - 0.15 * w.g; if (vC.r < 0.019) { rough = 0.66; lean *= 0.6; } // the hood is matte, so that it mirrors nothing in the window
@@ -115,11 +115,11 @@ void main() {
       float f = abs(fract(vP.x * 16.0) - 0.5), walked = smoothstep(0.55, 0.0, abs(vP.x)); c = vec3(0.030, 0.031, 0.032) * (0.7 + 0.6 * w.b); rough = 0.50 - 0.16 * walked * (0.4 + 0.6 * w.b);
       nook = 1.0 - 0.6 * smoothstep(0.30, 0.42, f); lean.x = -0.45 * sign(fract(vP.x * 16.0) - 0.5) * smoothstep(0.16, 0.30, f) * (1.0 - smoothstep(0.34, 0.42, f));
     } else if (abs(n0.z) > 0.6) { // the back, behind the hatch
-      vec2 h = vP.xy - vec2(0.0, -0.20); float d = slab(h, vec2(0.43, 0.72), 0.17); nook = 1.0 - 0.6 * exp(-abs(d) * 28.0); c *= 0.86 + 0.22 * w.b; rough = 0.42 + 0.1 * g.a - 0.06 * w.g; bolt(vec2(abs(h.x) - 0.505, mod(h.y + 0.09, 0.18) - 0.09) + (abs(h.y) < 0.68 ? 0.0 : 9.0), 0.008);
+      vec2 h = vP.xy - vec2(0.0, -0.20); float d = slab(h, vec2(0.43, 0.72), 0.17); nook = 1.0 - 0.6 * exp(-abs(d) * 28.0); c *= 0.45 + 1.05 * w.b; rough = 0.42 + 0.1 * g.a - 0.06 * w.g; bolt(vec2(abs(h.x) - 0.505, mod(h.y + 0.09, 0.18) - 0.09) + (abs(h.y) < 0.68 ? 0.0 : 9.0), 0.008);
     } else { // padding, a cushion between every two arches and every two seams
       vec2 q = vec2(fract((vP.z - 0.16) / 0.36) - 0.5, fract((vP.y - 0.14) / 0.30) - 0.5) * 2.0, e = pow(abs(q), vec2(5.0)) * sign(q); float up = max(smoothstep(0.76, 0.80, abs(vP.y)), smoothstep(0.25, 0.50, abs(n0.z))); // not at the ceiling, nor round the corner at the back
       n0 = normalize(n0 - vec3(0.0, e.y, e.x) * 0.62 * (1.0 - up)); vec2 k = pow(abs(q), vec2(22.0)); nook = 1.0 - 0.75 * (1.0 - up) * max(k.y, k.x * 0.6); lean = (g.rg - 0.5) * 0.5 * (1.0 - up);
-      c = mix(c * (0.90 + 0.2 * w.b), vec3(0.085, 0.09, 0.09) * (0.93 + 0.14 * w.b), up) * (1.0 - 0.45 * smoothstep(-0.758, -0.762, vP.y));
+      c = mix(c * (0.45 + 1.05 * w.b), vec3(0.085, 0.09, 0.09) * (0.45 + 1.05 * w.b), up) * (1.0 - 0.45 * smoothstep(-0.758, -0.762, vP.y));
     }
   } else if (of >= ${SWITCHES}) { // whole panels of switches, in their own m from the middle
     vec2 b = of == ${SWITCHES} ? vec2(0.031, 0.098) : of == ${KEYS} ? vec2(0.075, 0.098) : vec2(0.190, 0.090); c *= 0.8 + 0.4 * w.b; rough = 0.34 + 0.12 * g.a + 0.12 * w.g; lean = (g.rg - 0.5) * 0.10; warm = of == ${OVERHEAD} ? 0.0 : 0.0030 / (0.016 + b.y - at.y);
@@ -145,5 +145,5 @@ void main() {
   vec3 E = m.rgb * turned + vL.rgb * nook * m.a + vec3(1.0, 0.45, 0.15) * 0.8 * warm * (0.35 + 1.1 * max(dot(n, vec3(0.0, 0.8, 0.6)), 0.0)) * nook;
   E = E * (1.0 - lit) + power; blink *= 1.0 - lit;
   float fine = (hash(gl_FragCoord.xy) - 0.5) / 255.0; // so that no steps are seen where it is dark
-  o0 = vec4(sqrt(sqrt(clamp(E / 2.0, 0.0, 1.0))) + fine, sqrt(clamp(vL.a * nook * min(m.a, 1.0), 0.0, 1.0)) + fine); o1 = vec4(sqrt(clamp(c, 0.0, 1.0)) + fine, sqrt(sqrt(clamp(blink / 2.0, 0.0, 1.0))) + fine); float r4 = rough * rough * rough * rough; o2 = vec4(n * 0.5 + 0.5, 0.5 * step(0.5, metal) + min(log2(max(0.72 / r4 - 0.72, 1.0)) / 20.0, 0.49));
+  o0 = vec4(sqrt(sqrt(clamp(E / 2.0, 0.0, 1.0))) + fine, sqrt(clamp(vL.a * nook * min(m.a, 1.0), 0.0, 1.0)) + fine); o1 = vec4(sqrt(clamp(c, 0.0, 1.0)) + fine, sqrt(sqrt(clamp(blink / 2.0, 0.0, 1.0))) + fine); float r4 = rough * rough * rough * rough; o2 = vec4(n * 0.5 + 0.5, 0.5 + (metal - 0.5) * (0.5 + 0.05 * clamp(log2(max(0.72 / r4 - 0.72, 1.0)), 0.0, 10.0))); // dull in the middle, paint below and metal above, so that nothing glitters where they meet
 }`;

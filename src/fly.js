@@ -96,12 +96,12 @@ export class Fly {
     const main = here.main, to = R.mul(R.add(main.x, space.x, -1), 1), r = R.len(to);
     const away = Math.acos(Math.max(-1, Math.min(1, R.dot(R.unit(to), sun)))), size = Math.asin(Math.min(1, Math.max(main.r, 2.6 * main.rs) / r));
     const on = Math.min(1, Math.max(0, (away - size) / 0.06 + 0.5)); _sun.set(...sunlight(R.doppler(sun, b) / Math.max(here.alpha, 0.02), u.uColor.value, u.uBeam.value)).multiplyScalar(on);
-    const lit = space.dark ? 0 : main.gone ? (main.kind ? 0 : 0.25 * (size / 1.57) ** 2) : 1.05 * (size / 1.57) ** 2 * (0.5 - 0.5 * Math.cos(away)) * (1 - main.dense * 0.6); // of a hole only the disk shines
+    const lit = space.dark ? 0 : main.gone ? (main.kind ? 0 : 1.2 * (size / 1.57) ** 2) : 1.05 * (size / 1.57) ** 2 * (0.5 - 0.5 * Math.cos(away)) * (1 - main.dense * 0.6); // of a hole only the disk shines
     _near.set(...[[1, 0.82, 0.58], [0.45, 0.65, 1], [0.8, 0.8, 0.8], [0.3, 0.28, 0.27], [0.2, 0.4, 0.9], [1, 1, 1]][main.kind]).multiplyScalar(lit);
     u.uSky.value.copy(STARS).addScaledVector(_sun, 0.02).addScaledVector(_near, 0.5);
     // One of them casts shadows: the sun, or, once that is so far behind that it cannot shine in, what is near.
     _v.set(...R.unit(R.seen(sun, b))).applyQuaternion(_q); let k = Math.max(-1, Math.min(1, (0.2 - _v.z) / 0.1)); if (on === 0) k = -1;
-    if (k > 0) { u.uKeyC.value.copy(_sun).multiplyScalar(k); u.uSoft.value = 1; u.uKey.value.set(_v.x, _v.y, _v.z, 1000); }
+    if (k > 0) { u.uKeyC.value.copy(_sun).multiplyScalar(k); u.uSoft.value = 2.2; u.uKey.value.set(_v.x, _v.y, _v.z, 1000); }
     else { _v.set(...R.unit(R.seen(to, b))).applyQuaternion(_q); u.uKeyC.value.copy(_near).multiplyScalar(-k); u.uSoft.value = 1 + 12 * Math.min(1, size); u.uKey.value.set(_v.x, _v.y, _v.z, 2 / Math.max(size, 0.05) ** 2); }
     if (mine[0].geometry.index) shadow(this.renderer, mine, vr ? 'vr' : 'flat');
   }

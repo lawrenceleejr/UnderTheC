@@ -25,7 +25,7 @@ vec3 facing(vec3 p, vec2 side) { vec3 to = normalize(cameraPosition - p), x = no
 export function haze() {
   const shaft = (x0, x1, z0, z1, k) => ({ corners: [[-x1, -0.72, z1], [x1, -0.72, z1], [-x0, 0.735, z0], [x0, 0.735, z0]], tint: many(COLD, k), kind: SHAFT, acts: FLICKERS });
   return cards([
-    { at: [0, 0.725, 1.24], size: 0.46, tint: many(COLD, 0.030), kind: HALO, acts: FLICKERS }, shaft(0.13, 0.50, 1.27, 0.98, 0.0105), shaft(0.13, 0.42, 1.29, 1.16, 0.0105),
+    { at: [0, 0.725, 1.24], size: 0.46, tint: many(COLD, 0.030), kind: HALO, acts: FLICKERS }, shaft(0.13, 0.50, 1.27, 0.98, 0.020), shaft(0.13, 0.42, 1.29, 1.16, 0.020),
     { at: [-0.68, -0.57, 1.37], size: 0.36, tint: many(SICK, 0.022), kind: HALO }, { at: [0.535, 0.10, 1.45], size: 0.085, tint: many(RED, 0.030), kind: HALO, acts: SWELLS },
     ...[-1, 1].map((s) => ({ corners: [[s * 0.585, -1.02, 0.12], [s * 0.585, -1.02, 1.28], [s * 0.585, -0.60, 0.12], [s * 0.585, -0.60, 1.28]], tint: many(RED, 0.012), kind: LINE })),
   ], air({
