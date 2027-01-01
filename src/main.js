@@ -933,8 +933,7 @@ function frame(now, xrFrame) {
   }
   input.light = 0;
   idle(Math.min(0.5, ms / 1000), vr); // real seconds, also where pictures are slow
-  if (ride.on) { if (!turning) ride.step(run); peek.step(dt); look.x = look.y = 0; Object.assign(headset, { move: { x: 0, y: 0, z: 0, roll: 0 }, turn: { x: 0, y: 0 }, boost: false }); Object.assign(input.move, { x: 0, y: 0, z: 0, roll: 0 }); input.boost = false;
-    if (game.mode === 'fly' && ride.steer && !turning && run && !space.lost) [input.move.x, input.move.y, input.move.z] = ride.steer.step(run); }
+  if (ride.on) { if (!turning) ride.step(run); peek.step(dt); look.x = look.y = 0; Object.assign(headset, { move: { x: 0, y: 0, z: 0, roll: 0 }, turn: { x: 0, y: 0 }, boost: false }); Object.assign(input.move, { x: 0, y: 0, z: 0, roll: 0 }); input.boost = false; }
   if (game.mode === 'fly' && !game.level) game.sky = game.s;
   if (vr && !ride.on) { Object.assign(input.move, headset.move); input.boost = headset.boost; }
   const f = game.mode === 'walk' ? onFoot : game.mode === 'barn' || game.mode === 'lab' ? beside : game.mode === 'bell' ? astern : game.mode === 'title' ? opening : aboard;
@@ -1150,7 +1149,7 @@ function aboard(run, dt, look, vr, was) {
   if (run && !ending) {
     if (space.watch) space.outside(run, vr || calm.matches, ride.on);
     const w = space.watch, { x, y, z } = input.move; if (w && (w.t > 9 || (w.t > 1 && Math.hypot(x, y, z) > 0.2))) w.free = true;
-    const event = w && !w.free ? null : fly.step(run, look, input.move, input.boost, !vr);
+    const event = w && !w.free ? null : ride.on ? ride.steer?.sail(run, fly, turning, !vr) : fly.step(run, look, input.move, input.boost, !vr);
     if (event === 'horizon') { quiet(); sound.collapse(1.6); headset.knock(1, 300); navigator.vibrate?.(200); fly.course = null; game.sunk = false; space.shuttle.build(renderer); }
     if (space.inside && space.inside.t > 4.5 && !game.sunk && !game.lit && !turning) {
       game.sunk = true; say(HOLE, { hold: 5000 });

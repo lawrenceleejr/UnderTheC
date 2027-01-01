@@ -26,7 +26,7 @@ function fly(room, dt = 1 / 30) {
     while (ride.on && !(first === 1 && ride.n > 5)) {
       ride.step(dt); if (!ride.on || !ride.here || (first === 1 && ride.n > 5)) continue;
       const left = Math.log(aim / c); c = Math.abs(left) < 1e-4 ? aim : c * Math.exp(left * (1 - Math.exp(-dt * 5)));
-      const [x, y, z] = steer.step(dt); space.pace(c, true); ship.step(dt, { x: 0, y: 0 }, { x, y, z, roll: 0 }, false, false); space.collapse(dt); if (before !== aim || Object.values(space.fallen).some((f) => f > 0 && f < 1)) space.clear(); before = aim; space.pace(c, true); if (space.inside) continue;
+      space.pace(c, true); steer.sail(dt, ship, false, false); space.collapse(dt); if (before !== aim || Object.values(space.fallen).some((f) => f > 0 && f < 1)) space.clear(); before = aim; space.pace(c, true); if (space.inside) continue;
       const b = space.bodies[0], beta = R.mul(space.u, 1 / Math.sqrt(1 + R.dot(space.u, space.u))), back = space.turn.clone().invert(), view = (w) => new Vector3(...R.unit(R.seen(w, beta))).applyQuaternion(back), at = R.add(b.x, space.x, -1);
       if (b.gone && R.len(at) < 2.4 * b.m) { seen[ride.n].t = ride.t; continue; } // just above the horizon space itself whirls around
       // How fast stars go by, near the middle of the window.
