@@ -548,7 +548,7 @@ void trace(vec3 q) {
     if (uAura > 0.0) {
       float lit = smoothstep(-0.25, 0.5, uDense[0] + (1.0 - uDense[0]) * dot(lowN, uSun));
       vec3 L = vec3(0.16, 0.42, 1.0) * uAura * exp(-max(low, 0.0) / (0.013 * uBody[0].w)) * lit * 1.5 * (1.0 - uDense[0]);
-      c += T * shift(L, vec2(0.0, 0.4), D);
+      c += T * shift(L, vec2(0.0, 0.4) * L.b, D);
     }
   }
   gl_FragColor = vec4(min(c, vec3(6000.0)), seen);
