@@ -207,7 +207,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
       }
       space.quick = true; return out;
     });
-    console.log(JSON.stringify(all)); for (const [i, s, quick, steps, part] of all) assert(part < (quick ? 0.03 : 0.002), `${part} of the picture changes with the mesh: ${[i, s, quick, steps]}`);
+    for (const [i, s, quick, steps, part] of all) assert(part < (quick ? 0.03 : 0.002), `${part} of the picture changes with the mesh: ${[i, s, quick, steps]}`);
     return page;
   },
   async 'the shadow of a hole has the size it should'() {
@@ -549,6 +549,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     const page = await open(small); assert(await page.isHidden('#anew'));
     await page.evaluate(() => { game.set('flare', false); game.sound.set(0.3); document.getElementById('o-kiosk').click(); }); await used(page);
     await page.evaluate(() => { game.cut(() => game.goFly(1, 3)); }); await until(page, () => game.mode === 'fly' && game.dark > 0.9); assert(!(await fresh(page)));
+    await page.keyboard.press('KeyO'); await until(page, () => game.options); await page.waitForTimeout(400); // the mouse is free while the options are up
     await page.click('#anew'); await page.waitForTimeout(200); assert(await page.evaluate(() => game.mode === 'fly') && /Press again/.test(await page.textContent('#anew')), 'once is not enough');
     await page.click('#anew'); await until(page, () => game.mode === 'title' && game.dark > 0.9); assert(await fresh(page), 'nothing of the last visitor is left');
     await page.click('#walk'); await until(page, () => game.lesson && game.dark > 0.9); // the tutorial again
@@ -558,7 +559,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     const vr = await open(small, async (p) => { await p.addInitScript({ path: IWER }); await p.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.position.set(0, 1.18, 0); }); });
     await vr.evaluate(() => { game.set('flare', false); game.sound.set(0.3); game.exhibit(true); }); await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting && /sit down/.test(game.headset.text)); await used(vr);
     await vr.evaluate(() => { game.cut(() => game.goFly(1, 3)); }); await until(vr, () => game.mode === 'fly' && game.dark > 0.9);
-    const wear = (on) => vr.evaluate((w) => { device.visibilityState = w ? 'visible' : 'hidden'; }, on); // IWER: as when one takes it off
+    const wear = (on) => vr.evaluate((w) => { device.updateVisibilityState(w ? 'visible' : 'hidden'); }, on); // IWER: as when one takes it off
     await wear(false); await vr.waitForTimeout(400); await wear(true); await vr.waitForTimeout(600); assert(await vr.evaluate(() => game.mode === 'fly'), 'only shifted on the head');
     await wear(false); await vr.waitForTimeout(1900); await wear(true); await until(vr, () => game.mode === 'walk' && game.dark > 0.9 && /sit down/.test(game.headset.text));
     assert(await fresh(vr) && await vr.evaluate(() => game.renderer.xr.isPresenting), 'ready for the next one, still in VR'); await vr.evaluate(() => game.act('go', true)); await until(vr, () => game.lesson);
