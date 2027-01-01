@@ -85,6 +85,7 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
   #race, #fall { left: auto; right: 24px; top: 104px; width: min(420px, calc(100% - 460px)); }
 }
 @media (max-width: 940px) and (min-width: 721px) and (min-height: 481px) { #metric { width: 400px; } } /* beside the clocks */
+@media (min-width: 1381px) and (min-height: 481px) { .kiosk #metric { margin-bottom: 14px; } } /* above the button */
 #launch { position: fixed; z-index: 1; width: 60px; height: 60px; right: 54px; bottom: 186px; border-radius: 50%; border: 1.5px solid rgba(111, 214, 207, 0.8); color: #6fd6cf; background: rgba(10, 8, 7, 0.35); }
 #tools { z-index: 3; position: fixed; right: max(14px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); display: flex; }
 .icon { width: 48px; height: 48px; padding: 0; display: grid; place-items: center; filter: drop-shadow(0 0 4px rgba(8, 6, 4, 0.7)); }
