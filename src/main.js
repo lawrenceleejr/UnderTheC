@@ -744,9 +744,9 @@ function puton(now, ms) {
   if (kiosk && !done && away > OFF) { ready(); headset.done = false; }
 }
 try { kiosk = JSON.parse(localStorage.getItem(KIOSK)); } catch { /* private window */ }
-const asked = /[?&]kiosk(=ride)?\b/.exec(location.search); // the address counts for more than what was here before
-if (kiosk && asked && !kiosk.tour !== !asked[1]) kiosk = null;
-if (kiosk) { $('o-kiosk').checked = true; $('o-tour').checked = !!kiosk.tour; $('anew').hidden = false; document.body.classList.add('kiosk'); } else if (asked) exhibit(true, !!asked[1]);
+const wanted = /[?&]kiosk(=ride)?\b/.exec(location.search); // the address counts for more than what was here before
+if (kiosk && wanted && !kiosk.tour !== !wanted[1]) kiosk = null;
+if (kiosk) { $('o-kiosk').checked = true; $('o-tour').checked = !!kiosk.tour; $('anew').hidden = false; document.body.classList.add('kiosk'); } else if (wanted) exhibit(true, !!wanted[1]);
 game.exhibit = exhibit; game.anew = anew;
 
 /* ---------- the ride ---------- */
