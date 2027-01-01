@@ -11,7 +11,7 @@ After [A Slower Speed of Light](https://gamelab.mit.edu/games/a-slower-speed-of-
 
 ## Controls
 
-The first time you play, a short tutorial goes through the controls. You can skip it, and start it again from the options.
+The first time you play, a short tutorial shows how to look and move. Later controls are explained when an orb makes them useful, and the button it is about lights up. The *Tutorial* button in the options goes through all controls once you have done the short one.
 
 | | Computer | Phone | Quest | Gamepad |
 |---|---|---|---|---|
@@ -55,6 +55,7 @@ unlocks everything.
 | 8 | Lensing | 7 in space | Saturn's rings from behind, rings of stars, and how to find dark matter |
 | 9 | Black holes | 9 in space | the Moon falls in |
 
+Most chapters ask what you expect, let you try it with the slider or a clock, and then explain the result. Each one begins with a question about the chapter before it.
 After each chapter you can keep playing with the slider and the frames. The ? on the diagram and on the metric explains how to read them.
 
 U hides everything but the picture. The signs of the metric are (+ − − −); (− + + +) is in the options.
