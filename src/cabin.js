@@ -53,7 +53,7 @@ export const ledge = () => model(() => {
   const line = (lift, out) => [[-0.92, -0.462, -0.66], [-0.5, -0.468, -0.93], [0, -0.470, -1.02], [0.5, -0.468, -0.93], [0.92, -0.462, -0.66]].map(([x, y, z]) => [x, y - 0.012 + lift, z + 0.04 + out]);
   const parts = [
     ...frame(...NEAR),
-    paint(chart(hood, nu + 1, 1900, 340), DARK, LEATHER, (i) => { const u = (i % (nu + 1)) / nu, v = Math.floor(i / (nu + 1)) / nv, z = hood.attributes.position.getZ(i) - (-0.98 + 0.50 * (2 * u - 1) ** 2); return [2.9 * u, 0.5 * v, z - 0.085]; }),
+    paint(chart(hood, nu + 1, 1900, 340), [0.032, 0.033, 0.037], LEATHER, (i) => { const u = (i % (nu + 1)) / nu, v = Math.floor(i / (nu + 1)) / nv, z = hood.attributes.position.getZ(i) - (-0.98 + 0.50 * (2 * u - 1) ** 2); return [2.9 * u, 0.5 * v, z - 0.085]; }),
     (() => { const g = facing(surface(40, 8, (s, t) => { const u = s * 2 - 1; return [1.30 * u, -0.60 + 0.075 * u * u - 1.1 * t, -0.98 + 0.50 * u * u + 0.10 - 0.05 * t]; })); return paint(chart(g, 41, 1200, 440), LIGHT, SHELL, (i) => [2.9 * ((i % 41) / 40) - 1.45, 1.1 * (Math.floor(i / 41) / 8) - 0.06, 9, 0.10 * Math.exp(-3 * (Math.floor(i / 41) / 8))]); })(), // down to the floor: one sees it on a telephone held upright
     tube(line(0, 0), 0.0024, WARM, DRIVE, 40),
   ];

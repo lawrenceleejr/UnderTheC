@@ -140,7 +140,7 @@ void main() {
   }
   n = normalize(n0 - T * lean.x - B * lean.y);
   // The light: straight from the lamps, turned with the relief, and what comes back from all around.
-  vec4 m = texture(uStraight, vM); float k = clamp(vD.w, 0.0, 1.0); vec3 d = vD.xyz / max(k, 1e-4); float was = max(dot(normalize(vN), d), 0.10), now = max(dot(n, d), 0.0);
+  vec2 h = 0.5 / vec2(textureSize(uStraight, 0)); vec4 m = 0.25 * (texture(uStraight, vM + h) + texture(uStraight, vM - h) + texture(uStraight, vM + vec2(h.x, -h.y)) + texture(uStraight, vM + vec2(-h.x, h.y))); float k = clamp(vD.w, 0.0, 1.0); vec3 d = vD.xyz / max(k, 1e-4); float was = max(dot(normalize(vN), d), 0.10), now = max(dot(n, d), 0.0);
   vec3 E = m.rgb * mix(1.0, min(now / was, 2.5), k) * (0.4 + 0.6 * nook) + vL.rgb * nook * m.a + vec3(1.0, 0.56, 0.22) * 7.0 * warm * (0.35 + 1.1 * max(dot(n, vec3(0.0, 0.8, 0.6)), 0.0)) * nook;
   E = E * (1.0 - lit) + power;
   float fine = (hash(gl_FragCoord.xy) - 0.5) / 255.0; // so that no steps are seen where it is dark

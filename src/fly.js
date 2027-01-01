@@ -19,7 +19,7 @@ export class Fly {
   looked = 9; // s since somebody steered
   cabin = new Group();
 
-  constructor(space) { this.space = space; this.plain = ledge(); this.pod = pod(); this.cabin.add(this.plain, this.pod); }
+  constructor(space) { this.space = space; this.plain = ledge(); this.pod = pod(); this.cabin.add(this.plain, this.pod); this.board.renderOrder = -2; this.pod.renderOrder = -1; } // from the front to the back, so that little is drawn that is then hidden
 
   /** Makes the cockpit and the light in it, once. `vr`: the one for a headset, all around you; else what one sees of it on a screen. */
   light(renderer, vr) { this.renderer = renderer; const job = this.job(vr); while (!job.next().done); }

@@ -90,6 +90,9 @@ float things(vec3 p) {
 ${solid.map(({ at, b, r = 0.004, two, row }) => `  d = min(d, block(${row ? 'row' : two ? 'a' : 'p'} - ${v3(at)}, ${v3(b)}, ${f4(r)}));`).join('\n')}
   vec3 o = p - vec3(0.0, ${f4(OVER.y)}, ${f4(OVER.z)}); d = min(d, block(vec3(o.x, 0.5570 * o.y + 0.8305 * o.z, -0.8305 * o.y + 0.5570 * o.z + 0.008), vec3(0.203, 0.103, 0.018), 0.01)); // overhead
   vec3 s = a - vec3(0.30, -0.55, -0.005); s -= vec3(0.0, 0.99, -0.12) * clamp(dot(s, vec3(0.0, 0.99, -0.12)), 0.0, 0.11); d = min(d, length(s) - 0.014); // what the hands hold
+#ifdef SCREEN
+  return d; // there, one sees no more of the dashboard than its top
+#endif
   // The dashboard: hood, face, rest for the hands, and front, each a little smaller than it is.
   vec2 q = vec2(min(p.z + 0.945, (a.x - 0.542) * -0.4794 + (p.z + 0.803) * 0.8776), p.y - ${f4(DASH.y)} - rise(a.x));
   float hood = length(max(abs(q - vec2(-0.045, 0.106)) - vec2(0.046, 0.003), 0.0)) - 0.005, rest = length(max(abs(q - vec2(0.115, -0.131)) - vec2(0.036, 0.010), 0.0)) - 0.018;
@@ -186,7 +189,7 @@ export function assemble(parts) {
 
 const lamps = { uAt: { value: LAMPS.map((l) => new Vector4(...l.at, l.r)) }, uTo: { value: LAMPS.map((l) => new Vector4(...l.to, l.edge)) }, uTint: { value: LAMPS.map((l) => new Vector3(...l.c)) } };
 const FLAT = /* glsl */ `in vec2 aSpot; out vec3 vP, vN; void main() { vP = position; vN = normal; gl_Position = vec4(aSpot * 2.0 - 1.0, 0.0, 1.0); }`;
-let tools = null;
+const TOOLS = {};
 /** Works out the light on each of these models, in steps: call next() until it is done. `hull`: the one whose walls send light back to all. */
 export function* bake(renderer, meshes, hull) {
   const eye = new Camera(), gl = renderer.getContext();
@@ -196,15 +199,15 @@ export function* bake(renderer, meshes, hull) {
     mesh.frustumCulled = false; const scene = new Scene().add(mesh);
     for (let i = 0; i < bands; i++) { const a = Math.floor((to.height * i) / bands); safe(() => { to.scissorTest = true; to.scissor.set(0, a, to.width, Math.floor((to.height * (i + 1)) / bands) - a); if (i === bands - 1) last?.(); renderer.setRenderTarget(to); renderer.render(scene, eye); gl.flush(); to.scissorTest = false; }); yield; }
   };
-  const shader = (o) => new ShaderMaterial({ glslVersion: GLSL3, side: 2, depthTest: false, depthWrite: false, ...o });
-  tools ??= {
+  const shader = (o) => new ShaderMaterial({ glslVersion: GLSL3, side: 2, depthTest: false, depthWrite: false, defines: hull ? {} : { SCREEN: 1 }, ...o });
+  const tools = TOOLS[hull ? 'vr' : 'flat'] ??= {
     sharp: shader({ uniforms: lamps, vertexShader: FLAT, fragmentShader: SHARP }),
     corners: shader({ uniforms: { ...lamps, uP: { value: null }, uN: { value: null }, uWalls: { value: null }, uRect: { value: new Vector4() } }, vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: CORNERS }),
     wear: shader({ uniforms: { uFine: { value: null }, uWorn: { value: null }, uStraight: { value: null }, uLight: { value: null }, uWay: { value: null } }, fragmentShader: WEAR,
       vertexShader: `in vec2 aSpot; in float aId; in vec4 aUv, aCol; out vec3 vP, vN; out vec4 vU, vL, vD; out vec2 vM; flat out vec4 vC; uniform highp sampler2D uLight, uWay;
 void main() { int i = int(aId + 0.5); ivec2 at = ivec2(i % ${WIDE}, i / ${WIDE}); vL = texelFetch(uLight, at, 0); vD = texelFetch(uWay, at, 0); vP = position; vN = normal; vU = aUv; vC = aCol; vM = aSpot; gl_Position = vec4(aSpot * 2.0 - 1.0, 0.0, 1.0); }` }),
   };
-  const { sharp, corners, wear } = tools, W = wear.uniforms; W.uFine.value ??= surfaces(); yield; W.uWorn.value ??= worn(); yield;
+  const { sharp, corners, wear } = tools, W = wear.uniforms; W.uFine.value = TOOLS.fine ??= surfaces(); yield; W.uWorn.value = TOOLS.worn ??= worn(); yield;
   const light = new Map();
   for (const m of meshes) {
     const { tall, flat } = m.geometry.userData, to = new WebGLRenderTarget(SHEET / 4, tall / 4, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
@@ -261,7 +264,7 @@ void main() {
   float q = max(dot(r, uPlanet), 0.0), q2 = q * q, s = clamp(0.3 - 2.0 * r.z, 0.0, 1.0) * min(0.25 + 3.0 * open, 1.0);
   L += c * (uGlow * (1.1 + 0.9 * dot(n, uPlanet)) + vec3(0.012, 0.015, 0.021) + 0.04 * uSunC) * open + F * s * open * 2.0 * (vec3(0.012, 0.014, 0.020) + uGlow * (1.5 * q2 + 4.0 * q2 * q2 * q2));
   // And the sun, unless something is in its way.
-  float d = dot(n, uSun); if (d > 0.0 && uSunC.g > 0.0) L += uSunC * textureLod(uShade, vS, 0.0) * d * (c * 0.66 + F * min((0.1 + 0.10 * K) * exp2(K * (dot(r, uSun) - 1.0)), 20.0));
+  float d = dot(n, uSun); if (d > 0.0 && uSunC.g > 0.0) L += uSunC * textureLod(uShade, vS, 0.0) * d * (c * 1.5 + F * min((0.1 + 0.10 * K) * exp2(K * (dot(r, uSun) - 1.0)), 20.0));
   gl_FragColor = develop(L);
 }`,
 });
