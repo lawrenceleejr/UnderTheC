@@ -8,6 +8,7 @@ import { Fly } from './fly.js';
 import { Input, STICK } from './input.js';
 import { Eyes, Pace } from './pace.js';
 import { Sound } from './audio.js';
+import { covers, overlap } from './sheet.js';
 import { Headset } from './xr.js';
 import { metric, Panel, chart, fall, length, matrix, race, reading, speed, time, watch } from './hud.js';
 import { rel, day } from './glsl.js';
@@ -70,13 +71,13 @@ function say(text, { action = null, hold = 0, hint = false, formula = false } = 
   $('say').classList.toggle('swap', !!action?.swap);
   if (action) put($('go'), action.label, action.swap ? 2 : 1, '↵');
   if (action?.stay) put($('stay'), action.stay, action.swap ? 1 : 2, 'K');
-  asked = action;
-  $('say').classList.add('up');
+  asked = action; document.body.classList.toggle('asks', !!action && !action.lesson);
+  $('say').classList.add('up'); fit();
   const answers = action ? [{ label: action.label, run: () => act('go', true) }, action.stay && { label: action.stay, run: () => act('stay', true) }].filter(Boolean) : [];
   headset.say(text, action?.swap ? answers.reverse() : answers, !!action?.ask, formula);
   hush = action ? Infinity : performance.now() + (hold || 1900 + text.length * 55);
 }
-function quiet() { $('say').classList.remove('up'); headset.say(''); asked = null; hush = Infinity; }
+function quiet() { $('say').classList.remove('up'); fit(); headset.say(''); asked = null; document.body.classList.remove('asks'); hush = Infinity; }
 
 /* ---------- places ---------- */
 /** Go dark, change over, and come back. */
@@ -437,7 +438,7 @@ const today = () => { const d = new Date(); return d.getHours() * 3600 + d.getMi
 const still = () => (onGround() ? walk.w.length() < 0.06 : R.len(space.u) * space.speed < 0.08);
 const input = new Input($('gl'), act);
 const headset = new Headset(renderer, act);
-game.input = input; game.headset = headset; game.act = act; game.set = show; game.cut = cut; game.goFly = goFly; game.goWalk = goWalk; game.goBarn = goBarn; game.goBell = goBell; game.enter = enter; game.levels = LEVELS; game.path = path; game.keep = keep; game.tour = tour; game.explore = explore; game.tune = tune;
+game.input = input; game.headset = headset; game.act = act; game.set = show; game.cut = cut; game.goFly = goFly; game.goWalk = goWalk; game.goBarn = goBarn; game.goBell = goBell; game.enter = enter; game.levels = LEVELS; game.path = path; game.keep = keep; game.covers = covers; game.overlap = overlap; game.tour = tour; game.explore = explore; game.tune = tune;
 rig.add(headset.tools);
 headset.tools.visible = false;
 
@@ -986,6 +987,17 @@ function state() {
     fall: space.fall, eye: !!space.watch, race: !space.lost && p.seen && { mine: p.mine * k, tau: p.seen.tau * k, full: Math.max(6, p.mine) * k },
   };
 }
+/** On a phone: how large the panels may be, so that all of them find room above the words and the thumbs. */
+const narrow = matchMedia('(max-width: 720px), (max-height: 480px)');
+function fit() {
+  const box = $('panels'), all = narrow.matches ? [...box.children].filter((e) => !e.hidden && getComputedStyle(e).position === 'relative') : []; if (!all.length) return;
+  let low = innerHeight - (document.body.classList.contains('asks') && innerHeight > 480 && innerHeight < 621 ? 0 : 168); if (!$('launch').hidden && innerHeight > 480) low = Math.min(low, $('launch').getBoundingClientRect().top);
+  if ($('say').classList.contains('up')) low = Math.min(low, $('say').getBoundingClientRect().top);
+  const was = +(box.style.getPropertyValue('--fit') || 1), room = low - 10 - box.getBoundingClientRect().top; let [pad, tall] = [(all.length - 1) * 10, 0];
+  for (const e of all) { const h = e.firstElementChild.getBoundingClientRect().height; tall += h; pad += e.offsetHeight - h; }
+  const k = Math.max(0.42, Math.min(1, ((room - pad) / tall) * was)); if (Math.abs(k - was) > 0.01) box.style.setProperty('--fit', k.toFixed(3));
+}
+{ const eye = new ResizeObserver(fit); for (const e of [$('say'), ...$('panels').children]) eye.observe(e); narrow.addEventListener('change', () => { $('panels').style.removeProperty('--fit'); fit(); }); }
 /** Twenty times a second is enough for reading. */
 function read() {
   const s = input.active ? state() : null;

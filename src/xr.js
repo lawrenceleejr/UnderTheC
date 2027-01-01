@@ -3,7 +3,7 @@
 import { CapsuleGeometry, ConeGeometry, CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, TorusGeometry, Vector3, Vector4 } from 'three';
 import { chart, fall, matrix, metric, paint, race, watch } from './hud.js';
 import { SCREENS } from './fly.js';
-import { face, meets, menu, pane, sheet as plane, words as write } from './sheet.js';
+import { covers, face, meets, menu, overlap, pane, sheet as plane, words as write } from './sheet.js';
 
 /** A dark sheet to write on. */
 function back({ g, canvas }, h) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, canvas.width, canvas.height); g.fillStyle = 'rgba(14,12,11,0.84)'; g.beginPath(); g.roundRect(0, 0, canvas.width, h, 40); g.fill(); }
@@ -20,13 +20,13 @@ export class Headset {
 
   constructor(renderer, act) {
     this.renderer = renderer; this.act = act;
-    this.wrist = plane(0.30, 0.2, 1380, 920, 0.65); // readings, at the right hand
+    this.wrist = plane(0.27, 0.18, 1380, 920, 0.65); // readings, at the right hand
     this.dash = Object.fromEntries(Object.entries(SCREENS).map(([k, { w, h }]) => { const m = plane(w, h, k === 'mid' ? 1000 : 1380, Math.round(((k === 'mid' ? 1000 : 1380) * h) / w), k === 'mid' ? 0.8 : 0.62); m.material.depthTest = true; m.renderOrder = 30; m.glass = true; return [k, m]; })); // and in the ship, behind the bezels of its dashboard
     this.race = plane(1.15, 0.38, 1380, 456, 0.6); this.fall = plane(1.15, 0.61, 1380, 732, 0.6);
     this.chart = plane(0.62, 0.56, 1000, 903, 0.8);
-    this.words = plane(1.5, 0.64, 1500, 640);
+    this.words = plane(1.5, 0.64, 1500, 640); this.words.renderOrder = 41.5; // over all that a hand holds
     this.menu = plane(1.28, 1.246, 1500, 1460); this.menu.visible = false; this.menu.renderOrder = 42;
-    this.tab = plane(0.30, 0.114, 1000, 380, 0.7); // at the left hand: the speed of light, and the menu
+    this.tab = plane(0.27, 0.1026, 1000, 380, 0.7); // at the left hand: the speed of light, and the menu
     this.ray = new Mesh(new CylinderGeometry(0.0014, 0.0022, 1, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.5), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.8, depthTest: false, toneMapped: false })); this.ray.renderOrder = 43;
     this.dot = new Mesh(new SphereGeometry(0.008, 16, 12), new MeshBasicMaterial({ color: 0xffffff, depthTest: false, toneMapped: false, transparent: true })); this.dot.renderOrder = 44;
     this.hands = { left: controller('X  Set clocks', 'Click stick  Clear view'), right: controller() };
@@ -104,6 +104,22 @@ export class Headset {
   /** Words, and what one can answer: { label, run }. */
   say(text, actions = [], must = false, formula = false) { this.formula = formula; this.text = text; this.actions = actions; this.must = must; this.words.want = text ? 1 : 0; if (text) write(this.words, text, actions, this.over, formula); else this.words.zones = []; }
 
+  /** Beside a hand, on its outer side, and turned to you: above it, it would be in front of the words. */
+  at(m, hand, side, up) {
+    m.position.copy(hand.position); face(m, this.head);
+    m.position.add(_v.set(side, up, 0.02).applyQuaternion(m.quaternion)); face(m, this.head); // right and up as you see it
+  }
+  /** What one reads goes first: a sheet at a hand that comes before the words, or before a picture, fades until it is out of the way. */
+  giveWay(dt) {
+    const { words, chart, race, fall, menu: open, wrist, tab, hands } = this, [read, held] = [[words, chart, race, fall, open], [wrist, tab, hands.left.label, hands.right.label]].map((l) => l.filter((m) => m.visible));
+    const first = read.filter((m) => m !== words || (words.want && words.material.opacity > 0.3)).map((m) => covers(m, this.head, this.look)).filter(Boolean);
+    for (const m of held) {
+      const a = covers(m, this.head, this.look), gap = m.away ? 0.05 : 0; // rad: it does not flicker at the edge
+      m.away = !!a && first.some((b) => overlap(a, b) > -gap);
+      m.material.opacity += ((m.away ? 0 : 1) - m.material.opacity) * (1 - Math.exp(-dt * 9)); m.visible = m.material.opacity > 0.03;
+    }
+  }
+
   /** How coarse the edge of the view may be, 0 to 1. In space the picture is cheap to show, so all of it can be fine. */
   edge(f) { if (f !== this.sharp) { this.sharp = f; this.renderer.xr.setFoveation?.(f); } }
 
@@ -138,11 +154,11 @@ export class Headset {
     this.since = (this.since ?? 0) + dt;
     if (open && (this.drawn === null || this.since > 0.5)) { this.drawn = 1; this.since = 0; menu(this.menu, this.rows(), over); }
     this.tab.visible = !open && !this.ship && !!this.left; // the ship has a dashboard
-    if (this.tab.visible) { const { position: p } = this.left; this.tab.position.set(p.x, p.y + 0.125, p.z - 0.02); face(this.tab, this.head); }
+    if (this.tab.visible) this.at(this.tab, this.left, -0.17, 0.02);
     const lit = !!aim && (open || !!this.on);
     this.ray.visible = lit; this.dot.visible = lit && !!this.on;
     if (lit) { this.ray.position.copy(aim[0]); this.ray.quaternion.setFromUnitVectors(_v.set(0, 0, -1), aim[1]); this.ray.scale.set(1, 1, this.on?.d ?? 2.5); if (this.on) this.dot.position.copy(aim[0]).addScaledVector(aim[1], this.on.d); }
-    for (const k of ['left', 'right']) { const h = this.hands[k], t = this.grips[k]; h.visible = !!t && (!this.clear || open); if (!h.visible) { h.label.visible = false; continue; } h.position.copy(t.position); h.quaternion.copy(t.orientation); h.label.visible = true; h.label.position.copy(h.position).add(_v.set(0, -0.115, -0.03)); face(h.label, this.head); }
+    for (const k of ['left', 'right']) { const h = this.hands[k], t = this.grips[k]; h.visible = !!t && (!this.clear || open); if (!h.visible) { h.label.visible = false; continue; } h.position.copy(t.position); h.quaternion.copy(t.orientation); h.label.visible = true; this.at(h.label, t, 0, -0.10); }
     const b = this.eye ? '' : this.ship ? 'B  Engines' : 'B  Delay of light'; if (this.named !== b) { this.named = b; this.hands.right.write('A  Mesh', b); }
   }
 
@@ -181,7 +197,7 @@ export class Headset {
     // On foot the readings are at your right hand, in the ship on its dashboard.
     const ship = this.ship = state.kind === 'fly'; this.beside = state.beside; this.eye = state.eye;
     const bare = open || this.clear; wrist.visible = !ship && !bare;
-    if (this.right) { const { position: p } = this.right; wrist.position.set(p.x, p.y + 0.155, p.z - 0.02); face(wrist, this.head); } // it turns to you, however you hold it
+    if (this.right) this.at(wrist, this.right, 0.17, 0.05);
     else { wrist.position.copy(this.head).add(_v.set(0, -0.52, -0.62)); wrist.quaternion.setFromAxisAngle(_v.set(1, 0, 0), -0.75); } // no hand: at the waist
     for (const k in dash) { const m = dash[k], { x, y, z, yaw, tilt } = SCREENS[k]; m.visible = ship && !state.eye; m.position.copy(this.seat).add(_v.set(x, y, z)); m.rotation.set(tilt, yaw, 0, 'YXZ'); }
     this.redraw(state, ship, dt);
@@ -191,7 +207,7 @@ export class Headset {
     this.yaw ??= yaw;
     let d = yaw - this.yaw; d -= Math.round(d / 6.2831853) * 6.2831853;
     this.yaw += d * (1 - Math.exp(-dt * (Math.abs(d) > 0.5 ? 3 : 0.6)));
-    words.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.6, ship ? -0.47 : -0.56, -Math.cos(this.yaw) * 1.6));
+    words.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.6, ship ? Math.max(-0.47, 0.64 * (words.used?.[1] ?? 0) - 0.80) : -0.56, -Math.cos(this.yaw) * 1.6) /* in the ship, above its dashboard */);
     words.rotation.set(-0.22, this.yaw, 0, 'YXZ');
     this.chart.visible = !!state.chart && !bare; // to the right, clear of the words and of what a hand holds
     this.chart.position.copy(this.head).add(_v.set(1.02, -0.14, -1.25)); this.chart.rotation.set(-0.10, -0.68, 0, 'YXZ');
@@ -200,6 +216,7 @@ export class Headset {
     for (const [m, y, off] of [[this.race, 0.66, 0], [this.fall, 0.62, 0.44]]) { const a = this.yaw - off; m.position.copy(this.head).add(_v.set(-Math.sin(a) * 1.9, y, -Math.cos(a) * 1.9)); m.rotation.set(0.32, a, 0, 'YXZ'); } // the second not in front of what one watches
     words.material.opacity += ((words.want ?? 0) - words.material.opacity) * (1 - Math.exp(-dt * 6));
     words.visible = words.material.opacity > 0.01 && !open && (!this.clear || this.actions?.length > 0); // a question still has to be answered
+    this.giveWay(dt);
     // Where the next orb is, if it is out of sight.
     pointer.visible = !!aim && !bare && _v.set(0, 0, -1).applyQuaternion(this.look).dot(aim) < 0.80;
     if (pointer.visible) {

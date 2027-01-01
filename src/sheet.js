@@ -76,6 +76,7 @@ export function words(m, text, actions, hover, formula) {
   g.font = '400 48px Inter, sans-serif'; const rows = [''];
   for (const word of text.split(' ')) { const t = `${rows[rows.length - 1]} ${word}`.trim(); if (g.measureText(t).width > 1260) rows.push(word); else rows[rows.length - 1] = t; }
   const extra = formula ? 190 : 0, tall = 62 + extra + rows.length * 64 + (actions.length ? 126 : 0), wide = Math.max(...rows.map((r) => g.measureText(r).width), actions.length * 420) + 120;
+  m.used = [wide / W, tall / canvas.height];
   g.fillStyle = 'rgba(16,13,12,0.62)'; box(g, (W - wide) / 2, 0, wide, tall, 38); g.fill();
   g.fillStyle = INK; g.textAlign = 'center'; rows.forEach((r, i) => g.fillText(r, W / 2, 80 + i * 64)); if (formula) einstein(g, W / 2, 120 + rows.length * 64, 84);
   const w = 400, all = actions.length * (w + 20) - 20;
@@ -90,6 +91,25 @@ export function meets(m, from, along) {
   const u = ((_a.x + _b.x * d) / m.wide + 0.5) * m.canvas.width, v = (0.5 - (_a.y + _b.y * d) / m.high) * m.canvas.height;
   if (u < 0 || v < 0 || u > m.canvas.width || v > m.canvas.height) return null;
   return { d, u, v, zone: m.zones.find((z) => u >= z.x && u <= z.x + z.w && v >= z.y && v <= z.y + z.h) ?? null };
+}
+/** The four corners of a sheet as seen from an eye, in tangents, or null if it is not in front. `used`: its share from the top that is not empty. */
+export function covers(m, eye, look) {
+  const [w, h] = m.used ?? [1, 1], out = []; _q.copy(look).invert();
+  for (const [x, y] of [[-0.5 * w, 0.5], [0.5 * w, 0.5], [0.5 * w, 0.5 - h], [-0.5 * w, 0.5 - h]]) {
+    _a.set(x * m.wide, y * m.high, 0).applyQuaternion(m.quaternion).add(m.position).sub(eye).applyQuaternion(_q);
+    if (_a.z > -0.05) return null;
+    out.push([-_a.x / _a.z, -_a.y / _a.z]);
+  }
+  return out;
+}
+/** How deep two of these lie in each other, in tangents; below 0 they are apart. */
+export function overlap(a, b) {
+  let least = Infinity;
+  for (const p of [a, b]) for (let i = 0; i < 4; i++) {
+    const q = p[(i + 1) % 4], x = p[i][1] - q[1], y = q[0] - p[i][0], l = Math.hypot(x, y) || 1, [s, t] = [a, b].map((c) => c.map((v) => (v[0] * x + v[1] * y) / l));
+    least = Math.min(least, Math.min(Math.max(...s), Math.max(...t)) - Math.max(Math.min(...s), Math.min(...t)));
+  }
+  return least;
 }
 const [_a, _b, _q] = [new Vector3(), new Vector3(), new Quaternion()];
 const _m = new Matrix4();

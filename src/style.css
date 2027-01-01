@@ -79,10 +79,10 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
 #sync { position: absolute; right: 18px; top: 12px; min-width: 0; min-height: 40px; padding: 0 12px; font-size: 14px; pointer-events: auto; width: 106px; white-space: normal; line-height: 1.15; transition: opacity 0.2s; }
 #sync:disabled { opacity: 0; pointer-events: none; }
 .watching #say { bottom: 206px; }
-@media (min-width: 721px) { #fall { left: auto; right: 24px; top: 84px; } } /* not in front of what falls */
+@media (min-width: 721px) { #fall { left: auto; right: 24px; top: 104px; } } /* not in front of what falls */
 @media (max-width: 1380px) and (min-width: 721px) and (min-height: 481px) { /* no room beside the text: up, below the slider */
   #metric { bottom: auto; top: 112px; }
-  #race, #fall { left: auto; right: 24px; top: 84px; width: min(420px, calc(100% - 460px)); }
+  #race, #fall { left: auto; right: 24px; top: 104px; width: min(420px, calc(100% - 460px)); }
 }
 #launch { position: fixed; z-index: 1; width: 60px; height: 60px; right: 54px; bottom: 186px; border-radius: 50%; border: 1.5px solid rgba(111, 214, 207, 0.8); color: #6fd6cf; background: rgba(10, 8, 7, 0.35); }
 #tools { z-index: 3; position: fixed; right: max(14px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); display: flex; }
@@ -107,7 +107,7 @@ kbd { display: none; font: 400 12px/1 'IBM Plex Mono', monospace; color: #ddd5cc
 body.title #tools > :not(#t-full) { display: none; }
 #t-full .off, .full #t-full .on { display: none; } .full #t-full .off { display: inline; }
 @media (max-width: 720px) { #tools #t-full { display: none; } } /* there it is in the options */
-@media (max-width: 440px) { #count p { font-size: 14.5px; line-height: 22px; } } /* all digits of c fit beside the buttons */
+@media (max-width: 440px) { #count p { font-size: 14.5px; } } @media (max-height: 620px) and (max-width: 720px) { #say { font-size: 15.5px !important; line-height: 1.38 !important; } #say .row { margin-top: 8px !important; } #formula { font-size: 23px !important; margin-top: 6px !important; } } @media (max-width: 385px) { #count p { font-size: 13px; letter-spacing: -0.03em; } #tools .icon { width: 44px; } } /* all digits of c fit beside the buttons */
 #doors { padding: 16px 0 6px; } #doors svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; margin-right: 8px; vertical-align: -4px; }
 #sure { padding: 24px 0 0; } #sure p { margin: 12px 0; line-height: 1.5; } #sure .key { display: block; width: 100%; margin: 12px 0 0; } #sure-p { margin-bottom: 20px; }
 #options.asks { bottom: auto; max-height: calc(100% - 104px); } #options.asks :is(.top, .scroll > :not(#sure)) { display: none; } /* then there is only the question */
@@ -137,28 +137,36 @@ body.title #tools > :not(#t-full) { display: none; }
 @media (max-width: 720px), (max-height: 480px) {
   #say, .watching #say { font-size: 17px; bottom: 262px; }
   body #options { top: calc(max(10px, env(safe-area-inset-top)) + 82px); }
-  #light { --w: min(calc(100vw - 32px), 380px); height: 44px; } #light i { top: 19px; } #ways { gap: 16px; } #ways small, #frames small { display: none; } #frames { gap: 26px; }
-  #panels { position: fixed; z-index: 1; left: 16px; right: 16px; top: calc(max(12px, env(safe-area-inset-top)) + 122px); display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
-  #panels > * { position: relative; inset: auto; width: 100%; max-width: 400px; padding: 10px 14px; }
-  #panels #metric { width: 300px; padding-right: 40px; } #panels #race, #panels #fall { max-width: 300px; } #panels #chart { width: 250px; }
+  #light { --w: min(calc(100vw - 32px), 380px); height: 44px; margin-top: 0; } #light i { top: 19px; } #ways { gap: 16px; } #ways small, #frames small { display: none; } #frames { gap: 26px; }
+  #count { top: max(10px, env(safe-area-inset-top)); } #count > p { height: 48px; line-height: 48px !important; } /* in line with the buttons */
+  #panels { position: fixed; z-index: 1; left: max(16px, env(safe-area-inset-left)); right: 16px; top: calc(max(10px, env(safe-area-inset-top)) + 134px); display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+  /* --fit: they get smaller where there is no room for all of them; main.js finds out. */
+  #panels > * { position: relative; inset: auto; width: calc(min(100%, 400px) * var(--fit, 1)); padding: 10px 14px; }
+  #panels #metric { width: calc(300px * var(--fit, 1)); padding-right: 40px; } #panels #race, #panels #fall { width: calc(300px * var(--fit, 1)); } #panels #chart { width: 250px; }
   #sync { right: 12px; top: 8px; width: 96px; font-size: 13px; }
 }
 @media (max-width: 720px) and (min-height: 481px) { /* a phone held upright: the diagram lies on the grass */
-  #light { margin-top: 16px; } #panels { top: calc(max(12px, env(safe-area-inset-top)) + 136px); } body #options { top: calc(max(10px, env(safe-area-inset-top)) + 96px); }
+  body #options { top: calc(max(10px, env(safe-area-inset-top)) + 96px); }
   #panels #chart { position: fixed; left: calc(50% - 130px); bottom: 24px; width: 260px; } .diagram #say { bottom: 258px; }
   .diagram.feet #panels #chart { left: calc(50% - 98px); bottom: 168px; width: 196px; padding: 8px 12px; } .diagram.feet #say { bottom: 342px; }
 }
-@media (min-width: 721px) and (min-height: 481px) and (max-width: 1240px) { .diagram #say { left: calc(50% - 160px); width: min(46ch, calc(100% - 372px)); } }
+@media (min-width: 721px) and (min-height: 481px) { /* a tablet: clear of both thumbs */
+  body:not(.keys) #say { width: min(46ch, calc(100% - 300px)); } .diagram.feet:not(.keys) #chart { bottom: auto; top: 84px; }
+}
+@media (min-width: 721px) and (min-height: 481px) and (max-width: 1240px) { .diagram:not(.feet) #say, .diagram.keys #say { left: calc(50% - 160px); width: min(46ch, calc(100% - 372px)); } }
 @media (max-height: 480px) {
   #levels { grid-template-columns: 1fr 1fr 1fr; margin-top: 12px; column-gap: 20px; } #levels button { min-height: 36px; font-size: 14.5px; } body.title #keys { display: none; }
   #say, .watching #say { bottom: 18px; width: calc(100% - 400px); min-width: 300px; left: 50%; right: auto; transform: translateX(-50%); font-size: 15px; }
-  #panels { width: 330px; right: auto; gap: 8px; } #panels #metric { width: 232px; padding-right: 38px; } #panels #race, #panels #fall { width: 230px; } #panels #chart { position: fixed; left: auto; right: 14px; bottom: 12px; width: 178px; padding: 8px 12px; }
+  #panels { width: 330px; right: auto; gap: 8px; } #panels #metric { width: calc(232px * var(--fit, 1)); padding-right: 38px; } #panels #race, #panels #fall { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 52px); right: max(14px, env(safe-area-inset-right)); width: 176px; padding: 5px 10px; } #panels #chart { position: fixed; left: auto; right: 14px; bottom: 12px; width: 178px; padding: 8px 12px; }
   .diagram.feet #panels #chart { right: calc(50% - 76px); width: 152px; padding: 6px 10px; } .diagram.feet #say { bottom: 156px; }
   #panels #watch { position: fixed; left: calc(50% - 165px); bottom: 14px; width: 330px; } .watching #say { bottom: 146px; }
-  #launch { bottom: 172px; } #light { --w: 300px; height: 38px; } #light i { top: 16px; }
+  #launch { bottom: 166px; right: 54px; } #light { --w: 300px; height: 38px; } #light i { top: 16px; }
   #card { bottom: 14px; width: min(700px, calc(100% - 48px)); } #card p { margin-top: 8px; } h1 { font-size: 40px; }
 }
-@media (max-height: 480px) and (min-width: 800px) { #panels #metric { position: fixed; left: 326px; top: 10px; } } /* clear of the thumbs */
+
+@media (max-height: 620px) and (min-height: 481px) and (max-width: 720px) { /* a small phone: what is said lies where the thumbs are; they work as before */
+  .asks:not(.diagram) #say { bottom: 20px; } .asks:not(.diagram) .stick { visibility: hidden; } .asks:not(.diagram) #launch { bottom: 214px; right: 16px; }
+}
 
 #options {
   --move: 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
