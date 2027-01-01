@@ -37,7 +37,7 @@ stand in one sky, from Saturn to a bowling ball, and the engines fly you to each
 stays until the end of the game.
 
 From the home screen you can walk or fly freely, or play the chapters. They unlock in order, and each one needs a number
-of orbs found while walking or flying. Your progress is saved in the browser. *All chapters, all of light* in the options
+of orbs found while walking or flying. Your progress is saved in the browser, and *Reset game* in the options clears it. *All chapters, all of light* in the options
 unlocks everything.
 
 | | Chapter | Orbs | Topic |

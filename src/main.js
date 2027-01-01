@@ -15,7 +15,7 @@ import * as R from './relativity.js';
 import { STOPS, SPACE_LIGHT, kg, WALK, WALK_LIGHT, YOU, BUCHDAHL, escape, lightAt } from './stops.js';
 import { BARN, BARN_LIGHT, LADDER, ladder, slam } from './barn.js';
 import { LAB, train } from './lab.js';
-import { LEVELS, OUTSIDE, INSIDE, ahead as nextLevel, forget, keep, waits, way as path } from './levels.js';
+import { LEVELS, OUTSIDE, INSIDE, ahead as nextLevel, keep, waits, way as path } from './levels.js';
 import { BELL, BELL_LIGHT, FRONT, REAR, along, last as wayEnd, measure } from './bell.js';
 import { BARN_NOTES, BELL_NOTES, LONG, TRACKS, WALK_NOTES, FLY_NOTES, HOLE, SIGN, THREAD, NEVER, FALLING, SAVED, BACK, SAY, SYNC } from './notes.js';
 
@@ -386,7 +386,7 @@ function show(k, on) {
   if (KEPT.includes(k)) try { localStorage.setItem('under-the-c', JSON.stringify(Object.fromEntries(KEPT.map((q) => [q, set[q]])))); } catch { /* private window */ }
 }
 function openOptions(on) {
-  game.options = on;
+  game.options = on; ask(false);
   $('options').classList.toggle('up', on); $('options').inert = !on;
   if (on) { input.unlock(); input.still(); } else { $('gl').focus?.(); input.lock(); }
 }
@@ -437,7 +437,7 @@ const today = () => { const d = new Date(); return d.getHours() * 3600 + d.getMi
 const still = () => (onGround() ? walk.w.length() < 0.06 : R.len(space.u) * space.speed < 0.08);
 const input = new Input($('gl'), act);
 const headset = new Headset(renderer, act);
-game.input = input; game.headset = headset; game.act = act; game.set = show; game.cut = cut; game.goFly = goFly; game.goWalk = goWalk; game.goBarn = goBarn; game.goBell = goBell; game.enter = enter; game.levels = LEVELS; game.path = path; game.tour = tour; game.explore = explore; game.tune = tune;
+game.input = input; game.headset = headset; game.act = act; game.set = show; game.cut = cut; game.goFly = goFly; game.goWalk = goWalk; game.goBarn = goBarn; game.goBell = goBell; game.enter = enter; game.levels = LEVELS; game.path = path; game.keep = keep; game.tour = tour; game.explore = explore; game.tune = tune;
 rig.add(headset.tools);
 headset.tools.visible = false;
 
@@ -528,7 +528,7 @@ headset.lamp = () => { const n = list().length - 1; return { label: 'Speed of li
 headset.rows = () => {
   const go = (f) => () => { headset.toggle(false); quiet(); cut(f); }, does = (what) => () => { headset.toggle(false); act(what); };
   const tick = (label, k, on = set[k]) => ({ label, tick: 1, on, run: () => { show(k, !set[k]); sound.click(); } });
-  const rows = [{ cols: 4, buttons: [{ label: 'Home', on: page === 'play', run: () => { page = 'play'; } }, { label: 'Options', on: page === 'options', run: () => { page = 'options'; } }, { label: 'Controls', on: page === 'controls', run: () => { page = 'controls'; } }, { label: 'Close', run: shut }] }];
+  const rows = [{ cols: 4, buttons: [{ label: 'Home', on: page === 'play', run: () => { page = 'play'; } }, { label: 'Options', on: page === 'options' || page === 'reset', run: () => { page = 'options'; } }, { label: 'Controls', on: page === 'controls', run: () => { page = 'controls'; } }, { label: 'Close', run: shut }] }];
   if (page === 'play') {
     if (game.mode !== 'end') rows.push({ slider: headset.lamp() });
     if (diagram() && game.step === null) rows.push({ title: 'Point of view' }, { cols: 3, buttons: [...$('frames').children].map((b, i) => ({ label: b.lastChild.textContent, on: i === game.frame, run: does(`to${i}`) })) });
@@ -536,6 +536,8 @@ headset.rows = () => {
     rows.push({ cols: 2, buttons: [{ label: 'Walk around town', run: go(goWalk) }, { label: 'Fly in space', run: go(goSky) }] }, { title: 'Chapters' });
     rows.push({ cols: 2, size: 36, buttons: LEVELS.map((l, i) => { const w = set.open || path.done.includes(l.id) ? null : waits(i); return { left: 1, label: i ? `${i}  ${l.title}` : l.title, on: game.level === l, off: !!w, note: w ? (w.after ? 'After the one before' : `Find ${orbsMore(w)}`) : '', run: go(() => enter(i)) }; }) });
     rows.push({ cols: 2, size: 36, buttons: [{ label: 'Synchronize clocks', run: does('sync') }, { label: 'Leave VR', run: () => headset.session.end() }] });
+  } else if (page === 'reset') {
+    rows.push({ title: 'This clears your orbs, chapters and settings.' }, { title: 'It cannot be undone, and it leaves VR.' }, { cols: 2, buttons: [{ label: 'Reset game', run: reset }, { label: 'Cancel', run: () => { page = 'options'; } }] });
   } else if (page === 'controls') {
     const ship = game.mode === 'fly';
     rows.push({ title: 'Left hand' }, { pairs: [['Stick', ship ? 'Fly' : 'Walk'], ['Trigger', ship ? 'Fly faster' : 'Run'], ...(ship ? [['Grip', 'Down']] : []), ['X', 'Set the clocks, when you stand still'], ['Y', 'Menu'], ['Click the stick', 'Clear view']] },
@@ -545,7 +547,7 @@ headset.rows = () => {
       { label: `Metric signs ${set.sign === '+' ? '+ − − −' : '− + + +'}`, run: () => { show('sign', set.sign === '+' ? '-' : '+'); sound.click(); } }] });
     if (game.mode === 'fly') rows.push({ title: `Space is drawn ${space.target.width} × ${space.target.height}, at ${Math.round(eyes.fps) || '…'} frames a second.` });
     rows.push({ slider: { label: 'Volume', text: `${Math.round(sound.volume * 100)}%`, v: sound.volume, set: (v) => { sound.set(v); $('o-volume').value = v; } } }, { slider: { label: 'Turning speed', text: `${set.turn.toFixed(1)}×`, v: (set.turn - 0.4) / 1.6, set: (v) => { show('turn', 0.4 + 1.6 * v); $('o-turn').value = set.turn; } } });
-    rows.push({ cols: 2, buttons: [{ label: 'Set my height again', run: () => { headset.toggle(false); cut(() => { headset.fresh = true; }); } }, { label: 'Leave VR', run: () => headset.session.end() }] });
+    rows.push({ cols: 2, buttons: [{ label: 'Set my height again', run: () => { headset.toggle(false); cut(() => { headset.fresh = true; }); } }, { label: 'Reset game', run: () => { page = 'reset'; } }] });
   }
   rows.push({ title: 'Hit Y to open or close this menu.' });
   return rows;
@@ -554,7 +556,16 @@ game.home = goHome;
 $('t-home').onclick = $('o-home').onclick = $('e-home').onclick = goHome;
 $('read').onclick = () => { readTable(game.step === null ? null : ((n) => () => tour(n))(game.step)); };
 $('learn').onclick = readChart;
-$('again').onclick = () => { if ($('again').dataset.sure) { forget(); game.flown = false; game.sky = 0; delete $('again').dataset.sure; $('again').textContent = 'Start over'; if (game.mode === 'title') home(); else goHome(); } else { $('again').dataset.sure = 1; $('again').textContent = 'Forget all orbs and chapters?'; } };
+/** The whole game as on the first day: what the browser keeps of it goes, and the page loads again. */
+async function reset() {
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('under-the-c')) localStorage.removeItem(k); } catch { /* private window */ }
+  try { await headset.session?.end(); } catch { /* it has ended */ }
+  location.reload();
+}
+const ask = (on) => { $('sure').hidden = !on; $('doors').hidden = on; };
+$('o-reset').onclick = () => { ask(true); $('o-keep').focus(); };
+$('o-keep').onclick = () => { ask(false); $('o-reset').focus(); };
+$('o-clear').onclick = reset;
 /** Moving without moving makes many people sick, less so when they sit. */
 function sit() {
   say('Please sit down. This is more comfortable in a chair.', { action: { label: 'Ready', run: () => cut(() => { headset.fresh = true; headset.toggle(true); }) } });

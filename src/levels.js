@@ -114,11 +114,10 @@ export const INSIDE = [
 ];
 
 /* ---------- what is yours to keep: levels done, orbs found ---------- */
-const KEY = 'under-the-c-way', NONE = () => ({ done: [], town: [], sky: [] });
-export const way = NONE();
+const KEY = 'under-the-c-way';
+export const way = { done: [], town: [], sky: [] };
 try { Object.assign(way, JSON.parse(localStorage.getItem(KEY)) ?? {}); } catch { /* private window */ }
 export function keep() { try { localStorage.setItem(KEY, JSON.stringify(way)); } catch { /* private window */ } }
-export function forget() { Object.assign(way, NONE()); keep(); }
 /** What a level still waits for: { after: a level before it, orbs: how many more }, or null if it is open. */
 export function waits(i) {
   const l = LEVELS[i], orbs = Math.max(0, l.need - (l.sky ? way.sky : way.town).length);

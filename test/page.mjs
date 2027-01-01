@@ -438,6 +438,22 @@ const tests = {
     return page;
   },
 
+  async 'the whole game is reset'() {
+    const kept = (page) => page.evaluate(() => [...game.path.done, ...game.path.town, ...Object.keys(localStorage).filter((k) => k.startsWith('under-the-c'))].length);
+    const play = (page) => page.evaluate(() => { localStorage.setItem('of another page', 1); game.path.done.push(game.levels[0].id); game.path.town.push(1); game.keep(); game.set('flare', false); game.sound.set(0.1); window.old = true; });
+    const fresh = async (page) => {
+      await page.waitForFunction(() => !window.old && window.game?.ready, null, { timeout: 60000 });
+      assert.equal(await kept(page), 0, 'nothing is left'); assert(await page.evaluate(() => game.mode === 'title' && document.getElementById('o-flare').checked && game.sound.volume === 0.6 && localStorage.getItem('of another page') === '1'), 'settings are as at first');
+    };
+    const page = await open(small); await play(page);
+    await page.click('#t-options'); await page.click('#o-reset'); await page.click('#o-keep'); assert(await kept(page) >= 5 && await page.isVisible('#o-reset'), 'one can think again');
+    await page.click('#o-reset'); await page.click('#o-clear'); await fresh(page); assert.deepEqual(page.bad, []); await page.context().browser().close();
+    const vr = await open(small, async (p) => { await p.addInitScript({ path: IWER }); await p.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.position.set(0, 1.18, 0); }); });
+    await play(vr); await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting);
+    const press = (label) => vr.evaluate((l) => { game.headset.rows().flatMap((r) => r.buttons ?? []).filter((b) => b.label === l).at(-1).run(); }, label);
+    await press('Options'); await press('Reset game'); await press('Cancel'); assert(await kept(vr) >= 5); await press('Reset game'); await press('Reset game'); await fresh(vr);
+    return vr;
+  },
   async 'a headset'() {
     const page = await open({ viewport: { width: 640, height: 360 } }, async (p) => {
       await p.addInitScript({ path: IWER });

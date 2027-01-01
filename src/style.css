@@ -109,6 +109,7 @@ body.title #tools > :not(#t-full) { display: none; }
 @media (max-width: 720px) { #tools #t-full { display: none; } } /* there it is in the options */
 @media (max-width: 440px) { #count p { font-size: 14.5px; line-height: 22px; } } /* all digits of c fit beside the buttons */
 #doors { padding: 16px 0 6px; } #doors svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; margin-right: 8px; vertical-align: -4px; }
+#sure { padding: 16px 0 6px; } #sure p { margin: 0 0 12px; } #sure .row { margin: 0; }
 
 #say { position: fixed; left: 50%; bottom: max(12vh, 60px); transform: translateX(-50%); width: min(46ch, calc(100% - 48px)); text-align: center; pointer-events: none; font-size: 19px; line-height: 1.45; text-wrap: balance; text-shadow: 0 0 4px rgba(8, 6, 4, 0.8), 0 0 18px rgba(8, 6, 4, 0.9); opacity: 0; transition: opacity 0.45s; }
 #say.up { opacity: 1; }
