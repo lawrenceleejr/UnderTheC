@@ -1,11 +1,12 @@
 // All sound is made here as it plays; there is nothing to download. The music is a slow round of
 // major ninths, as in MAIA. As light slows down it is played lower and darker.
+import { APPLE } from './phone.js';
+
 const ROOTS = [2, 10, 5, 1, 8, 4, 11, 7]; // D B♭ F D♭ A♭ E B G
 const BAR = 16;
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 const between = (a, b) => a + (b - a) * Math.random();
 const KEY = 'under-the-c-sound';
-const APPLE = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
 
 export class Sound {
   volume = 0.6;

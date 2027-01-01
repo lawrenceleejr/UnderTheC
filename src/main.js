@@ -27,7 +27,7 @@ const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)');
 const EYE = 1.65;
 
-const renderer = new WebGLRenderer({ canvas: $('gl'), antialias: !phone.HANDHELD /* only a headset draws straight to the screen; elsewhere that is memory for nothing */, powerPreference: 'high-performance' });
+const renderer = new WebGLRenderer({ canvas: $('gl'), antialias: !phone.FLAT /* only a headset draws straight to the screen; elsewhere that is memory for nothing */, powerPreference: 'high-performance' });
 renderer.xr.enabled = true;
 renderer.info.autoReset = true;
 const lens = new Lens(renderer), pace = new Pace(3), eyes = new Eyes(), sound = new Sound();
