@@ -19,14 +19,14 @@ function light() {
 export function controller(hand, ...names) {
   const c = new Group(), part = {}, spots = c.spots = {}; let asked = null, moves = [];
   const ring = c.ring = new Mesh(new TorusGeometry(1, 0.11, 8, 36).rotateX(Math.PI / 2), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, depthTest: false, toneMapped: false }));
-  ring.visible = false; ring.renderOrder = 42; ring.frustumCulled = false; c.add(ring);
+  ring.visible = false; ring.renderOrder = 46; ring.frustumCulled = false; c.add(ring);
   ring.onBeforeRender = (r, s, camera) => { if (ring.faces) ring.quaternion.setFromRotationMatrix(c.matrixWorld).invert().multiply(_q.setFromRotationMatrix(camera.matrixWorld)).multiply(FLAT); ring.scale.setScalar(ring.size * (1 + 0.14 * Math.sin(performance.now() / 180))); ring.updateMatrixWorld(); };
   /** The model that goes with what the headset says it has. */
   c.load = async (profiles) => {
     const name = profiles.find((p) => KNOWN.includes(p)) ?? KNOWN[0]; if (asked === name) return; asked = name;
     const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), { scene } = await new GLTFLoader().loadAsync(`./controllers/${name}-${hand}.glb`);
     c.remove(c.model); c.model = scene; c.add(scene); scene.updateMatrixWorld(true);
-    scene.traverse((o) => { part[o.name] = o; if (o.isMesh) { o.material = new MeshMatcapMaterial({ matcap: light(), map: o.material.map, toneMapped: false }); o.material.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('diffuseColor.rgb * matcapColor.rgb', '(1.25 * diffuseColor.rgb + 0.09) * matcapColor.rgb'); }; /* black plastic shines a little */ o.frustumCulled = false; } });
+    scene.traverse((o) => { part[o.name] = o; if (o.isMesh) { o.renderOrder = 45; o.material = new MeshMatcapMaterial({ matcap: light(), map: o.material.map, toneMapped: false, transparent: true /* drawn late: in front of what there is to read */ }); o.material.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('diffuseColor.rgb * matcapColor.rgb', '(1.25 * diffuseColor.rgb + 0.09) * matcapColor.rgb'); }; /* black plastic shines a little */ o.frustumCulled = false; } });
     const way = (k) => ['value', 'min', 'max'].map((w) => part[`${k}_pressed_${w}`]), [low, high] = hand === 'left' ? ['x_button', 'y_button'] : ['a_button', 'b_button'];
     moves = [['xr_standard_trigger', (p) => p.buttons[0]?.value], ['xr_standard_squeeze', (p) => p.buttons[1]?.value], ['xr_standard_thumbstick', (p) => p.buttons[3]?.value], ['xr_standard_thumbstick_xaxis', (p) => (1 + (p.axes[2] ?? 0)) / 2], ['xr_standard_thumbstick_yaxis', (p) => (1 + (p.axes[3] ?? 0)) / 2], [low, (p) => p.buttons[4]?.value], [high, (p) => p.buttons[5]?.value]]
       .map(([k, of]) => [...way(k), of]).filter(([v, a, b]) => v && a && b);

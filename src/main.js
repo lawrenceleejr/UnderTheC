@@ -840,7 +840,7 @@ for (const t of ['pointerup', 'touchend', 'keydown']) addEventListener(t, () => 
 for (const t of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(t, (e) => {
   touched = performance.now();
   if (ride.on && !headset.session && !game.options && (t === 'pointerdown' ? !e.target.closest?.('#tools, #options, #anew') : t === 'keydown' && /^(Key[A-NP-Z]|Arrow|Space|Enter|Digit)/.test(e.code))) { // somebody wants to play, or only to have sound
-    if ((e.pointerType === 'touch' || !kiosk) && !ride.offer && touched - tapped > 4000) { tapped = touched; chip(`${e.pointerType === 'touch' ? 'Tap' : 'Press'} again to ${kiosk ? 'play' : 'stop the ride'}`); } else ride.quit = true;
+    if ((e.pointerType === 'touch' || !kiosk) && !ride.offer && touched - tapped > 4000) { tapped = touched; chip(`${e.pointerType === 'touch' ? 'Tap' : 'Press'} again to ${kiosk ? 'play' : 'stop the ride'}`, 4000); } else ride.quit = true;
   }
 }, { passive: true });
 const greet = () => { if (kiosk?.tour || ride.soon) say('Welcome! The ride starts in a moment.', { hold: 5000 }); else sit(); };
