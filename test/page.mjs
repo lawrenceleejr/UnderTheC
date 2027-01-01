@@ -62,6 +62,19 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await hold(2, 'KeyW'); await hold(3, 'KeyW', 'ShiftLeft'); await hold(4, 'Space'); await k.down('KeyQ'); await until(page, () => !game.lesson); await k.up('KeyQ'); assert.equal(await page.evaluate(() => document.querySelector('.teach')?.id), 'ways'); await k.press('Digit3'); await page.frames(3); assert.equal(await page.evaluate(() => document.querySelectorAll('.teach').length), 0);
     return page;
   },
+  async 'the full tutorial, for who asks again'() {
+    const page = await open(small), { keyboard: k } = page, step = (of) => until(page, (o) => game.lesson && !game.lesson.done && (game.lesson.steps[game.lesson.n].of ?? 'end') === o, of);
+    await page.evaluate(() => { game.renderer.render = () => {}; game.space.render = () => {}; });
+    const look = () => page.evaluate(() => { for (let i = 0; i < 3; i++) setTimeout(() => { game.input.look.x += 0.5; }, i * 120); });
+    const hold = async (of, ...keys) => { await step(of); for (const q of keys) await k.down(q); await until(page, (o) => game.lesson.done || game.lesson.steps[game.lesson.n].of !== o, of); for (const q of keys) await k.up(q); };
+    const again = async (kind) => { await until(page, () => !game.lesson && game.dark > 0.9); await page.evaluate(() => document.getElementById('o-teach').click()); await until(page, (q) => game.lesson?.key === q && game.lesson.all && game.dark > 0.9, kind); };
+    const was = () => page.evaluate(() => ['see', 'mesh', 'watch', 'assist'].map((q) => document.getElementById(`o-${q}`).checked).join()), before = await was();
+    await again('walk'); await look(); await hold('gone', 'KeyW'); await hold('ran', 'KeyW', 'ShiftLeft'); if (await page.evaluate(() => game.lesson.steps.some((s) => s.of === 'orbs'))) { await step('orbs').catch(() => {}); await page.evaluate(() => { const o = game.town.orbs.find((q) => q.left); game.walk.x.x = o.x.x; game.walk.x.z = o.x.z; }); }
+    await hold('light', 'BracketLeft'); await hold('watch', 'KeyT'); await hold('sync', 'KeyR'); await hold('see', 'KeyV'); await hold('mesh', 'KeyM'); await step('menu'); await k.press('Escape'); await until(page, () => game.options); await page.waitForTimeout(400); await k.press('Escape'); await step('end'); await k.press('Enter'); await until(page, () => !game.lesson); assert.equal(await was(), before, 'all is switched as before');
+    await page.evaluate(() => { game.goFly(0, 3); game.dark = 1; }); await again('fly'); await look(); await hold('gone', 'KeyW'); await hold('ran', 'KeyW', 'ShiftLeft'); await hold('rose', 'Space'); await hold('rolled', 'KeyQ'); await hold('sailed', 'Digit3'); await hold('launched', 'KeyL');
+    if (await page.evaluate(() => game.got > 0)) await hold('light', 'BracketLeft'); await hold('watch', 'KeyT'); await hold('mesh', 'KeyM'); await hold('assist', 'KeyF'); await step('end'); await k.press('Enter'); await until(page, () => !game.lesson); assert.equal(await was(), before, 'and here');
+    return page;
+  },
   async 'the basics, skipped and called again'() {
     const page = await open({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true, new: true });
     await page.tap('#levels button'); await until(page, () => game.lesson && game.dark > 0.9); assert.match(await page.textContent('#say p'), /right stick/);

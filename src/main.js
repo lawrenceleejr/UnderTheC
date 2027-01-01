@@ -102,7 +102,7 @@ function changeOver(dt) {
   lens.cut();
 }
 function toMode(mode) {
-  lesson = game.lesson = null;
+  if (lesson) { restore(lesson); lesson = game.lesson = null; }
   // A level shows what it is about: what rulers find, mostly. Afterwards all is as you had it.
   if (game.saw) { for (const k in game.saw) show(k, game.saw[k]); game.saw = null; }
   if (game.level || ['lab', 'barn', 'bell'].includes(mode)) { game.saw = { see: set.see, mesh: set.mesh }; show('see', mode === 'fly' ? set.see : false); }
@@ -323,13 +323,18 @@ function first(kind, go) {
 }
 const toTown = () => first('walk', goWalk), toSpace = () => first('fly', goSky), toLevel = (i) => first(LEVELS[i].sky ? 'fly' : 'walk', () => enter(i));
 /** Through the basics, and then to `after`, or on from there. */
-function teach(kind, after = null) {
+function teach(kind, after = null, all = false) {
   if (kind === 'walk') goWalk(); else goSky();
-  lesson = { key: kind + (headset.session ? '-xr' : ''), after, steps: BASICS[kind].filter((s) => s[hands()] ?? s.all) }; game.lesson = lesson; teachStep(0);
+  const saw = Object.fromEntries(['see', 'mesh', 'watch', 'assist'].map((k) => [k, set[k]])), fits = (s) => (s[hands()] ?? s.all) && !(all ? s.less : s.more) && !(s.of === 'orbs' && game.got > 0) && !(s.of === 'light' && kind === 'fly' && !game.got);
+  lesson = { key: kind + (headset.session ? '-xr' : ''), after, all, saw, steps: BASICS[kind].filter(fits) }; game.lesson = lesson; teachStep(0);
 }
-const again = () => cut(() => teach(game.mode === 'fly' ? 'fly' : 'walk'));
+/** From the options: all of it, if one has been through the short one. */
+const again = () => cut(() => { const kind = game.mode === 'fly' ? 'fly' : 'walk'; teach(kind, null, knows(kind + (headset.session ? '-xr' : ''))); });
+/** What a step has switched goes back, so that the next starts as one is used to. */
+function restore(l) { for (const k in l.saw) if (set[k] !== l.saw[k]) show(k, l.saw[k]); }
 function teachStep(n) {
-  if (n >= lesson.steps.length) return untaught();
+  restore(lesson); if (n >= lesson.steps.length) return untaught();
+  const on = lesson.steps[n].with; if (on) show(on, true);
   Object.assign(lesson, { n, done: 0, sum: {} }); tell('');
 }
 /** What a step says. */
@@ -338,20 +343,25 @@ function tell(mark) {
   say(mark + (s[lesson.hands] ?? s.all ?? s.keys), { glow: [s.show, s.at], action: s.go ? { lesson: true, label: s.go, run: untaught } : { lesson: true, stay: 'Skip tutorial', no: untaught } });
 }
 /** Through, or enough of it. From here the orbs tell the rest. */
-function untaught() { const { key, after } = lesson; learnt(key); lesson = game.lesson = null; quiet(); if (after) cut(after); else if (game.mode === 'walk') say(WALK_NOTES[game.orbs] ?? WALK_NOTES[0], { hint: true }); else say(FLY_NOTES[0][1]); }
+function untaught() { const { key, after, all } = lesson; learnt(key); restore(lesson); lesson = game.lesson = null; quiet(); if (after) cut(after); else if (all) return; else if (game.mode === 'walk') say(WALK_NOTES[game.orbs] ?? WALK_NOTES[0], { hint: true }); else say(FLY_NOTES[0][1]); }
 /** Once a frame: how much of it one has done. */
 function learn(dt) {
-  const { steps, n, sum, was } = lesson, s = steps[n], vr = !!headset.session, sky = game.mode === 'fly', { move: m } = input;
+  const { steps, n, sum, was, saw } = lesson, s = steps[n], vr = !!headset.session, sky = game.mode === 'fly', { move: m } = input;
   if (lesson.hands !== hands()) tell('');
   if (!s.of) return;
-  const now = { yaw: walk.yaw, pitch: walk.pitch, rig: rig.rotation.y, look: (sky ? space.turn : headset.look).clone(), x: walk.x.clone(), open: vr ? headset.menu.visible : game.options, clear: headset.clear };
+  const now = { yaw: walk.yaw, pitch: walk.pitch, rig: rig.rotation.y, look: (sky ? space.turn : headset.look).clone(), x: walk.x.clone(), open: vr ? headset.menu.visible : game.options, clear: headset.clear, s: game.s, orbs: game.orbs, probe: !!space.probe.now, zero: game.zero };
   const add = (k, v) => { sum[k] = (sum[k] ?? 0) + v; };
   if (was && !lesson.done) {
     if (was.open && !now.open) add('menu', 1);
     if (now.clear !== was.clear) add('clear', 1);
     add('turned', sky || vr ? was.look.angleTo(now.look) : Math.abs(now.yaw - was.yaw) + Math.abs(now.pitch - was.pitch)); add('spun', Math.abs(now.rig - was.rig));
     add('gone', sky ? (m.z < -0.3 ? dt : 0) : Math.hypot(now.x.x - was.x.x, now.x.z - was.x.z)); add('ran', input.boost && Math.hypot(m.x, m.z) > 0.3 ? dt : 0); add('rose', Math.abs(m.y) > 0.3 ? dt : 0); add('rolled', Math.abs(m.roll) > 0.3 ? dt : 0);
-    add('lever', headset.up?.left ? dt : 0);
+    add('lever', headset.up?.left ? dt : 0); add('orbs', now.orbs - was.orbs); add('light', Math.abs(now.s - was.s));
+    if (fly.course !== null) add('sailed', 1);
+    if (now.probe && !was.probe) add('launched', 1);
+    if (now.zero !== was.zero) add('sync', 1);
+    for (const k of ['see', 'mesh', 'assist', 'watch']) if (set[k] !== saw[k] && !(vr && k === 'watch')) add(k, 1);
+    if (vr) add('watch', headset.up.right ? dt : 0);
   }
   lesson.was = now;
   if (lesson.done) { if (!now.open && (lesson.done -= dt) <= 0) teachStep(n + 1); } else if ((sum[s.of] ?? 0) >= s.need) { lesson.done = s.rest ?? 0.9; sound.click(); headset.knock(0.3, 30); tell('✓ '); }

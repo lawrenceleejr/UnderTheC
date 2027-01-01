@@ -125,8 +125,8 @@ body.title #tools > :not(#t-full) { display: none; }
 #say.up button { pointer-events: auto; }
 /* What the tutorial speaks of. */
 .icon.teach { border-radius: 14px; color: #ffc46b; box-shadow: 0 0 0 2px #ffc46b; } #launch.teach { border-radius: 50%; } .keys #launch.teach { border-radius: 16px; }
-#light.teach { border-radius: 12px; box-shadow: 0 0 0 2px #ffc46b; } #ways.teach button { color: #ffc46b; text-decoration: underline; text-decoration-color: #ffc46b; } .stick.teach::before { border: 3px solid #ffc46b; }
-.icon.teach, #light.teach, .stick.teach::before { animation: beat 1.2s ease-in-out infinite alternate; } @keyframes beat { from { opacity: 1; } to { opacity: 0.55; } }
+#light.teach { border-radius: 12px; } #light.teach, #sync.teach { box-shadow: 0 0 0 2px #ffc46b; } #ways.teach button { color: #ffc46b; text-decoration: underline; text-decoration-color: #ffc46b; } .stick.teach::before { border: 3px solid #ffc46b; }
+.icon.teach, #light.teach, #sync.teach, .stick.teach::before { animation: beat 1.2s ease-in-out infinite alternate; } @keyframes beat { from { opacity: 1; } to { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) { .teach, .teach::before { animation: none !important; } }
 #say button.plain { background: none; border-color: transparent; font-weight: 400; font-size: 15px; color: #ddd5cc; text-decoration: underline; text-shadow: 0 0 4px rgba(8, 6, 4, 0.9), 0 0 12px rgba(8, 6, 4, 0.8); }
 #mark, #mark2 { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
