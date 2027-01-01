@@ -81,6 +81,7 @@ Whatever spins drags space around with it, and the metric shows this as numbers 
 - On the ground, every vertex is drawn where its light comes from, using the Lorentz transform of the event where that light was emitted.
 - Colors are spectra from infrared to ultraviolet. The Doppler factor shifts them, and brightness scales as D³.
 - Your legs and engines change γv, so you never reach c.
+- Sound cannot be faster than light, so what you hear arrives with the light. Its pitch is shifted by the same Doppler factor as the colors.
 - Your watch shows the real time. The town's clocks run ahead of it by γ − 1 seconds per second while you move.
 - In space, each pixel is a ray traced through the metric around bodies with their real masses and sizes. Anything more compact than 8/9 of its Schwarzschild radius collapses.
 - A launched clock follows a geodesic, and you see it with the delay of its light. Its color is exact, but its lamp turns itself up as it flees. Without that it would look black when light is slow, because its light would reach you as infrared.
@@ -96,7 +97,9 @@ Approximations:
 - Time in space is sped up, and the clock and orbs are drawn larger than they could be.
 - Infrared and ultraviolet colors are guesses.
 
-In a headset, sit down. Hold a controller up to your face to see what each button does. Point with a controller or a hand, and use the trigger or a pinch to press what the laser is on. Y opens the menu. On foot, raise your right hand to your face for the watch, the ruler and the local metric, and your left hand for the speed of light. In the ship they are on the dashboard. The game puts your eyes at standing height, and does so again if you sit down or get up later.
+In a headset, sit down. Hold a controller up to your face to see what each button does. Point with a controller or a hand, and use the trigger or a pinch to press what the laser is on. Y opens the menu. On foot, raise your right hand to your face for the watch, the ruler and the local metric, and your left hand for the speed of light. In the ship they are on the dashboard. The game puts your eyes at standing height, and does so again if you sit down or get up later. When you run or turn with the sticks, the edges of the view go dark against nausea. This can be turned off in the options. *Recenter* in the options, or the headset's own button for it, puts the seat where you are.
+
+You can also play without controllers. Pinch a button to press it, and pinch a slider to drag it. To walk or fly, pinch with your left hand and push it the way you want to go, and do the same with your right hand to turn. A short pinch of the right hand launches a clock in space.
 
 The picture is as fine as your screen allows, and gets coarser only below 24 frames a second. A headset keeps its
 own rate, and does not trace what the walls and the dashboard of the ship hide. In space its picture is finest while you
@@ -167,7 +170,9 @@ live link.
 | `src/phone.js` | what phones and tablets need: several fingers, the back button, a screen that stays on, lost graphics |
 | `src/pod.js`, `src/shuttle.js` | the ship from inside, and as seen from outside |
 | `src/sheet.js`, `src/controller.js`, `src/hands.js` | the menu, the buttons, the controllers and your own hands in a headset |
+| `src/tips.js`, `src/screens.js`, `src/pinch.js`, `src/comfort.js` | also in a headset: the names of the buttons, the screens of the ship, moving with bare hands, and the dark edges against nausea |
 | `src/pace.js` | how fine the picture can be on this machine |
+| `src/audio.js`, `src/ears.js` | how things sound, and what reaches you from where |
 | `src/levels.js`, `src/review.js` | the chapters: their words, their order, what is kept; the questions after the last one |
 | `src/trolley.js` | the trolley, built from code |
 | `src/lab.js`, `src/train.js`; `src/barn.js`, `src/ladder.js`; `src/bell.js`, `src/rockets.js` | what they are played with |

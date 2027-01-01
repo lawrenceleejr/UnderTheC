@@ -20,6 +20,7 @@ import * as R from './relativity.js';
 import { STOPS, SPACE_LIGHT, kg, WALK, WALK_LIGHT, YOU, BUCHDAHL, escape, lightAt } from './stops.js';
 import { BARN, BARN_LIGHT, LADDER, ladder, slam } from './barn.js';
 import { LAB, train } from './lab.js';
+import { Ears } from './ears.js';
 import { LEVELS, OUTSIDE, INSIDE, ahead as nextLevel, keep, waits, way as path } from './levels.js';
 import { BELL, BELL_LIGHT, FRONT, REAR, along, last as wayEnd, measure } from './bell.js';
 import { review } from './review.js';
@@ -54,9 +55,9 @@ const game = window.game = {
   options: false, fade: 1, dark: 0, // 1: seen, 0: black; and what it goes to
   renderer, lens, pace, eyes, walk, fly, town, space, rig, camera, sound, rel, frames: 0,
 };
-const set = { open: false, see: true, color: true, beam: true, mesh: false, watch: false, hints: true, sign: '+', shutter: true, dof: true, flare: true, sway: true, assist: true, head: false, steps: false, fine: false, turn: 1, mouse: 1.6 };
+const set = { open: false, see: true, color: true, beam: true, mesh: false, watch: false, hints: true, sign: '+', shutter: true, dof: true, flare: true, sway: true, assist: true, head: false, steps: false, tunnel: true, fine: false, turn: 1, mouse: 1.6 };
 const FIRST = { ...set }; // as it all is for someone new
-const KEPT = ['hints', 'sign', 'shutter', 'dof', 'flare', 'sway', 'turn', 'mouse', 'steps', 'head', 'fine'];
+const KEPT = ['hints', 'sign', 'shutter', 'dof', 'flare', 'sway', 'turn', 'mouse', 'steps', 'tunnel', 'head', 'fine'];
 try { const old = JSON.parse(localStorage.getItem('under-the-c')); for (const k of KEPT) if (k in (old ?? {})) set[k] = old[k]; } catch { /* private window */ }
 
 /* ---------- words ---------- */
@@ -76,7 +77,7 @@ function say(text, { action = null, hold = 0, hint = false, formula = false, glo
   if (hint && !set.hints) return;
   if (asked && !action) return; // a question stays until it is answered
   const names = text.match(/\{(\w+)\}/)?.[1]; glow(on ?? GLOW[names]);
-  text = text.replace(/\{(\w+)\}/g, (_, k) => (k === 'light' && headset.session && !headset.grips?.left ? (game.mode === 'fly' ? 'Drag the slider on the dashboard' : 'Raise your left hand and drag the slider') : SAY[hands()][k])).replace(/(\d) (?=(?:m|km|s)\b)/g, '$1\u00a0'); // a number stays with its unit
+  text = text.replace(/\{(\w+)\}/g, (_, k) => (headset.session && !headset.grips?.left ? (k === 'light' && game.mode === 'fly' ? 'Drag the slider on the dashboard' : SAY.bare[k]) : SAY[hands()][k])).replace(/(\d) (?=(?:m|km|s)\b)/g, '$1\u00a0'); // a number stays with its unit
   $('say').querySelector('p').textContent = text;
   $('where').hidden = !where; $('where').lastElementChild.textContent = where ?? ''; $('back').hidden = !action?.back;
   $('formula').hidden = !formula;
@@ -121,7 +122,7 @@ function toMode(mode) {
   if (game.level || ['lab', 'barn', 'bell'].includes(mode)) { game.saw = { see: set.see, mesh: set.mesh }; show('see', mode === 'fly' ? set.see : false); }
   game.lit = null; game.rise = game.lift = 0; game.slow = 1; game.show = []; town.ladder.force = false;
   // One rule: wherever one plays the mouse is held; at home and while the options are up it is free.
-  game.mode = mode; game.dip = 1; town.ladder.whole = false;
+  game.mode = mode; game.dip = 1; town.ladder.whole = false; if (headset.session) headset.ahead();
   document.body.classList.toggle('title', mode === 'title');
   $('tools').hidden = mode === 'end'; $('count').hidden = mode === 'title' || mode === 'end';
   $('launch').hidden = mode !== 'fly';
@@ -299,7 +300,7 @@ function tour(n) {
   if (s.try) { game.tried = { for: 0, off: false }; }
   const back = n > 0 && (() => pass(n - 1)), where = `${n + 1} of ${l.steps.length}`;
   if (s.try) return say(s.text, { where, action: { lesson: true, still: s.try !== 'ring', back, stay: 'Skip', no: () => pass(n + 1) } });
-  const go = (right) => () => { if (s.ask) game.guess = right; if (l.steps[n + 1]) pass(n + 1); else done(); };
+  const go = (right) => () => { if (s.ask) { game.guess = right; sound.answer(right); } if (l.steps[n + 1]) pass(n + 1); else done(); };
   const no = () => { if (s.ask) go(false)(); else if (s.table) readTable(() => tour(n), 1); else pass(0); };
   say(s.text ?? (game.guess ? s.yes : s.no), { formula: s.formula, where, action: { back, ask: s.ask, second: s.second, label: s.go, stay: s.stay, run: go(true), no: s.stay && no } });
 }
@@ -315,11 +316,11 @@ function attempt(dt) {
   const is = TRY[s.try](); t.off ||= !is; t.for = is && t.off ? t.for + dt : 0;
   if (t.for > (s.try === 'ring' ? 0 : 0.6)) { // one flies through the line in no time, and then it is time to stop
     if (s.try === 'ring') space.u = [0, 0, 0];
-    quiet(); sound.orb(12, 24); headset.knock(); pass(game.step + 1); }
+    quiet(); sound.well(); headset.knock(); pass(game.step + 1); }
 }
 /** A question about the chapter before, when the next one begins: by then one has to remember it. */
 function recall(q, then) {
-  const where = 'From the last chapter', on = (right) => () => say(`${right ? 'Right.' : `The answer is "${q.go}".`} ${q.why}`, { where, action: { label: 'Begin the chapter', run: then } });
+  const where = 'From the last chapter', on = (right) => () => { sound.answer(right); say(`${right ? 'Right.' : `The answer is "${q.go}".`} ${q.why}`, { where, action: { label: 'Begin the chapter', run: then } }); };
   say(q.text, { where, action: { ask: true, second: q.second, label: q.go, stay: q.stay, run: on(true), no: on(false) } });
 }
 /** From one step to another; through the dark, if the frame changes. */
@@ -327,7 +328,7 @@ function pass(n) { if (((game.level.steps[n].frame ?? 0) === game.frame && !(hea
 /** Through with it. It is yours to play with, and the next one may be open now. */
 function done() {
   const { level: l } = game, i = LEVELS.indexOf(l);
-  if (!path.done.includes(l.id)) { path.done.push(l.id); keep(); sound.orb(12, 24); }
+  if (!path.done.includes(l.id)) { path.done.push(l.id); keep(); sound.well(true); headset.knock(0.5, 120); }
   if (game.back) { const { i: at, s: light } = game.back; quiet(); return cut(() => { enter(at); tour(game.level.steps.length - 1); explore(); tune(light); }); } // free to play with, as it was
   explore(true);
   const n = i + 1, w = n < LEVELS.length && waits(n);
@@ -405,7 +406,7 @@ function learn(dt) {
     if (vr) add('watch', headset.up.right ? dt : 0);
   }
   lesson.was = now;
-  if (lesson.done) { if (!now.open && (lesson.done -= dt) <= 0) teachStep(n + 1); } else if ((sum[s.of] ?? 0) >= s.need) { lesson.done = s.rest ?? 0.9; sound.click(); headset.knock(0.3, 30); tell('✓ '); }
+  if (lesson.done) { if (!now.open && (lesson.done -= dt) <= 0) teachStep(n + 1); } else if ((sum[s.of] ?? 0) >= s.need) { lesson.done = s.rest ?? 0.9; sound.well(); headset.knock(0.3, 30); tell('✓ '); }
 }
 const nearest = () => Math.max(0, space.left.findIndex((l) => l.some(Boolean)));
 /** Has this orb opened a level? */
@@ -492,6 +493,7 @@ function show(k, on) {
   if (k === 'mesh') $('t-mesh').setAttribute('aria-pressed', on);
   if (!on && (k === 'watch' || k === 'mesh')) $(k === 'mesh' ? 'metric' : k).hidden = true; // at once: words may come in its place
   if (k === 'see') $('t-see').setAttribute('aria-pressed', on);
+  if (k === 'tunnel') headset.tunnel.on = on;
   if (k === 'assist') { fly.assist = on; $('t-assist').setAttribute('aria-pressed', on); }
   if (k === 'mouse') input.mouse = on;
   if (k === 'turn') input.stick = on;
@@ -555,10 +557,11 @@ const today = () => { const d = new Date(); return d.getHours() * 3600 + d.getMi
 /** At rest in the frame of the town, or of the things in space. */
 const still = () => (onGround() ? walk.w.length() < 0.06 : R.len(space.u) * space.speed < 0.08);
 const input = new Input($('gl'), act);
-const headset = new Headset(renderer, act);
+const headset = new Headset(renderer, act); headset.onlook = (on) => sound.hush(!on);
 game.input = input; game.headset = headset; game.act = act; game.set = show; game.cut = cut; game.goFly = goFly; game.goWalk = goWalk; game.goBarn = goBarn; game.goBell = goBell; game.enter = enter; game.levels = LEVELS; game.path = path; game.keep = keep; game.covers = covers; game.overlap = overlap; game.tour = tour; game.explore = explore; game.tune = tune;
 rig.add(headset.tools);
 headset.tools.visible = false;
+game.most = () => list().length - 1; const ears = game.ears = new Ears(game);
 
 const begin = (go) => { sound.start(); sound.click(); cut(go); };
 $('walk').onclick = () => begin(toTown);
@@ -645,7 +648,7 @@ function goHome() {
 /** The menu of a headset: a page for where to go, and one for options. */
 let page = 'play', told = null;
 /** The first time it closes: how to move, and how to open it again. */
-const shut = () => { headset.toggle(false); if (!ride.on && told !== headset.session && !asked) { told = headset.session; say('Left stick to move, right stick to turn. The right trigger slows light down, the left one speeds it up. Hit Y for a menu. Raise a hand to your face to see its panel.', { hold: 9000 }); } };
+const shut = () => { headset.toggle(false); if (!ride.on && told !== headset.session && !asked) { told = headset.session; say(headset.grips?.left ? 'Left stick to move, right stick to turn. Hit Y for a menu. Raise a hand to your face to see what its buttons do.' : 'Pinch with your left hand and push it to move. Do the same with your right hand to turn. The menu is on your left hand when you raise it to your face.', { hold: 9000 }); } };
 headset.lamp = () => { const n = list().length - 1; return { label: 'Speed of light, c', text: speed(game.aim), v: game.s / n, max: limit() / n, n, set: (v) => tune(v * n) }; };
 headset.rows = () => {
   const go = (f) => () => { headset.toggle(false); quiet(); cut(f); }, does = (what) => () => { headset.toggle(false); act(what); };
@@ -665,14 +668,15 @@ headset.rows = () => {
     return [{ title: 'Reset the whole game?', head: 1 }, { title: 'Nothing has been reset yet. If you go on, all your orbs, chapters and' }, { title: 'settings are lost, and you leave VR. This cannot be undone.' }, { cols: 1, high: 104, buttons: [{ label: 'Yes, reset everything', red: 1, run: reset }, { label: 'Cancel', run: () => { page = 'options'; } }] }];
   } else if (page === 'controls') {
     const ship = game.mode === 'fly';
-    rows.push({ title: 'Left hand' }, { pairs: [['Stick', ship ? 'Fly' : 'Walk'], ['Trigger', 'Faster light'], ...(ship ? [] : [['X', 'Light travel time on, off']]), ['Y', 'Menu'], ['Click the stick', 'Clear view'], ...(ship ? [] : [['Raise it to your face', 'Speed of light']])] },
+    if (!headset.grips?.left) rows.push({ title: 'With bare hands, pinch with thumb and index finger' }, { pairs: [['Pinch a button', 'Press it'], ['Pinch a slider', 'Drag it'], ['Left pinch, and push', ship ? 'Fly. Push further to go faster' : 'Walk. Push further to run'], ['Right pinch, and push', ship ? 'Steer' : 'Turn'], ...(ship ? [['Short right pinch', 'Launch a clock']] : [['Raise your left hand', 'Speed of light, menu'], ['Raise your right hand', 'Watch, ruler, metric']])] }, { title: 'The mesh, the engines and light travel time are under Options.' });
+    else rows.push({ title: 'Left hand' }, { pairs: [['Stick', ship ? 'Fly' : 'Walk'], ['Trigger', 'Faster light'], ...(ship ? [] : [['X', 'Light travel time on, off']]), ['Y', 'Menu'], ['Click the stick', 'Clear view'], ...(ship ? [] : [['Raise it to your face', 'Speed of light']])] },
       { title: 'Right hand' }, { pairs: [['Stick', ship ? 'Steer' : 'Turn'], ['Trigger', 'Press a button, or slower light'], ...(ship ? [['Grip', 'Launch a clock']] : []), ['A', ship ? 'Hold it to fly faster' : 'Hold it to run'], ['B', 'Mesh on, off'], ...(ship ? [] : [['Raise it to your face', 'Watch, ruler, metric']])] });
   } else {
-    rows.push({ cols: 2, size: 36, buttons: [tick('Mesh', 'mesh'), tick('Light travel time', 'see'), tick('Doppler shift of colors', 'color'), tick('Doppler shift of brightness', 'beam'), tick('Hints', 'hints'), tick('Engines cancel gravity', 'assist'), tick('Turn in steps of 30°', 'steps'), tick('My head\'s own motion counts', 'head'), tick('All chapters, all of light', 'open'), { label: 'Kiosk mode', tick: 1, on: !!kiosk, run: () => { exhibit(!kiosk); sound.click(); } }, { label: 'Ride for each visitor', tick: 1, on: !!kiosk?.tour, run: () => { exhibit(true, !kiosk?.tour); sound.click(); } }, tick('Always draw space finely', 'fine'),
+    rows.push({ cols: 2, size: 36, buttons: [tick('Mesh', 'mesh'), tick('Light travel time', 'see'), tick('Doppler shift of colors', 'color'), tick('Doppler shift of brightness', 'beam'), tick('Hints', 'hints'), tick('Engines cancel gravity', 'assist'), tick('Turn in steps of 30°', 'steps'), tick('Darker edges while you move', 'tunnel'), tick('My head\'s own motion counts', 'head'), tick('All chapters, all of light', 'open'), { label: 'Kiosk mode', tick: 1, on: !!kiosk, run: () => { exhibit(!kiosk); sound.click(); } }, { label: 'Ride for each visitor', tick: 1, on: !!kiosk?.tour, run: () => { exhibit(true, !kiosk?.tour); sound.click(); } }, tick('Always draw space finely', 'fine'),
       { label: `Metric signs ${set.sign === '+' ? '+ − − −' : '− + + +'}`, run: () => { show('sign', set.sign === '+' ? '-' : '+'); sound.click(); } }] });
     if (game.mode === 'fly') rows.push({ title: `Space is drawn ${space.target.width} × ${space.target.height}, at ${Math.round(eyes.fps) || '…'} frames a second.` });
     rows.push({ slider: { label: 'Volume', text: `${Math.round(sound.volume * 100)}%`, v: sound.volume, set: (v) => { sound.set(v); $('o-volume').value = v; } } }, { slider: { label: 'Turning speed', text: `${set.turn.toFixed(1)}×`, v: (set.turn - 0.4) / 1.6, set: (v) => { show('turn', 0.4 + 1.6 * v); $('o-turn').value = set.turn; } } });
-    rows.push({ cols: 2, buttons: [{ label: 'Set my height again', run: () => { headset.toggle(false); cut(() => { headset.fresh = true; }); } }, { label: 'Tutorial', run: () => { headset.toggle(false); again(); } }, { label: kiosk ? 'Start over' : 'Reset game', run: () => { if (kiosk) anew(); else page = 'reset'; } }] });
+    rows.push({ cols: 2, buttons: [{ label: 'Recenter', run: () => { headset.toggle(false); cut(() => headset.recenter()); } }, { label: 'Tutorial', run: () => { headset.toggle(false); again(); } }, { label: kiosk ? 'Start over' : 'Reset game', run: () => { if (kiosk) anew(); else page = 'reset'; } }] });
   }
   rows.push({ title: headset.grips?.left || !headset.left ? 'Hit Y to open or close this menu.' : 'Raise your left hand to your face to find this menu again.' });
   return rows;
@@ -764,7 +768,7 @@ ride.drives = {
   light(s, now) { if (s !== undefined) tune(s, now); return game.s; },
   happened: (what) => !turning && (what === 'inside' ? !!space.inside : what === 'outside' ? !!space.watch : space.fallen.me >= 1),
   cue({ say: line, screen, go, turn, mesh, push, orbit, spin, swing, stars, offer }) {
-    if (line) { const name = (!headset.session && screen) || line; sound.tick(); ride.speaks = true; say(WORDS[name], offer ? { action: { on: true, label: 'Keep exploring', run: () => ride.stay() } } : { hold: reads(WORDS[name]) * 1000 + 1200 }); ride.offer = !!offer; ride.speaks = false; }
+    if (line) { const name = (!headset.session && screen) || line; sound.read(); ride.speaks = true; say(WORDS[name], offer ? { action: { on: true, label: 'Keep exploring', run: () => ride.stay() } } : { hold: reads(WORDS[name]) * 1000 + 1200 }); ride.offer = !!offer; ride.speaks = false; }
     if (go !== undefined) ride.go = go;
     if (turn !== undefined) ride.turn = turn;
     if (mesh !== undefined) show('mesh', mesh);
@@ -847,7 +851,7 @@ const greet = () => { if (kiosk?.tour || ride.soon) say('Welcome! The ride start
 
 /** Moving without moving makes many people sick, less so when they sit. */
 function sit() {
-  say('Please sit down. This is more comfortable in a chair.', { action: { sit: true, label: 'Ready', run: () => cut(() => { headset.fresh = true; if (game.mode === 'walk' && !game.level && !knows('walk-xr') && headset.grips.left) teach('walk'); else headset.toggle(true); }) } });
+  say('Please sit down. This is more comfortable in a chair.', { action: { sit: true, label: 'Ready', run: () => cut(() => { headset.center(); if (game.mode === 'walk' && !game.level && !knows('walk-xr') && headset.grips.left) teach('walk'); else headset.toggle(true); }) } });
 }
 /** Out of VR, on a screen: what was written for a controller in the hand goes, and the end of the game needs its page. */
 function flat() {
@@ -859,7 +863,7 @@ function flat() {
 $('vr').onclick = async () => {
   if (headset.session) return;
   $('error').textContent = '';
-  sound.start(); if (direct) ride.soon = true;
+  sound.start(); $('vr').disabled = true; /* a second press would only bring an error */ if (direct) ride.soon = true;
   try {
     space.warm(renderer); fly.light(renderer, true);
     await headset.start(() => { if (kiosk) anew(); else if (!ride.on) flat(); headset.tools.visible = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); lens.cut(); resize(true); if (input.active && !kiosk) openOptions(true); });
@@ -867,6 +871,7 @@ $('vr').onclick = async () => {
     if (game.options) openOptions(false);
     if (game.mode === 'title') cut(() => { goWalk(); greet(); }); else greet();
   } catch (e) { $('error').textContent = `The headset would not start: ${e.message}`; }
+  $('vr').disabled = false;
 };
 
 /* ---------- a frame ---------- */
@@ -906,7 +911,7 @@ function frame(now, xrFrame) {
   if (vr && !headset.read(xrFrame)) return;
   if (vr && !headset.tools.visible) headset.tools.visible = true;
   game.frames++; if (inside) inside(game.mode !== 'title' && !kiosk);
-  const dt = Math.min(0.05, Math.max(0.001, ms / 1000)), run = vr ? (headset.menu.visible ? 0 : dt) : game.options ? 0 : dt;
+  const dt = Math.min(0.05, Math.max(0.001, ms / 1000)), run = vr ? (headset.menu.visible || headset.paused ? 0 : dt) : game.options ? 0 : dt;
   if (vr && headset.moved(dt)) cut(() => { headset.fresh = true; }); // sat down, or stood up
   if (!vr) { resize(); pace.at(game.mode === 'fly' ? 'space' : 'ground'); if (pace.tick(ms)) resize(); }
   if (vr && game.mode === 'fly') {
@@ -947,7 +952,7 @@ function frame(now, xrFrame) {
   if (game.mode === 'fly' && !game.level) game.sky = game.s;
   if (vr && !ride.on) { Object.assign(input.move, headset.move); input.boost = headset.boost; }
   const f = game.mode === 'walk' ? onFoot : game.mode === 'barn' || game.mode === 'lab' ? beside : game.mode === 'bell' ? astern : game.mode === 'title' ? opening : aboard;
-  f(run, dt, look, vr, was);
+  f(run, dt, look, vr, was); ears.step(run, dt);
   if (lesson && !turning && game.dark > 0.9) learn(dt);
   attempt(run);
 }
@@ -1005,7 +1010,7 @@ function astern(run, dt, look, vr) {
   stage(dt, vr, { x: BELL.x + p.x + p.g * ahead_, y: BARN.y, z: BELL.z + d, d, b: p.b, g: p.g });
 }
 /** What the right stick of a headset turns one by, to the right: smoothly, or in steps of 30°. */
-const turnBy = (dt) => (set.steps ? (step(headset.turn.x) * Math.PI) / 6 : headset.turn.x * 1.9 * set.turn * dt);
+const turnBy = (dt) => (set.steps ? (step(headset.turn.x) * Math.PI) / 6 : headset.turn.x * (0.4 + 0.6 * Math.abs(headset.turn.x)) * 1.9 * set.turn * dt); // gently near the middle
 function turnHead(run, dt, look, vr) {
   if (vr) { const spin = turnBy(dt); rig.rotation.y -= spin; }
   if (run) { gaze.x -= look.x; gaze.y = Math.max(-1.2, Math.min(1.2, gaze.y - look.y)); }
@@ -1017,7 +1022,7 @@ function stage(dt, vr, { x, y, z, d, b, g, turn = 0 }) {
   let head;
   if (vr) {
     _h.copy(headset.seat).applyAxisAngle(UP, rig.rotation.y);
-    rig.position.set(x - _h.x, y + 1.75 + 6.5 * game.rise - headset.seat.y, z - _h.z); // to see the rings from above rig.updateMatrixWorld();
+    rig.position.set(x - _h.x, y + 1.75 + 6.5 * game.rise - headset.seat.y, z - _h.z); /* to see the rings from above */ rig.updateMatrixWorld();
     head = _h.copy(headset.head).applyMatrix4(rig.matrixWorld);
   } else {
     const k = calm.matches || !set.sway ? 0 : 1, t = walk.own;
@@ -1037,13 +1042,13 @@ const thrust = () => (game.mode === 'bell' && town.rockets.run && town.time > to
 /** What reaches me now: a slam, or the tear. */
 function hear(head, dt) {
   if (game.mode === 'lab') {
-    for (const e of town.train.news(head, walk.beta, game.c, town.time, set.see)) { sound.snap(Math.min(1, 14 / Math.max(6, e.far)), Math.max(-0.9, Math.min(0.9, e.x / e.far))); (game.heard ??= []).push([e.end, walk.own]); headset.knock(0.5, 50); navigator.vibrate?.(12); }
+    for (const e of town.train.news(head, walk.beta, game.c, town.time, set.see)) { sound.snap(Math.min(1, 14 / Math.max(6, e.far)), ears.from(e)); (game.heard ??= []).push([e.end, walk.own]); headset.knock(0.5, 50); navigator.vibrate?.(12); }
     return;
   }
   if (game.mode !== 'bell') return hearDoors(head, dt);
   const e = town.rockets.news(head, walk.beta, game.c, town.time, set.see);
   if (!e) return;
-  const loud = Math.min(1, 14 / Math.max(6, e.far)); sound.snap(loud, Math.max(-0.8, Math.min(0.8, e.x / e.far))); headset.knock(0.4, 40); navigator.vibrate?.(12);
+  const loud = Math.min(1, 14 / Math.max(6, e.far)); sound.snap(loud, ears.from(e)); headset.knock(0.4, 40); navigator.vibrate?.(12);
   game.tears = (game.tears ?? 0) + 1;
 }
 /** A slam reaches me: one hears it, feels it, and the camera takes the blow. */
@@ -1052,8 +1057,7 @@ function hearDoors(head, dt) {
   for (const e of s.news(head, walk.beta, game.c, town.time, set.see)) {
     const loud = Math.min(1.2, 13 / Math.max(6, e.far)) ** 1.4;
     if (loud < 0.04) continue;
-    const yaw = headset.session ? rig.rotation.y : camera.rotation.y;
-    sound.slam(loud, Math.max(-0.9, Math.min(0.9, (e.x * Math.cos(yaw) - e.z * Math.sin(yaw)) / e.far)));
+    sound.slam(loud, ears.from(e));
     if (e.broke) { sound.snap(loud, 0); setTimeout(() => sound.snap(loud * 0.7, 0.2), 70); setTimeout(() => sound.snap(loud * 0.5, -0.2), 160); game.breaks = (game.breaks ?? 0) + 1; }
     game.jolt = Math.min(1.3, game.jolt + loud); game.slams = (game.slams ?? 0) + 1; (game.heard ??= []).push([e.end, walk.own]);
     if (loud > 0.4) { headset.knock(loud, 90); navigator.vibrate?.(25); }
@@ -1067,11 +1071,11 @@ function hearDoors(head, dt) {
 
 function onFoot(run, dt, look, vr) {
   const m = input.move;
-  let yaw;
+  let yaw; walk.soft = vr;
   if (vr) {
     // Where the head really is, on the floor of the town.
     const h = _h.copy(headset.head).applyAxisAngle(UP, rig.rotation.y);
-    if (!headset.placed || headset.placed !== headset.session) { headset.placed = headset.session; rig.rotation.y = 0; rig.position.set(walk.x.x - headset.head.x, 0, walk.x.z - headset.head.z); }
+    if (!headset.placed || headset.placed !== headset.session) { headset.placed = headset.session; rig.rotation.y = headset.heading ?? 0; h.copy(headset.head).applyAxisAngle(UP, rig.rotation.y); rig.position.set(walk.x.x - h.x, 0, walk.x.z - h.z); }
     const spin = -turnBy(dt);
     if (spin) { rig.rotation.y += spin; const h2 = _v.copy(headset.head).applyAxisAngle(UP, rig.rotation.y); rig.position.x += h.x - h2.x; rig.position.z += h.z - h2.z; h.copy(h2); }
     walk.x.x = rig.position.x + h.x; walk.x.z = rig.position.z + h.z;
@@ -1092,7 +1096,7 @@ function onFoot(run, dt, look, vr) {
   _d.set(m.x, 0, m.z).applyAxisAngle(UP, yaw);
   if (ride.on) _d.set(Math.max(-0.1, Math.min(0.1, (LANE.x - walk.x.x) * 0.2)), 0, -ride.go).multiplyScalar(1 / STROLL);
   if (run) { walk.step(run, _d, input.boost, game.c); if (game.mode === 'walk' && !game.tracks && !asked && game.orbs > 0 && Math.abs(walk.x.z - town.info.track) < 3.2 && Math.abs(walk.x.x) > 8) { game.tracks = true; say(TRACKS, { hint: true, hold: 7500 }); } }
-  if (walk.foot && !ride.on) sound.step(Math.min(1, walk.w.length() / 8));
+  if (walk.foot && !ride.on) sound.step(Math.min(1, walk.w.length() / 8), ears.floor(walk.x.x, walk.x.z));
 
   let head;
   if (vr) {
@@ -1153,7 +1157,7 @@ function step(x) { const on = Math.abs(x) > 0.6, s = on && !pushed ? Math.sign(x
 function aboard(run, dt, look, vr, was) {
   const ending = game.mode === 'end', stop = space.place;
   if (ending && !vr) return sound.hear({ wind: 0, thrust: 0, ship: false });
-  if (vr) { look.x += headset.turn.x * Math.abs(headset.turn.x) * dt * 1.6; look.y += headset.turn.y * Math.abs(headset.turn.y) * dt * 1.6; }
+  if (vr) { const k = dt * 1.6 * set.turn; look.x += headset.turn.x * Math.abs(headset.turn.x) * k; look.y += headset.turn.y * Math.abs(headset.turn.y) * k; }
   const engines = fly.assist || fly.course !== null;
   space.pace(game.c, engines);
   if (run && !ending) {
@@ -1202,7 +1206,7 @@ function aboard(run, dt, look, vr, was) {
   }
   const { probe } = space;
   if (probe.done && !game.told) {
-    game.told = true; if (probe.done.why === 'ground') sound.thud();
+    game.told = true; if (probe.done.why === 'ground') ears.hit(probe.done);
     const [hit, light] = [probe.done.mine * probe.scale, (probe.mine - probe.done.mine) * probe.scale];
     if (probe.done.why === 'hole') say('You see the clock stop at the horizon.');
     else if (probe.done.why === 'ground' && light > 0.06 * hit) say(`It hit ${probe.done.name} at ${reading(hit)}. The light took another ${reading(light)} to reach you.`);
@@ -1250,7 +1254,7 @@ function aboard(run, dt, look, vr, was) {
     });
     space.ship(renderer); picture(scenes.fly, dt, { iris: 0.0026, focus: 400, most: 0.95, glare: 11, turn: space.turn, cabin: 8 });
   }
-  sound.hear({ wind: 0, thrust: run && !space.watch ? fly.thrust ?? 0 : 0, ship: !space.heavy && !ending && !space.watch });
+  sound.hear({ wind: 0, thrust: run && !space.watch ? fly.thrust ?? 0 : 0, ship: !space.heavy && !ending && !space.watch, idle: engines });
 }
 
 /** Without a light meter, in a headset: from what the Doppler shift ahead must do. */
