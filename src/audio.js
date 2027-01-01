@@ -46,8 +46,9 @@ export class Sound {
   wake() {
     const { ctx } = this; clearTimeout(this.back); if (!ctx) return;
     if (this.stuck) { this.stuck = false; clearInterval(this.timer); clearTimeout(this.rest); ctx.close().catch(() => {}); this.ctx = null; this.quiet = 0; return this.start(); } // it says that it runs, but its clock stands still: a new one
+    if (!this.quiet && ctx.state === 'running') return;
     if (this.quiet) { this.quiet = 0; clearTimeout(this.rest); this.ramp(this.volume ** 2 * 1.3, 0.4); }
-    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    ctx.resume().catch(() => {}); // also when it still says that it runs: it may be about to stop
   }
 
   /** From a touch: browsers ask for one. */

@@ -4,7 +4,7 @@
 const UA = navigator.userAgent, HEADSET = /Quest|OculusBrowser|Pico| VR /.test(UA);
 export const APPLE = /iP(hone|ad|od)/.test(UA) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
 /** One that is held in the hands. */
-export const HANDHELD = !HEADSET && (APPLE ? !navigator.xr : /Android/.test(UA)); // a Vision Pro says that it is a Mac with a touch screen, but it has WebXR
+export const HANDHELD = !HEADSET && (/iP(hone|ad|od)|Android/.test(UA) || (APPLE && !navigator.xr)); // a Vision Pro says that it is a Mac with a touch screen, but it has WebXR
 /** And never shows a picture in a headset, for all we know. */
 export const FLAT = HANDHELD && (APPLE || /Mobile/.test(UA));
 

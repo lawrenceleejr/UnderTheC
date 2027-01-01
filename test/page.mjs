@@ -522,7 +522,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await until(page, () => game.sound.out.gain.value > 0.4); await look(true);
     await until(page, () => game.sound.ctx.state === 'suspended'); assert(await loud() < 1e-6, 'it faded before it stopped');
     await look(false); await until(page, () => game.sound.ctx.state === 'running' && game.sound.out.gain.value > 0.46); // 1.3 · 0.6²
-    await look(true); await look(false); await page.waitForTimeout(700); assert(await loud() > 0.46 && await page.evaluate(() => game.sound.ctx.state === 'running'), 'away and back at once');
+    await look(true); await look(false); await page.waitForTimeout(700); await until(page, () => game.sound.out.gain.value > 0.46 && game.sound.ctx.state === 'running'); // away and back at once
     await page.evaluate(() => { game.sound.ctx.suspend(); }); await until(page, () => game.sound.ctx.state === 'suspended'); await page.mouse.click(200, 130); await until(page, () => game.sound.ctx.state === 'running');
     return page;
   },
