@@ -42,11 +42,11 @@ jobs:
     steps:
       - id: pages
         uses: actions/deploy-pages@v4
-  # Plays the game in a browser. A slow machine can fail this, so it does not hold up the page.
+  # Plays the game in a browser. It does not hold up the page.
   play:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -56,7 +56,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps --only-shell chromium
       - uses: actions/download-artifact@v4
         with: { name: github-pages }
       - run: mkdir dist && tar -xf artifact.tar -C dist && npm run test:page
@@ -75,7 +75,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps --only-shell chromium
       - uses: actions/download-artifact@v4
         with: { name: github-pages }
       - run: mkdir dist && tar -xf artifact.tar -C dist && node test/${{ matrix.what }}
