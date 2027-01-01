@@ -870,7 +870,7 @@ function resize(force) {
 }
 function quality(vr) {
   const l = pace.now;
-  if (vr) headset.edge(game.mode === 'fly' ? 0.15 : 0.6);
+  if (vr) headset.edge(0.67);
   day.uShafts.value = vr ? 0 : l.shafts; day.uFine.value = vr ? 0 : l.fine;
   space.uniforms.uSteps.value = vr ? 64 : l.steps; space.uniforms.uStride.value = vr ? 0.19 : l.steps > 85 ? 0.15 : 0.19;
   lens.taps = Math.max(5, l.taps); lens.bokeh = l.bokeh; lens.samples = l.msaa;
@@ -917,7 +917,7 @@ function frame(now, xrFrame) {
   const look = input.read(dt);
   if (input.active) {
     const by = ride.on ? 0 : input.light + (vr ? headset.light * dt * 3 : 0);
-    if (by) { if (!lesson) glow(); tune(game.s + by); if (vr) say(speed(game.aim), { hold: 900 }); }
+    if (by) { if (!lesson) glow(); tune(game.s + by); if (vr) headset.tuned = 1.4; }
   }
   input.light = 0;
   idle(dt, vr);

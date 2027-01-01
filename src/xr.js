@@ -160,7 +160,7 @@ export class Headset {
   /** A gold ring round the thing on a controller that one is to use: [hand, 'stick', 'low', 'high', 'trigger' or 'grip'], or null. The hand can be 'both'. */
   ringAt(at) { for (const k of ['left', 'right']) this.hands[k].point(at?.[0] === k || at?.[0] === 'both' ? at[1] : null); }
 
-  /** How coarse the edge of the view may be, 0 to 1. In space the picture is cheap to show, so all of it can be fine. */
+  /** How coarse the edge of the view may be, 0 to 1. The cockpit costs the most there, and much of it is at the edge. */
   edge(f) { if (f !== this.sharp) { this.sharp = f; this.renderer.xr.setFoveation?.(f); } }
 
   /** The menu, in front of you and then where it is. `rows()` tells what is on it. */
@@ -254,7 +254,9 @@ export class Headset {
     const bare = open || this.clear || this.bare;
     this.star.forEach((m, i) => { const d = this.twins?.[i]; m.visible = !!d && ship && !open && !this.clear; if (m.visible) { m.position.copy(this.head).addScaledVector(d, 12); face(m, this.head); } });
     for (const k in dash) { const m = dash[k], { x, y, z, yaw, tilt } = SCREENS[k]; m.visible = ship && !state.eye && !this.cast; m.position.copy(this.seat).add(_v.set(x, y, z)); m.rotation.set(tilt, yaw, 0, 'YXZ'); }
-    this.bar.visible = this.bare && !open && !this.cast && (!ship || !!state.eye); // the dashboard has one
+    // The slider of light, in front of you: all the time on the ride, where the dashboard has none, and for a moment when a trigger moves it. Not twice, though.
+    this.tuned = Math.max(0, (this.tuned ?? 0) - dt); const pops = !this.bare && this.tuned > 0 && !(this.tab.visible && this.up?.left) && !(ship && !state.eye && words.want), still = this.bare && (!ship || !!state.eye);
+    const { material: glass } = this.bar; glass.opacity = still ? 1 : Math.max(0, Math.min(1, glass.opacity + (pops ? dt / 0.12 : -dt / 0.35))); this.bar.visible = !open && !this.cast && (still || pops || (!this.bare && glass.opacity > 0.02)); if (!this.bar.visible) glass.opacity = 0;
     this.names(dt);
     this.redraw(state, ship, dt);
     // Words follow the head, but late, and stay level.
@@ -265,7 +267,7 @@ export class Headset {
     this.yaw += d * (1 - Math.exp(-dt * (Math.abs(d) > 0.5 ? 3 : 0.6)));
     words.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.6, ship ? Math.max(-0.47, 0.64 * (words.used?.[1] ?? 0) - 0.80) : -0.56, -Math.cos(this.yaw) * 1.6) /* in the ship, above its dashboard */);
     words.rotation.set(-0.22, this.yaw, 0, 'YXZ');
-    this.bar.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.6, -0.63, -Math.cos(this.yaw) * 1.6)); this.bar.rotation.copy(words.rotation);
+    this.bar.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.6, ship && !state.eye ? -0.30 : words.want && !this.bare ? Math.min(-0.63, words.position.y - this.head.y + 0.32 - 0.64 * (words.used?.[1] ?? 0.3) - 0.17) : -0.63, -Math.cos(this.yaw) * 1.6)); this.bar.rotation.copy(words.rotation);
     this.chart.visible = !!state.chart && !bare; // to the right, clear of the words and of what a hand holds
     { const a = this.yaw - 0.59; this.chart.position.copy(this.head).add(_v.set(-Math.sin(a) * 1.6, -0.16, -Math.cos(a) * 1.6)); this.chart.rotation.set(-0.10, a, 0, 'YXZ'); } // it turns with you, as the words do: who follows a rocket with the eyes must not lose it
     this.race.visible = !!state.race && !bare;
