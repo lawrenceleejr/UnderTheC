@@ -669,7 +669,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
   },
   async 'auto ride on a phone with Android, which says that it can do VR'() {
     const page = await open({ ...devices['Pixel 7'], deviceScaleFactor: 1 }, (p) => p.addInitScript(() => Object.defineProperty(navigator, 'xr', { value: { isSessionSupported: async () => true, addEventListener() {} } })));
-    await page.tap('#BUTTON'); await until(page, () => game.ride.on && game.ride.here && game.ride.t > 1); await page.evaluate(() => { game.ride.quit = true; }); await until(page, () => !game.ride.on && game.mode === 'title' && game.dark > 0.9); // from the button
+    await page.tap('#tour'); await until(page, () => game.ride.on && game.ride.here && game.ride.t > 1); await page.evaluate(() => { game.ride.quit = true; }); await until(page, () => !game.ride.on && game.mode === 'title' && game.dark > 0.9); // from the button
     await page.goto(page.url().replace(/[?#].*/, '') + '?ride'); await page.waitForFunction('window.game?.ready'); await until(page, () => game.ride.on && game.ride.here && game.ride.t > 1); // and from a link, without a touch
     return page;
   },
