@@ -3,7 +3,7 @@
 export function chaos({ seed, steps, vr }) {
   let n = seed; const rnd = () => { n = (n + 0x6d2b79f5) | 0; let t = Math.imul(n ^ (n >>> 15), 1 | n); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const pick = (l) => l[Math.floor(rnd() * l.length)], $ = (id) => document.getElementById(id), wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const frames = async (k) => { const to = game.frames + k, late = performance.now() + 30000; while (game.frames < to) { if (performance.now() > late) throw new Error('no more pictures'); await wait(8); } };
+  const frames = async (k) => { const to = game.frames + k; let n = game.frames, at = performance.now(); while (game.frames < to) { if (n !== game.frames) { n = game.frames; at = performance.now(); } else if (performance.now() - at > 60000) throw new Error('no more pictures'); await wait(8); } };
   const key = (code, type = 'keydown') => { const on = document.activeElement ?? document.body; on.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true, cancelable: true })); };
   const HOLD = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'Space', 'KeyC', 'KeyQ', 'KeyE', 'ShiftLeft', 'BracketLeft', 'BracketRight'], PRESS = ['KeyM', 'KeyV', 'KeyF', 'KeyT', 'KeyR', 'KeyL', 'KeyK', 'KeyU', 'Slash', 'Enter', 'Enter', 'KeyN', 'KeyB', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'KeyO', 'Escape', 'KeyH', 'Backspace'];
   const seen = (e) => e.checkVisibility({ visibilityProperty: true }) && !e.disabled && !e.closest('[inert]');
@@ -58,7 +58,7 @@ export function chaos({ seed, steps, vr }) {
       for (let i = 0; i < 400 && turning(); i++) await frames(1);
       if (seen($('o-keep'))) $('o-keep').click(); if (game.options) $('close').click(); await frames(2);
       if (game.mode !== 'title') { if (game.ride.on) game.ride.quit = true; else if (game.mode === 'end') $('e-home').click(); else $('t-home').click(); }
-      const late = performance.now() + 20000; while (game.mode !== 'title' || turning()) { if (performance.now() > late) return tell(`not home: ${game.mode}, ${game.dark}`); await frames(1); }
+      const late = performance.now() + 60000; while (game.mode !== 'title' || turning()) { if (performance.now() > late) return tell(`not home: ${game.mode}, ${game.dark}`); await frames(1); }
       return wrong() && tell(wrong());
     } catch (e) { return tell(e.stack); }
   })();

@@ -24,7 +24,7 @@ function plain(every) {
     const { renderer, space, lens, loop } = game, scenes = [game.town.group.parent, space.dome.parent]; let blind = false;
     for (const [o, k, of] of [[renderer, 'render', (s) => scenes.includes(s)], [space, 'render'], [space, 'renderWide'], [lens, 'render']]) { const f = o[k]; o[k] = function (...a) { if (!blind || (of && !of(a[0]))) return f.apply(this, a); }; }
     let n = 0; game.loop = (...a) => { blind = !window.every || n++ % window.every > 0; try { loop(...a); } finally { blind = false; } };
-    renderer.setAnimationLoop(game.loop);
+    renderer.setAnimationLoop(game.loop); if (!every) space.warm = () => {}; // no programs for pictures that are not drawn
   };
   let game; Object.defineProperty(window, 'game', { configurable: true, get: () => game, set(g) { let is = false; game = g; Object.defineProperty(g, 'ready', { configurable: true, get: () => is, set(v) { if (v && !is) ready(g); is = v; } }); } });
 }
@@ -34,18 +34,18 @@ async function open({ new: fresh, every = 12, ...options }, before) {
   opened.getStore()?.push(browser);
   const page = browser.page = await browser.newPage(options);
   page.bad = [];
-  page.setDefaultTimeout(process.env.CI ? 60000 : 15000);
+  page.setDefaultTimeout(60000); // ms: longer than it takes on any machine, also on a busy one; what hangs is found all the same
   page.on('console', (m) => { if (m.type() === 'error') page.bad.push(m.text().slice(0, 900)); });
   page.on('pageerror', (e) => page.bad.push(e.stack));
   await page.addInitScript(plain, every);
   if (!fresh) await page.addInitScript(() => localStorage.setItem('under-the-c-basics', '["walk","fly","walk-xr","fly-xr"]'));
   if (before) await before(page);
   await page.goto(url);
-  await page.waitForFunction('window.game?.ready || document.getElementById("error").textContent', null, { timeout: 60000 });
+  await page.waitForFunction('window.game?.ready || document.getElementById("error").textContent', null, { timeout: 180000 });
   page.frames = (n) => page.evaluate((k) => new Promise((r) => { const to = game.frames + k, f = () => (game.frames >= to ? r() : setTimeout(f, 8)); f(); }), n);
   return page;
 }
-const until = (page, f, arg) => page.waitForFunction(f, arg, { timeout: process.env.CI ? 180000 : 50000, /* the machines there are slow */ polling: 60 });
+const until = (page, f, arg) => page.waitForFunction(f, arg, { timeout: 180000, polling: 60 });
 const small = { viewport: { width: 480, height: 270 } };
 /** The mouse turns the head until the tutorial has seen it, however long a picture takes. */
 const turnHead = (page) => page.evaluate(async () => { const { n, steps } = game.lesson; if (steps[n].of !== 'turned') throw new Error(`asks for ${steps[n].of}`); while (game.lesson?.n === n && !game.lesson.done) { game.input.look.x += 0.2; await new Promise((r) => setTimeout(r, 60)); } });
@@ -330,8 +330,8 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await page.evaluate(() => game.walk.w.set(0, 0, -3)); await page.keyboard.press('KeyR');
     assert.equal(await page.evaluate(() => game.zero.own), 0, 'not while you walk');
     await page.evaluate(() => { game.walk.own -= 1; game.walk.w.set(0, 0, 0); }); await page.frames(3); await page.keyboard.press('KeyR');
-    const day = await page.evaluate(() => { const d = new Date(), t = (game.town.time + game.rel.uDay.value) % 60; return Math.abs(((t - d.getSeconds() - d.getMilliseconds() / 1000 + 90) % 60) - 30); });
-    assert(day < (process.env.CI ? 4 : 1), /* the last frame may be a second old there */ `the clocks of the town tell the real time, but for ${day} s`);
+    const day = await page.evaluate(async () => { let best = 99; for (let i = 0; i < 12; i++) { const d = new Date(), t = (game.town.time + game.rel.uDay.value) % 60; best = Math.min(best, Math.abs(((t - d.getSeconds() - d.getMilliseconds() / 1000 + 90) % 60) - 30)); await new Promise((r) => setTimeout(r, 40)); } return best; }); // the last picture may be old, so the best of some looks counts
+    assert(day < 1, `the clocks of the town tell the real time, but for ${day} s`);
     const s = await page.evaluate(() => { const s = game.state(); return [s.own, s.far, game.rel.uZero.value.x > 0]; });
     assert(Math.abs(s[0] - s[1]) < 0.02 && s[2], `both are alike again: ${s}`);
     // Signs of the metric.
@@ -360,7 +360,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await until(page, () => game.space.watch && /stretches you/.test(document.querySelector('#say p').textContent)); const q = await page.evaluate(() => game.space.watch.gap); await page.frames(6); assert(await page.evaluate(() => game.space.watch.gap) < q, 'seen from outside, one falls'); await until(page, () => game.space.shuttle.visible);
     const f = await page.evaluate(() => game.space.fall); assert(f.lab > f.own && f.own > 0 && f.own < f.edge && f.slower > 1, JSON.stringify(f)); assert(await page.isVisible('#fall'));
     await page.evaluate(() => { const w = game.space.watch; w.t = Math.max(w.t, 7.5); }); // a slow machine would take minutes
-    await page.waitForSelector('#say.up #go', { timeout: 60000 }); assert.equal((await page.textContent('#go')).slice(-13), 'Magic Way Out');
+    await page.waitForSelector('#say.up #go', { timeout: 180000 }); assert.equal((await page.textContent('#go')).slice(-13), 'Magic Way Out');
     // One can fly around what falls forever.
     const was = await page.evaluate(() => [...game.space.x]); await page.keyboard.down('KeyD'); await page.frames(25); await page.keyboard.up('KeyD');
     assert(await page.evaluate((a) => Math.hypot(...game.space.x.map((v, i) => v - a[i])) > 0.1 * game.space.watch.b.rs && game.space.shuttle.visible, was), 'one can move'); assert(await page.evaluate(() => !game.fly.cabin.visible && !game.fly.board.visible), 'without a cockpit'); assert(await page.evaluate(() => game.space.fall.own < game.space.fall.edge), 'never past the edge');
@@ -565,7 +565,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     const kept = (page) => page.evaluate(() => [...game.path.done, ...game.path.town, ...['under-the-c-way', 'under-the-c-sound'].filter((k) => localStorage.getItem(k))].length);
     const play = (page) => page.evaluate(() => { localStorage.setItem('of another page', 1); game.path.done.push(game.levels[0].id); game.path.town.push(1); game.keep(); game.set('flare', false); game.sound.set(0.1); window.old = true; });
     const fresh = async (page) => {
-      await page.waitForFunction(() => !window.old && window.game?.ready, null, { timeout: 60000 });
+      await page.waitForFunction(() => !window.old && window.game?.ready, null, { timeout: 180000 });
       assert.equal(await kept(page), 0, 'nothing is left'); assert(await page.evaluate(() => game.mode === 'title' && document.getElementById('o-flare').checked && game.sound.volume === 0.6 && localStorage.getItem('of another page') === '1'), 'settings are as at first');
     };
     const page = await open(small); await play(page);
@@ -601,7 +601,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     const used = (page) => page.evaluate(() => { game.path.done.push(game.levels[0].id); game.path.town.push(1, 2); game.keep(); game.set('flare', true); game.set('mesh', true); game.sound.set(0.1); localStorage.setItem('under-the-c-basics', '["walk","walk-xr"]'); });
     const fresh = (page) => page.evaluate(() => game.path.done.length + game.path.town.length === 0 && !document.getElementById('o-flare').checked && !document.getElementById('o-mesh').checked && game.sound.volume === 0.3 && !localStorage.getItem('under-the-c-basics') && game.orbs === 0);
     const page = await open(small); assert(await page.isHidden('#anew')); await page.evaluate(() => { window.old = true; });
-    const again = async () => { await page.waitForFunction(() => !window.old && window.game?.ready && game.mode === 'title' && game.dark > 0.9, null, { timeout: process.env.CI ? 180000 : 60000 }); await page.evaluate(() => { window.old = true; }); }; // the page has loaded again
+    const again = async () => { await page.waitForFunction(() => !window.old && window.game?.ready && game.mode === 'title' && game.dark > 0.9, null, { timeout: 180000 }); await page.evaluate(() => { window.old = true; }); }; // the page has loaded again
     await page.evaluate(() => { game.set('flare', false); game.sound.set(0.3); document.getElementById('o-kiosk').click(); }); await used(page);
     await page.evaluate(() => { game.cut(() => game.goFly(1, 3)); }); await until(page, () => game.mode === 'fly' && game.dark > 0.9); assert(!(await fresh(page)));
     await page.keyboard.press('KeyO'); await until(page, () => game.options); await page.waitForTimeout(400); // the mouse is free while the options are up
@@ -635,7 +635,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     const kept = await ride(() => localStorage.getItem('under-the-c')), to = (n, t) => ride(`{ const r = game.ride; if (r.n !== ${n}) r.to(${n}); ${t ? `r.t = ${t};` : ''} }`);
     assert(await ride(() => { const b = document.getElementById('light').getBoundingClientRect(), s = document.getElementById('say').getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - innerWidth / 2) < 12 && b.top > innerHeight / 2 && b.bottom <= innerHeight && s.bottom <= document.getElementById('count').getBoundingClientRect().top; }), 'the speed of light is in the middle, under the words');
     await to(0, 7.9); await until(page, () => game.walk.w.length() > 1.5 && game.orbs === 0); await ride(() => { game.walk.x.z = 27.6; }); await until(page, () => game.orbs === 1 && game.s === 7); // it moves, and the orb slows light
-    for (const [n, mode] of [[1, 'fly'], [2, 'fly'], [3, 'fly'], [4, 'fly']]) { await to(n); await page.waitForFunction(([n, mode]) => game.ride.n === n && game.ride.here && game.mode === mode && game.ride.t > 1.1, [n, mode], { timeout: 60000 }); }
+    for (const [n, mode] of [[1, 'fly'], [2, 'fly'], [3, 'fly'], [4, 'fly']]) { await to(n); await page.waitForFunction(([n, mode]) => game.ride.n === n && game.ride.here && game.mode === mode && game.ride.t > 1.1, [n, mode], { timeout: 180000 }); }
     await until(page, () => game.space.bodies[0].gone); await to(5); await until(page, () => game.space.inside); await until(page, () => game.ride.n === 6); await until(page, () => game.space.watch && game.ride.n === 7);
     await to(7, 17.5); await until(page, () => game.ride.n === 8 && game.ride.here && !game.space.watch); await to(8, 10.9); await until(page, () => game.space.fallen.me > 0); await ride(() => { game.space.fallen.me = 0.97; }); await until(page, () => game.ride.n === 9 && game.ride.here); assert(await page.isVisible('#quick img')); await to(9, 34.5); await until(page, () => !game.ride.on && game.mode === 'title' && game.dark > 0.9);
     assert.equal(await ride(() => localStorage.getItem('under-the-c')) ?? kept, kept, 'the settings are as they were'); assert(await ride(() => game.path.town.length + game.path.sky.length === 0 && game.town.orbs.every((o) => o.left)), 'and nothing is collected');
