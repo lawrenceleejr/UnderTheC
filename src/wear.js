@@ -73,7 +73,7 @@ void main() {
   if (of == ${BLANK}) { o0 = o1 = vec4(0.0); o2 = vec4(0.5, 0.5, 0.5, 0.0); return; }
   if (of == ${LEATHER}) {
     warm = vU.w; lean = (g.rg - 0.5) * 1.25 + vec2(0.0, (w.b - 0.5) * 0.14); nook = 1.0 - 0.45 * dot(lean, lean); // darker where it was touched, and glossier
-    c *= (0.60 + 0.80 * w.b) * (1.0 - 0.35 * w.g); rough = 0.46 + 0.10 * g.a - 0.15 * w.g;
+    c *= (0.60 + 0.80 * w.b) * (1.0 - 0.35 * w.g); rough = 0.46 + 0.10 * g.a - 0.15 * w.g; if (vC.r < 0.03) { rough = 0.66; lean *= 0.6; } // the hood is matte, so that it mirrors nothing in the window
     float z = vU.z, s = abs(z);
     if (s < 0.05) { // a seam, and a row of stitches on both sides of it
       lean.y -= sign(z) * 0.75 * exp(-s / 0.005); nook *= 1.0 - 0.8 * exp(-s * s / (3e-6 + px * px));
@@ -81,7 +81,7 @@ void main() {
       c = mix(c, vec3(0.62, 0.34, 0.12), k); rough = mix(rough, 0.55, k); nook = mix(nook, 1.0, k); lean = mix(lean, vec2(0.0), k);
     }
   } else if (of == ${METAL}) {
-    warm = vU.w; vec4 b = textureGrad(uFine, vU.xy * vec2(1.3, 7.0), vec2(px * 7.0, 0.0), vec2(0.0, px * 7.0)); metal = 1.0; lean.y = (b.b - 0.5) * -0.22; c *= 0.75 + 0.45 * w.b; rough = 0.33 + 0.16 * (b.b - 0.5) + 0.14 * w.g + 0.10 * w.r; nook = 1.0 - 0.3 * w.r;
+    warm = vU.w; vec4 b = textureGrad(uFine, vU.xy * vec2(1.3, 7.0), vec2(px * 7.0, 0.0), vec2(0.0, px * 7.0)); metal = 1.0; lean.y = (b.b - 0.5) * -0.22; c *= 0.75 + 0.45 * w.b; rough = 0.33 + 0.16 * (b.b - 0.5) + 0.05 * w.g + 0.07 * w.r; nook = 1.0 - 0.3 * w.r;
   } else if (of == ${RUBBER}) { rough = 0.60 - 0.14 * w.g; c *= 0.7 + 0.6 * w.b; }
   else if (of == ${SHELL}) { // panels, each screwed on: louvers and pressed covers in turn
     warm = vU.w; c *= 0.80 + 0.40 * w.b; rough = 0.36 + 0.10 * g.a + 0.12 * w.g; lean = (g.rg - 0.5) * 0.10;
@@ -104,13 +104,13 @@ void main() {
     dark(on(s - 0.0052)); nook *= 1.0 - 0.75 * on(s - 0.0052); lean.y += sign(vU.y) * -0.8 * on(abs(s - 0.0057) - 0.0011); // a groove in its middle
     dark(on(W - 0.0002 - s)); bolt(vec2((fract(vU.x / vU.w) - 0.5) * vU.w, s - (W + 0.0005) * 0.5), 0.0034);
   } else if (of == ${HATCH}) { // x and y from its middle
-    float in_ = slab(at, vec2(0.33, 0.62), 0.11), bead = slab(vec2(abs(at.x) - 0.155, abs(at.y) - 0.33), vec2(0.075, 0.17), 0.06); c = vec3(0.27, 0.285, 0.295) * (0.88 + 0.24 * w.b); rough = 0.38 + 0.1 * g.a - 0.08 * w.g; lean = (g.rg - 0.5) * 0.12;
+    float in_ = slab(at, vec2(0.33, 0.62), 0.11), bead = slab(vec2(abs(at.x) - 0.155, abs(at.y) - 0.33), vec2(0.075, 0.17), 0.06); c = vec3(0.21, 0.225, 0.235) * (0.88 + 0.24 * w.b); rough = 0.38 + 0.1 * g.a - 0.08 * w.g; lean = (g.rg - 0.5) * 0.12;
     nook = (1.0 - 0.9 * on(abs(in_) - 0.003)) * (1.0 - 0.35 * exp(-abs(in_) * 60.0)); vec2 e = vec2(abs(at.x) - 0.155, abs(at.y) - 0.33), to = max(abs(e) - vec2(0.015, 0.11), 0.0) * sign(e) * sign(at);
     lean += normalize(at + 1e-5) * 0.6 * smoothstep(0.018, 0.0, abs(in_ + 0.012)) + step(in_, 0.0) * normalize(to + 1e-5) * 0.7 * smoothstep(0.014, 0.0, abs(bead)); nook *= 1.0 - 0.3 * step(in_, 0.0) * smoothstep(0.012, 0.0, abs(bead + 0.008));
     chipped(abs(in_ + 0.005), w); for (float s = -1.0; s < 2.0; s += 2.0) { vec2 q = at - vec2(0.0, 0.50 * s); c = mix(c, mix(vec3(0.38, 0.19, 0.015), vec3(0.02), step(0.5, fract((q.x + q.y) / 0.05))) * (0.5 + 0.6 * w.b), on(slab(q, vec2(0.14, 0.014), 0.002)) * smoothstep(0.26, 0.36, w.b + 0.08)); }
     float l = slab(at - vec2(0.0, 0.525 + 0.04), vec2(0.060, 0.007), 0.006); lamp(on(l), vec3(0.05, 0.85, 0.72), 0.9);
   } else if (of == ${HULL}) {
-    c = vec3(0.33, 0.33, 0.32); rough = 0.56;
+    c = vec3(0.25, 0.25, 0.245); rough = 0.56;
     if (n0.y > 0.75) { // the floor: rubber, with ridges, and where feet go it shines
       float f = abs(fract(vP.x * 16.0) - 0.5), walked = smoothstep(0.55, 0.0, abs(vP.x)); c = vec3(0.050, 0.051, 0.054) * (0.7 + 0.6 * w.b); rough = 0.50 - 0.16 * walked * (0.4 + 0.6 * w.b);
       nook = 1.0 - 0.6 * smoothstep(0.30, 0.42, f); lean.x = -0.45 * sign(fract(vP.x * 16.0) - 0.5) * smoothstep(0.16, 0.30, f) * (1.0 - smoothstep(0.34, 0.42, f));
@@ -119,7 +119,7 @@ void main() {
     } else { // padding, a cushion between every two arches and every two seams
       vec2 q = vec2(fract((vP.z - 0.16) / 0.36) - 0.5, fract((vP.y - 0.14) / 0.30) - 0.5) * 2.0, e = pow(abs(q), vec2(5.0)) * sign(q); float up = max(smoothstep(0.76, 0.80, abs(vP.y)), smoothstep(0.25, 0.50, abs(n0.z))); // not at the ceiling, nor round the corner at the back
       n0 = normalize(n0 - vec3(0.0, e.y, e.x) * 0.62 * (1.0 - up)); vec2 k = pow(abs(q), vec2(22.0)); nook = 1.0 - 0.75 * (1.0 - up) * max(k.y, k.x * 0.6); lean = (g.rg - 0.5) * 0.5 * (1.0 - up);
-      c = mix(c * (0.90 + 0.2 * w.b), vec3(0.30, 0.31, 0.32) * (0.93 + 0.14 * w.b), up) * (1.0 - 0.45 * smoothstep(-0.758, -0.762, vP.y));
+      c = mix(c * (0.90 + 0.2 * w.b), vec3(0.23, 0.24, 0.25) * (0.93 + 0.14 * w.b), up) * (1.0 - 0.45 * smoothstep(-0.758, -0.762, vP.y));
     }
   } else if (of >= ${SWITCHES}) { // whole panels of switches, in their own m from the middle
     vec2 b = of == ${SWITCHES} ? vec2(0.031, 0.098) : of == ${KEYS} ? vec2(0.075, 0.098) : vec2(0.190, 0.090); c *= 0.8 + 0.4 * w.b; rough = 0.34 + 0.12 * g.a + 0.12 * w.g; lean = (g.rg - 0.5) * 0.10; warm = of == ${OVERHEAD} ? 0.0 : 0.0030 / (0.016 + b.y - at.y);

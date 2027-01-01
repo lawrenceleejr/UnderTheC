@@ -5,7 +5,7 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CatmullR
 import { assemble, chart, DASH, HALF, MID, model, OVER, paint, rise, SPOTS } from './lamps.js';
 import { BEAM, DRIVE, KEYS, LAMP, LEATHER, METAL, OVERHEAD, PAINT, RUBBER, SHELL, SWITCHES } from './wear.js';
 
-const [LIGHT, BLACK, DARK, STEEL, BRASS, TAN] = [[0.20, 0.205, 0.21], [0.016, 0.017, 0.019], [0.070, 0.073, 0.080], [0.50, 0.51, 0.53], [0.80, 0.53, 0.26], [0.19, 0.068, 0.027]];
+const [LIGHT, BLACK, DARK, STEEL, BRASS, TAN] = [[0.20, 0.205, 0.21], [0.016, 0.017, 0.019], [0.070, 0.073, 0.080], [0.50, 0.51, 0.53], [0.80, 0.53, 0.26], [0.125, 0.046, 0.021]];
 const WARM = [1.6, 0.80, 0.26], RED = [1.3, 0.16, 0.06];
 
 /* ---------- shapes ---------- */
@@ -91,7 +91,10 @@ function rim(w, h, r, steps, M = 16) {
 export const dashboard = () => model(() => {
   const parts = frame(...WIDE), end = 1.42, { y: Y0 } = DASH;
   const US = [0, 0.12, A, ...Array.from({ length: 7 }, (_, i) => A + ((B - A) * (i + 1)) / 8), B, 0.42, 0.54, 0.66, 0.78, 0.88, 0.98, 1.06, 1.14, 1.22, 1.30, end], us = [...US.slice(1).reverse().map((u) => -u), ...US];
-  const wall = (y, z) => HALF[0] * Math.max(0, 1 - ((y - MID[1]) / HALF[1]) ** 4 - ((z - MID[2]) / HALF[2]) ** 4) ** 0.25 + 0.004, spot3 = (u, d, h) => { const [x, z, a] = plan(u); return [x - d * Math.sin(a), Y0 + rise(x) + h, z + d * Math.cos(a)]; };
+  const wall = (y, z) => HALF[0] * Math.max(0, 1 - ((y - MID[1]) / HALF[1]) ** 4 - ((z - MID[2]) / HALF[2]) ** 4) ** 0.25 + 0.004, spot3 = (u, d, h) => { const [x, z, b] = plan(u), w = loose(d, h), a = b + (DASH.yaw * smooth01((u - 0.046) / 0.424) - b) * w; return [x - d * Math.sin(a), Y0 + rise(x) + w * (swell(x) - rise(x)) + h, z + d * Math.cos(a)]; };
+  // The band goes straight behind each screen. The hood and the padded edge round off its corners.
+  const smooth01 = (t) => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); }, loose = (d, h) => Math.max(0, Math.min(1, h > 0.089 ? (h - 0.090) / 0.009 : d < -0.08 ? 1 : h < -0.094 ? (d - 0.055) / 0.05 : 0));
+  const swell = (x) => { const t = (x - 0.046) / 0.37; return t <= 0 ? 0 : t >= 1 ? rise(x) : 0.0703 * t * t / 2; };
   const at = (u, d, h) => { let q = Math.abs(u), p = spot3(q, d, h); if (q > 0.9 && p[0] > wall(p[1], p[2])) { let lo = 0.7; for (let i = 0; i < 14; i++) { const m = (lo + q) / 2; p = spot3(m, d, h); if (p[0] > wall(p[1], p[2])) q = m; else lo = m; } } return [Math.sign(u) * p[0], p[1], p[2]]; }; // it ends at the wall of the pod
   const face = (t, out = 0) => [-t * ST + out * CT, t * CT + out * ST]; // up the band, and out of it
   // The two strips of light, in the profile, and what they give to a point there that faces m.
@@ -111,7 +114,7 @@ export const dashboard = () => model(() => {
     }
   };
   const strip = (d, h, r, c, of) => parts.push(paint(new TubeGeometry(curve(us.map((u) => at(u, d, h)).filter((p, i, a) => !i || Math.hypot(p[0] - a[i - 1][0], p[2] - a[i - 1][2]) > 1e-3)), 64, r, 5), c, of));
-  sweep([[-0.34, -0.30], [-0.20, -0.04], [-0.105, 0.078], [-0.050, 0.110], [-0.012, 0.117], [0.010, 0.1115], [0.011, 0.1035], [-0.004, 0.0985]], [0.034, 0.036, 0.042], LEATHER, { seam: [-0.030, 0.1145], fine: 2, cell: 0.0016 });
+  sweep([[-0.34, -0.30], [-0.20, -0.04], [-0.105, 0.078], [-0.050, 0.110], [-0.012, 0.117], [0.010, 0.1115], [0.011, 0.1035], [-0.004, 0.0985]], [0.020, 0.021, 0.024], LEATHER, { seam: [-0.030, 0.1145], fine: 2, cell: 0.0016 });
   sweep([[-0.004, 0.0985], face(0.108, -0.006)], BLACK, RUBBER, { smooth: false, cell: 0.004 });
   sweep([face(0.108, -0.006), face(0.054, -0.006), face(0, -0.006), face(-0.054, -0.006), face(-0.108, -0.006)], [0.15, 0.155, 0.165], METAL, { smooth: false, cell: 0.0012 });
   sweep([face(-0.108, -0.006), [0.072, -0.096], [0.118, -0.097], [0.160, -0.106], [0.177, -0.128], [0.162, -0.156], [0.118, -0.168]], TAN, LEATHER, { seam: [0.106, -0.096], cell: 0.0009 });

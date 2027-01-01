@@ -135,7 +135,7 @@ void main() {
     float t = 0.02, h = 1.0; bool thing = false, out_ = opening(p, d) > 0.0;
     for (int k = 0; k < 24; k++) { vec3 q = p + d * t; float w = out_ ? 9.0 : room(q), o = things(q); h = min(w, o); thing = o < w; if (h < 0.006 || t > 3.0) break; t += clamp(h * 0.95, 0.012, 0.5); }
     if (out_ && !(thing && h < 0.01)) { open += 1.0; continue; }
-    vec3 q = p + d * t; bool floor_ = q.y < -0.95; I += walls(q) * (thing ? vec3(0.09, 0.10, 0.11) : floor_ ? vec3(0.07) : vec3(0.42, 0.42, 0.41));
+    vec3 q = p + d * t; bool floor_ = q.y < -0.95; I += walls(q) * (thing ? vec3(0.09, 0.10, 0.11) : floor_ ? vec3(0.07) : vec3(0.32, 0.32, 0.315));
   }
   I *= 1.5 / float(RAYS); // and once more, as the walls are light
   float one = way.w > 0.0 ? length(way.xyz) / way.w : 0.0; bool mapped = N.w > 0.5;
