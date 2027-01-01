@@ -81,6 +81,7 @@ Whatever spins drags space around with it, and the metric shows this as numbers 
 - On the ground, every vertex is drawn where its light comes from, using the Lorentz transform of the event where that light was emitted.
 - Colors are spectra from infrared to ultraviolet. The Doppler factor shifts them, and brightness scales as D³.
 - Your legs and engines change γv, so you never reach c.
+- Sound cannot be faster than light, so what you hear arrives with the light. Its pitch is shifted by the same Doppler factor as the colors.
 - Your watch shows the real time. The town's clocks run ahead of it by γ − 1 seconds per second while you move.
 - In space, each pixel is a ray traced through the metric around bodies with their real masses and sizes. Anything more compact than 8/9 of its Schwarzschild radius collapses.
 - A launched clock follows a geodesic, and you see it with the delay of its light. Its color is exact, but its lamp turns itself up as it flees. Without that it would look black when light is slow, because its light would reach you as infrared.
@@ -169,6 +170,7 @@ live link.
 | `src/sheet.js`, `src/controller.js`, `src/hands.js` | the menu, the buttons, the controllers and your own hands in a headset |
 | `src/tips.js`, `src/screens.js`, `src/pinch.js`, `src/comfort.js` | also in a headset: the names of the buttons, the screens of the ship, moving with bare hands, and the dark edges against nausea |
 | `src/pace.js` | how fine the picture can be on this machine |
+| `src/audio.js`, `src/ears.js` | how things sound, and what reaches you from where |
 | `src/levels.js`, `src/review.js` | the chapters: their words, their order, what is kept; the questions after the last one |
 | `src/trolley.js` | the trolley, built from code |
 | `src/lab.js`, `src/train.js`; `src/barn.js`, `src/ladder.js`; `src/bell.js`, `src/rockets.js` | what they are played with |

@@ -539,6 +539,17 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await page.evaluate(() => { game.sound.ctx.suspend(); }); await until(page, () => game.sound.ctx.state === 'suspended'); await page.mouse.click(200, 130); await until(page, () => game.sound.ctx.state === 'running');
     return page;
   },
+  async 'sounds for who explores'() {
+    const page = await open(small); assert(!await page.evaluate(() => game.sound.ctx), 'no sound before the first touch');
+    await page.evaluate(() => { game.renderer.render = () => {}; game.space.render = () => {}; window.heard = new Set(); for (const k of ['strike', 'tick', 'notch', 'ice', 'pins', 'rest', 'answer']) { const f = game.sound[k]; game.sound[k] = function (...a) { heard.add(k); return f.apply(this, a); }; } });
+    const hears = (k) => until(page, (q) => heard.has(q), k);
+    await page.click('#walk'); await until(page, () => game.mode === 'walk' && game.dark > 0.9 && game.sound.ctx); await page.evaluate(() => { game.set('open', true); game.tune(12, true); game.walk.x.x = -3.9; game.walk.x.z = 27.1; });
+    await hears('strike'); await hears('tick'); assert.equal(await page.evaluate(() => game.calls), 1); await page.evaluate(() => { game.since = 1; game.tune(5); }); await hears('notch');
+    await page.evaluate(() => game.goFly(0, 0)); await page.frames(3); await page.evaluate(() => { game.space.x = [1.7, 0.05, 0]; }); await page.frames(2); await page.evaluate(() => { game.space.x = [1.7, -0.05, 0]; }); await hears('ice');
+    await page.evaluate(() => { game.goFly(4, 0); const s = game.space; s.launch({ applyQuaternion: () => ({ toArray: () => s.bodies[0].x.map((v, k) => v - s.x[k]) }) }); }); await hears('pins'); await page.evaluate(() => game.tune(25)); await hears('rest');
+    assert(await page.evaluate(() => Object.keys(game.sound.voices).length === 0), 'nothing goes on sounding at the end');
+    return page;
+  },
   async 'the whole game is reset'() {
     const kept = (page) => page.evaluate(() => [...game.path.done, ...game.path.town, ...['under-the-c-way', 'under-the-c-sound'].filter((k) => localStorage.getItem(k))].length);
     const play = (page) => page.evaluate(() => { localStorage.setItem('of another page', 1); game.path.done.push(game.levels[0].id); game.path.town.push(1); game.keep(); game.set('flare', false); game.sound.set(0.1); window.old = true; });
@@ -611,7 +622,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     const page = await open(small), ride = (f) => page.evaluate(f); await ride(() => { game.exhibit(true, true); }); await page.reload(); await page.waitForFunction('window.game?.ready');
     await ride(() => { game.pace.level = 8; game.pace.tick = () => false; game.eyes.tick = () => {}; Object.defineProperty(game.eyes, 'now', { value: [64, 1] }); });
     await until(page, () => game.ride.on && game.ride.here); // by itself
-    await ride(() => { const s = game.sound, k = s.tick; window.heard = []; s.tick = (...a) => { heard.push(game.ride.n); k.apply(s, a); }; }); const kept = await ride(() => localStorage.getItem('under-the-c')), to = (n, t) => ride(`{ const r = game.ride; if (r.n !== ${n}) r.to(${n}); ${t ? `r.t = ${t};` : ''} }`);
+    await ride(() => { const s = game.sound, k = s.read; window.heard = []; s.read = (...a) => { heard.push(game.ride.n); k.apply(s, a); }; }); const kept = await ride(() => localStorage.getItem('under-the-c')), to = (n, t) => ride(`{ const r = game.ride; if (r.n !== ${n}) r.to(${n}); ${t ? `r.t = ${t};` : ''} }`);
     assert(await ride(() => { const b = document.getElementById('light').getBoundingClientRect(), s = document.getElementById('say').getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - innerWidth / 2) < 12 && b.top > innerHeight / 2 && b.bottom <= innerHeight && s.bottom <= document.getElementById('count').getBoundingClientRect().top; }), 'the speed of light is in the middle, under the words');
     await to(0, 7.9); await until(page, () => game.walk.w.length() > 1.5 && game.orbs === 0); await ride(() => { game.walk.x.z = 27.6; }); await until(page, () => game.orbs === 1 && game.s === 7); // it moves, and the orb slows light
     for (const [n, mode] of [[1, 'fly'], [2, 'fly'], [3, 'fly'], [4, 'fly']]) { await to(n); await page.waitForFunction(([n, mode]) => game.ride.n === n && game.ride.here && game.mode === mode && game.ride.t > 1.1, [n, mode], { timeout: 60000 }); }
