@@ -76,13 +76,13 @@ void main() {
     float gravel = max(bed, max(pave * 0.8, smoothstep(24.5, 22.5, length(p.xz - vec2(0.0, -42.0)) + 1.5 * (b.r - 0.5))));
     c = mix(c, mix(vec3(0.40, 0.34, 0.26), vec3(0.60, 0.53, 0.43), e.b) * (0.75 + 0.5 * b.g), gravel);
     float straw = texture2D(uGrain, p.xz * vec2(1.9, 0.63) + 0.2 * b.rg).g; // short grass, combed by the wind
-    m = bump(n, relief(p, n, 0.47, near * vec2(0.035 * (1.0 - gravel), 0.0)) + relief(p, n, 2.7, near * vec2(0.012 * (1.0 - gravel), 0.009 * gravel)));
-    c *= mix(0.45 + 0.75 * straw + 0.45 * smoothstep(0.55, 0.75, straw) * (1.0 - smoothstep(12.0, 50.0, dist)), 0.70 + 0.55 * e.b, gravel);
+    m = bump(n, relief(p, n, 0.47, near * vec2(0.035 * (1.0 - gravel), 0.0)) + relief(p, n, 2.7, near * vec2(0.007 * (1.0 - gravel), 0.009 * gravel)));
+    c *= mix(0.60 + 0.52 * straw + 0.35 * smoothstep(0.55, 0.75, straw) * (1.0 - smoothstep(12.0, 50.0, dist)), 0.70 + 0.55 * e.b, gravel);
   } else if (vMat == 1) { // travertine: veins, holes and weather
     vec4 a = tri(p, n, 0.11), b = tri(p * vec3(1.0, 1.9, 1.0), n, 0.73); // its beds lie flat, and so do its holes
     float some = smoothstep(0.46, 0.66, a.r + 0.25 * (b.a - 0.5)), pits = smoothstep(0.40, 0.08, b.b) * some;
     m = bump(n, relief(p * vec3(1.0, 1.9, 1.0), n, 0.73, near * vec2(0.0045, 0.0105 * some * smoothstep(0.75, 0.35, b.b))));
-    wet = smoothstep(0.52, 0.64, a.r + 0.16 * (b.r - 0.5) + 0.05 * (b.b - 0.5)) * smoothstep(0.985, 0.998, n.y) * step(p.y, 0.6); // it has rained
+    wet = smoothstep(0.50, 0.62, a.r + 0.16 * (b.r - 0.5) + 0.05 * (b.b - 0.5)) * smoothstep(0.985, 0.998, n.y) * step(p.y, 0.6); // it has rained
     c *= 0.72 + 0.36 * a.g + 0.34 * a.r - 0.42 * pits * (1.0 - wet);
     c *= mix(vec3(1.0), vec3(0.82, 0.72, 0.60), smoothstep(0.72, 0.9, b.a) * 0.5);
     // Rain runs down it and leaves it dark; lichen likes what faces the sky.
@@ -343,7 +343,7 @@ void main() {
   float k = max(dot(-d, n), 0.0);
   vec2 q = n.xz / (1.0 + abs(n.y)) + n.y * vec2(0.5, -0.3);
   float swirl = texture2D(uGrain, q * 0.27 + vec2(0.03, 0.05) * vT).r * texture2D(uGrain, q.yx * 0.40 - vec2(0.04, 0.02) * vT).a * 1.25;
-  float T = 2600.0 + 350.0 * k * k + 2600.0 * swirl * swirl; // cool enough to have a color: gold, with fire in it
+  float T = 2480.0 + 320.0 * k * k + 2000.0 * swirl * swirl; // cool enough to have a color: gold, with fire in it
   float len = length(vR);
   vec3 c = thermal(T, dopplerOf(d)) * 190.0;
   gl_FragColor = develop(c * exp(-0.004 * len));
@@ -498,7 +498,7 @@ export class Piazza {
     this.blocked = (x, z) => this.room(x, z) < 0.32;
     const paved = (x, z) => (Math.abs(x) < 7.6 && z < 36 && z > -30) || Math.hypot(x - info.plaza[0], z - info.plaza[1]) < 24 || Math.abs(z - info.track) < 1.7;
     const [ka, ks] = [[], []];
-    for (let i = 0; i < 30000 && ks.length < 4 * 3400; i++) {
+    for (let i = 0; i < 30000 && ks.length < 4 * 4000; i++) {
       const side = span(-1, 1), [x, z] = [Math.sign(side) * (7.4 + 44.6 * Math.abs(side) ** 1.6), span(-62, 48)], k = Math.sin(x * 0.31 + 1) * Math.cos(z * 0.27) + 0.6 * Math.sin(x * 0.13 - z * 0.17);
       if (paved(x, z) || this.blocked(x, z) || k < span(-1.2, 0.6)) continue;
       ka.push(x, this.ground(x, z) - 0.03, z, rnd() * 6.3); ks.push(span(0.30, 0.75) * (0.8 + 0.3 * k), rnd() * 6.3, 0.012, Math.min(1, Math.max(0, 0.45 + 0.5 * k * rnd())));
@@ -509,7 +509,7 @@ export class Piazza {
       const [a, r] = [rnd() * 6.283, span(60, 170)], [cx, cz] = [r * Math.sin(a), r * Math.cos(a) - 10];
       for (let k = 0; k < 13; k++) { const [x, z] = [cx + span(-3, 3) * rnd(), cz + span(-3, 3) * rnd()]; if (paved(x, z)) continue; ka.push(x, this.ground(x, z) - 0.05, z, rnd() * 6.3); ks.push(span(0.35, 0.8), rnd() * 6.3, 0.022, rnd()); }
     }
-    add(instanced(ribbons(6, 3), { iAt: [ka.slice(0, close * 4), 4], iShape: [ks.slice(0, close * 4), 4] }, close), GRASS);
+    add(instanced(ribbons(5, 3), { iAt: [ka.slice(0, close * 4), 4], iShape: [ks.slice(0, close * 4), 4] }, close), GRASS);
     add(instanced(ribbons(3, 2), { iAt: [ka.slice(close * 4), 4], iShape: [ks.slice(close * 4), 4] }, ks.length / 4 - close), GRASS);
 
     // Flocks are 1 to 3; path 0 is the tram's.

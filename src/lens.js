@@ -154,7 +154,7 @@ void main() {
   float r2 = dot(q, q); c *= 1.0 / ((1.0 + 0.75 * r2) * (1.0 + 0.75 * r2)); // cos⁴
   c *= uFade;
   c = tone(c);
-  c = mix(c, c * c * (3.0 - 2.0 * c), uGrade); // the town is printed harder than space: haze takes the black out of it
+  c = mix(c, c * c * (3.0 - 2.0 * c), uGrade * smoothstep(2.4, 1.0, e)); // the town is printed harder than space: haze takes the black out of it, unless it is dark already
   float n = fract(sin(dot(gl_FragCoord.xy + 61.0 * fract(uTime), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
   c += n * (0.022 * (1.0 - c) * sqrt(c + 0.002) + 1.0 / 255.0);
   gl_FragColor = vec4(c, 1.0);
