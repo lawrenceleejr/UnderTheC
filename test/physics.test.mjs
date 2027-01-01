@@ -303,6 +303,7 @@ test('the shadow of a moving thing is where the light is missing that it stopped
 test('what the sun and the sky give a thing that moves', () => {
   const still = lightOn([0, 0, 0]), of = (l, n) => [0, 1, 2].map((q) => l.even.reduce((s, c, k) => s + c[q] * n[k] ** 2 + l.odd[k][q] * n[k], 0));
   close(still.key, S.KEY, 0.02); close(still.to, S.SUN, 1e-9); close(of(still, [0, 1, 0]), [0.40, 0.47, 0.62], 0.01, 'sky'); close(of(still, [0, -1, 0]), [0.34, 0.27, 0.17], 0.01, 'ground'); close(of(still, [1, 0, 0]), [0.37, 0.37, 0.395], 0.01);
+  close(lightOn([0.8, 0, 0], 0, 0).key, S.KEY, 1e-9, 'with the changes of color and brightness turned off'); close(of(lightOn([0.8, 0, 0], 0, 0), [0, 1, 0]), [0.40, 0.47, 0.62], 0.02);
   const b = 0.8, l = lightOn([b, 0, 0]), c = S.SUN[0]; near(l.to[0], (c + b) / (1 + b * c), 1e-9, 'aberration');
   assert.ok(of(l, [1, 0, 0])[2] > 3 * of(l, [-1, 0, 0])[2], 'the sky is brighter ahead');
   const D = R.doppler(S.SUN, [b, 0, 0]); assert.ok(l.key[0] < S.KEY[0] * D, `dimmer when it flees the sun, D ${D}`);
