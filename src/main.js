@@ -752,12 +752,17 @@ ride.drives = {
   place(name, there) { if (!turning) cut(() => { ride.push = null; RIDES[name](); there(); }); },
   light(s, now) { if (s !== undefined) tune(s, now); return game.s; },
   happened: (what) => (what === 'inside' ? !!space.inside : !!space.watch) && !turning,
-  cue({ say: line, screen, go, turn, set: s, mesh, push }) {
+  cue({ say: line, screen, go, turn, set: s, mesh, push, swing }) {
     if (line) { const name = (!headset.session && screen) || line; ride.speaks = true; say(WORDS[name], { hold: LASTS[name] * 1000 + 1500 }); ride.speaks = false; sound.tell(name); }
     if (go !== undefined) ride.go = go;
     if (turn !== undefined) ride.turn = turn;
     if (mesh !== undefined) show('mesh', mesh);
     if (push) ride.push = push;
+    if (swing && headset.session) cut(() => {
+      if (!space.inside) return;
+      const n = _v.set(...space.inside.n).applyQuaternion(_q.copy(space.turn).invert()); // in the ship: where all light comes from
+      space.turn.multiply(_q.setFromUnitVectors(_d.set(-Math.sin(1.15), 0, -Math.cos(1.15)), n)); // now on one side
+    });
     if (s) { PREPARE[game.mode](s); if (game.mode === 'barn') { town.ladder.way = town.ladder.from; town.ladder.told = [false, false]; } }
   },
   over() { cut(() => { const vr = !!headset.session; if (kiosk) clean(); else title(); if (vr) { goWalk(); say(WORDS.thanks, { hold: 11000 }); ride.pause = 14; } }); }, // who still wears it may ride again
@@ -888,7 +893,7 @@ function frame(now, xrFrame) {
   }
   input.light = 0;
   idle(dt, vr);
-  if (ride.on) { if (!turning) ride.step(run); look.x = look.y = 0; Object.assign(headset, { move: { x: 0, y: 0, z: 0, roll: 0 }, turn: { x: 0, y: 0 }, boost: false }); Object.assign(input.move, { x: 0, y: 0, z: 0, roll: 0 }); input.boost = false; if (game.mode === 'fly' && ride.push) [input.move.x, input.move.y, input.move.z] = ride.push === 'in' ? towards(0.55) : ride.push; }
+  if (ride.on) { if (!turning) ride.step(run); look.x = look.y = 0; Object.assign(headset, { move: { x: 0, y: 0, z: 0, roll: 0 }, turn: { x: 0, y: 0 }, boost: false }); Object.assign(input.move, { x: 0, y: 0, z: 0, roll: 0 }); input.boost = false; if (game.mode === 'fly' && ride.push) [input.move.x, input.move.y, input.move.z] = ride.push === 'in' ? towards(1.3) : ride.push; }
   if (game.mode === 'fly' && !game.level) game.sky = game.s;
   if (vr && !ride.on) { Object.assign(input.move, headset.move); input.boost = headset.boost; }
   const f = game.mode === 'walk' ? onFoot : game.mode === 'barn' || game.mode === 'lab' ? beside : game.mode === 'bell' ? astern : game.mode === 'title' ? opening : aboard;

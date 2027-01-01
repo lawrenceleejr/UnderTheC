@@ -2,6 +2,7 @@
 // Each scene has a place and cues, `at` s after it comes into view. What a cue can do is in main.js, at `drives`:
 // `say`: a line of words.json; `s`: where the slider of light goes, in `over` s; `go`: m/s along the avenue; `turn`: on a
 // screen, where to look, in rad; `set`: what PREPARE in main.js wants for that place; `mesh`; `push`: of the ship's engines, 'in' is toward the planet.
+// `swing`: in a headset, the ship turns in the dark until the light is on one side.
 // A scene lasts `long` s, or until something has happened, and then at most `long`.
 import WORDS from './words.json' with { type: 'json' };
 import LONG from './voice.json' with { type: 'json' };
@@ -28,7 +29,7 @@ export const RIDE = [
     { at: 1, say: 'saturn' }, { at: 4, push: [0.12, 0.05, 0] }, { at: 6, s: 4, over: 6, say: 'rings' }, { at: 16, s: 5, over: 1, say: 'hole', push: [0, 0, 0] },
   ] },
   { long: 20, until: 'inside', cues: [{ at: 0, say: 'dive' }, { at: 2, push: 'in' }] },
-  { long: 25, until: 'outside', cues: [{ at: 1.5, say: 'inside', push: [0, 0, 0] }] },
+  { long: 25, until: 'outside', cues: [{ at: 0, push: [0, 0, 0], swing: true }, { at: 1.5, say: 'inside' }] },
   { long: 17, cues: [{ at: 1.5, say: 'outside' }, { at: 11.5, say: 'magic' }] },
   { place: 'out', long: 24, cues: [{ at: 1, say: 'bye' }, { at: 3, s: 0, over: 4 }, { at: 8, say: 'thanks', screen: 'thanks2' }] },
 ];
