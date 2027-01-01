@@ -18,7 +18,7 @@ export class Tips extends Group {
   /** `hand`: 'left' or 'right'; `controller`: of controller.js. */
   constructor(hand, controller) {
     super(); Object.assign(this, { hand, controller, side: hand === 'left' ? -1 : 1, on: 0, order: '' }); this.visible = false;
-    this.text = sheet(W, PX[1] / K, ...PX); this.text.renderOrder = 41.2;
+    this.text = sheet(W, PX[1] / K, ...PX); this.text.renderOrder = 46.2; // beside the hand, and its lines over it
     // Two straight pieces and a dot for each name. A piece is 4 corners; `aAt`: which side of the line, and how far along the edge of the dot.
     const n = MAX * 12, g = this.lines = new BufferGeometry(), at = new Float32Array(2 * n), idx = [];
     for (let q = 0; q < MAX * 3; q++) { at.set([-1, -1, -1, 1, 1, -1, 1, 1], 8 * q); idx.push(4 * q, 4 * q + 1, 4 * q + 2, 4 * q + 1, 4 * q + 3, 4 * q + 2); }
@@ -33,7 +33,7 @@ export class Tips extends Group {
       fragmentShader: `uniform float uOn; varying vec2 vAt; varying float vDot;
         void main() { float d = vDot > 0.5 ? length(vAt) : abs(vAt.y), k = vDot > 0.5 ? 0.55 : 0.36, px = max(fwidth(d), 1e-4), ink = clamp((k - d) / px + 0.5, 0.0, 1.0), dark = 1.0 - smoothstep(k, 1.0, d); // white, with a soft dark edge to be seen before the sky
           float a = max(ink, 0.55 * dark); if (a < 0.01) discard; gl_FragColor = vec4(vec3(0.06, 0.05, 0.045) * (1.0 - ink) + vec3(0.96, 0.93, 0.90) * ink, a * uOn); }`,
-    })); this.ink.frustumCulled = false; this.ink.renderOrder = 41.1;
+    })); this.ink.frustumCulled = false; this.ink.renderOrder = 46.1;
     this.add(this.text, this.ink);
   }
   /** `plain`: on something dark, as the screens of the ship are behind them. */
