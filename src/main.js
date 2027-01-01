@@ -719,9 +719,20 @@ $('anew').onclick = startOver; $('o-kiosk').onchange = (e) => exhibit(e.target.c
 /** Someone puts the headset on, or wakes the screen: `ms` after the last one looked. */
 let unseen = 0;
 document.addEventListener('visibilitychange', () => { if (document.hidden) unseen = performance.now(); else if (kiosk && !headset.session && unseen && performance.now() - unseen > 3000) anew(); });
+/** A headset that nobody has worn for 2 s is ready for the next one. Some say when it is taken off; others only stop asking for pictures. */
+const OFF = 2000;
+let beat = 0;
+const ready = () => { headset.done = true; anew(); game.dark = 0; }; // the next one sees nothing of the last
+setInterval(() => {
+  const now = performance.now(), slept = now - beat > 1600; beat = now; // the page was asleep itself, or busy: then no picture says nothing
+  if (!kiosk || headset.done || !headset.session || !headset.seen) return;
+  if (headset.off ? now - headset.off > OFF : !slept && now - headset.seen > OFF) ready();
+}, 250);
+/** With each picture in a headset. */
 function puton(now, ms) {
-  const away = headset.off ? (headset.session.visibilityState === 'hidden' ? 0 : now - headset.off) : ms > 8000 ? ms : 0; // some sleep without a word
-  if (!away) return; headset.off = 0; if (kiosk && away > 1500) anew();
+  if (headset.session.visibilityState === 'hidden') return;
+  const away = headset.off ? performance.now() - headset.off : ms > 8000 ? ms : 0, done = headset.done; headset.off = 0; headset.done = false; headset.seen = performance.now();
+  if (kiosk && !done && away > OFF) { ready(); headset.done = false; }
 }
 try { kiosk = JSON.parse(localStorage.getItem(KIOSK)); } catch { /* private window */ }
 if (kiosk) { $('o-kiosk').checked = true; $('anew').hidden = false; document.body.classList.add('kiosk'); } else if (/[?&]kiosk\b/.test(location.search)) exhibit(true);

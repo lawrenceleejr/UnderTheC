@@ -567,9 +567,12 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await vr.evaluate(() => { game.set('flare', false); game.sound.set(0.3); game.exhibit(true); }); await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting && /sit down/.test(game.headset.text)); await used(vr);
     await vr.evaluate(() => { game.cut(() => game.goFly(1, 3)); }); await until(vr, () => game.mode === 'fly' && game.dark > 0.9);
     const wear = (on) => vr.evaluate((w) => { device.updateVisibilityState(w ? 'visible' : 'hidden'); }, on); // IWER: as when one takes it off
-    await wear(false); await vr.waitForTimeout(400); await wear(true); await vr.waitForTimeout(600); assert(await vr.evaluate(() => game.mode === 'fly'), 'only shifted on the head');
-    await wear(false); await vr.waitForTimeout(1900); await wear(true); await until(vr, () => game.mode === 'walk' && game.dark > 0.9 && /sit down/.test(game.headset.text));
+    await wear(false); await vr.waitForTimeout(900); await wear(true); await vr.waitForTimeout(600); assert(await vr.evaluate(() => game.mode === 'fly'), 'only shifted on the head');
+    await wear(false); await vr.waitForFunction(() => game.headset.done, null, { polling: 100 }); await wear(true); await until(vr, () => game.mode === 'walk' && game.dark > 0.9 && /sit down/.test(game.headset.text));
     assert(await fresh(vr) && await vr.evaluate(() => game.renderer.xr.isPresenting), 'ready for the next one, still in VR'); await vr.evaluate(() => game.act('go', true)); await until(vr, () => game.lesson);
+    await used(vr); const before = await vr.evaluate(() => { const s = game.headset.session; window.ask = s.requestAnimationFrame; s.requestAnimationFrame = (f) => { window.held = f; return 0; }; return performance.now(); }); // a headset that says nothing: it only asks for no more pictures
+    await vr.waitForFunction(() => game.headset.done, null, { polling: 100 }); assert(await vr.evaluate((t) => performance.now() - t, before) > 1900, 'not sooner'); await vr.evaluate(() => { const s = game.headset.session; s.requestAnimationFrame = window.ask; s.requestAnimationFrame(window.held); });
+    await until(vr, () => game.mode === 'walk' && !game.lesson && game.dark > 0.9 && /sit down/.test(game.headset.text)); assert(await fresh(vr), 'and then, too');
     return vr;
   },
   async 'a headset'() {
