@@ -15,10 +15,10 @@ export const sheet = (w, h, px, py, k = 1) => {
   return Object.assign(m, { canvas: { width: px, height: py }, g, map, wide: w, high: h, zones: [] });
 };
 const box = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
-/** A button; `z`: { label, note, on, off, tick }. */
+/** A button; `z`: { label, note, on, off, tick, red }. */
 function button(g, z, x, y, w, h, hover, size = 40) {
   g.globalAlpha = z.off ? 0.45 : 1;
-  g.fillStyle = hover && !z.off ? 'rgba(255,196,107,0.26)' : z.on && z.tick === undefined ? 'rgba(111,214,207,0.20)' : 'rgba(255,255,255,0.075)'; box(g, x, y, w, h, 18); g.fill();
+  g.fillStyle = z.red ? (hover ? '#d4452d' : '#b4331f') : hover && !z.off ? 'rgba(255,196,107,0.26)' : z.on && z.tick === undefined ? 'rgba(111,214,207,0.20)' : 'rgba(255,255,255,0.075)'; box(g, x, y, w, h, 18); g.fill();
   g.lineWidth = 3; g.strokeStyle = hover && !z.off ? GOLD : z.on && z.tick === undefined ? TEAL : 'rgba(255,255,255,0.20)'; g.stroke();
   g.textBaseline = 'middle'; const m = y + h / 2 + 3; let left = x + 28;
   if (z.tick !== undefined) { // on or off
@@ -43,7 +43,7 @@ export function menu(m, rows, hover) {
   const tall = rows.reduce((s, r) => s + (r.title ? 62 : r.pairs ? 40 + r.pairs.length * 62 : r.slider ? 112 : Math.ceil(r.buttons.length / r.cols) * ((r.high ?? 88) + 16) + 14), 0) + 76;
   if (!m.glass) { g.fillStyle = 'rgba(16,13,12,0.93)'; box(g, 0, 0, W, tall, 44); g.fill(); }
   for (const r of rows) {
-    if (r.title) { g.fillStyle = DIM; g.font = '400 32px Inter, sans-serif'; g.textAlign = 'left'; g.fillText(r.title, P + 4, y + 40); y += 62; } else if (r.pairs) { // what each control does
+    if (r.title) { g.fillStyle = r.head ? INK : DIM; g.font = `400 ${r.head ? 46 : 32}px Inter, sans-serif`; g.textAlign = 'left'; g.fillText(r.title, P + 4, y + 40); y += 62; } else if (r.pairs) { // what each control does
       for (const [what, does] of r.pairs) { g.textAlign = 'left'; g.font = '400 36px Inter, sans-serif'; g.fillStyle = GOLD; g.fillText(what, P + 4, y + 42, 520); g.fillStyle = INK; g.fillText(does, P + 560, y + 42, W - 2 * P - 560); y += 62; }
       y += 40;
     } else if (r.slider) {

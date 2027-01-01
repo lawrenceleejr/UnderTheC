@@ -528,7 +528,7 @@ headset.lamp = () => { const n = list().length - 1; return { label: 'Speed of li
 headset.rows = () => {
   const go = (f) => () => { headset.toggle(false); quiet(); cut(f); }, does = (what) => () => { headset.toggle(false); act(what); };
   const tick = (label, k, on = set[k]) => ({ label, tick: 1, on, run: () => { show(k, !set[k]); sound.click(); } });
-  const rows = [{ cols: 4, buttons: [{ label: 'Home', on: page === 'play', run: () => { page = 'play'; } }, { label: 'Options', on: page === 'options' || page === 'reset', run: () => { page = 'options'; } }, { label: 'Controls', on: page === 'controls', run: () => { page = 'controls'; } }, { label: 'Close', run: shut }] }];
+  const rows = [{ cols: 4, buttons: [{ label: 'Home', on: page === 'play', run: () => { page = 'play'; } }, { label: 'Options', on: page === 'options', run: () => { page = 'options'; } }, { label: 'Controls', on: page === 'controls', run: () => { page = 'controls'; } }, { label: 'Close', run: shut }] }];
   if (page === 'play') {
     if (game.mode !== 'end') rows.push({ slider: headset.lamp() });
     if (diagram() && game.step === null) rows.push({ title: 'Point of view' }, { cols: 3, buttons: [...$('frames').children].map((b, i) => ({ label: b.lastChild.textContent, on: i === game.frame, run: does(`to${i}`) })) });
@@ -537,7 +537,7 @@ headset.rows = () => {
     rows.push({ cols: 2, size: 36, buttons: LEVELS.map((l, i) => { const w = set.open || path.done.includes(l.id) ? null : waits(i); return { left: 1, label: i ? `${i}  ${l.title}` : l.title, on: game.level === l, off: !!w, note: w ? (w.after ? 'After the one before' : `Find ${orbsMore(w)}`) : '', run: go(() => enter(i)) }; }) });
     rows.push({ cols: 2, size: 36, buttons: [{ label: 'Synchronize clocks', run: does('sync') }, { label: 'Leave VR', run: () => headset.session.end() }] });
   } else if (page === 'reset') {
-    rows.push({ title: 'This clears your orbs, chapters and settings.' }, { title: 'It cannot be undone, and it leaves VR.' }, { cols: 2, buttons: [{ label: 'Cancel', run: () => { page = 'options'; } }, { label: 'Reset game', run: reset }] });
+    return [{ title: 'Reset the whole game?', head: 1 }, { title: 'Nothing has been reset yet. If you go on, all your orbs, chapters and' }, { title: 'settings are lost, and you leave VR. This cannot be undone.' }, { cols: 1, high: 104, buttons: [{ label: 'Yes, reset everything', red: 1, run: reset }, { label: 'Cancel', run: () => { page = 'options'; } }] }];
   } else if (page === 'controls') {
     const ship = game.mode === 'fly';
     rows.push({ title: 'Left hand' }, { pairs: [['Stick', ship ? 'Fly' : 'Walk'], ['Trigger', ship ? 'Fly faster' : 'Run'], ...(ship ? [['Grip', 'Down']] : []), ['X', 'Set the clocks, when you stand still'], ['Y', 'Menu'], ['Click the stick', 'Clear view']] },
@@ -562,7 +562,7 @@ async function reset() {
   try { await headset.session?.end(); } catch { /* it has ended */ }
   location.reload();
 }
-const ask = (on) => { $('sure').hidden = !on; $('doors').hidden = on; };
+const ask = (on) => { $('sure').hidden = !on; $('options').classList.toggle('asks', on); };
 $('o-reset').onclick = () => { ask(true); $('o-keep').focus(); };
 $('o-keep').onclick = () => { ask(false); $('o-reset').focus(); };
 $('o-clear').onclick = reset;

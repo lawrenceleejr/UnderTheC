@@ -446,12 +446,13 @@ const tests = {
       assert.equal(await kept(page), 0, 'nothing is left'); assert(await page.evaluate(() => game.mode === 'title' && document.getElementById('o-flare').checked && game.sound.volume === 0.6 && localStorage.getItem('of another page') === '1'), 'settings are as at first');
     };
     const page = await open(small); await play(page);
-    await page.click('#setup'); await page.click('#o-reset'); assert(await page.evaluate(() => { const [a, b] = ['o-keep', 'o-clear'].map((i) => document.getElementById(i).getBoundingClientRect().x); return a < b; }), 'a second click does no harm'); await page.click('#o-keep'); assert(await kept(page) === 4 && await page.isVisible('#o-reset'), 'one can think again');
+    await page.click('#setup'); await page.waitForTimeout(600); const at = await page.evaluate(() => { const b = document.getElementById('o-reset').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }); await page.click('#o-reset'); assert(await page.isVisible('#o-clear') && await page.isHidden('#o-see') && /Nothing has been reset yet/.test(await page.textContent('#sure')), 'there is only the question');
+    assert(await page.evaluate(([x, y]) => !document.elementFromPoint(x, y).closest('button'), at), 'a second click does no harm'); await page.click('#o-keep'); assert(await kept(page) === 4 && await page.isVisible('#o-reset'), 'one can think again');
     await page.click('#o-reset'); await page.click('#o-clear'); await fresh(page); assert.deepEqual(page.bad, []); await page.context().browser().close();
     const vr = await open(small, async (p) => { await p.addInitScript({ path: IWER }); await p.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.position.set(0, 1.18, 0); }); });
     await play(vr); await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting);
     const press = (label) => vr.evaluate((l) => { game.headset.rows().flatMap((r) => r.buttons ?? []).filter((b) => b.label === l).at(-1).run(); }, label);
-    await press('Options'); await press('Reset game'); await press('Cancel'); assert(await kept(vr) === 4); await press('Reset game'); await press('Reset game'); await fresh(vr);
+    await press('Options'); await press('Reset game'); await press('Cancel'); assert(await kept(vr) === 4); await press('Reset game'); await press('Yes, reset everything'); await fresh(vr);
     return vr;
   },
   async 'a headset'() {
