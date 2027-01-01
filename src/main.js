@@ -724,7 +724,7 @@ function startOver() {
   const calm = () => { b.classList.remove('sure'); t.textContent = 'Start over'; };
   if (b.classList.contains('sure')) { calm(); anew(); } else { b.classList.add('sure'); t.textContent = 'Press again to start over'; b.wait = setTimeout(calm, 3500); }
 }
-$('anew').onclick = startOver; $('o-kiosk').onchange = (e) => exhibit(e.target.checked); $('o-tour').onchange = (e) => exhibit(true, e.target.checked);
+$('anew').onclick = startOver; $('o-kiosk').onchange = (e) => exhibit(e.target.checked); $('o-tour').onchange = (e) => { exhibit(true, e.target.checked); ride.soon = e.target.checked; };
 /** Someone puts the headset on, or wakes the screen: `ms` after the last one looked. */
 let unseen = 0;
 document.addEventListener('visibilitychange', () => { if (document.hidden) unseen = performance.now(); else if (kiosk && !headset.session && unseen && performance.now() - unseen > 3000) anew(); });
@@ -744,7 +744,9 @@ function puton(now, ms) {
   if (kiosk && !done && away > OFF) { ready(); headset.done = false; }
 }
 try { kiosk = JSON.parse(localStorage.getItem(KIOSK)); } catch { /* private window */ }
-if (kiosk) { $('o-kiosk').checked = true; $('o-tour').checked = !!kiosk.tour; $('anew').hidden = false; document.body.classList.add('kiosk'); } else if (/[?&]kiosk\b/.test(location.search)) exhibit(true, /[?&]kiosk=ride\b/.test(location.search));
+const asked = /[?&]kiosk(=ride)?\b/.exec(location.search); // the address counts for more than what was here before
+if (kiosk && asked && !kiosk.tour !== !asked[1]) kiosk = null;
+if (kiosk) { $('o-kiosk').checked = true; $('o-tour').checked = !!kiosk.tour; $('anew').hidden = false; document.body.classList.add('kiosk'); } else if (asked) exhibit(true, !!asked[1]);
 game.exhibit = exhibit; game.anew = anew;
 
 /* ---------- the ride ---------- */
@@ -804,27 +806,31 @@ ride.begin = () => {
   ride.pause = 0; ride.quit = false; walk.glide = true; ride.start();
 };
 ride.end = () => {
-  ride.stop(); ride.stars = ride.offer = walk.glide = headset.cast = false; $('quick').hidden = true; space.fallen.me = 0; headset.bare = false; document.body.classList.remove('ride'); town.lay(null);
+  ride.stop(); $('again').hidden = true; tapped = -Infinity; ride.stars = ride.offer = walk.glide = headset.cast = false; $('quick').hidden = true; space.fallen.me = 0; headset.bare = false; document.body.classList.remove('ride'); town.lay(null);
   if (game.saw) { for (const k in game.saw) show(k, game.saw[k]); game.saw = null; }
   for (const k in ride.had) if (set[k] !== ride.had[k]) show(k, ride.had[k]);
   game.flown = false; // what one has found in space counts again
 };
 /** In kiosk mode with the ride: it begins when somebody has worn the headset for a moment, and on a screen when nobody touches it. */
-let worn = 0, touched = -Infinity;
+let worn = 0, touched = -Infinity, tapped = -Infinity;
 function idle(dt, vr) {
   if (ride.quit && !turning) { ride.quit = false; if (ride.on) cut(title); }
   const still = (performance.now() - touched) / 1000;
   if (kiosk?.tour && !vr && !turning && still > 120 && (game.options || !(ride.on || game.mode === 'title'))) { touched = performance.now(); anew(); } // somebody has gone away
   const open = vr && headset.menu.visible; headset.bare = ride.on && !open;
   if (vr && ride.offer && !open && headset.any) act('go');
+  if (!vr && ride.soon && !game.options && !turning && game.dark > 0.9) { ride.soon = false; if (kiosk?.tour && !ride.on) { ride.begin(); return; } } // just turned on in the options
   if (!kiosk?.tour || ride.free || (ride.on && !open) || turning || game.dark < 0.9) { worn = 0; return; }
   worn += dt;
   if (vr) { if (open) { if (worn > 25) { headset.toggle(false); worn = 0; } } else if (worn > Math.max(2.5, ride.pause)) ride.begin(); return; }
-  if (game.mode === 'title' && !game.options && worn > 5 && still > 12) ride.begin();
+  if (game.mode === 'title' && !game.options && worn > 3 && still > 12) ride.begin();
 }
+for (const t of ['pointerup', 'keydown']) addEventListener(t, () => { if (ride.on) sound.start(); }); // browsers allow sound only from a touch or a key on
 for (const t of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(t, (e) => {
   touched = performance.now();
-  if (ride.on && !headset.session && !game.options && (t === 'pointerdown' ? !e.target.closest?.('#tools, #options, #anew') : t === 'keydown' && /^(Key[A-NP-Z]|Arrow|Space|Enter|Digit)/.test(e.code))) ride.quit = true; // somebody wants to play
+  if (ride.on && !headset.session && !game.options && (t === 'pointerdown' ? !e.target.closest?.('#tools, #options, #anew') : t === 'keydown' && /^(Key[A-NP-Z]|Arrow|Space|Enter|Digit)/.test(e.code))) { // somebody wants to play, or only to have sound
+    if (e.pointerType === 'touch' && touched - tapped > 4000) { tapped = touched; $('again').hidden = false; setTimeout(() => { $('again').hidden = true; }, 4000); } else ride.quit = true;
+  }
 }, { passive: true });
 const greet = () => { if (kiosk?.tour) say('Welcome! The ride starts in a moment.', { hold: 5000 }); else sit(); };
 

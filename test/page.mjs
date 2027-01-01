@@ -1,6 +1,6 @@
 // Plays the built game in a browser, faster than a person would: node test/page.mjs [name …]
 // Needs `npm run build`. Tests that run side by side have a browser each.
-import { chromium } from 'playwright';
+import { chromium, devices } from 'playwright';
 import { preview } from 'vite';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -589,6 +589,14 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await until(page, () => game.ride.on && game.ride.here); await page.mouse.click(300, 120); await until(page, () => !game.ride.on && game.mode === 'title'); // somebody wants to play
     return page;
   },
+  async 'the ride, on a phone'() {
+    const page = await open({ ...devices['iPhone 14'], deviceScaleFactor: 1 }), ride = (f) => page.evaluate(f); await ride(() => { game.exhibit(true); }); // it was used for something else before
+    await page.goto(page.url().replace(/[?#].*/, '') + '?kiosk=ride'); await page.waitForFunction('window.game?.ready'); await ride(() => { game.pace.level = 8; game.pace.tick = () => false; game.eyes.tick = () => {}; Object.defineProperty(game.eyes, 'now', { value: [64, 1] }); });
+    await until(page, () => game.ride.on && game.ride.here); await page.touchscreen.tap(200, 300); await page.frames(3); assert(await ride(() => game.ride.on && !document.getElementById('again').hidden), 'the first touch brings the sound');
+    await page.touchscreen.tap(200, 300); await until(page, () => !game.ride.on && game.mode === 'title' && game.dark > 0.9); assert(await ride(() => document.getElementById('again').hidden), 'the second one ends the ride');
+    await ride(() => { game.exhibit(false); game.cut(() => game.goWalk()); }); await until(page, () => game.mode === 'walk' && game.dark > 0.9); await ride(() => { document.getElementById('t-options').click(); document.getElementById('o-tour').click(); }); await page.frames(3); assert(await ride(() => !game.ride.on)); await ride(() => document.getElementById('t-options').click()); await until(page, () => game.ride.on && game.ride.here); // turned on in the options, it starts when they close
+    return page;
+  },
   async 'the ride, in a headset'() {
     const vr = await open(small, async (p) => { await p.addInitScript({ path: IWER }); await p.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.position.set(0.3, 1.18, 0.2); d.quaternion.set(0, Math.sin(0.5), 0, Math.cos(0.5)); }); });
     await vr.evaluate(() => { game.exhibit(true, true); const { headset: h } = game, say = h.say; window.said = []; h.say = function (t, ...a) { if (t) said.push([Math.round(performance.now()), t]); return say.call(this, t, ...a); }; }); await vr.click('#vr');
@@ -599,7 +607,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await vr.evaluate(() => { game.ride.t = 7.9; device.controllers.left.updateAxes('thumbstick', 1, 0); }); await until(vr, () => game.walk.w.length() > 1.5); assert(await vr.evaluate(() => Math.abs(game.walk.w.x) < 0.3 && !Object.values(game.headset.hands).some((h) => h.visible)), 'hands do nothing'); await vr.evaluate(() => device.controllers.left.updateAxes('thumbstick', 0, 0));
     assert(await vr.evaluate(() => { game.act('menu'); return !game.headset.menu.visible; })); assert(await vr.evaluate(() => { game.act('menu'); game.act('menu'); return game.headset.menu.visible; }), 'Y three times is for those who know'); await vr.evaluate(() => game.act('menu')); await until(vr, () => !game.headset.menu.visible && game.headset.bare);
     await wear(false); await vr.waitForFunction(() => game.headset.done, null, { polling: 100 }); await wear(true); await until(vr, () => !game.ride.on && game.mode === 'walk'); await until(vr, () => game.ride.on && game.ride.n === 0 && game.ride.here); // for the next one
-    await vr.evaluate(() => { game.ride.to(9); }); await until(vr, () => game.ride.here && game.mode === 'end' && game.headset.credits.visible && !game.headset.dash.mid.visible); await vr.evaluate(() => { game.ride.t = 34.8; }); await until(vr, () => !game.ride.on && game.mode === 'walk'); await until(vr, () => game.ride.on && game.ride.here); // again, for who does nothing
+    await vr.evaluate(() => { game.ride.to(9); }); await until(vr, () => game.ride.here && game.mode === 'end' && game.headset.credits.visible && !game.headset.dash.mid.visible); await vr.evaluate(() => { game.ride.t = 34.8; }); await until(vr, () => !game.ride.on && game.mode === 'walk'); await vr.evaluate(() => { game.ride.pause = 0; }); await until(vr, () => game.ride.on && game.ride.here); // again, for who does nothing
     await vr.evaluate(() => { game.ride.to(9); }); await until(vr, () => game.ride.here && game.mode === 'end'); await vr.evaluate(() => { game.ride.t = 8.9; }); await until(vr, () => game.ride.offer); await vr.evaluate(() => device.controllers.left.updateButtonValue('trigger', 1)); await vr.frames(3); await vr.evaluate(() => device.controllers.left.updateButtonValue('trigger', 0));
     await until(vr, () => !game.ride.on && game.mode === 'walk' && game.dark > 0.9 && game.lesson); assert(await vr.evaluate(() => game.ride.free && !game.headset.bare && game.renderer.xr.isPresenting), 'and who pulls a trigger plays, from the tutorial on');
     return vr;
