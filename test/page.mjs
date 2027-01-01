@@ -684,12 +684,12 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
   // SEED=1,2,3 tries others; STEPS is how much of it.
   async 'anything, in any order'() {
     const page = await open({ ...small, every: 40 });
-    for (const seed of (process.env.SEED ?? '1,2,3').split(',')) { const bad = await page.evaluate(chaos, { seed: +seed, steps: +(process.env.STEPS ?? 150) }); assert.equal(bad, null, JSON.stringify(bad, null, 1)); assert.deepEqual(page.bad, [], `seed ${seed}`); }
+    for (const seed of (process.env.SEED ?? '1,2,3').split(',')) { const bad = await page.evaluate(chaos, { seed: +seed, steps: +(process.env.STEPS ?? 150) }); if (bad) assert.fail(JSON.stringify(bad, null, 1)); assert.deepEqual(page.bad, [], `seed ${seed}`); }
     return page;
   },
   async 'anything, in any order, in a headset'() {
     const vr = await open({ ...small, every: 60 }, headset);
-    for (const seed of (process.env.SEED ?? '1,2,3').split(',')) { await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting && game.dark > 0.9); const bad = await vr.evaluate(chaos, { seed: +seed, steps: +(process.env.STEPS ?? 150), vr: true }); assert.equal(bad, null, JSON.stringify(bad, null, 1)); assert.deepEqual(vr.bad, [], `seed ${seed}`); }
+    for (const seed of (process.env.SEED ?? '1,2,3').split(',')) { await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting && game.dark > 0.9); const bad = await vr.evaluate(chaos, { seed: +seed, steps: +(process.env.STEPS ?? 150), vr: true }); if (bad) assert.fail(JSON.stringify(bad, null, 1)); assert.deepEqual(vr.bad, [], `seed ${seed}`); }
     return vr;
   },
   async 'a browser that gives little: no WebGL 2, nothing kept, a mistake in one picture'() {

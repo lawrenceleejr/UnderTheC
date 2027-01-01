@@ -35,7 +35,7 @@ export function chaos({ seed, steps, vr }) {
   const wrong = () => {
     const { space: s, walk: w } = game, on = !!game.headset.session;
     if (!good([game.c, game.aim, game.s, ...w.x.toArray(), ...w.beta.toArray(), w.gamma, w.yaw, game.town.time])) return 'a number on the ground is none';
-    if (s.x && !good([s.x, s.u, s.turn.toArray(), s.own])) return 'a number in space is none';
+    if (s.turn && !good([s.x, s.u, s.turn.toArray(), s.own])) return 'a number in space is none';
     if (!(game.c > 0) || w.gamma < 0.999999) return `light at ${game.c}, γ ${w.gamma}`;
     if (!on && (game.mode === 'title') !== document.body.classList.contains('title')) return 'the title does not match the place';
     if (!game.lesson && game.ride.on !== document.body.classList.contains('ride')) return 'the ride does not match';
