@@ -33,6 +33,7 @@ export class Headset {
     this.menu = plane(1.28, 1.246, 1500, 1460); this.menu.visible = false; this.menu.renderOrder = 42;
     this.tab = plane(0.27, 0.1026, 1000, 380, 0.7); // at the left hand: the speed of light, and the menu
     this.bar = plane(0.75, 0.285, 1000, 380, 0.8); this.bar.visible = false; // on the ride: the speed of light, under the words
+    this.credits = plane(1.1, 0.88, 1400, 1120, 0.9); this.credits.visible = false; this.cast = false; // at the end of the ride
     this.ray = new Mesh(new CylinderGeometry(0.0014, 0.0022, 1, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.5), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.8, depthTest: false, toneMapped: false })); this.ray.renderOrder = 43;
     this.dot = new Mesh(new SphereGeometry(0.008, 16, 12), new MeshBasicMaterial({ color: 0xffffff, depthTest: false, toneMapped: false, transparent: true })); this.dot.renderOrder = 44;
     this.hands = { left: controller('left', 'Y  Menu', 'X  Set clocks', 'Trigger  Faster light'), right: controller('right') };
@@ -42,7 +43,7 @@ export class Headset {
     this.star = ['one star', 'the same star'].map((name) => { // rings around two places in the sky
       const m = plane(3, 2, 384, 256), { g } = m; g.strokeStyle = g.fillStyle = '#ffc46b'; g.lineWidth = 3; g.beginPath(); g.arc(192, 128, 48, 0, 6.2832); g.stroke(); g.font = '400 30px Inter, sans-serif'; g.textAlign = 'center'; g.fillText(name, 192, 58); m.map.needsUpdate = true; m.visible = false; return m;
     });
-    this.tools.add(...this.star, this.wrist, this.words, this.race, this.fall, this.chart, this.pointer, this.menu, this.tab, this.bar, this.ray, this.dot, this.hands.left, this.hands.right, this.hands.left.label, this.hands.right.label, ...Object.values(this.dash));
+    this.tools.add(...this.star, this.wrist, this.words, this.race, this.fall, this.chart, this.pointer, this.menu, this.tab, this.bar, this.credits, this.ray, this.dot, this.hands.left, this.hands.right, this.hands.left.label, this.hands.right.label, ...Object.values(this.dash));
   }
 
   async supported() { try { return !!(await navigator.xr?.isSessionSupported('immersive-vr')); } catch { return false; } }
@@ -229,6 +230,15 @@ export class Headset {
     m.shows = now; draw(); m.map.needsUpdate = true;
   }
 
+  /** Who made it, straight ahead. */
+  names(dt) {
+    const { credits: m, cast } = this; m.visible = cast && !this.menu.visible; if (!m.visible) { m.drawn = false; return; }
+    m.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.9, 0.20, -Math.cos(this.yaw) * 1.9)); m.rotation.set(0, this.yaw, 0, 'YXZ');
+    m.material.opacity = m.drawn ? Math.min(1, m.material.opacity + dt / 1.2) : 0; if (m.drawn) return; m.drawn = true;
+    const { g, map } = m, line = (t, y, size, color = '#f5eee6', face = '400') => { g.font = `${face} ${size}px Inter, sans-serif`; g.fillStyle = color; g.fillText(t, 700, y); };
+    const draw = () => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 1400, 1120); g.textAlign = 'center'; line('Under the c', 130, 104, '#ffc46b', '500'); line('Made by Lawrence Lee', 270, 52); line('Professor of Physics & Astronomy, UTK', 336, 40, '#c9bfb2'); line('Inspired by A Slower Speed of Light', 454, 44); line('from the MIT Game Lab', 514, 40, '#c9bfb2'); line('Written with Claude, drawn with three.js', 620, 44); if (logo.complete && logo.naturalWidth) g.drawImage(logo, 595, 700, 210, 210); map.needsUpdate = true; };
+    const logo = this.logo ??= Object.assign(new Image(), { src: './logos/nsf.png' }); draw(); if (!logo.complete) logo.onload = draw;
+  }
   /** The tools live in the frame of the floor one stands on, as the head does. */
   place(state, dt, aim) {
     this.show(dt);
@@ -236,9 +246,10 @@ export class Headset {
     this.tick = (this.tick ?? 0) + dt;
     const ship = this.ship = state.kind === 'fly'; this.beside = state.beside; this.eye = state.eye;
     const bare = open || this.clear || this.bare;
-    this.star.forEach((m, i) => { const d = this.twins?.[i]; m.visible = !!d && ship && !bare; if (m.visible) { m.position.copy(this.head).addScaledVector(d, 12); face(m, this.head); } });
+    this.star.forEach((m, i) => { const d = this.twins?.[i]; m.visible = !!d && ship && !open && !this.clear; if (m.visible) { m.position.copy(this.head).addScaledVector(d, 12); face(m, this.head); } });
     for (const k in dash) { const m = dash[k], { x, y, z, yaw, tilt } = SCREENS[k]; m.visible = ship && !state.eye; m.position.copy(this.seat).add(_v.set(x, y, z)); m.rotation.set(tilt, yaw, 0, 'YXZ'); }
     this.bar.visible = this.bare && !open && (!ship || !!state.eye); // the dashboard has one
+    this.names(dt);
     this.redraw(state, ship, dt);
     // Words follow the head, but late, and stay level.
     _v.set(0, 0, -1).applyQuaternion(this.look); _v.y = 0;

@@ -7,7 +7,6 @@
   "stop": 2.2,
   "earth": 2.93,
   "bend": 3.16,
-  "more": 2.73,
   "saturn": 1.61,
   "rings": 3.86,
   "hole": 5.13,
@@ -15,7 +14,13 @@
   "inside": 4.94,
   "outside": 5.58,
   "magic": 3.66,
-  "bye": 4.72,
-  "thanks": 4.7,
-  "thanks2": 3.23
+  "dark": 4.58,
+  "twice": 6.85,
+  "ring": 3.92,
+  "ball": 5.0,
+  "you": 5.99,
+  "end": 6.08,
+  "stay": 3.78,
+  "stay2": 3.2,
+  "more": 2.73
 }

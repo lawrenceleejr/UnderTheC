@@ -16,6 +16,7 @@ export class Walk {
   eye = new Vector3(); // in the head's frame: sway of the head
   roll = 0;
   gamma = 1; beta = new Vector3();
+  glide = false; // on the ride one does not bounce
   trail = []; // [t of the town, x, z]
 
   constructor(town) { this.town = town; }
@@ -51,7 +52,7 @@ export class Walk {
       }
     }
     const floor = town.ground(x.x, x.z);
-    x.y += (floor - x.y) * (1 - Math.exp(-dt * 11));
+    x.y += (floor - x.y) * (1 - Math.exp(-dt * (this.glide ? 2 : 11)));
     const s = w.length() / c;
     this.gamma = Math.sqrt(1 + s * s);
     this.beta.copy(w).divideScalar(c * this.gamma);
@@ -68,6 +69,7 @@ export class Walk {
 
   /** The head on a body that walks: down on every foot, over to the one that carries it. */
   sway(dt, turning, calm) {
+    calm ||= this.glide;
     const k = calm ? 0 : Math.min(1, this.w.length() / STROLL), p = this.stride * Math.PI;
     const side = _a.set(1, 0, 0).applyAxisAngle(UP, this.yaw).dot(this.w) / RUN;
     this.eye.set(0.016 * k * Math.sin(p), -0.026 * k * Math.abs(Math.sin(p)) + 0.013 * k, 0);

@@ -1,7 +1,8 @@
 // A ride through all of it for someone who has never held a controller. One sits; it moves, and a voice tells what to look at.
 // Each scene has a place and cues, `at` s after it comes into view. What a cue can do is in main.js, at `drives`:
 // `say`: a line of words.json; `s`: where the slider of light goes, in `over` s; `go`: m/s along the avenue; `turn`: on a
-// screen, where to look, in rad; `mesh`; `push`: of the ship's engines, 'in' is toward the planet.
+// screen, where to look, in rad; `mesh`; `push`: of the ship's engines, 'in' is toward the planet, and 'behind' to where the star is right behind the dark thing.
+// `stars`: circles around the two pictures of it; `offer`: whoever presses something may stay.
 // `swing`: in a headset, the ship turns in the dark until the light is on one side.
 // A scene lasts `long` s, or until something has happened, and then at most `long`.
 import WORDS from './words.json' with { type: 'json' };
@@ -17,13 +18,14 @@ export const RIDE = [
     { at: 28, say: 'ahead' }, { at: 34.5, say: 'behind', turn: 2.9 }, { at: 42.5, turn: 0 }, { at: 43.5, go: 0, say: 'stop' },
   ] },
   { place: 'earth', long: 22, cues: [{ at: 1, say: 'earth' }, { at: 6.5, mesh: true, say: 'bend' }, { at: 12.5, s: 8, over: 5, say: 'more' }] },
-  { place: 'saturn', long: 29, cues: [
-    { at: 1, say: 'saturn' }, { at: 4, push: [0.12, 0.05, 0] }, { at: 6, s: 4, over: 6, say: 'rings' }, { at: 16, s: 5, over: 1, say: 'hole', push: [0, 0, 0] },
-  ] },
+  { place: 'saturn', long: 15, cues: [{ at: 1, say: 'saturn' }, { at: 3, push: [0.12, 0.05, 0] }, { at: 4, s: 4, over: 6, say: 'rings' }, { at: 12, push: [0, 0, 0] }] },
+  { place: 'dark', long: 27, cues: [{ at: 1, say: 'dark' }, { at: 7.5, stars: true, say: 'twice' }, { at: 14, push: 'behind' }, { at: 21, stars: false, say: 'ring' }] },
+  { place: 'hole', long: 11, cues: [{ at: 1, s: 5, over: 1, say: 'hole' }] },
   { long: 20, until: 'inside', cues: [{ at: 0, say: 'dive' }, { at: 2, push: 'in' }] },
   { long: 25, until: 'outside', cues: [{ at: 0, push: [0, 0, 0], swing: true }, { at: 1.5, say: 'inside' }] },
   { long: 17, cues: [{ at: 1.5, say: 'outside' }, { at: 11.5, say: 'magic' }] },
-  { place: 'out', long: 24, cues: [{ at: 1, say: 'bye' }, { at: 3, s: 0, over: 4 }, { at: 8, say: 'thanks', screen: 'thanks2' }] },
+  { place: 'ball', long: 45, until: 'me', cues: [{ at: 1, say: 'ball' }, { at: 7, s: 24, over: 4 }, { at: 11.5, say: 'you' }] },
+  { place: 'credits', long: 35, cues: [{ at: 0.5, say: 'end' }, { at: 9, say: 'stay', screen: 'stay2', offer: true }] },
 ];
 export { WORDS, LONG };
 

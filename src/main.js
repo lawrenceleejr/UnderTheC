@@ -502,6 +502,7 @@ function openOptions(on) {
 function act(what, own = false) {
   if (what === 'anew') { if (kiosk) return startOver(); what = 'home'; }
   if (what === 'home') return goHome();
+  if (ride.offer && asked) { ride.offer = false; const { run } = asked; quiet(); sound.click(); run(); return; }
   if (ride.on && headset.session && !headset.menu.visible) { // hands off; but who knows it can press Y three times to have the menu
     if (what !== 'menu') return;
     const now = performance.now(); ride.ys = [...(ride.ys ?? []), now].slice(-3); if (ride.ys.length < 3 || now - ride.ys[0] > 1600) return; ride.ys = [];
@@ -697,7 +698,7 @@ function exhibit(on, tour = false) {
 /** For the next visitor: nothing is found, learned or changed yet, and the page loads again. In a headset it does not, or that would leave VR;
  *  nor where the net is down, or the page would be gone. */
 async function anew() {
-  const vr = !!headset.session, there = vr ? null : fetch(location.href, { cache: 'no-store', signal: AbortSignal.timeout(2500) }).then((r) => r.ok, () => false); quiet(); headset.toggle(false); headset.clear = false; if (game.options) openOptions(false); turning = null; sound.tell(null); ride.pause = 0;
+  const vr = !!headset.session, there = vr ? null : fetch(location.href, { cache: 'no-store', signal: AbortSignal.timeout(2500) }).then((r) => r.ok, () => false); quiet(); headset.toggle(false); headset.clear = false; if (game.options) openOptions(false); turning = null; sound.tell(null); ride.pause = 0; ride.free = false;
   cut(async () => {
     clean(); if (vr) { goWalk(); greet(); return; }
     if (!(await there)) return;
@@ -734,7 +735,7 @@ const ready = () => { headset.done = true; anew(); game.dark = 0; }; // the next
 setInterval(() => {
   const now = performance.now(), slept = now - beat > 1600; beat = now; // the page was asleep itself, or busy: then no picture says nothing
   if (!kiosk || headset.done || !headset.session || !headset.seen) return;
-  if (headset.off ? now - headset.off > OFF : !slept && now - headset.seen > OFF) ready();
+  if (headset.off ? now - headset.off > OFF : !slept && now - headset.seen > (game.dark < 1 ? 4 * OFF : OFF)) ready(); // a new place may take long to load
 }, 250);
 /** With each picture in a headset. */
 function puton(now, ms) {
@@ -751,39 +752,47 @@ ride.drives = {
   /** Goes there in the dark, and calls `there`. */
   place(name, there) { if (!turning) cut(() => { ride.push = null; RIDES[name](); there(); }); },
   light(s, now) { if (s !== undefined) tune(s, now); return game.s; },
-  happened: (what) => (what === 'inside' ? !!space.inside : !!space.watch) && !turning,
-  cue({ say: line, screen, go, turn, mesh, push, swing }) {
-    if (line) { const name = (!headset.session && screen) || line; ride.speaks = true; say(WORDS[name], { hold: LASTS[name] * 1000 + 1500 }); ride.speaks = false; sound.tell(name); }
+  happened: (what) => !turning && (what === 'inside' ? !!space.inside : what === 'outside' ? !!space.watch : space.fallen.me >= 1),
+  cue({ say: line, screen, go, turn, mesh, push, swing, stars, offer }) {
+    if (line) { const name = (!headset.session && screen) || line; ride.speaks = true; say(WORDS[name], offer ? { action: { on: true, label: 'Keep exploring', run: () => ride.stay() } } : { hold: LASTS[name] * 1000 + 1500 }); ride.offer = !!offer; ride.speaks = false; sound.tell(name); }
     if (go !== undefined) ride.go = go;
     if (turn !== undefined) ride.turn = turn;
     if (mesh !== undefined) show('mesh', mesh);
     if (push) ride.push = push;
+    if (stars !== undefined) ride.stars = stars;
     if (swing && headset.session) cut(() => {
       if (!space.inside) return;
       const n = _v.set(...space.inside.n).applyQuaternion(_q.copy(space.turn).invert()); // in the ship: where all light comes from
       space.turn.multiply(_q.setFromUnitVectors(_d.set(-Math.sin(1.15), 0, -Math.cos(1.15)), n)); // now on one side
     });
   },
-  over() { cut(() => { const vr = !!headset.session; if (kiosk) clean(); else title(); if (vr) { goWalk(); say(WORDS.thanks, { hold: 11000 }); ride.pause = 14; } }); }, // who still wears it may ride again
+  over() { cut(() => { const vr = !!headset.session; if (kiosk) clean(); else title(); if (vr) { goWalk(); greet(); ride.pause = 6; } }); }, // who still wears it may ride again
 };
 game.ride = ride;
-Object.assign(ride, { go: 0, turn: 0, push: null, speaks: false, pause: 0 });
+Object.assign(ride, { go: 0, turn: 0, push: null, speaks: false, pause: 0, stars: false, offer: false, free: false });
 /** What the engines do to go to the thing beside one. */
 const towards = (k) => _v.set(...R.unit(R.add(space.bodies[0].x, space.x, -1))).applyQuaternion(_q.copy(space.turn).invert()).multiplyScalar(k).toArray();
+/** To where the lamp is right behind the dark thing. */
+const behind = () => { const b = space.bodies[0].x, far = R.len(R.add(space.x, b, -1)), to = R.add(R.add(b, space.lamp, -far), space.x, -1), l = R.len(to); return _v.set(...to).multiplyScalar(Math.min(0.24, 0.7 * l) / Math.max(l, 1e-6)).applyQuaternion(_q.copy(space.turn).invert()).toArray(); };
+/** Somebody wants to play: now everything is as in the game. */
+ride.stay = () => { if (!headset.session) return void (ride.quit = true); cut(() => { title(); ride.free = true; goWalk(); if (!knows('walk-xr') && headset.grips.left) teach('walk'); else headset.toggle(true); }); };
 const RIDES = {
-  town() { if (headset.session) headset.center(); goWalk(); ride.go = ride.turn = 0; town.lay(GOLD.map(([z]) => [LANE.x, z])); tune(0, true); walk.x.set(LANE.x, town.ground(LANE.x, LANE.from), LANE.from); },
+  town() { if (headset.session) headset.center(); goWalk(); town.way[0] = 61; /* the tram crosses well ahead, and is far away when one gets there */ ride.go = ride.turn = 0; town.lay(GOLD.map(([z]) => [LANE.x, z])); tune(0, true); walk.x.set(LANE.x, town.ground(LANE.x, LANE.from), LANE.from); },
   earth() { goFly(1, 0); show('mesh', false); },
   saturn() { goFly(0, 0); show('mesh', false); },
-  out() { if (space.watch) wayOut(); else { goFly(0, 5); space.x = R.add(STOPS[0].at, STOPS[0].from, 1.35); } },
+  dark() { goFly(0, 4); show('mesh', false); space.hide(true, sides()); },
+  hole() { goFly(0, 4); },
+  ball() { if (space.watch) wayOut(); goFly(4, 20); },
+  credits() { quiet(); toMode('end'); game.dip = 0; $('quick').hidden = !!headset.session; headset.cast = true; },
 };
 /** From the beginning. What one had is put aside until it is over. */
 ride.begin = () => {
   ride.had = { ...set }; ride.on = true; for (const k of ['hints', 'watch']) show(k, false); for (const k of ['open', 'assist', 'color', 'beam', 'see']) show(k, true);
   headset.bare = true; headset.clear = false; headset.toggle(false); document.body.classList.add('ride'); for (const name in WORDS) if (sound.ctx) sound.line(name);
-  ride.pause = 0; ride.quit = false; ride.start();
+  ride.pause = 0; ride.quit = false; walk.glide = true; ride.start();
 };
 ride.end = () => {
-  ride.stop(); sound.tell(null); headset.bare = false; document.body.classList.remove('ride'); town.lay(null);
+  ride.stop(); ride.stars = ride.offer = walk.glide = headset.cast = false; $('quick').hidden = true; space.fallen.me = 0; sound.tell(null); headset.bare = false; document.body.classList.remove('ride'); town.lay(null);
   if (game.saw) { for (const k in game.saw) show(k, game.saw[k]); game.saw = null; }
   for (const k in ride.had) if (set[k] !== ride.had[k]) show(k, ride.had[k]);
   game.flown = false; // what one has found in space counts again
@@ -794,8 +803,8 @@ function idle(dt, vr) {
   if (ride.quit && !turning) { ride.quit = false; if (ride.on) cut(title); }
   const still = (performance.now() - touched) / 1000;
   if (kiosk?.tour && !vr && !turning && still > 120 && (game.options || !(ride.on || game.mode === 'title'))) { touched = performance.now(); anew(); } // somebody has gone away
-  const open = vr && headset.menu.visible; headset.bare = ride.on && !open;
-  if (!kiosk?.tour || (ride.on && !open) || turning || game.dark < 0.9) { worn = 0; return; }
+  const open = vr && headset.menu.visible; headset.bare = ride.on && !open && !ride.offer;
+  if (!kiosk?.tour || ride.free || (ride.on && !open) || turning || game.dark < 0.9) { worn = 0; return; }
   worn += dt;
   if (vr) { if (open) { if (worn > 25) { headset.toggle(false); worn = 0; } } else if (worn > Math.max(2.5, ride.pause)) ride.begin(); return; }
   if (game.mode === 'title' && !game.options && worn > 5 && still > 12) ride.begin();
@@ -893,7 +902,7 @@ function frame(now, xrFrame) {
   }
   input.light = 0;
   idle(dt, vr);
-  if (ride.on) { if (!turning) ride.step(run); look.x = look.y = 0; Object.assign(headset, { move: { x: 0, y: 0, z: 0, roll: 0 }, turn: { x: 0, y: 0 }, boost: false }); Object.assign(input.move, { x: 0, y: 0, z: 0, roll: 0 }); input.boost = false; if (game.mode === 'fly' && ride.push) [input.move.x, input.move.y, input.move.z] = ride.push === 'in' ? towards(1.3) : ride.push; }
+  if (ride.on) { if (!turning) ride.step(run); look.x = look.y = 0; Object.assign(headset, { move: { x: 0, y: 0, z: 0, roll: 0 }, turn: { x: 0, y: 0 }, boost: false }); Object.assign(input.move, { x: 0, y: 0, z: 0, roll: 0 }); input.boost = false; if (game.mode === 'fly' && ride.push) [input.move.x, input.move.y, input.move.z] = ride.push === 'in' ? towards(1.3) : ride.push === 'behind' ? behind() : ride.push; }
   if (game.mode === 'fly' && !game.level) game.sky = game.s;
   if (vr && !ride.on) { Object.assign(input.move, headset.move); input.boost = headset.boost; }
   const f = game.mode === 'walk' ? onFoot : game.mode === 'barn' || game.mode === 'lab' ? beside : game.mode === 'bell' ? astern : game.mode === 'title' ? opening : aboard;
@@ -1042,7 +1051,7 @@ function onFoot(run, dt, look, vr) {
   _d.set(m.x, 0, m.z).applyAxisAngle(UP, yaw);
   if (ride.on) _d.set(Math.max(-0.1, Math.min(0.1, (LANE.x - walk.x.x) * 0.2)), 0, -ride.go).multiplyScalar(1 / STROLL);
   if (run) { walk.step(run, _d, input.boost, game.c); if (game.mode === 'walk' && !game.tracks && !asked && game.orbs > 0 && Math.abs(walk.x.z - town.info.track) < 3.2 && Math.abs(walk.x.x) > 8) { game.tracks = true; say(TRACKS, { hint: true, hold: 7500 }); } }
-  if (walk.foot) sound.step(Math.min(1, walk.w.length() / 8));
+  if (walk.foot && !ride.on) sound.step(Math.min(1, walk.w.length() / 8));
 
   let head;
   if (vr) {
@@ -1148,7 +1157,7 @@ function aboard(run, dt, look, vr, was) {
     game.goal = game.level ? game.level.stop : fly.course ?? next();
     // All orbs of a place taken: the way to the next.
     if (game.on !== null && (game.on += run) > 5.5) { game.on = null; if (game.goal !== space.order[0] && !asked) say(`${SAY[hands()].next.replace('its number', game.goal + 1)} to fly on to ${STOPS[game.goal].body.name}.`, { hint: true }); }
-    if (space.fallen.me >= 1 && !turning && !space.lost) cut(end, 3);
+    if (space.fallen.me >= 1 && !turning && !space.lost && !ride.on) cut(end, 3);
   }
   const { probe } = space;
   if (probe.done && !game.told) {
@@ -1167,7 +1176,7 @@ function aboard(run, dt, look, vr, was) {
   /** Where a place on the map is seen from the ship. */
   const see = (x, out) => out.set(...R.unit(R.seen(R.sight(space.x, x, space.heavy ? space.all : space.bodies), R.mul(space.u, 1 / here.g)))).applyQuaternion(_e.copy(space.turn).invert());
   /** The two pictures of one star, where a step speaks of them. */
-  const stars = game.level?.steps[game.step]?.stars ? space.images().map((d, i) => _star[i].set(...R.unit(R.seen(d, R.mul(space.u, 1 / here.g)))).applyQuaternion(_e.copy(space.turn).invert())) : [];
+  const stars = (ride.on ? ride.stars : game.level?.steps[game.step]?.stars) ? space.images().map((d, i) => _star[i].set(...R.unit(R.seen(d, R.mul(space.u, 1 / here.g)))).applyQuaternion(_e.copy(space.turn).invert())) : [];
   headset.twins = stars;
   const orb = !ending && !space.watch && fly.course === null && space.near < 11 && space.orbs()[0];
   const to = orb ? see(orb.x, _v) : ending || space.lost ? null : see(STOPS[game.goal].at, _v);
