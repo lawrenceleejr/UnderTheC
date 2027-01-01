@@ -110,8 +110,9 @@ body.title #tools > :not(#t-full) { display: none; }
 @media (max-width: 440px) { #count p { font-size: 14.5px; line-height: 22px; } } /* all digits of c fit beside the buttons */
 #doors { padding: 16px 0 6px; } #doors svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; margin-right: 8px; vertical-align: -4px; }
 #sure { padding: 24px 0 0; } #sure p { margin: 12px 0; line-height: 1.5; } #sure .key { display: block; width: 100%; margin: 12px 0 0; } #sure-p { margin-bottom: 20px; }
-#options.asks { bottom: auto; } #options.asks :is(.top, .scroll > :not(#sure)) { display: none; } /* then there is only the question */
+#options.asks { bottom: auto; max-height: calc(100% - 104px); } #options.asks :is(.top, .scroll > :not(#sure)) { display: none; } /* then there is only the question */
 #o-clear { background: #b4331f; border-color: #e8705a; color: #fff; }
+@media (max-height: 480px) { body #options.asks { top: 10px; width: min(460px, calc(100% - 24px)); max-height: calc(100% - 20px); } #options.asks .scroll { padding-bottom: 16px; } #sure { padding-top: 16px; } #sure p { margin: 6px 0; } #sure-p { margin-bottom: 10px; } #sure .key { display: inline-block; width: calc(50% - 6px); margin: 0; padding: 0 8px; } #sure #o-clear { margin-right: 12px; } }
 
 #say { position: fixed; left: 50%; bottom: max(12vh, 60px); transform: translateX(-50%); width: min(46ch, calc(100% - 48px)); text-align: center; pointer-events: none; font-size: 19px; line-height: 1.45; text-wrap: balance; text-shadow: 0 0 4px rgba(8, 6, 4, 0.8), 0 0 18px rgba(8, 6, 4, 0.9); opacity: 0; transition: opacity 0.45s; }
 #say.up { opacity: 1; }

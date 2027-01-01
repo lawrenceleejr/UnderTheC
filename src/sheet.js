@@ -18,7 +18,7 @@ const box = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); }
 /** A button; `z`: { label, note, on, off, tick, red }. */
 function button(g, z, x, y, w, h, hover, size = 40) {
   g.globalAlpha = z.off ? 0.45 : 1;
-  g.fillStyle = z.red ? (hover ? '#d4452d' : '#b4331f') : hover && !z.off ? 'rgba(255,196,107,0.26)' : z.on && z.tick === undefined ? 'rgba(111,214,207,0.20)' : 'rgba(255,255,255,0.075)'; box(g, x, y, w, h, 18); g.fill();
+  g.fillStyle = z.red ? (hover ? '#a02a14' : '#74190a') : hover && !z.off ? 'rgba(255,196,107,0.26)' : z.on && z.tick === undefined ? 'rgba(111,214,207,0.20)' : 'rgba(255,255,255,0.075)'; box(g, x, y, w, h, 18); g.fill();
   g.lineWidth = 3; g.strokeStyle = hover && !z.off ? GOLD : z.on && z.tick === undefined ? TEAL : 'rgba(255,255,255,0.20)'; g.stroke();
   g.textBaseline = 'middle'; const m = y + h / 2 + 3; let left = x + 28;
   if (z.tick !== undefined) { // on or off
