@@ -2,8 +2,8 @@
   "hello": "Hello! Sit back and look around. You don't have to press anything.",
   "town": "In this town, light can slow down. Let's go for a ride.",
   "orbs": "Every gold ball makes light a little slower.",
-  "ahead": "Now light is only about twice as fast as you are. Everything in front of you turns blue.",
-  "behind": "And everything behind you turns red and dark. You can turn around and look.",
+  "ahead": "Now light is hardly faster than you are. Everything in front of you turns blue.",
+  "behind": "And this is what you leave behind, red and dark.",
   "stop": "When you stop, all the colors come back.",
   "earth": "Now you are in your own spaceship, and that is the Earth.",
   "bend": "The Earth bends the space around it. That is gravity.",
@@ -22,5 +22,7 @@
   "end": "That was the ride. All of it follows from Albert Einstein's ideas about light, space and time.",
   "stay": "Do you want to keep exploring? If you have the controllers, pull a trigger.",
   "stay2": "Do you want to keep exploring? Touch the screen, or click.",
-  "more": "When light is slower, space bends even more."
+  "more": "When light is slower, space bends even more.",
+  "side": "Look to your side! It is blue ahead of you and red behind you, with all the colors of the rainbow in between.",
+  "circle": "Let's fly around it. Watch how the whole sky flows around its edge."
 }
