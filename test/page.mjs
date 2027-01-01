@@ -667,6 +667,12 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await ride(() => { game.ride.quit = true; }); await until(page, () => !game.ride.on && game.mode === 'title' && game.dark > 0.9); await ride(() => { const b = document.getElementById('o-tour'); document.getElementById('t-options').click(); b.click(); b.click(); }); await until(page, () => game.ride.on && game.ride.here && !game.options); // and also when one only waits
     return page;
   },
+  async 'auto ride on a phone with Android, which says that it can do VR'() {
+    const page = await open({ ...devices['Pixel 7'], deviceScaleFactor: 1 }, (p) => p.addInitScript(() => Object.defineProperty(navigator, 'xr', { value: { isSessionSupported: async () => true, addEventListener() {} } })));
+    await page.tap('#BUTTON'); await until(page, () => game.ride.on && game.ride.here && game.ride.t > 1); await page.evaluate(() => { game.ride.quit = true; }); await until(page, () => !game.ride.on && game.mode === 'title' && game.dark > 0.9); // from the button
+    await page.goto(page.url().replace(/[?#].*/, '') + '?ride'); await page.waitForFunction('window.game?.ready'); await until(page, () => game.ride.on && game.ride.here && game.ride.t > 1); // and from a link, without a touch
+    return page;
+  },
   async 'the ride, in a headset'() {
     const vr = await open(small, async (p) => { await p.addInitScript({ path: IWER }); await p.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.position.set(0.3, 1.18, 0.2); d.quaternion.set(0, Math.sin(0.5), 0, Math.cos(0.5)); }); });
     await vr.evaluate(() => { game.exhibit(true, true); game.ride.pause = 0; const { headset: h } = game, say = h.say; window.said = []; h.say = function (t, ...a) { if (t) said.push([Math.round(performance.now()), t]); return say.call(this, t, ...a); }; }); await vr.click('#vr');
@@ -771,7 +777,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
   },
 };
 
-const want = process.argv.slice(2), list = Object.entries(tests).filter(([n]) => !want.length || want.some((w) => n.includes(w))).filter((_, i) => !process.env.PART || i % +process.env.PART.split('/')[1] === process.env.PART.split('/')[0] - 1);
+const want = process.argv.slice(2), list = Object.entries(tests).filter(([n]) => !want.length || want.some((w) => (w in tests ? n === w : n.includes(w)))).filter((_, i) => !process.env.PART || i % +process.env.PART.split('/')[1] === process.env.PART.split('/')[0] - 1);
 let failed = 0;
 /** What was going on when a test failed. */
 const scene = () => { const g = window.game; return g && { mode: g.mode, chapter: g.level?.id, step: g.step, tutorial: g.lesson?.n, ride: g.ride?.on && g.ride.n, dark: g.dark, frames: g.frames, options: g.options, light: g.s, orbs: g.orbs, said: document.querySelector('#say p').textContent, vr: !!g.headset?.session, seconds: Math.round(performance.now() / 1000) }; };
