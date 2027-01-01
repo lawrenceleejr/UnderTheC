@@ -1,6 +1,6 @@
 // In the ship: how it steers, and the light that falls into its cockpit (cabin.js).
 import { Group, Matrix4, Quaternion, Vector3 } from 'three';
-import { dashboard, frame, ledge, shine } from './cabin.js';
+import { dashboard, frame, ledge, prepare, shine } from './cabin.js';
 import * as R from './relativity.js';
 import { STOPS, SUNWARD } from './stops.js';
 import { pod } from './pod.js';
@@ -20,7 +20,7 @@ export class Fly {
   constructor(space) { this.space = space; this.frame = frame(); this.plain = ledge(); this.pod = pod(shine); this.cabin.add(this.frame, this.plain, this.pod); }
 
   /** Works out what the lamps in the ship give, once. `pod`: also for what is behind the seat, which only a headset shows. */
-  light(renderer, pod) { if (pod) this.pod.light(renderer, [this.frame, this.board]); else this.pod.glow(renderer, this.frame, this.plain); }
+  light(renderer, pod) { prepare(); if (pod) this.pod.light(renderer, [this.frame, this.board]); else this.pod.glow(renderer, this.frame, this.plain); }
 
   /** Where the engines push to get there: straight on, but round what is in the way. In L/s². */
   pilot(dt, face) {
