@@ -2,9 +2,9 @@
 // the key, button or gesture that does it.
 export const WALK_NOTES = {
   0: 'Pick up an orb.',
-  1: 'The slider sets the speed of light. {light} to move it.',
-  2: 'Each orb unlocks more of the slider, so light can get slower.',
-  3: 'The far clocks look late because their light takes time to reach you.',
+  1: 'Light is slower now. Every orb slows it down more.',
+  2: 'The far clocks look late because their light takes time to reach you.',
+  3: 'The slider sets the speed of light. {light} to move it.',
   5: '{run}. Things look bluer ahead and redder behind.',
   8: '{watch} for your watch and ruler.',
   11: 'Leaves reflect a lot of infrared, and the Doppler shift makes it visible.',
@@ -18,8 +18,8 @@ export const WALK_NOTES = {
 export const FLY_NOTES = {
   0: ['', 'There are five things to explore. {next} to fly there.'],
   1: ['', '{launch} to launch a clock.'],
-  2: ['', '{light} to change the speed of light.'],
-  3: ['saturn', 'You can see the far side of the rings because their light bends over the planet.'],
+  2: ['saturn', 'You can see the far side of the rings because their light bends over the planet.'],
+  3: ['', 'The slider sets the speed of light. {light} to change it.'],
   4: ['', '{mesh} for the shape of space.'],
   5: ['saturn', 'Something this compact cannot hold itself up.'],
   8: ['earth', 'You can see around the edge of the Earth.'],
