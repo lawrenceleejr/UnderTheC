@@ -1,4 +1,4 @@
-// A ride through all of it for someone who has never held a controller. One sits; it moves, and a voice tells what to look at.
+// A ride through all of it for someone who has never held a controller. One sits; it moves, and a few words tell what to look at.
 // Each scene has a place and cues, `at` s after it comes into view. What a cue can do is in main.js, at `drives`:
 // `say`: a line of words.json; `s`: where the slider of light goes, in `over` s; `go`: m/s along the avenue; `turn`: on a
 // screen, where to look, in rad; `mesh`; `push`: of the ship's engines, 'in' is toward the planet, and 'behind' to where the star is right behind the dark thing.
@@ -7,28 +7,30 @@
 // `swing`: in a headset, the ship turns in the dark until the light is on one side.
 // A scene lasts `long` s, or until something has happened, and then at most `long`.
 import WORDS from './words.json' with { type: 'json' };
-import LONG from './voice.json' with { type: 'json' };
+
+/** s it takes to read a line without haste. */
+export const reads = (line) => 1.2 + 0.33 * line.split(' ').length;
 
 /** Of the gold orbs on the avenue: m along it, and how slow light is after each. */
-export const GOLD = [[25, 7], [19, 12], [13, 17], [8, 21], [3, 24]];
+export const GOLD = [[26, 7], [20, 12], [15, 17], [11, 21], [8, 24]];
 export const LANE = { x: 0, from: 33 }; // m
 
 export const RIDE = [
-  { place: 'town', long: 47, cues: [
-    { at: 1, say: 'hello' }, { at: 6.5, say: 'town' }, { at: 8, go: 2.2 }, { at: 11.5, say: 'orbs' },
-    { at: 22, go: 2.6, say: 'ahead' }, { at: 28.5, say: 'side', turn: 1.4 }, { at: 37.5, say: 'behind', turn: 2.9 }, { at: 41.5, turn: 0 }, { at: 42.5, go: 0, say: 'stop' },
+  { place: 'town', long: 45, cues: [
+    { at: 1, say: 'hello' }, { at: 6.5, say: 'town' }, { at: 8, go: 1.9 }, { at: 12, say: 'orbs' },
+    { at: 22, go: 2.3, say: 'ahead' }, { at: 28.5, say: 'side', turn: 1.4 }, { at: 35.5, say: 'behind', turn: 2.9 }, { at: 39, turn: 0 }, { at: 40, go: 0, say: 'stop' },
   ] },
   { place: 'earth', long: 22, cues: [{ at: 1, say: 'earth' }, { at: 6.5, mesh: true, say: 'bend', orbit: 0.10 }, { at: 12.5, s: 8, over: 5, say: 'more' }] },
-  { place: 'saturn', long: 16, cues: [{ at: 1, say: 'saturn' }, { at: 3, orbit: 0.12 }, { at: 4, s: 4, over: 6, say: 'rings' }] },
-  { place: 'dark', long: 27, cues: [{ at: 1, say: 'dark' }, { at: 7.5, stars: true, say: 'twice' }, { at: 14, push: 'behind' }, { at: 21, stars: false, say: 'ring' }] },
-  { place: 'hole', long: 19, cues: [{ at: 1, s: 5, over: 1, say: 'hole' }, { at: 7.5, orbit: 0.20, say: 'circle' }, { at: 17.5, orbit: 0 }] },
+  { place: 'saturn', long: 17, cues: [{ at: 1, say: 'saturn' }, { at: 3, orbit: 0.12 }, { at: 4.5, s: 4, over: 6, say: 'rings' }] },
+  { place: 'dark', long: 28, cues: [{ at: 1, say: 'dark' }, { at: 8, stars: true, say: 'twice' }, { at: 15, push: 'behind' }, { at: 22, stars: false, say: 'ring' }] },
+  { place: 'hole', long: 20, cues: [{ at: 1, s: 5, over: 1, say: 'hole' }, { at: 8.5, orbit: 0.20, say: 'circle' }, { at: 18.5, orbit: 0 }] },
   { long: 20, until: 'inside', cues: [{ at: 0, say: 'dive' }, { at: 2, push: 'in' }] },
   { long: 25, until: 'outside', cues: [{ at: 0, push: [0, 0, 0], swing: true }, { at: 1.5, say: 'inside' }] },
-  { long: 17, cues: [{ at: 1.5, say: 'outside' }, { at: 11.5, say: 'magic' }] },
-  { place: 'ball', long: 45, until: 'me', cues: [{ at: 1, say: 'ball' }, { at: 7, s: 25, over: 4 }, { at: 11.5, say: 'you', spin: [0, 0.10, 0.05] }] },
+  { long: 18, cues: [{ at: 1.5, say: 'outside' }, { at: 11.5, say: 'magic' }] },
+  { place: 'ball', long: 45, until: 'me', cues: [{ at: 1, say: 'ball' }, { at: 8, s: 25, over: 4 }, { at: 12, say: 'you', spin: [0, 0.10, 0.05] }] },
   { place: 'credits', long: 35, cues: [{ at: 0.5, say: 'end' }, { at: 9, say: 'stay', screen: 'stay2', offer: true }] },
 ];
-export { WORDS, LONG };
+export { WORDS };
 
 export class Ride {
   on = false; n = 0; t = 0; drives = null;

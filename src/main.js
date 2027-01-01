@@ -13,7 +13,7 @@ import { covers, overlap } from './sheet.js';
 import { Headset } from './xr.js';
 import { metric, Panel, chart, fall, matrix, race, reading, speed, watch } from './hud.js';
 import { rel, day } from './glsl.js';
-import { GOLD, LANE, LONG as LASTS, Ride, WORDS } from './ride.js';
+import { GOLD, LANE, reads, Ride, WORDS } from './ride.js';
 import * as R from './relativity.js';
 import { STOPS, SPACE_LIGHT, kg, WALK, WALK_LIGHT, YOU, BUCHDAHL, escape, lightAt } from './stops.js';
 import { BARN, BARN_LIGHT, LADDER, ladder, slam } from './barn.js';
@@ -698,7 +698,7 @@ function exhibit(on, tour = false) {
 /** For the next visitor: nothing is found, learned or changed yet, and the page loads again. In a headset it does not, or that would leave VR;
  *  nor where the net is down, or the page would be gone. */
 async function anew() {
-  const vr = !!headset.session, there = vr ? null : fetch(location.href, { cache: 'no-store', signal: AbortSignal.timeout(2500) }).then((r) => r.ok, () => false); quiet(); headset.toggle(false); headset.clear = false; if (game.options) openOptions(false); turning = null; sound.tell(null); ride.pause = 0; ride.free = false;
+  const vr = !!headset.session, there = vr ? null : fetch(location.href, { cache: 'no-store', signal: AbortSignal.timeout(2500) }).then((r) => r.ok, () => false); quiet(); headset.toggle(false); headset.clear = false; if (game.options) openOptions(false); turning = null; ride.pause = 0; ride.free = false;
   cut(async () => {
     clean(); if (vr) { goWalk(); greet(); return; }
     if (!(await there)) return;
@@ -754,7 +754,7 @@ ride.drives = {
   light(s, now) { if (s !== undefined) tune(s, now); return game.s; },
   happened: (what) => !turning && (what === 'inside' ? !!space.inside : what === 'outside' ? !!space.watch : space.fallen.me >= 1),
   cue({ say: line, screen, go, turn, mesh, push, orbit, spin, swing, stars, offer }) {
-    if (line) { const name = (!headset.session && screen) || line; ride.speaks = true; say(WORDS[name], offer ? { action: { on: true, label: 'Keep exploring', run: () => ride.stay() } } : { hold: LASTS[name] * 1000 + 1500 }); ride.offer = !!offer; ride.speaks = false; sound.tell(name); }
+    if (line) { const name = (!headset.session && screen) || line; ride.speaks = true; say(WORDS[name], offer ? { action: { on: true, label: 'Keep exploring', run: () => ride.stay() } } : { hold: reads(WORDS[name]) * 1000 + 1200 }); ride.offer = !!offer; ride.speaks = false; }
     if (go !== undefined) ride.go = go;
     if (turn !== undefined) ride.turn = turn;
     if (mesh !== undefined) show('mesh', mesh);
@@ -778,11 +778,11 @@ const towards = (k) => _v.set(...R.unit(R.add(space.bodies[0].x, space.x, -1))).
 const behind = () => { const b = space.bodies[0].x, far = R.len(R.add(space.x, b, -1)), to = R.add(R.add(b, space.lamp, -far), space.x, -1), l = R.len(to); return _v.set(...to).multiplyScalar(Math.min(0.24, 0.7 * l) / Math.max(l, 1e-6)).applyQuaternion(_q.copy(space.turn).invert()).toArray(); };
 /** Around the thing beside one, which stays where it is in the window while the sky goes by. */
 function circle(o, dt) {
-  const b = R.add(space.bodies[0].x, space.x, -1), far = R.len(b), to = R.mul(b, 1 / far), c = space.speed; o.k = Math.min(1, o.k + dt / 2.5); o.far ??= far;
+  const b = R.add(space.bodies[0].x, space.x, -1), far = R.len(b), to = R.mul(b, 1 / far), c = space.speed, sees = new Vector3(...R.unit(R.seen(to, R.mul(space.u, 1 / Math.sqrt(1 + R.dot(space.u, space.u)))))); o.k = Math.min(1, o.k + dt / 2.5); o.far ??= far;
   const k = o.k * o.k * (3 - 2 * o.k), here = _v.set(...to), side = _d.set(1, 0, 0).applyQuaternion(space.turn); side.addScaledVector(here, -side.dot(here)).normalize();
-  const v = R.add(R.mul(side.toArray(), k * Math.min(o.rate * far, 0.5 * c)), to, far - o.far);
-  o.at ??= here.clone().applyQuaternion(_q.copy(space.turn).invert()); // where it is, in the ship
-  space.turn.premultiply(_q.setFromUnitVectors(side.copy(o.at).applyQuaternion(space.turn), here)).normalize();
+  const v = R.add(R.mul(side.toArray(), k * Math.min(o.rate * far, 0.35 * c)), to, far - o.far);
+  o.at ??= sees.clone().applyQuaternion(_q.copy(space.turn).invert()); // where it is, in the ship
+  space.turn.premultiply(_q.setFromUnitVectors(side.copy(o.at).applyQuaternion(space.turn), sees)).normalize();
   const a = _v.set(...R.add(R.mul(v, 2), space.u, -0.3 * c)).applyQuaternion(_q.copy(space.turn).invert()); // the brakes of the ship do the rest
   return [a.x / 0.875, a.y / 0.875, a.z / 1.25];
 }
@@ -800,11 +800,11 @@ const RIDES = {
 /** From the beginning. What one had is put aside until it is over. */
 ride.begin = () => {
   ride.had = { ...set }; ride.on = true; for (const k of ['hints', 'watch']) show(k, false); for (const k of ['open', 'assist', 'color', 'beam', 'see']) show(k, true);
-  headset.bare = true; headset.clear = false; headset.toggle(false); document.body.classList.add('ride'); for (const name in WORDS) if (sound.ctx) sound.line(name);
+  headset.bare = true; headset.clear = false; headset.toggle(false); document.body.classList.add('ride');
   ride.pause = 0; ride.quit = false; walk.glide = true; ride.start();
 };
 ride.end = () => {
-  ride.stop(); ride.stars = ride.offer = walk.glide = headset.cast = false; $('quick').hidden = true; space.fallen.me = 0; sound.tell(null); headset.bare = false; document.body.classList.remove('ride'); town.lay(null);
+  ride.stop(); ride.stars = ride.offer = walk.glide = headset.cast = false; $('quick').hidden = true; space.fallen.me = 0; headset.bare = false; document.body.classList.remove('ride'); town.lay(null);
   if (game.saw) { for (const k in game.saw) show(k, game.saw[k]); game.saw = null; }
   for (const k in ride.had) if (set[k] !== ride.had[k]) show(k, ride.had[k]);
   game.flown = false; // what one has found in space counts again

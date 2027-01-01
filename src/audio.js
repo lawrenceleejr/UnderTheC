@@ -37,8 +37,7 @@ export class Sound {
     const ctx = this.ctx = new AudioContext({ latencyHint: 'interactive' });
     this.out = new GainNode(ctx, { gain: this.volume ** 2 * 1.3 });
     const cut = new BiquadFilterNode(ctx, { type: 'highpass', frequency: 38 });
-    this.duck = new GainNode(ctx, { gain: 1 }); // the rest, while somebody speaks
-    cut.connect(this.duck).connect(this.out).connect(new DynamicsCompressorNode(ctx, { threshold: -8, ratio: 8, attack: 0.004 })).connect(ctx.destination);
+    cut.connect(this.out).connect(new DynamicsCompressorNode(ctx, { threshold: -8, ratio: 8, attack: 0.004 })).connect(ctx.destination);
     this.mix = cut;
     const n = ctx.sampleRate * 4, hall = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: ctx.sampleRate });
     for (let c = 0; c < 2; c++) {
@@ -68,18 +67,6 @@ export class Sound {
     s.start();
     return { f: f.frequency, g: g.gain };
   }
-
-  /** A voice reads a line of the ride; anything it was saying stops. */
-  async tell(name) {
-    this.said = name; this.voice?.stop(); this.voice = null; const { ctx } = this; if (!ctx) return;
-    if (!name) { this.duck.gain.setTargetAtTime(1, ctx.currentTime, 0.3); return; }
-    const sound = await this.line(name); if (!sound || this.said !== name) return;
-    const t = ctx.currentTime, v = this.voice = new AudioBufferSourceNode(ctx, { buffer: sound });
-    v.connect(new GainNode(ctx, { gain: 1.5 })).connect(this.out); v.start(t + 0.02);
-    const { gain } = this.duck; gain.cancelScheduledValues(t); gain.setTargetAtTime(0.35, t, 0.1); gain.setTargetAtTime(1, t + sound.duration, 0.5);
-  }
-  /** The lines come from a file each, and are there before they are needed. */
-  line(name) { return (this.lines ??= {})[name] ??= fetch(`./voice/${name}.mp3`).then((r) => r.arrayBuffer()).then((b) => this.ctx.decodeAudioData(b)).catch(() => { delete this.lines[name]; return null; }); }
 
   /** `slow`: 0 real light … 1 as slow as it gets. */
   set mood(slow) { this.dark?.frequency.setTargetAtTime(2600 - 1900 * slow, this.ctx.currentTime, 1.5); this.low = slow; }
