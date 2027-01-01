@@ -1,12 +1,12 @@
 // Your ship from outside: a small shuttle, as a model. One sees it only as it falls into a hole, so it is built when
-// somebody falls in. Its axes: x to the right, y up, z backwards; about 1.7 long.
+// somebody falls in. Its axes: x to the right, y up, z backward; about 1.7 long.
 import { Color, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, CylinderGeometry, LatheGeometry, Matrix3, Matrix4, Mesh, NearestFilter, OrthographicCamera, Quaternion, RepeatWrapping, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector2, Vector3, WebGLRenderTarget } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rel, COLOUR } from './glsl.js';
 import * as R from './relativity.js';
 
-/** What the shader does with a surface: the painted hull has its colours from a picture. */
+/** What the shader does with a surface: the painted hull has its colors from a picture. */
 const [HULL, PLAIN, GLASS, GLOW, STROBE] = [0, 1, 2, 3, 4];
 const [WHITE, STEEL, DARK, BLACK, RED] = [[0.62, 0.63, 0.64], [0.44, 0.45, 0.47], [0.085, 0.09, 0.10], [0.018, 0.019, 0.022], [0.50, 0.035, 0.02]];
 
@@ -69,17 +69,17 @@ class Kit {
     for (let i = 0; i < 72; i++) { const a = (i / 72) * 2 * Math.PI, [c, s] = [Math.cos(a), Math.sin(a)], k = 2 / (2 + 6 * (1 - r)); pts.push([Math.sign(c) * Math.abs(c) ** k * w, Math.sign(s) * Math.abs(s) ** k * h]); }
     return (i, grow, off) => { const [a, b] = pts[((i % 72) + 72) % 72], g = [a + Math.sign(a) * grow * Math.min(1, Math.abs(a) / w + 0.15), b + Math.sign(b) * grow * Math.min(1, Math.abs(b) / h + 0.15)], y = g[1] * (1 + taper * g[0] / w); return onSkin(u + y / du, f + (g[0] + skew * g[1]) / df, off).p; };
   }
-  window(u, f, w, h, { r = 0.45, skew = 0, taper = 0, frame = 0.009, colour = DARK, glass = true, kind = GLASS } = {}) {
-    const at = this.outline(u, f, w, h, r, skew, taper), centre = at(0, 0, 0).add(at(36, 0, 0)).multiplyScalar(0.5);
+  window(u, f, w, h, { r = 0.45, skew = 0, taper = 0, frame = 0.009, color = DARK, glass = true, kind = GLASS } = {}) {
+    const at = this.outline(u, f, w, h, r, skew, taper), center = at(0, 0, 0).add(at(36, 0, 0)).multiplyScalar(0.5);
     if (glass) this.sheet(72, 10, (s, t) => { const i = Math.round(s * 72), k = (1 - t) * 0.999, q = this.outline_(u, f, w, h, r, skew, taper, i, k); return q; }, BLACK, { kind, rough: 0.04 });
     const P = [[-0.001, 0.0006], [0.0005, 0.0052], [0.35 * frame, 0.0064], [0.75 * frame, 0.0058], [frame, 0.0002]];
-    this.sheet(72, 4, (s, t) => at(Math.round(s * 72), ...P[Math.round(t * 4)]), colour, { rough: 0.35, metal: 0.6 });
-    return centre;
+    this.sheet(72, 4, (s, t) => at(Math.round(s * 72), ...P[Math.round(t * 4)]), color, { rough: 0.35, metal: 0.6 });
+    return center;
   }
   outline_(u, f, w, h, r, skew, taper, i, k) { const { du, df } = this.memo?.key === `${u}${f}` ? this.memo : (this.memo = { key: `${u}${f}`, ...onSkin(u, f) }), a = ((i % 72) / 72) * 2 * Math.PI, e = 2 / (2 + 6 * (1 - r)), [c, s] = [Math.cos(a), Math.sin(a)], x = Math.sign(c) * Math.abs(c) ** e * w * k, y0 = Math.sign(s) * Math.abs(s) ** e * h * k, y = y0 * (1 + taper * x / w); return onSkin(u + y / du, f + (x + skew * y0) / df, 0.0012).p; }
   groove(u, f, w, h, r, wide = 0.0022) { const at = this.outline(u, f, w, h, r); return this.sheet(72, 1, (s, t) => at(Math.round(s * 72), (t - 0.5) * 2 * wide, 0.0009), BLACK, { rough: 0.8 }); }
 }
-const lathe = (profile, n = 72) => new LatheGeometry(profile.map(([f, r]) => new Vector2(Math.max(r, 1e-5), f)), n).rotateX(-Math.PI / 2); // profile: forwards, radius
+const lathe = (profile, n = 72) => new LatheGeometry(profile.map(([f, r]) => new Vector2(Math.max(r, 1e-5), f)), n).rotateX(-Math.PI / 2); // profile: forward, radius
 const place = (g, x, y, z) => g.translate(x, y, z);
 
 const steps = [
@@ -163,7 +163,7 @@ const steps = [
 ];
 
 /* ---------- paint ---------- */
-/** The hull unrolled: across it once round, from the floor over the right side, the roof and the left side; upwards from the stern to the nose. */
+/** The hull unrolled: across it once round, from the floor over the right side, the roof and the left side; upward from the stern to the nose. */
 function paint() {
   const W = 2048, make = () => { const c = document.createElement('canvas'); c.width = c.height = W; return c.getContext('2d'); }, [a, b] = [make(), make()]; let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const X = (u) => u * W, Y = (f) => W - ((f + 0.80) / 1.675) * W;
@@ -183,9 +183,9 @@ function paint() {
   // Names on both sides, to be read from outside; signs at the hatches.
   const write = (text, u, f, size, c, side) => { a.save(); a.translate(X(side > 0 ? u : 1 - u), Y(f)); a.rotate((-side * Math.PI) / 2); a.scale(1, -1); a.font = `700 ${size}px Inter, system-ui, sans-serif`; a.textAlign = 'center'; a.textBaseline = 'middle'; a.fillStyle = c; a.fillText(text, 0, 0); a.restore(); };
   for (const s of [1, -1]) { write('UNDER THE c', 0.4005, 0.02, 84, '#20242b', s); write('299 792 458 m/s', 0.4005, -0.56, 44, '#8d1a10', s); write('RESCUE', 0.150, -0.165, 26, '#c9a227', s); }
-  // Wear: soot behind the thrusters, streaks backwards, scratches.
+  // Wear: soot behind the thrusters, streaks backward, scratches.
   for (let i = 0; i < 700; i++) { const x = rnd() * W, y = rnd() * W, l = 20 + 170 * rnd() ** 3; const g = a.createLinearGradient(0, y, 0, y + l), d = 0.03 + 0.10 * rnd(); g.addColorStop(0, `rgba(38,34,30,${d})`); g.addColorStop(1, 'rgba(38,34,30,0)'); a.fillStyle = g; a.fillRect(x, y, 1 + 5 * rnd(), l); }
-  const map = (g, colour) => { const t = new CanvasTexture(g.canvas); t.wrapS = RepeatWrapping; t.anisotropy = 8; if (colour) t.colorSpace = SRGBColorSpace; return t; };
+  const map = (g, color) => { const t = new CanvasTexture(g.canvas); t.wrapS = RepeatWrapping; t.anisotropy = 8; if (color) t.colorSpace = SRGBColorSpace; return t; };
   return [map(a, true), map(b)];
 }
 
@@ -206,7 +206,7 @@ export function bearing(R0, Rp, psi) {
 }
 
 const ROWS = 25, REACH = 1.0, TIP = 0.88, WIDE = 0.05, NEAR = 12; // of the table of bearings: along the ship, how far; rad to its sides; m from the eye for one unit of the map
-/** How it lies: nose to the hole, and turned towards the eye, so that one sees its side, its roof and its front. */
+/** How it lies: nose to the hole, and turned toward the eye, so that one sees its side, its roof and its front. */
 const f_ = new Vector3(0, -0.90, 0.436).normalize(), u_ = new Vector3(0.80, 0, 0.60); u_.addScaledVector(f_, -u_.dot(f_)).normalize();
 const POSE = new Matrix4().makeBasis(f_.clone().cross(u_), u_, f_.clone().negate());
 
@@ -274,7 +274,7 @@ void main() {
   vec3 lamp = vec3(1.0, 0.97, 0.92) * 4.2, L = (base * (1.0 - metal) / 3.14159 + F * min(D * G, 40.0)) * lamp * nl * sun;
   // Light from all the stars, and a little from the side of the eye, so that nothing is lost in the dark.
   L += base * (1.0 - metal) * (around(n, 1.0) * 1.6 + vec3(0.050, 0.056, 0.066) * (0.35 + 0.65 * nv)) * open + Fe * (around(to, rough) + vec3(0.045, 0.050, 0.060) * pow(max(dot(to, v), 0.0), 2.0) * 4.0) * mix(1.0, open, 0.8) * 1.6;
-  if (kind == ${GLASS}) { // a lit cabin behind the glass, darker towards its floor, with seats and someone in them
+  if (kind == ${GLASS}) { // a lit cabin behind the glass, darker toward its floor, with seats and someone in them
     vec3 in_ = vP - vec3(0.0, 0.03, 0.0) + normalize(transpose(uPose) * transpose(uBasis) * -v) * 0.10; float deep = smoothstep(-0.16, 0.14, in_.y), seat = smoothstep(0.012, 0.0, max(abs(fract(in_.z / 0.14) - 0.5) * 0.14 - 0.030, in_.y - 0.015));
     vec3 room = mix(vec3(0.10, 0.040, 0.015), vec3(1.5, 0.92, 0.46), deep * deep) * (1.0 - 0.8 * seat) + vec3(1.7, 1.35, 0.95) * smoothstep(0.022, 0.0, abs(in_.y - 0.10)); if (vP.y > 0.20) room *= 0.12;
     L = room * 0.9 * (1.0 - Fe) + Fe * around(to, 0.0) * 2.4 + F * min(D * G, 60.0) * lamp * nl * sun;
@@ -304,8 +304,8 @@ void main() {
   depth(renderer, d, target) {
     const c = this.eye ??= new OrthographicCamera(-1.1, 1.1, 1.1, -1.1, 0, 4), scene = this.alone ??= new Scene(), m = this.twin ??= new Mesh(); m.geometry = this.geometry; m.material = this.deep; m.frustumCulled = false; if (!m.parent) scene.add(m);
     c.position.copy(d).multiplyScalar(2); c.up.set(Math.abs(d.y) > 0.9 ? 1 : 0, Math.abs(d.y) > 0.9 ? 0 : 1, 0); c.lookAt(0, 0, 0); c.updateMatrixWorld();
-    const was = [renderer.xr.enabled, renderer.getRenderTarget()], colour = renderer.getClearColor(this.tint ??= new Color()), alpha = renderer.getClearAlpha();
-    renderer.xr.enabled = false; renderer.setRenderTarget(target); renderer.setClearColor(0xffffff, 1); renderer.clear(); renderer.render(scene, c); renderer.setClearColor(colour, alpha); renderer.setRenderTarget(was[1]); renderer.xr.enabled = was[0];
+    const was = [renderer.xr.enabled, renderer.getRenderTarget()], color = renderer.getClearColor(this.tint ??= new Color()), alpha = renderer.getClearAlpha();
+    renderer.xr.enabled = false; renderer.setRenderTarget(target); renderer.setClearColor(0xffffff, 1); renderer.clear(); renderer.render(scene, c); renderer.setClearColor(color, alpha); renderer.setRenderTarget(was[1]); renderer.xr.enabled = was[0];
     return new Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
   }
   /** How much of the sky each point sees: looked at from 42 sides. */
@@ -322,7 +322,7 @@ void main() {
     const o = g.attributes.aOpen; for (let v = 0; v < n; v++) o.array[v] = Math.min(1, 0.04 + (1.9 * sum[v]) / Math.max(all[v], 1e-6)); o.needsUpdate = true; t.dispose();
   }
 
-  /** eye: from the middle of the hole; n: outwards along the fall; front: from the ship towards the eye; nose, tail: their R^1.5; thin, more: how much, and how unevenly; turn: how the one who looks is turned. */
+  /** eye: from the middle of the hole; n: outwards along the fall; front: from the ship toward the eye; nose, tail: their R^1.5; thin, more: how much, and how unevenly; turn: how the one who looks is turned. */
   show(renderer, { hole, eye, n, front, nose, tail, thin, more, turn, tau }) {
     const U = this.material.uniforms, { tall, from, at } = this.shape, X = new Vector3(...n), side = X.clone().cross(front), K = (tail - nose) / (2 * TIP), q = (tail + nose) / 2, r0 = eye.length(), R0 = R.areal(r0, hole.m) / hole.rs, psi = Math.acos(X.dot(eye) / r0);
     U.uBasis.value.set(side.x, X.x, front.x, side.y, X.y, front.y, side.z, X.z, front.z); U.uHome.value.setFromMatrix4(new Matrix4().makeRotationFromQuaternion(turn.clone().invert())); U.uEye.value.copy(eye); U.uPsi.value = psi;

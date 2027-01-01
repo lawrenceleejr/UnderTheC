@@ -1,8 +1,8 @@
-// Colour under a Doppler shift. A pixel has three numbers, a spectrum has many, so each colour
+// Color under a Doppler shift. A pixel has three numbers, a spectrum has many, so each color
 // is read as sunlight (a black body at 5800 K) that a surface has filtered: one smooth band
 // each for red, green and blue, one for the infrared beyond, one for the ultraviolet. A shift
 // by D moves the whole spectrum, I'(λ) = D⁵ I(Dλ), which is Lorentz invariance of I_ν/ν³. What
-// falls on the eye's three curves then is the new colour.
+// falls on the eye's three curves then is the new color.
 //
 // All of that is linear, so it is worked out once for every D and kept in a small texture.
 // With all bands full, white is a black body, and a shifted black body is one at D·T, exactly.
@@ -18,7 +18,7 @@ export const TEMP = [8, 18]; // log2 of the temperature in K
 export const planck = (l, T) => 1e15 / (l ** 5 * Math.expm1(1.4387769e7 / (l * T)));
 
 const lobe = (x, m, a, b) => { const t = (x - m) / (x < m ? a : b); return Math.exp(-0.5 * t * t); };
-/** CIE 1931 colour matching (Wyman, Sloan and Shirley's fit, 2013). */
+/** CIE 1931 color matching (Wyman, Sloan and Shirley's fit, 2013). */
 export const cie = (l) => [
   1.056 * lobe(l, 599.8, 37.9, 31.0) + 0.362 * lobe(l, 442.0, 16.0, 26.7) - 0.065 * lobe(l, 501.1, 20.4, 26.2),
   0.821 * lobe(l, 568.8, 46.9, 40.5) + 0.286 * lobe(l, 530.9, 16.3, 31.1),
@@ -71,7 +71,7 @@ export function table() {
     }
     return out.map((c) => balance(toRGB(c)));
   };
-  // At rest every colour has to come out as it went in.
+  // At rest every color has to come out as it went in.
   const rest = shifted(1);
   const W = invert([0, 1, 2].map((i) => [0, 1, 2].map((j) => rest[j][i])));
   const row = (D) => {
@@ -87,7 +87,7 @@ export function table() {
     // One wavelength alone, all of the same power.
     const l = LINE[0] + f * (LINE[1] - LINE[0]);
     put(x, 5, balance(toRGB(cie(l))).map((v) => v * sun[1]));
-    // A black body: its colour, and how bright it is beside the sun.
+    // A black body: its color, and how bright it is beside the sun.
     const T = 2 ** (TEMP[0] + f * (TEMP[1] - TEMP[0]));
     put(x, 6, balance(look((w) => planck(w, T))));
   }

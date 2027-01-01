@@ -151,7 +151,7 @@ void main() {
 /* ---------- grass ---------- */
 const GRASS = make(/* glsl */ `
 attribute vec3 aK; // along 0..1, side, blade
-attribute vec4 iAt, iShape; // place, turn; height, phase, width, colour
+attribute vec4 iAt, iShape; // place, turn; height, phase, width, color
 varying vec3 vN;
 varying vec4 vK;
 void main() {
@@ -221,7 +221,7 @@ void main() {
 }`, { side: DoubleSide }, paths);
 const TRAM_V = /* glsl */ `
 ${MOVING}
-attribute vec4 aCol; // colour; and 0 paint, 0.3 metal, 1 glass, -0.35 indoors, -0.65 a soft light, -1 the headlight
+attribute vec4 aCol; // color; and 0 paint, 0.3 metal, 1 glass, -0.35 indoors, -0.65 a soft light, -1 the headlight
 varying vec3 vN, vC, vL;
 varying float vE;
 void main() {
@@ -237,7 +237,7 @@ void main() {
   float t = eyeTime() - length(vR) / uC;
   if (vE < -0.8) { gl_FragColor = develop(thermal(2900.0, dopplerOf(d) * vOwn) * 900.0); return; }
   if (vE < -0.5) { gl_FragColor = finish(c * 3.2, vec2(1.4, 0.05) * c.r); return; }
-  if (vE < -0.2) { // indoors: a warm lamp every two metres, daylight from all sides, and the sun where a window lets it in
+  if (vE < -0.2) { // indoors: a warm lamp every two meters, daylight from all sides, and the sun where a window lets it in
     float k = (abs(fract(vL.x / 2.04) - 0.5) * 2.04); // m along to the nearest lamp
     vec3 q = vec3(k, 2.5 - vL.y, vL.z); float l = dot(q, q) + 0.12;
     vec2 w = vL.xy + SUN.xy * ((sign(SUN.z) * 1.05 - vL.z) / SUN.z); // where the way to the sun passes the wall
@@ -246,7 +246,7 @@ void main() {
     gl_FragColor = finish(c * e, vec2(0.7, 0.1) * dot(e, LUM)); return;
   }
   bool metal = vE > 0.15 && vE < 0.5, paint = abs(vE) < 0.1;
-  // Marks along the skirt, a metre apart by the tram's own rulers.
+  // Marks along the skirt, a meter apart by the tram's own rulers.
   if (paint && abs(vL.y - 0.78) < 0.07 && abs(vL.z) > 1.0) c = mix(c, vec3(0.93, 0.86, 0.68), smoothstep(0.032, 0.024, abs(fract(vL.x + 0.5) - 0.5)));
   if (paint && abs(vL.z) > 1.0 && vL.y < 1.45) { // a gold line, and a thin one inside it
     vec2 b = vec2(3.06 - abs(vL.x), min(vL.y - 0.90, 1.40 - vL.y)); float m = min(b.x, b.y), a = max(fwidth(vL.y) + 0.7 * fwidth(vL.x) * step(b.x, b.y), 1e-4); // m to a pixel
@@ -270,7 +270,7 @@ const TRAM = make(TRAM_V, TRAM_F, {}, paths), PANES = make(TRAM_V, TRAM_F, PANE,
 
 /* ---------- clocks: all of them agree, in the world's frame ---------- */
 const DIAL = make(/* glsl */ `
-attribute vec4 iClock; // centre, turn
+attribute vec4 iClock; // center, turn
 attribute float iR;
 varying vec2 vQ;
 varying vec3 vN;
@@ -463,7 +463,7 @@ export class Piazza {
     const [near, far, by] = [at2(heights, 0.01), at2(new Int16Array(bytes(map.far.heights).buffer), 0.01, map.far), at2(room, ROOM / 255)];
     this.ground = (x, z) => (inside(x, z) ? near : far)(x, z);
     this.room = (x, z) => { let r = inside(x, z) ? by(x, z) : ROOM; for (const p of map.posts) { const dx = x - p[0], dz = z - p[1], l = p[2] + ROOM; if (dx * dx + dz * dz < l * l) r = Math.min(r, Math.hypot(dx, dz) - p[2]); } return r; };
- // m to the nearest thing in the way, up to half a metre
+ // m to the nearest thing in the way, up to half a meter
     this.blocked = (x, z) => this.room(x, z) < 0.32;
     const paved = (x, z) => (Math.abs(x) < 7.6 && z < 36 && z > -30) || Math.hypot(x - info.plaza[0], z - info.plaza[1]) < 24 || Math.abs(z - info.track) < 1.7;
     const [ka, ks] = [[], []];

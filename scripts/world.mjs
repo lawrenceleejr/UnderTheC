@@ -1,5 +1,5 @@
 // The piazza, built from formulas. Every part is subdivided to edges of about half a
-// metre or less: a Lorentz transform bends straight lines, and light is kept at the corners.
+// meter or less: a Lorentz transform bends straight lines, and light is kept at the corners.
 import { BARN } from '../src/barn.js';
 
 let seed = 20;
@@ -223,7 +223,7 @@ for (const s of [-1, 1]) {
   block(0.7, 5.2, 5, { ...o, place: at(76) }, { cell: 1 });
   block(0.9, 1.1, 4.6, { ...o, place: then((p) => [p[0], p[1] + 4.15, p[2]], at(60.4)) }, { cell: 0.8 });
 }
-// Banners between the columns: strong colours, to see what a shift does to them.
+// Banners between the columns: strong colors, to see what a shift does to them.
 export const DYES = [[0.62, 0.02, 0.03], [0.02, 0.07, 0.48], [0.85, 0.42, 0.02], [0.01, 0.24, 0.10], [0.34, 0.03, 0.30]];
 [[-1, 0], [1, 2], [-1, 1], [1, 3], [-1, 5], [1, 8], [-1, 9], [1, 11], [-1, 10], [-1, 14], [1, 14], [1, 7]].forEach(([s, i], n) => {
   const z = ROW[i] - 2, k = rnd() * 6;
@@ -256,7 +256,7 @@ function bay(b, h, a, spring, d, place, stone) {
   raw(facing(face(d / 2, [0, 1], 2), () => [0, 0, 1]), o);
   raw(facing(face(-d / 2, [0, 1], 2), () => [0, 0, -1]), o);
   raw(facing(sheet(n, 2, (u, v) => { const [q] = path[Math.round(u * n)]; return [q[0], q[1], lerp(-d / 2, d / 2, v)]; }), (q) => [-q[0], q[1] > spring ? spring - q[1] : 0, 0]), o);
-  // A moulding around the arch, to catch the light.
+  // A molding around the arch, to catch the light.
   const lip = (f, g, dir) => raw(facing(sheet(n, 1, (u, v) => {
     const [q, w] = path[Math.round(u * n)];
     const l = hypot(w[0] - q[0], w[1] - q[1]) || 1; const e = 0.24 / l;
@@ -317,7 +317,7 @@ const ring = (R, r, place, n = 56, m = 8) => {
   const [pos, idx] = sheet(n, m, (u, v) => { const [a, b] = [u * 2 * PI, v * 2 * PI]; return [(R + r * cos(b)) * cos(a), (R + r * cos(b)) * sin(a), r * sin(b)]; }, true);
   part(pos, idx, { mat: MAT.bronze, color: BRONZE, ir: 0.7, place });
 };
-/** Clocks: centre, turn about y, radius. Their dials are drawn as the page runs. */
+/** Clocks: center, turn about y, radius. Their dials are drawn as the page runs. */
 export const CLOCKS = [];
 for (let k = 0; k < 4; k++) {
   const a = (k * PI) / 2;
@@ -415,7 +415,7 @@ for (const [x, y, z] of LAMPS) {
   for (let i = 0; i < 34; i++) { const [x, z] = spot(62, 190); rock(x, z, span(0.4, 1.5), span(0.6, 1)); }
 }
 
-/* ---------- the barn: open towards the sun, so that one sees what happens inside ---------- */
+/* ---------- the barn: open toward the sun, so that one sees what happens inside ---------- */
 {
   const { x: X, z: Z, y: Y, long: L, wide: B, eave: E, ridge: T, door: D, tall: H } = BARN;
   const at = (x, y, z) => (p) => [X + x + p[0], Y + y + p[1], Z + z + p[2]];
@@ -429,7 +429,7 @@ for (const [x, y, z] of LAMPS) {
     wall(-B / 2, -D, 0); wall(D, B / 2, 0); wall(-D, 0, H); wall(0, D, H);
     for (const e of [-1, 1]) block(0.20, H, 0.13, { ...WHITE, place: at(s * L / 2, 0, e * (D + 0.065)) }, { bevel: 0.015, cell: 0.6 });
     block(0.20, 0.14, 2 * D + 0.40, { ...WHITE, place: at(s * L / 2, H, 0) }, { bevel: 0.015, cell: 0.4 });
-    // Its clock, on the corner towards you.
+    // Its clock, on the corner toward you.
     const c = [X + s * (L / 2 - 0.05), Y + E + 0.62, Z + B / 2 + 0.58];
     block(0.12, 1.1, 0.12, { ...OAK, place: at(s * (L / 2 - 0.05), E - 0.45, B / 2 + 0.48) }, { bevel: 0.02, cell: 0.5 });
     block(0.10, 0.10, 0.62, { ...OAK, place: at(s * (L / 2 - 0.05), E - 0.42, B / 2 + 0.24) }, { bevel: 0.02, cell: 0.5 });

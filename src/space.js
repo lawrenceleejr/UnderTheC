@@ -99,7 +99,7 @@ vec3 stars(vec3 d, float D, float crowd) {
     // Bright ones are wider, as on film.
     c += thermal(exp2(11.0 + 4.0 * st.a), D) * F * (exp(-r2) + 0.02 * F * exp(-r2 * 0.05) * smoothstep(0.5, 0.3, max(abs(g.x - float(i.x) - 0.5), abs(g.y - float(i.y) - 0.5)))) * 0.75e-4 / (s * s);
   }
-  // Beyond the catalogue: many more, too faint for it.
+  // Beyond the catalog: many more, too faint for it.
   vec2 h = q * 90.0, j = floor(h);
   float k = hash(vec3(j, float(face))), m = hash(vec3(j.yx, float(face) + 31.0));
   if (k < 0.12 + 0.8 * crowd) {
@@ -126,7 +126,7 @@ vec3 sky(vec3 d, float D) {
   return c;
 }
 
-/** Saturn's rings by their distance from its centre, in Saturn's radii: C, B, Cassini, A, and
+/** Saturn's rings by their distance from its center, in Saturn's radii: C, B, Cassini, A, and
  *  beyond them the E ring, much brighter here than it is. */
 vec2 ringAt(float r) {
   float fine = textureLod(uGrain, vec2(r * 1.7, 0.37), 0.0).r * 0.6 + textureLod(uGrain, vec2(r * 7.3, 0.71), 0.0).g * 0.4;
@@ -209,7 +209,7 @@ vec3 surface(int i, vec3 n, vec3 k, float D) {
     c *= smoothstep(-0.004, 0.012, o);
     gloss = 1.0 * smoothstep(0.0, 0.01, o);
   } else {
-    return vec3(0.0); // you: 37 °C glows in no colour that your eyes have, and nobody has a lamp on you
+    return vec3(0.0); // you: 37 °C glows in no color that your eyes have, and nobody has a lamp on you
   }
   float lit = sunlit(dot(m, uSun), u);
   if (kind == 1) lit = mix(lit, smoothstep(-0.12, 1.0, u + (1.0 - u) * mu) * (1.0 - u), 0.35);
@@ -641,7 +641,7 @@ export class Space {
     this.spare = new WebGLRenderTarget(8, 8, { type: HalfFloatType, format: RGBAFormat, depthBuffer: false }); // a headset sees one while the next is made
     const vec4s = (n) => ({ value: Array.from({ length: n }, () => new Vector4()) });
     this.uniforms = {
-      uSpec: rel.uSpec, uColour: rel.uColour, uBeam: rel.uBeam, uExposure: { value: 1 }, uPost: { value: 1 }, uGrain: day.uGrain,
+      uSpec: rel.uSpec, uColor: rel.uColor, uBeam: rel.uBeam, uExposure: { value: 1 }, uPost: { value: 1 }, uGrain: day.uGrain,
       uSky: { value: new Matrix3() }, uGlow: { value: 0.34 }, uWay: { value: null }, uStars: { value: null }, uEarth: { value: null }, uNight: { value: null }, uMoon: { value: null }, uCloud: { value: null },
       uBody: vec4s(N + FAR), uMass: { value: new Float32Array(N + FAR) }, uDense: { value: new Float32Array(N + FAR) }, uKind: { value: new Int32Array(N + FAR) }, uRing: { value: -1 }, uOrb: vec4s(2), uDial: { value: new Vector4() }, uDialV: { value: new Vector3() }, uDialRate: { value: 1 }, uDialHand: { value: new Vector3() },
       uEye: { value: new Vector3() }, uVel: { value: new Vector3() }, uSun: { value: new Vector3(0, 1, 0) }, uTurn: { value: new Matrix3() }, uView: { value: new Vector4(-1, 1, -1, 1) },
@@ -667,7 +667,7 @@ export class Space {
 
     // How the picture is put behind the cockpit, by direction, so that it also fits an eye that has turned a little since.
     this.back = {
-      uMap: { value: this.smooth.texture }, uFrom: { value: new Matrix3() }, uView: { value: new Vector4(-1, 1, -1, 1) }, uWarp: { value: 0 }, uExposure: rel.uExposure, uPost: rel.uPost, uSpec: rel.uSpec, uColour: rel.uColour, uBeam: rel.uBeam, uDim: { value: 1 },
+      uMap: { value: this.smooth.texture }, uFrom: { value: new Matrix3() }, uView: { value: new Vector4(-1, 1, -1, 1) }, uWarp: { value: 0 }, uExposure: rel.uExposure, uPost: rel.uPost, uSpec: rel.uSpec, uColor: rel.uColor, uBeam: rel.uBeam, uDim: { value: 1 },
     };
     this.dome = new Mesh(triangle(), new ShaderMaterial({
       uniforms: this.back, depthWrite: false, depthFunc: 3,
@@ -722,7 +722,7 @@ void main() {
     const core = to.clone().applyAxisAngle(new Vector3(0, 1, 0), -0.42).applyAxisAngle(new Vector3(1, 0, 0), 0.20);
     const pole = new Vector3(0, 1, 0).applyAxisAngle(to, 0.75);
     pole.addScaledVector(core, -pole.dot(core)).normalize();
-    const side = new Vector3().crossVectors(core, pole); // the map's centre is −x, its north +y
+    const side = new Vector3().crossVectors(core, pole); // the map's center is −x, its north +y
     this.uniforms.uSky.value.set(-core.x, -core.y, -core.z, pole.x, pole.y, pole.z, -side.x, -side.y, -side.z);
   }
 
@@ -921,7 +921,7 @@ void main() {
     const deep = this.inside ?? (this.bodies[0].gone && this.bodies[0].rs > 0.99 ? this.beside(this.bodies[0]) : null);
     if (deep && deep.R < 1.12) { U.uIn.value.set(...deep.n, deep.R); U.uVel.value.set(...R.mul(deep.w, 1 / Math.sqrt(1 + R.dot(deep.w, deep.w)))); } else U.uIn.value.w = 0;
     [...this.bodies.slice(0, 2), this.you, ...this.bodies.slice(2)].forEach((b, k) => {
-      // From afar a compact thing looks larger, as light from beside it is bent towards you.
+      // From afar a compact thing looks larger, as light from beside it is bent toward you.
       const size = k >= N ? (b.rs < 2 / 3 ? (b.gone ? 0 : 1) / Math.sqrt(1 - b.rs) : 2.598 * b.rs) : b === this.you ? b.r * 0.985 : b.r * (b.gone ? 1.02 : 1);
       U.uBody.value[k].set(...from(b.x), size);
       U.uMass.value[k] = b.m; U.uDense.value[k] = b.gone ? 0.9999 : b.dense; U.uKind.value[k] = b.kind;

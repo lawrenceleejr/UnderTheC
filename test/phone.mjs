@@ -1,4 +1,4 @@
-// Space on a telephone, towards the sun, and what a frame of it costs here: node test/phone.mjs [level of pace.js] [W H]. Needs `npm run build`.
+// Space on a telephone, toward the sun, and what a frame of it costs here: node test/phone.mjs [level of pace.js] [W H]. Needs `npm run build`.
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 const [level = 5, W = 393, H = 852] = process.argv.slice(2).map(Number);

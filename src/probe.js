@@ -39,7 +39,7 @@ export class Probe {
   now = null; // where it is, by the time of those at rest
   seen = null; // what light shows of it
 
-  /** From x, by someone who moves with u, towards `dir` in their own frame. */
+  /** From x, by someone who moves with u, toward `dir` in their own frame. */
   launch(x, u, dir, c) {
     const w = R.mul(R.unit(dir), THROW / c);
     this.now = { x: R.add(x, R.unit(dir), 0.35), u: R.compose(u, w), tau: 0 };

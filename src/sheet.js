@@ -113,5 +113,5 @@ export function overlap(a, b) {
 }
 const [_a, _b, _q] = [new Vector3(), new Vector3(), new Quaternion()];
 const _m = new Matrix4();
-/** Turns a sheet towards `eye`, upright. */
+/** Turns a sheet toward `eye`, upright. */
 export const face = (m, eye) => m.quaternion.setFromRotationMatrix(_m.lookAt(eye, m.position, _a.set(0, 1, 0)));

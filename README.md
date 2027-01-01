@@ -68,7 +68,7 @@ U hides everything but the picture. The signs of the metric are (+ − − −);
 | Saturn | 5.68·10²⁶ kg | 58 232 km | 10.7 h |
 | The Earth | 5.97·10²⁴ kg | 6371 km | 23.9 h |
 | The Moon | 7.34·10²² kg | 1737 km | 27.3 days |
-| Bennu | 7.33·10¹⁰ kg | 245 m | 4.3 h, backwards |
+| Bennu | 7.33·10¹⁰ kg | 245 m | 4.3 h, backward |
 | You | 68 kg | 25 cm, as a ball of water | |
 | The bowling ball | 7.3 kg | 10.9 cm | |
 
@@ -77,11 +77,11 @@ Whatever spins drags space around with it, and the metric shows this as numbers 
 ## Accuracy
 
 - On the ground, every vertex is drawn where its light comes from, using the Lorentz transform of the event where that light was emitted.
-- Colours are spectra from infrared to ultraviolet. The Doppler factor shifts them, and brightness scales as D³.
+- Colors are spectra from infrared to ultraviolet. The Doppler factor shifts them, and brightness scales as D³.
 - Your legs and engines change γv, so you never reach c.
 - Your watch shows the real time. The town's clocks run ahead of it by γ − 1 seconds per second while you move.
 - In space, each pixel is a ray traced through the metric around bodies with their real masses and sizes. Anything more compact than 8/9 of its Schwarzschild radius collapses.
-- A launched clock follows a geodesic, and you see it with the delay of its light. Its colour is exact, but its lamp turns itself up as it flees. Without that it would look black when light is slow, because its light would reach you as infrared.
+- A launched clock follows a geodesic, and you see it with the delay of its light. Its color is exact, but its lamp turns itself up as it flees. Without that it would look black when light is slow, because its light would reach you as infrared.
 - Inside a black hole the fall is shown in ever slower motion, so it never ends. Your clock shows the true time. By the clocks of the flat lab frame it takes forever to reach the edge. The metric shown in there is that of someone in free fall (Gullstrand and Painlevé), because the one from outside stops at the edge.
 - Seen from outside, your ship is stretched far more than it should be. Loose dust would only become about twice as long before the edge, and its light would soon be too faint to see. The paths of the light are exact.
 
@@ -92,7 +92,7 @@ Approximations:
 - Your own mass is a ball of water, and it does not move you.
 - Only GM/Rc² matters to the metric, so each body is magnified by its own factor, and they stand side by side. The bowling ball and you are to scale with each other. Each one pulls on you only when you are near it.
 - Time in space is sped up, and the clock and orbs are drawn larger than they could be.
-- Infrared and ultraviolet colours are guesses.
+- Infrared and ultraviolet colors are guesses.
 
 In a headset, sit down. Point with a controller or a hand, and use the trigger or a pinch to press what the laser is on. Y opens the menu. On foot, raise your right hand to your face for the watch, the ruler and the local metric, and your left hand for the speed of light. In the ship they are on the dashboard. The game puts your eyes at standing height, and does so again if you sit down or get up later.
 
@@ -119,7 +119,7 @@ live link.
 | File | What is in it |
 |---|---|
 | `src/relativity.js`, `src/probe.js` | the physics, free of three.js |
-| `src/spectrum.js` | spectra and the Doppler shift of colours |
+| `src/spectrum.js` | spectra and the Doppler shift of colors |
 | `src/piazza.js`, `src/glsl.js` | the town and its relativistic shaders |
 | `src/space.js` | the ray tracer for curved spacetime |
 | `src/lens.js` | the camera: exposure, focus, motion blur, flares, film |

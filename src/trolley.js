@@ -1,6 +1,6 @@
 // The trolley, as a model: a wooden car of about 1905 with a clerestory roof, two trucks and people aboard.
-// Its outline is a path with rounded ends. Walls, windows and mouldings are made flat, in metres along that path (s),
-// up (y) and out (d), and are then wrapped around it. x is forwards, y = 0 is the top of the rails; 10 m long.
+// Its outline is a path with rounded ends. Walls, windows and moldings are made flat, in meters along that path (s),
+// up (y) and out (d), and are then wrapped around it. x is forward, y = 0 is the top of the rails; 10 m long.
 import { BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CatmullRomCurve3, CylinderGeometry, LatheGeometry, Quaternion, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -18,7 +18,7 @@ for (let i = 1; i <= 400; i++) {
   nose.push([l[0] + Math.hypot(x - l[1], z - l[2]), x, z]);
 }
 const END = nose.at(-1)[0], ROUND = 4 * HALF + 2 * END; // m along the way round one end, and round the car
-/** The outline s metres on, from the middle of the side at +z: x, z, and which way is out. */
+/** The outline s meters on, from the middle of the side at +z: x, z, and which way is out. */
 function at(s) {
   s = ((s % ROUND) + ROUND) % ROUND;
   const back = s >= ROUND / 2 - HALF && s < ROUND - HALF ? 0 : 1;
@@ -55,7 +55,7 @@ class Kit {
     return this.add(g, c, e);
   }
   tube(points, r, c, e = METAL, n = 24, m = 8) { return this.add(new TubeGeometry(new CatmullRomCurve3(points.map((p) => new Vector3(...p))), n, r, m), c, e); }
-  /** Flat work, wrapped round the car: s metres along, y up, its z outwards. */
+  /** Flat work, wrapped round the car: s meters along, y up, its z outwards. */
   wrap(g, s, c, e) {
     const [p, n] = [g.attributes.position, g.attributes.normal];
     for (let i = 0; i < p.count; i++) {
@@ -277,7 +277,7 @@ function within(k) {
   who(4.0, 0.69, 0.1, [0.05, 0.06, 0.12], 1.22);
 }
 
-/** The car: { body, panes }, each one geometry with position, normal and aCol (colour, and what kind of surface). */
+/** The car: { body, panes }, each one geometry with position, normal and aCol (color, and what kind of surface). */
 export function trolley() {
   const k = new Kit(); walls(k); roof(k); below(k); ends(k); within(k);
   return { body: pack(mergeGeometries(k.parts)), panes: pack(mergeGeometries(k.panes)) };

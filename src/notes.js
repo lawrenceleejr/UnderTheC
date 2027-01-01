@@ -47,7 +47,7 @@ export const BELL_NOTES = Object.assign([
 ], { free: 'With faster light, the thread holds.' });
 export const LONG = 'Light is too fast here. The ladder does not fit, so the doors stay open.';
 /** Beside the rails in the town. */
-export const TRACKS = 'The marks on the tram are one metre apart for its passengers. The clocks at both ends agree for you, and disagree for them.';
+export const TRACKS = 'The marks on the tram are one meter apart for its passengers. The clocks at both ends agree for you, and disagree for them.';
 export const HOLE = 'You are inside a black hole, and there is no way out. You fall forever.';
 export const SIGN = 'The first number of the metric has changed its sign. Nothing can stay in one place here.';
 export const THREAD = 'From outside, this is your ship. The hole pulls harder on the front than on the back, so it stretches you into a thread.';

@@ -14,5 +14,5 @@ export function strikes(c) {
   const { b, long } = train(c), h = long / 2;
   return { hit: [[-h, 0], [h, 0]], stands: [h, h], rides: [h / (1 - b), h / (1 + b)] }; // ct, for the light from behind and from ahead
 }
-/** Colour of the lamp for one on the line: the shift of what comes, and of what goes. */
+/** Color of the lamp for one on the line: the shift of what comes, and of what goes. */
 export const doppler = (b) => [Math.sqrt((1 + b) / (1 - b)), Math.sqrt((1 - b) / (1 + b))];

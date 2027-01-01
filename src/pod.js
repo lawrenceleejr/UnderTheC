@@ -181,7 +181,7 @@ void main() {
     }
   }
   if (dot(n, v) < 0.0 && !wall) n = -n;
-  // The lamps, as they were worked out; a relief turns a little towards them, or away.
+  // The lamps, as they were worked out; a relief turns a little toward them, or away.
   vec3 base = normalize(vN), up = normalize(vec3(sign(vP.x) * 0.44, 0.86, clamp(vP.z, 0.17, 1.09)) - vP);
   float turn = clamp(1.0 + 1.1 * (dot(n, up) - dot(dot(base, v) < 0.0 && !wall ? -base : base, up)), 0.25, 1.9);
   vec3 L = c * vL.rgb * turn * nook;

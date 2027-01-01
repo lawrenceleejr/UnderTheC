@@ -8,7 +8,7 @@ import { Fly } from './fly.js';
 import { Input, STICK } from './input.js';
 import { Eyes, Pace } from './pace.js';
 import { Sound } from './audio.js';
-import { BASICS, knows, learnt } from './basics.js';
+import { BASICS, knows, learned } from './basics.js';
 import { covers, overlap } from './sheet.js';
 import { Headset } from './xr.js';
 import { metric, Panel, chart, fall, matrix, race, reading, speed, watch } from './hud.js';
@@ -49,7 +49,7 @@ const game = window.game = {
   options: false, fade: 1, dark: 0, // 1: seen, 0: black; and what it goes to
   renderer, lens, pace, eyes, walk, fly, town, space, rig, camera, sound, rel, frames: 0,
 };
-const set = { open: false, see: true, colour: true, beam: true, mesh: false, watch: false, hints: true, sign: '+', shutter: true, dof: true, flare: true, sway: true, assist: true, head: false, steps: false, fine: false, turn: 1, mouse: 1.6 };
+const set = { open: false, see: true, color: true, beam: true, mesh: false, watch: false, hints: true, sign: '+', shutter: true, dof: true, flare: true, sway: true, assist: true, head: false, steps: false, fine: false, turn: 1, mouse: 1.6 };
 const KEPT = ['hints', 'sign', 'shutter', 'dof', 'flare', 'sway', 'turn', 'mouse', 'steps', 'head', 'fine'];
 try { const old = JSON.parse(localStorage.getItem('under-the-c')); for (const k of KEPT) if (k in (old ?? {})) set[k] = old[k]; } catch { /* private window */ }
 
@@ -104,7 +104,7 @@ function changeOver(dt) {
 }
 function toMode(mode) {
   if (lesson) { restore(lesson); lesson = game.lesson = null; }
-  // A level shows what it is about: what rulers find, mostly. Afterwards all is as you had it.
+  // A level shows what it is about: what rulers find, mostly. Afterward all is as you had it.
   if (game.saw) { for (const k in game.saw) show(k, game.saw[k]); game.saw = null; }
   if (game.level || ['lab', 'barn', 'bell'].includes(mode)) { game.saw = { see: set.see, mesh: set.mesh }; show('see', mode === 'fly' ? set.see : false); }
   game.lit = null; game.rise = game.lift = 0; game.slow = 1; game.show = []; town.ladder.force = false;
@@ -370,7 +370,7 @@ function tell(mark) {
   say(mark + (s[lesson.hands] ?? s.all ?? s.keys), { glow: [s.show, s.at], action: s.go ? { lesson: true, label: s.go, run: untaught } : { lesson: true, stay: 'Skip tutorial', no: untaught } });
 }
 /** Through, or enough of it. From here the orbs tell the rest. */
-function untaught() { const { key, after, all } = lesson; learnt(key); restore(lesson); lesson = game.lesson = null; quiet(); if (after) cut(after); else if (all) return; else if (game.mode === 'walk') say(WALK_NOTES[game.orbs] ?? WALK_NOTES[0], { hint: true }); else say(FLY_NOTES[0][1]); }
+function untaught() { const { key, after, all } = lesson; learned(key); restore(lesson); lesson = game.lesson = null; quiet(); if (after) cut(after); else if (all) return; else if (game.mode === 'walk') say(WALK_NOTES[game.orbs] ?? WALK_NOTES[0], { hint: true }); else say(FLY_NOTES[0][1]); }
 /** Once a frame: how much of it one has done. */
 function learn(dt) {
   const { steps, n, sum, was, saw } = lesson, s = steps[n], vr = !!headset.session, sky = game.mode === 'fly', { move: m } = input;
@@ -589,7 +589,7 @@ document.addEventListener('fullscreenchange', () => {
 });
 if (!document.fullscreenEnabled) $('t-full').hidden = $('o-full').hidden = true;
 $('t-full').onclick = $('o-full').onclick = full;
-// A button one has clicked must not hear the space bar afterwards.
+// A button one has clicked must not hear the space bar afterward.
 addEventListener('click', (e) => { if (e.detail && (!game.options || e.target.closest?.('#tools'))) e.target.closest?.('button')?.blur(); });
 /** Who has the mouse: always to be seen. */
 function hold() {
@@ -644,7 +644,7 @@ headset.rows = () => {
     rows.push({ title: 'Left hand' }, { pairs: [['Stick', ship ? 'Fly' : 'Walk'], ['Trigger', ship ? 'Fly faster' : 'Run'], ...(ship ? [['Grip', 'Down']] : []), ['X', 'Set the clocks, when you stand still'], ['Y', 'Menu'], ['Click the stick', 'Clear view'], ...(ship ? [] : [['Raise it to your face', 'Speed of light']])] },
       { title: 'Right hand' }, { pairs: [['Stick', ship ? 'Steer' : 'Left, right: turn. Up, down: speed of light'], ['Trigger', ship ? 'Press a button, or launch a clock' : 'Press a button'], ...(ship ? [['Grip', 'Up']] : []), ['A', 'Mesh'], ['B', ship ? 'Engines on, off' : 'Delay of light on, off'], ...(ship ? [] : [['Raise it to your face', 'Watch, ruler, metric']])] });
   } else {
-    rows.push({ cols: 2, size: 36, buttons: [tick('Mesh', 'mesh'), tick('Delay of light', 'see'), tick('Doppler shift of colours', 'colour'), tick('Doppler shift of brightness', 'beam'), tick('Hints', 'hints'), tick('Engines cancel gravity', 'assist'), tick('Turn in steps of 30°', 'steps'), tick('My head\'s own motion counts', 'head'), tick('All chapters, all of light', 'open'), tick('Always draw space finely', 'fine'),
+    rows.push({ cols: 2, size: 36, buttons: [tick('Mesh', 'mesh'), tick('Delay of light', 'see'), tick('Doppler shift of colors', 'color'), tick('Doppler shift of brightness', 'beam'), tick('Hints', 'hints'), tick('Engines cancel gravity', 'assist'), tick('Turn in steps of 30°', 'steps'), tick('My head\'s own motion counts', 'head'), tick('All chapters, all of light', 'open'), tick('Always draw space finely', 'fine'),
       { label: `Metric signs ${set.sign === '+' ? '+ − − −' : '− + + +'}`, run: () => { show('sign', set.sign === '+' ? '-' : '+'); sound.click(); } }] });
     if (game.mode === 'fly') rows.push({ title: `Space is drawn ${space.target.width} × ${space.target.height}, at ${Math.round(eyes.fps) || '…'} frames a second.` });
     rows.push({ slider: { label: 'Volume', text: `${Math.round(sound.volume * 100)}%`, v: sound.volume, set: (v) => { sound.set(v); $('o-volume').value = v; } } }, { slider: { label: 'Turning speed', text: `${set.turn.toFixed(1)}×`, v: (set.turn - 0.4) / 1.6, set: (v) => { show('turn', 0.4 + 1.6 * v); $('o-turn').value = set.turn; } } });
@@ -742,9 +742,9 @@ function frame(now, xrFrame) {
   game.hyper = Math.max(0, Math.min(1, (game.hyper ?? 0) + (diagram() && game.frame === 2 && Math.abs(walk.beta.x) > 0.02 ? dt * 4 : -dt * 0.8)));
   mesh += ((set.mesh ? 1 : 0) - mesh) * (1 - Math.exp(-dt * 6)); rel.uMesh.value = mesh < 0.004 ? 0 : mesh;
   see += ((set.see ? 1 : 0) - see) * (1 - Math.exp(-dt * 5)); rel.uSee.value = Math.abs(see - (set.see ? 1 : 0)) < 0.002 ? (set.see ? 1 : 0) : see;
-  // Rulers know nothing of the shift: with them things keep their own colours.
+  // Rulers know nothing of the shift: with them things keep their own colors.
   const lit = game.mode === 'fly' || game.mode === 'end' ? 1 : rel.uSee.value;
-  rel.uColour.value = set.colour ? lit : 0; rel.uBeam.value = set.beam ? lit : 0;
+  rel.uColor.value = set.color ? lit : 0; rel.uBeam.value = set.beam ? lit : 0;
 
   rel.uDay.value = (today() + ahead() - town.time + 86400) % 43200;
   const look = input.read(dt);

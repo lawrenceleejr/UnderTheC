@@ -1,4 +1,4 @@
-// What every shader shares: where things seem to be, what colour they seem to have, and the light of the day.
+// What every shader shares: where things seem to be, what color they seem to have, and the light of the day.
 import { Vector2, Vector3, Vector4, Matrix4, DataTexture, FloatType, HalfFloatType, LinearFilter, RGBAFormat, DataUtils, RepeatWrapping, LinearMipmapLinearFilter } from 'three';
 import * as S from './daylight.js';
 import { table, WIDTH, ROWS, SPAN, LINE, TEMP } from './spectrum.js';
@@ -75,7 +75,7 @@ export const rel = {
   uGamma: { value: 1 },
   uC: { value: S.HALF * 1e6 }, // m/s
   uSee: { value: 1 }, // 1: what light brings; 0: what rulers find at one instant of mine
-  uColour: { value: 1 }, // the Doppler shift of colours …
+  uColor: { value: 1 }, // the Doppler shift of colors …
   uBeam: { value: 1 }, // … and of brightness; either can be switched off, to compare
   uSpec: { value: spectra() },
   uExposure: { value: 1 },
@@ -124,33 +124,33 @@ float dopplerOf(vec3 d) { return uGamma * (1.0 + dot(uBeta, d)); }
 
 export const COLOUR = /* glsl */ `
 uniform highp sampler2D uSpec;
-uniform float uColour, uBeam, uExposure, uPost;
+uniform float uColor, uBeam, uExposure, uPost;
 vec3 spectrum(float x, float row) { return texture(uSpec, vec2((clamp(x, 0.0, 1.0) * ${f(WIDTH - 1)} + 0.5) / ${f(WIDTH)}, (row + 0.5) / ${f(ROWS)})).rgb; }
 
-/** The colour c, with x.x of infrared and x.y of ultraviolet beside it, shifted by D. */
+/** The color c, with x.x of infrared and x.y of ultraviolet beside it, shifted by D. */
 vec3 shift(vec3 c, vec2 x, float D) {
   float s = log2(max(D, 1e-4)) / ${f(2 * SPAN)} + 0.5;
   vec3 a = c.r * spectrum(s, 0.0) + c.g * spectrum(s, 1.0) + c.b * spectrum(s, 2.0) + x.x * spectrum(s, 3.0) + x.y * spectrum(s, 4.0);
   float D3 = D * D * D;
   // Past the ends of the table a hot body goes as D, and a cold one is dark.
   a *= D > ${f(2 ** SPAN)} ? D / ${f(2 ** SPAN)} : 1.0;
-  return max(mix(c * D3, a, uColour), 0.0) * mix(1.0 / D3, 1.0, uBeam);
+  return max(mix(c * D3, a, uColor), 0.0) * mix(1.0 / D3, 1.0, uBeam);
 }
 /** A black body of T kelvin, as bright beside the sun as it is. */
 vec3 blackbody(float T) { return max(spectrum((log2(max(T, 256.0)) - ${f(TEMP[0])}) / ${f(TEMP[1] - TEMP[0])}, 6.0), 0.0); }
 vec3 thermal(float T, float D) {
   float D3 = D * D * D;
-  return mix(blackbody(T) * D3, blackbody(T * D), uColour) * mix(1.0 / D3, 1.0, uBeam);
+  return mix(blackbody(T) * D3, blackbody(T * D), uColor) * mix(1.0 / D3, 1.0, uBeam);
 }
 /** Light of a single wavelength, in nm: a lamp of one gas. It slides along the rainbow and off its end. */
 vec3 line(float nm, float D) {
   float D4 = D * D * D * D;
-  return max(spectrum((nm / mix(1.0, D, uColour) - ${f(LINE[0])}) / ${f(LINE[1] - LINE[0])}, 5.0), 0.0) * mix(1.0, D4, uBeam);
+  return max(spectrum((nm / mix(1.0, D, uColor) - ${f(LINE[0])}) / ${f(LINE[1] - LINE[0])}, 5.0), 0.0) * mix(1.0, D4, uBeam);
 }
 
 float dither() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }
 
-/** Film: AgX (Troy Sobotka's, in Benjamin Wrensch's fit), which lets bright colours pale
+/** Film: AgX (Troy Sobotka's, in Benjamin Wrensch's fit), which lets bright colors pale
  *  instead of turning to neon. The display's encoding is in it. */
 vec3 tone(vec3 v) {
   v = mat3(0.842479, 0.0423282, 0.0423757, 0.0784336, 0.878469, 0.0784336, 0.0792237, 0.0791661, 0.879143) * v;
@@ -196,7 +196,7 @@ vec3 firmament(vec3 d) {
     vec4 a = texture2D(uGrain, q * 0.055 + 0.21), b = texture2D(uGrain, q * vec2(0.20, 0.13) + 0.13 * a.rg);
     float n = a.r * 0.62 + b.r * 0.30 + b.g * 0.08;
     float w = smoothstep(0.46, 0.72, n) * smoothstep(0.02, 0.16, d.y);
-    // Their edges towards the sun are thin, and burn.
+    // Their edges toward the sun are thin, and burn.
     vec3 lit = mix(vec3(0.95, 0.72, 0.58), vec3(3.2, 1.9, 1.0), pow(s, 6.0)) * (1.25 - 0.75 * smoothstep(0.55, 0.9, n));
     c = mix(c, lit, w * 0.80);
     c += vec3(1.0, 0.80, 0.52) * ((smoothstep(0.99995, 0.99998, s) * 900.0 + 7.0 * pow(s, 2200.0)) * (1.0 - 0.9 * w) + 0.9 * pow(s, 160.0));
@@ -257,7 +257,7 @@ void through(inout vec3 c, inout vec2 x, vec3 eye, vec3 d, float len) {
   x = x * T.r + vec2(0.7, 0.4) * (dot(w, LUM) * (1.0 - T.g) + dot(rays, LUM));
 }
 
-/** Lines of the metric on whatever is there: blue-green ones, two metres apart by the world's
+/** Lines of the metric on whatever is there: blue-green ones, two meters apart by the world's
  *  rulers, and gold ones, each a second further in my past. They are ink, not light, and are not shifted. */
 vec4 metric(vec3 p, vec3 n, float back) {
   if (uMesh <= 0.0) return vec4(0.0);
@@ -267,7 +267,7 @@ vec4 metric(vec3 p, vec3 n, float back) {
   float b = back < 0.5 ? 0.0 : (1.0 - smoothstep(0.8, 2.0, abs(fract(back - 0.5) - 0.5) / v)) * min(1.0, 0.12 / v);
   return vec4(mix(vec3(0.10, 1.05, 0.98), vec3(1.7, 0.95, 0.25), b), max(a, b) * uMesh);
 }
-/** The gradient of a relief: h.x metres of fine grain and h.y of pits, in tiles of 1/s metres. */
+/** The gradient of a relief: h.x meters of fine grain and h.y of pits, in tiles of 1/s meters. */
 vec3 relief(vec3 p, vec3 n, float s, vec2 h) {
   vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z;
   h *= 128.0 * s;

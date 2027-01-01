@@ -74,7 +74,7 @@ void main() {
   }
   gl_FragColor = vec4(w > 0.0 ? s / w : here.rgb, 1.0);
 }`;
-/** Half the size, with the circle of confusion beside the colour: a share of the height, < 0 in front. */
+/** Half the size, with the circle of confusion beside the color: a share of the height, < 0 in front. */
 const NEARBY = `${HEAD}${DEPTH} uniform sampler2D uMeter; uniform float uIris; void main() {
   float f = texture2D(uMeter, vec2(0.5)).g, c = 1e9;
   vec2 o = uPx * 0.5;
@@ -132,7 +132,7 @@ void main() {
   s += at(0.5 + e * 3.60, 0.070) * vec3(0.12, 0.30, 0.16);
   s += at(0.5 - e * 5.20, 0.090) * vec3(0.42, 0.24, 0.10);
   s += at(0.5 + e * 1.55, 0.030) * vec3(0.12, 0.06, 0.18);
-  // One ring, all the way round, in the colours of the rainbow.
+  // One ring, all the way round, in the colors of the rainbow.
   vec2 a = e * vec2(uAspect, 1.0); float r = length(a); vec2 u = a / max(r, 1e-4) / vec2(uAspect, 1.0);
   vec3 ring = vec3(texture2D(uTex, vUv - u * 0.43).r, texture2D(uTex, vUv - u * 0.41).g, texture2D(uTex, vUv - u * 0.39).b);
   s += ring * vec3(0.045, 0.038, 0.050) * smoothstep(0.10, 0.45, r);
@@ -166,7 +166,7 @@ export class Lens {
   bokeh = 40; // of the iris
   levels = 6;
   dof = true;
-  iris = 0.010; // the circle of confusion, in heights of the picture, at infinity with the focus at one metre
+  iris = 0.010; // the circle of confusion, in heights of the picture, at infinity with the focus at one meter
   focus = 0; // m; 0: whatever is ahead
   far = 60;
   key = 1.05;
@@ -201,7 +201,7 @@ export class Lens {
       nearby: pass(NEARBY, { ...depth, uMeter: meter, uIris: v(0.01) }),
       bokeh: pass(BOKEH, { uAspect: aspect, uTaps: v(40), uWide: v(0.014) }),
       pick: pass(PICK, { uMeter: meter, uFrom: glare }), bright: pass(BRIGHT, { uAspect: aspect }), short: pass(SHORT, { uAspect: aspect }), streak: pass(STREAK, { uAspect: aspect, uPick: v(this.pick.texture) }), ghosts: pass(GHOSTS, { uAspect: aspect }),
-      print: pass(PRINT, { uMeter: meter, uAspect: aspect, uSpec: rel.uSpec, uColour: v(1), uBeam: v(1), uExposure: v(1), uPost: v(0), uSoft: v(this.soft.texture), uGlow: v(this.chain[0].up.texture), uGhost: v(this.ghost.texture), uStreak: v(this.streak.texture), uGrainTex: day.uGrain, uFlare: v(1), uBloom: v(0.08), uTime: v(0), uFade: v(1), uDof: v(1) }),
+      print: pass(PRINT, { uMeter: meter, uAspect: aspect, uSpec: rel.uSpec, uColor: v(1), uBeam: v(1), uExposure: v(1), uPost: v(0), uSoft: v(this.soft.texture), uGlow: v(this.chain[0].up.texture), uGhost: v(this.ghost.texture), uStreak: v(this.streak.texture), uGrainTex: day.uGrain, uFlare: v(1), uBloom: v(0.08), uTime: v(0), uFade: v(1), uDof: v(1) }),
     };
     this.quad = new Mesh(triangle);
     this.quad.frustumCulled = false;

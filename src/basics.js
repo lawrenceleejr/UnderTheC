@@ -38,4 +38,4 @@ const KEY = 'under-the-c-basics';
 let known = [];
 try { known = JSON.parse(localStorage.getItem(KEY)) ?? []; } catch { /* private window */ }
 export const knows = (key) => known.includes(key);
-export function learnt(key) { if (!knows(key)) known.push(key); try { localStorage.setItem(KEY, JSON.stringify(known)); } catch { /* private window */ } }
+export function learned(key) { if (!knows(key)) known.push(key); try { localStorage.setItem(KEY, JSON.stringify(known)); } catch { /* private window */ } }

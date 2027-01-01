@@ -40,9 +40,9 @@ ${LIT}
 void main() {
   vec3 p = eyeAt() + vR, d = normalize(vR), n = normalize(vN);
   vec4 g = texture2D(uGrain, vec2(vL.x * 0.16, (vL.y + vL.z) * 2.3 + 0.3)), w = texture2D(uGrain, vec2(vL.x * 0.9, (vL.y - vL.z) * 7.0));
-  vec3 c = mix(vec3(0.03, 0.34, 0.33), vec3(0.05, 0.50, 0.47), g.r) * (0.72 + 0.5 * w.b); // the colour of its band in the diagram
+  vec3 c = mix(vec3(0.03, 0.34, 0.33), vec3(0.05, 0.50, 0.47), g.r) * (0.72 + 0.5 * w.b); // the color of its band in the diagram
   float rail = step(0.21, abs(vL.y));
-  c = mix(c, vec3(0.93, 0.90, 0.82), rail * smoothstep(0.060, 0.050, abs(fract(vL.x + 0.5) - 0.5))); // a mark at every metre of its own
+  c = mix(c, vec3(0.93, 0.90, 0.82), rail * smoothstep(0.060, 0.050, abs(fract(vL.x + 0.5) - 0.5))); // a mark at every meter of its own
   vec3 e = sunlit(p, n), r = reflect(d, n);
   vec3 L = c * e + (0.03 + 0.4 * pow(1.0 - max(dot(-d, n), 0.0), 5.0)) * (mirror(r) * 0.6 + KEY * 3.0 * pow(max(dot(r, SUN), 0.0), 40.0) * shadow(p + n * 0.04));
   gl_FragColor = finish(L, vec2(0.7, 0.2) * dot(e, LUM));

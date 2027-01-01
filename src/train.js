@@ -1,5 +1,5 @@
 // The railway of the levels: rails, a platform, the train, and what is put on it: lightning at both ends,
-// light clocks, a lamp of one colour. Every point is drawn where it was, or is, at the moment I find it at.
+// light clocks, a lamp of one color. Every point is drawn where it was, or is, at the moment I find it at.
 import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Group, LessDepth, Mesh, PlaneGeometry, SphereGeometry, Vector4 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LAB, relative, train } from './lab.js';
@@ -52,7 +52,7 @@ void main() {
   n = dot(n, d) > 0.0 ? -n : n;
   vec4 g = texture2D(uGrain, (abs(n.y) > 0.5 ? vL.xz : abs(n.z) > 0.5 ? vL.xy : vL.zy) * 0.7);
   c *= 0.75 + 0.5 * g.r;
-  if (vE < -0.5) c = mix(c, vec3(0.93, 0.70, 0.30), smoothstep(0.045, 0.035, abs(fract(vL.x + 0.5) - 0.5)) * step(2.9, vL.z)); // a metre each, along the platform
+  if (vE < -0.5) c = mix(c, vec3(0.93, 0.70, 0.30), smoothstep(0.045, 0.035, abs(fract(vL.x + 0.5) - 0.5)) * step(2.9, vL.z)); // a meter each, along the platform
   vec3 e = ambient(n) + KEY * max(dot(n, SUN), 0.0) * shadow(p + n * 0.04), r = reflect(d, n);
   vec3 L = c * e + (0.03 + 0.4 * pow(1.0 - max(dot(-d, n), 0.0), 5.0)) * mirror(r) * 0.7;
   if (vE > 0.5) L += uLab.y * vec3(7.0, 5.2, 2.6) * (lit(vAge0) + lit(vAge1)); // a head that light has reached
@@ -140,9 +140,9 @@ function solids() {
   for (const z of [-0.74, 0.74]) add(new BoxGeometry(84, 0.10, 0.08, 84, 1, 1).translate(0, -0.05, z), IRON);
   for (let i = -52; i <= 52; i++) add(new BoxGeometry(0.22, 0.07, 2.1, 1, 1, 3).translate(i * 0.8, -0.115, 0), WOOD);
   add(new BoxGeometry(LAB.long, 0.42, 1.7, 40, 1, 3).translate(0, 0.02, 2.4), STONE, 0, -1);
-  const pawn = (z, from, colour, move) => { // someone, in the middle: only the head matters
-    add(new CylinderGeometry(0.045, 0.13, LAB.top - 0.2 - from, 14, 6).translate(0, (LAB.top - 0.2 + from) / 2, z), colour, move);
-    add(new SphereGeometry(0.21, 20, 14).translate(0, LAB.top, z), colour, move, 1);
+  const pawn = (z, from, color, move) => { // someone, in the middle: only the head matters
+    add(new CylinderGeometry(0.045, 0.13, LAB.top - 0.2 - from, 14, 6).translate(0, (LAB.top - 0.2 + from) / 2, z), color, move);
+    add(new SphereGeometry(0.21, 20, 14).translate(0, LAB.top, z), color, move, 1);
   };
   const people = [parts.length]; pawn(1.8, 0.23, GOLD, 0); pawn(0, 2.88, WHITE, 1);
   people.push(parts.length);

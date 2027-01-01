@@ -48,13 +48,13 @@ test('effort never adds up to the speed of light', () => {
   near(R.len(R.betaOf([0, 0, 3], 4)), 0.6, 1e-12);
 });
 
-test('colour: at rest nothing changes', () => {
+test('color: at rest nothing changes', () => {
   const m = table().row(1);
   for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) near(m[j][i], i === j ? 1 : 0, 1e-9);
   for (const c of [m[3], m[4]]) assert.ok(Math.max(...c.map(Math.abs)) < 0.02, 'infrared and ultraviolet are invisible at rest');
 });
 
-test('colour: a shifted black body is a black body at D·T', () => {
+test('color: a shifted black body is a black body at D·T', () => {
   const { row, data } = table();
   for (const D of [0.6, 0.8, 1.3, 2, 3]) {
     const white = [0, 1, 2].map((i) => row(D).reduce((s, c) => s + c[i], 0));
@@ -111,7 +111,7 @@ test('a spin drags light and things with it, as in Kerr to first order', () => {
   // GM/c² = 1; J = a. Light in the plane of the equator; y is up in ray(), so the axis is z here.
   const spun = (a) => [{ ...hole[0], spin: [0, 0, 2 * a] }];
   const turn = (b, a) => { const far = 4000, d = R.ray([-far, b, 0], [1, 0, 0], spun(a), { far, steps: 1e5, stride: 0.02 }); return d && Math.atan2(-d[1], d[0]); };
-  // Traced backwards: light that arrives like this went −x above the centre, round it with the spin if a > 0.
+  // Traced backward: light that arrives like this went −x above the center, round it with the spin if a > 0.
   const b = 60, a = 0.2; near((turn(b, a) - turn(b, -a)) / 2, (-4 * a) / b ** 2, 4e-5, 'less with the spin'); // 4M/b (1 − a/b)
   for (const [spin, edge] of [[0.1, Math.sqrt(27) - 0.2], [-0.1, Math.sqrt(27) + 0.2], [0.02, Math.sqrt(27) - 0.04]]) { assert.equal(turn(edge - 0.05, spin), null, `caught, ${spin}`); assert.notEqual(turn(edge + 0.05, spin), null, `passes, ${spin}`); }
   // Who falls without ever having pushed sideways still goes round, with dφ/dt = 2J/R³.

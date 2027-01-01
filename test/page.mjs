@@ -167,7 +167,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     const page = await open(small);
     const got = await page.evaluate(() => {
       const { walk, town } = game, dir = walk.w.clone();
-      /** Walk for s seconds towards `a`; how far, the slowest it got after the start, and the least room. */
+      /** Walk for s seconds toward `a`; how far, the slowest it got after the start, and the least room. */
       const go = (x, z, a, s, fast = false) => {
         walk.x.set(x, town.ground(x, z), z); walk.w.set(0, 0, 0);
         let [slow, room, jump] = [9, 9, 0];
@@ -557,7 +557,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     };
     assert(await page.evaluate(() => game.headset.menu.zones.some((z) => z.drag)), 'the slider of light');
     const time = await page.evaluate(() => game.town.time); await page.frames(4); assert.equal(await page.evaluate(() => game.town.time), time, 'the menu stops the time');
-    await press('bOptions'); await press('bDoppler shift of colours'); assert(await page.evaluate(() => !document.getElementById('o-colour').checked), 'an option is switched'); await press('bHome'); await press('bWalk around town'); await until(page, () => !game.headset.menu.visible && game.mode === 'walk' && game.dark > 0.9);
+    await press('bOptions'); await press('bDoppler shift of colors'); assert(await page.evaluate(() => !document.getElementById('o-color').checked), 'an option is switched'); await press('bHome'); await press('bWalk around town'); await until(page, () => !game.headset.menu.visible && game.mode === 'walk' && game.dark > 0.9);
     const hands = async (up) => { await page.evaluate((u) => { const { head } = game.headset; for (const [k, s] of [['left', -1], ['right', 1]]) device.controllers[k].position.set(head.x + 0.14 * s, head.y - (u ? 0.12 : 0.45), head.z - 0.36); }, up); await until(page, (u) => game.headset.wrist.visible === u && game.headset.tab.visible === u, up); };
     await hands(false); await hands(true); // the panels are there only at raised hands
     await page.evaluate(() => { game.act('stay'); game.set('open', true); game.tune(0); device.controllers.right.updateAxes('thumbstick', 0, 1); }); await page.frames(12); const slow = await page.evaluate(() => game.s); assert(slow > 0.3, 'right stick down: slower light'); assert(await page.evaluate(() => game.headset.tab.visible && game.headset.wrist.visible && game.headset.tab.zones.some((z) => z.drag)), 'both panels at the hands');
