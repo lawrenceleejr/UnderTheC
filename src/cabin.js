@@ -3,10 +3,10 @@
 // what they are made of is in wear.js, and the light in lamps.js.
 import { BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CatmullRomCurve3, CylinderGeometry, Euler, LatheGeometry, Matrix4, PlaneGeometry, Quaternion, SphereGeometry, TubeGeometry, Vector2, Vector3 } from 'three';
 import { assemble, chart, DASH, HALF, MID, model, OVER, paint, rise, SPOTS } from './lamps.js';
-import { BEAM, DRIVE, KEYS, LAMP, LEATHER, METAL, OVERHEAD, PAINT, RUBBER, SHELL, SWITCHES } from './wear.js';
+import { BEAM, DRIVE, KEYS, LAMP, LEATHER, METAL, OVERHEAD, PAINT, PULSE, RUBBER, SHELL, SWITCHES } from './wear.js';
 
-const [LIGHT, BLACK, DARK, STEEL, BRASS, TAN] = [[0.20, 0.205, 0.21], [0.016, 0.017, 0.019], [0.070, 0.073, 0.080], [0.50, 0.51, 0.53], [0.80, 0.53, 0.26], [0.125, 0.046, 0.021]];
-const WARM = [1.6, 0.80, 0.26], RED = [1.3, 0.16, 0.06];
+const [LIGHT, BLACK, DARK, STEEL, BRASS, TAN] = [[0.075, 0.078, 0.080], [0.012, 0.012, 0.013], [0.038, 0.039, 0.042], [0.34, 0.345, 0.35], [0.36, 0.25, 0.14], [0.050, 0.024, 0.015]];
+const WARM = [0.42, 0.17, 0.045], TEAL = [0.03, 0.30, 0.26], RED = [0.9, 0.06, 0.02], GREY = [0.06, 0.056, 0.05];
 
 /* ---------- shapes ---------- */
 function shape(p, idx, n = null) { const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setIndex(idx); if (n) g.setAttribute('normal', new BufferAttribute(new Float32Array(n), 3)); else g.computeVertexNormals(); return g; }
@@ -53,11 +53,11 @@ export const ledge = () => model(() => {
   const line = (lift, out) => [[-0.92, -0.462, -0.66], [-0.5, -0.468, -0.93], [0, -0.470, -1.02], [0.5, -0.468, -0.93], [0.92, -0.462, -0.66]].map(([x, y, z]) => [x, y - 0.012 + lift, z + 0.04 + out]);
   const parts = [
     ...frame(...NEAR),
-    paint(chart(hood, nu + 1, 1900, 340), [0.032, 0.033, 0.037], LEATHER, (i) => { const u = (i % (nu + 1)) / nu, v = Math.floor(i / (nu + 1)) / nv, z = hood.attributes.position.getZ(i) - (-0.98 + 0.50 * (2 * u - 1) ** 2); return [2.9 * u, 0.5 * v, z - 0.085]; }),
-    (() => { const g = facing(surface(40, 8, (s, t) => { const u = s * 2 - 1; return [1.30 * u, -0.60 + 0.075 * u * u - 1.1 * t, -0.98 + 0.50 * u * u + 0.10 - 0.05 * t]; })); return paint(chart(g, 41, 1200, 440), LIGHT, SHELL, (i) => [2.9 * ((i % 41) / 40) - 1.45, 1.1 * (Math.floor(i / 41) / 8) - 0.06, 9, 0.10 * Math.exp(-3 * (Math.floor(i / 41) / 8))]); })(), // down to the floor: one sees it on a telephone held upright
+    paint(chart(hood, nu + 1, 1900, 340), [0.018, 0.0185, 0.020], LEATHER, (i) => { const u = (i % (nu + 1)) / nu, v = Math.floor(i / (nu + 1)) / nv, z = hood.attributes.position.getZ(i) - (-0.98 + 0.50 * (2 * u - 1) ** 2); return [2.9 * u, 0.5 * v, z - 0.085]; }),
+    (() => { const g = facing(surface(40, 8, (s, t) => { const u = s * 2 - 1; return [1.30 * u, -0.60 + 0.075 * u * u - 1.1 * t, -0.98 + 0.50 * u * u + 0.10 - 0.05 * t]; })); return paint(chart(g, 41, 1200, 440), LIGHT, SHELL, (i) => [2.9 * ((i % 41) / 40) - 1.45, 1.1 * (Math.floor(i / 41) / 8) - 0.06, 9, 0]); })(), // down to the floor: one sees it on a telephone held upright
     tube(line(0, 0), 0.0024, WARM, DRIVE, 40),
   ];
-  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) parts.push(tube([[s * (0.18 + i * 0.09), -0.489, -0.93 + 0.03 * i], [s * (0.22 + i * 0.09), -0.489, -0.92 + 0.03 * i]], 0.0022, i === 1 ? [0.10, 0.95, 0.86] : WARM, LAMP, 4));
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) parts.push(tube([[s * (0.18 + i * 0.09), -0.489, -0.93 + 0.03 * i], [s * (0.22 + i * 0.09), -0.489, -0.92 + 0.03 * i]], 0.0022, i === 1 ? TEAL : WARM, LAMP, 4));
   return assemble(parts);
 });
 
@@ -97,8 +97,8 @@ export const dashboard = () => model(() => {
   const swell = (x) => { const t = (x - 0.046) / 0.37; return t <= 0 ? 0 : t >= 1 ? rise(x) : 0.0703 * t * t / 2; };
   const at = (u, d, h) => { let q = Math.abs(u), p = spot3(q, d, h); if (q > 0.9 && p[0] > wall(p[1], p[2])) { let lo = 0.7; for (let i = 0; i < 14; i++) { const m = (lo + q) / 2; p = spot3(m, d, h); if (p[0] > wall(p[1], p[2])) q = m; else lo = m; } } return [Math.sign(u) * p[0], p[1], p[2]]; }; // it ends at the wall of the pod
   const face = (t, out = 0) => [-t * ST + out * CT, t * CT + out * ST]; // up the band, and out of it
-  // The two strips of light, in the profile, and what they give to a point there that faces m.
-  const strips = [[-0.006, 0.0935, 0.0052], [0.112, -0.1785, 0.0068]], warm = (d, h, m) => strips.reduce((t, [a, b, k], i) => { const [x, y] = [a - d, b - h], l = Math.hypot(x, y) + 0.004; return t + (i === 0 ? h < 0.0945 && h > -0.14 : h < -0.167) * (k * Math.max(0.12, (x * m[0] + y * m[1]) / l)) / l; }, 0);
+  // The strip of light, in the profile, and what it gives to a point there that faces m.
+  const strips = [[-0.006, 0.0935, 0.0052]], warm = (d, h, m) => strips.reduce((t, [a, b, k]) => { const [x, y] = [a - d, b - h], l = Math.hypot(x, y) + 0.004; return t + (h < 0.0945 && h > -0.14) * (k * Math.max(0.12, (x * m[0] + y * m[1]) / l)) / l; }, 0);
   const along = us.map(() => 0); for (let i = 1; i < us.length; i++) { const [a, b] = [at(us[i - 1], 0, 0), at(us[i], 0, 0)]; along[i] = along[i - 1] + Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); } const half = along[us.length - 1] / 2;
   const cut = [0, us.indexOf(-A), us.indexOf(A), us.length - 1];
   const sweep = (profile, c, of, { smooth = true, seam = null, fine = 3, cell = 0.001 } = {}) => {
@@ -114,25 +114,26 @@ export const dashboard = () => model(() => {
     }
   };
   const strip = (d, h, r, c, of) => parts.push(paint(new TubeGeometry(curve(us.map((u) => at(u, d, h)).filter((p, i, a) => !i || Math.hypot(p[0] - a[i - 1][0], p[2] - a[i - 1][2]) > 1e-3)), 64, r, 5), c, of));
-  sweep([[-0.34, -0.30], [-0.20, -0.04], [-0.105, 0.078], [-0.050, 0.110], [-0.012, 0.117], [0.010, 0.1115], [0.011, 0.1035], [-0.004, 0.0985]], [0.020, 0.021, 0.024], LEATHER, { seam: [-0.030, 0.1145], fine: 2, cell: 0.0016 });
+  sweep([[-0.34, -0.30], [-0.20, -0.04], [-0.105, 0.078], [-0.050, 0.110], [-0.012, 0.117], [0.010, 0.1115], [0.011, 0.1035], [-0.004, 0.0985]], [0.014, 0.0145, 0.016], LEATHER, { seam: [-0.030, 0.1145], fine: 2, cell: 0.0016 });
   sweep([[-0.004, 0.0985], face(0.108, -0.006)], BLACK, RUBBER, { smooth: false, cell: 0.004 });
-  sweep([face(0.108, -0.006), face(0.054, -0.006), face(0, -0.006), face(-0.054, -0.006), face(-0.108, -0.006)], [0.15, 0.155, 0.165], METAL, { smooth: false, cell: 0.0012 });
+  sweep([face(0.108, -0.006), face(0.054, -0.006), face(0, -0.006), face(-0.054, -0.006), face(-0.108, -0.006)], [0.10, 0.105, 0.11], METAL, { smooth: false, cell: 0.0012 });
   sweep([face(-0.108, -0.006), [0.072, -0.096], [0.118, -0.097], [0.160, -0.106], [0.177, -0.128], [0.162, -0.156], [0.118, -0.168]], TAN, LEATHER, { seam: [0.106, -0.096], cell: 0.0009 });
   sweep([[0.118, -0.168], [0.105, -0.184], [0.066, -0.227], [0.034, -0.30], [0.006, -0.42], [-0.01, -0.62]], LIGHT, SHELL, { fine: 1, cell: 0.0024 });
   strip(...face(0.1055, -0.003), 0.0016, STEEL, METAL); strip(...face(-0.1055, -0.003), 0.0020, BRASS, METAL);
-  strip(-0.006, 0.0935, 0.0017, WARM, LAMP); strip(0.112, -0.1785, 0.0020, WARM, LAMP);
+  strip(-0.006, 0.0935, 0.0017, WARM, LAMP);
 
   const on = (m) => (g, c, of, x = 0, y = 0, z = 0, uv = null) => { parts.push(paint(g.translate(x, y, z), c, of, uv).applyMatrix4(m)); };
   /** A panel of switches, w × h: its face is all in the map (wear.js), and only its edge is a shape. */
-  const plate = (set, w, h, of, k = 0, cell = 0.0006, c = [0.085, 0.088, 0.095]) => { set(chart(new PlaneGeometry(w, h), 2, w / cell, h / cell), c, of, 0, 0, 0.003, (i) => [(i % 2 - 0.5) * w, (0.5 - (i >> 1)) * h, k, 0]); set(rim(w / 2 + 0.002, h / 2 + 0.002, 0.003, [[0, -0.002], [0.002, 0.003]], 8), c, PAINT); };
-  const knob = (set, r, x, y) => { set(lathe([[r * 1.12, 0], [r * 1.10, 0.004], [r, 0.0055], [r * 0.96, 0.0155], [r * 0.86, 0.0175], [0.0001, 0.0178]], 18).rotateX(Math.PI / 2), [0.30, 0.305, 0.32], METAL, x, y, 0.003); set(new PlaneGeometry(0.0016, r * 0.62), WARM, LAMP, x, y + r * 0.5, 0.0212); };
+  const plate = (set, w, h, of, k = 0, cell = 0.0006, c = [0.040, 0.042, 0.045]) => { set(chart(new PlaneGeometry(w, h), 2, w / cell, h / cell), c, of, 0, 0, 0.003, (i) => [(i % 2 - 0.5) * w, (0.5 - (i >> 1)) * h, k, 0]); set(rim(w / 2 + 0.002, h / 2 + 0.002, 0.003, [[0, -0.002], [0.002, 0.003]], 8), c, PAINT); };
+  const knob = (set, r, x, y) => { set(lathe([[r * 1.12, 0], [r * 1.10, 0.004], [r, 0.0055], [r * 0.96, 0.0155], [r * 0.86, 0.0175], [0.0001, 0.0178]], 18).rotateX(Math.PI / 2), [0.20, 0.205, 0.21], METAL, x, y, 0.003); set(new PlaneGeometry(0.0016, r * 0.62), WARM, LAMP, x, y + r * 0.5, 0.0212); };
   const toggle = (set, x, y, up) => set(lathe([[0.0016, 0], [0.0018, 0.007], [0.0031, 0.0165], [0.0026, 0.0195], [0.0001, 0.0205]], 7).rotateX(up ? 1.0 : 2.15), STEEL, METAL, x, y, 0.004);
 
   // Around each screen a deep frame.
   for (const [u, s] of [[-DASH.x, SCREENS.left], [0, SCREENS.mid], [DASH.x, SCREENS.right]]) {
     const set = on(seat(u, 0)), [w, h] = [s.w / 2 + 0.010, s.h / 2 + 0.011];
-    set(rim(w, h, 0.011, [[0, -0.008], [0, 0.0035], [0.0020, 0.0058]], 20), [0.34, 0.345, 0.36], METAL); set(rim(w - 0.0020, h - 0.0020, 0.0095, [[0, 0.0058], [0.0060, 0.0054], [0.0110, 0.0006]], 20), [0.030, 0.031, 0.034], PAINT);
+    set(rim(w, h, 0.011, [[0, -0.008], [0, 0.0035], [0.0020, 0.0058]], 20), [0.20, 0.205, 0.215], METAL); set(rim(w - 0.0020, h - 0.0020, 0.0095, [[0, 0.0058], [0.0060, 0.0054], [0.0110, 0.0006]], 20), [0.030, 0.031, 0.034], PAINT);
   }
+  on(seat(-0.284))(new PlaneGeometry(0.0042, 0.0042), RED, PULSE, -0.0095, 0.072, 0.0042); // one that swells
   for (const s of [-1, 1]) {
     // Between the screens: switches with their lamps, and a knob.
     const set = on(seat(s * 0.284)); plate(set, 0.062, 0.196, SWITCHES, s > 0 ? 1 : 0);
@@ -146,9 +147,9 @@ export const dashboard = () => model(() => {
   top(rim(0.205, 0.105, 0.022, [[0.010, -0.030], [0, -0.022], [0, 0.008], [0.004, 0.0135], [0.030, 0.0135]]), LIGHT, PAINT); plate(low, 0.380, 0.180, OVERHEAD, 0, 0.0008);
   for (const x of [-1, 0, 1]) for (let i = 0; i < 4; i++) toggle(low, x * 0.13 - 0.039 + i * 0.030, 0.056, (i + x * 2 + 3) % 3 !== 0);
   for (const x of [-0.13, -0.045, 0.045, 0.13]) knob(low, 0.0115, x, -0.052);
-  for (const [[x, y, z], to] of SPOTS) { // under it two small lamps, which light the dashboard (lamps.js)
+  for (const [[x, y, z], to] of SPOTS) { // under it two small lamps, which are out
     const e = V(to).sub(V([x, y, z])).normalize(), q = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), e), piece = (g, c, of) => parts.push(paint(g.applyQuaternion(q).translate(x, y, z), c, of));
-    piece(lathe([[0.0001, -0.046], [0.013, -0.046], [0.0165, -0.040], [0.0175, 0.004], [0.0205, 0.010], [0.0205, 0.016], [0.0175, 0.016], [0.0150, 0.001]], 16), DARK, PAINT); piece(new CylinderGeometry(0.0150, 0.0150, 0.001, 12).translate(0, 0.002, 0), x < 0 ? [14, 8.4, 3.9] : [9, 5.4, 2.5], LAMP);
+    piece(lathe([[0.0001, -0.046], [0.013, -0.046], [0.0165, -0.040], [0.0175, 0.004], [0.0205, 0.010], [0.0205, 0.016], [0.0175, 0.016], [0.0150, 0.001]], 16), DARK, PAINT); piece(new CylinderGeometry(0.0150, 0.0150, 0.001, 12).translate(0, 0.002, 0), [0.02, 0.02, 0.02], PAINT);
     parts.push(tube([[x, y + 0.020, z - 0.012], [x, y + 0.040, z - 0.004], [x, y + 0.062, z + 0.020]], 0.006, STEEL, METAL, 5));
   }
   // At the ends of the arms of the seat: a stick to steer, and a lever for the engines.
@@ -157,9 +158,9 @@ export const dashboard = () => model(() => {
   const grip = (add, g, cols, round, long, move, c) => { const [h, uv] = sewn(g, cols, round, long); parts.push(paint(move(h).translate(add, -0.556, -0.005), c, LEATHER, uv)); };
   stick(lathe([[0.033, -0.005], [0.030, 0.005], [0.0001, 0.005]], 20), DARK, PAINT); stick(lathe([[0.027, 0.005], [0.026, 0.010], [0.020, 0.013], [0.0225, 0.018], [0.016, 0.022], [0.018, 0.026], [0.012, 0.030], [0.009, 0.036]], 16), BLACK, RUBBER);
   grip(0.30, lathe([[0.009, 0.034], [0.019, 0.038], [0.0200, 0.044], [0.0155, 0.052], [0.0172, 0.072], [0.0160, 0.090], [0.0176, 0.108], [0.0190, 0.124], [0.0160, 0.136], [0.0001, 0.140]], 18), 10, 0.11, 0.13, (g) => g.scale(0.92, 1, 1.15).rotateX(-0.12), DARK);
-  stick(new CylinderGeometry(0.0062, 0.0062, 0.006, 12).rotateX(0.5).translate(0.004, 0.139, -0.008), [0.55, 0.05, 0.02], PAINT); stick(new CylinderGeometry(0.0045, 0.0052, 0.007, 10).rotateX(0.5).translate(-0.009, 0.137, -0.008), STEEL, METAL);
+  stick(new CylinderGeometry(0.0062, 0.0062, 0.006, 12).rotateX(0.5).translate(0.004, 0.139, -0.008), [0.30, 0.025, 0.012], PAINT); stick(new CylinderGeometry(0.0045, 0.0052, 0.007, 10).rotateX(0.5).translate(-0.009, 0.137, -0.008), STEEL, METAL);
   lever(rim(0.031, 0.060, 0.008, [[0, -0.006], [0, 0.007], [0.003, 0.010], [0.0305, 0.010]]).rotateX(-Math.PI / 2), DARK, PAINT); lever(new BoxGeometry(0.008, 0.0015, 0.086).translate(0, 0.0102, 0), BLACK, RUBBER);
   lever(new BoxGeometry(0.0055, 0.082, 0.014).translate(0, 0.045, 0).rotateX(-0.42), STEEL, METAL); lever(new CapsuleGeometry(0.0125, 0.048, 4, 14).rotateZ(Math.PI / 2).translate(0, 0.088, 0).rotateX(-0.42), DARK, LEATHER);
-  for (let i = 0; i < 7; i++) lever(new PlaneGeometry(0.007, 0.0011).rotateX(-Math.PI / 2).translate(0.0165, 0.0106, -0.036 + i * 0.012), i === 6 ? RED : [0.5, 0.46, 0.40], LAMP);
+  for (let i = 0; i < 7; i++) lever(new PlaneGeometry(0.007, 0.0011).rotateX(-Math.PI / 2).translate(0.0165, 0.0106, -0.036 + i * 0.012), i === 6 ? RED : GREY, LAMP);
   return assemble(parts);
 });

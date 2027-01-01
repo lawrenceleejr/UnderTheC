@@ -44,7 +44,7 @@ function build() {
   };
   arch(FRONT + 0.035, 0.045, 0.045, DARK, -0.42, Math.PI + 0.42); for (const z of [0.16, 0.52, 0.88, 1.24]) arch(z, 0.018, 0.030, STEEL);
   for (const one of BOXES) for (const s of one.two ? [1, -1] : [1]) {
-    if (one.small) parts.push(paint(new BoxGeometry(...one.b.map((x) => 2 * x)).translate(s * one.at[0], one.at[1], one.at[2]), one.c, one.lamp ? LAMP : PAINT));
+    if (one.small) parts.push(paint(new BoxGeometry(...one.b.map((x) => 2 * x)).translate(s * one.at[0], one.at[1], one.at[2]), one.c, one.lamp ? (one.lamp > 1 ? one.lamp : LAMP) : PAINT));
     else for (const [g, uv] of box(one, s)) parts.push(paint(g, one.c, one.soft ? CLOTH : BOXED, uv));
   }
   const tube = (points, r, c, closed = false, n = 20) => parts.push(paint(new TubeGeometry(new CatmullRomCurve3(points.map((q) => new Vector3(...q)), closed, 'catmullrom', 0.3), n, r, 8, closed), c, PAINT));

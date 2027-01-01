@@ -4,8 +4,8 @@ import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } f
 
 // PAINT: on cast covers, the third number is how far the nearest edge is; BOXED: the same, and the last two are half of its sides;
 // SHELL: large painted panels with gaps and bolts; CLOTH: over foam; HULL: padded walls, the floor and the back; BEAM: of the window;
-// HATCH; SWITCHES, KEYS, OVERHEAD: whole panels, drawn by their own m; LAMP; DRIVE: a lamp that shows the thrust.
-export const [PAINT, LEATHER, METAL, RUBBER, LAMP, DRIVE, SHELL, BOXED, CLOTH, HULL, BEAM, HATCH, SWITCHES, KEYS, OVERHEAD, BLANK] = Array.from({ length: 16 }, (_, i) => i);
+// HATCH; SWITCHES, KEYS, OVERHEAD: whole panels, drawn by their own m; LAMP; DRIVE: a lamp that shows the thrust; PULSE: one that swells slowly; FLICK: the one over the hatch, which is not quite well.
+export const [PAINT, LEATHER, METAL, RUBBER, LAMP, DRIVE, PULSE, FLICK, SHELL, BOXED, CLOTH, HULL, BEAM, HATCH, SWITCHES, KEYS, OVERHEAD, BLANK] = Array.from({ length: 18 }, (_, i) => i);
 /** How sharp a surface mirrors, for what has no map: 0 … 1. As gloss() in the shader below. */
 export const gloss = (of) => { const r = { [METAL]: 0.30, [RUBBER]: 0.58, [LEATHER]: 0.46 }[of] ?? 0.36; return Math.log2(Math.max(0.72 / r ** 4 - 0.72, 1)) / 10; };
 
@@ -37,9 +37,9 @@ export function worn() {
   return sheet(data, M);
 }
 
-/** Three maps at once: the light of the lamps and how open a place is to the window; the color, and whether it is bare metal; how it leans, and how sharp it mirrors. */
+/** Three maps at once: the light of the lamps and how open a place is to the window; the color, and the light of the lamp that flickers; how it leans, how sharp it mirrors, and whether it is bare metal. */
 export const WEAR = /* glsl */ `
-precision highp float; precision highp int; in vec3 vP, vN; in vec4 vU, vL, vD; in vec2 vM; flat in vec4 vC; uniform sampler2D uFine, uWorn, uStraight;
+precision highp float; precision highp int; in vec3 vP, vN; in vec4 vU, vL, vD; in vec2 vM; flat in vec4 vC; uniform sampler2D uFine, uWorn, uStraight, uBlink;
 layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2;
 vec3 n, n0, c; float metal, rough, nook, px, lit, power; vec2 lean; // what is known of the point so far; px: m from one cell to the next; lit, power: whether a lamp is there, and its light
 float on(float d) { return clamp(0.5 - d / px, 0.0, 1.0); }
@@ -53,9 +53,9 @@ void bolt(vec2 p, float r) { float d = length(p); nook *= 1.0 - 0.65 * smoothste
 /** A lamp in a ring. */
 void led(vec2 p, vec3 of, float bright) { float d = length(p); nook *= 1.0 - 0.5 * smoothstep(0.0052, 0.0034, d); steel(on(abs(d - 0.0031) - 0.0008), 0.25); lamp(on(d - 0.0023), of, bright * (0.6 + 0.4 * smoothstep(0.0023, 0.0, d))); }
 /** A switch: what the lever comes out of, and its lamp. */
-void toggle(vec2 p, bool up) { float d = length(p), hex = max(abs(p.x), 0.5 * abs(p.x) + 0.866 * abs(p.y)); nook *= 1.0 - 0.7 * smoothstep(0.0135, 0.0075, d); steel(on(hex - 0.0078), 0.34); lean += on(hex - 0.0078) * on(0.0064 - hex) * p / max(d, 1e-4) * 0.7; steel(on(d - 0.0054), 0.22); dark(on(d - 0.0030)); led(p + vec2(0.0155, 0.0), up ? vec3(0.05, 0.85, 0.72) : vec3(1.0, 0.10, 0.03), up ? 1.3 : 0.9); }
+void toggle(vec2 p, bool up) { float d = length(p), hex = max(abs(p.x), 0.5 * abs(p.x) + 0.866 * abs(p.y)); nook *= 1.0 - 0.7 * smoothstep(0.0135, 0.0075, d); steel(on(hex - 0.0078), 0.34); lean += on(hex - 0.0078) * on(0.0064 - hex) * p / max(d, 1e-4) * 0.7; steel(on(d - 0.0054), 0.22); dark(on(d - 0.0030)); led(p + vec2(0.0155, 0.0), up ? vec3(0.05, 0.85, 0.72) : vec3(1.0, 0.10, 0.03), up ? 0.9 : 0.7); }
 /** What stands round a knob: marks for where it points. */
-void marks(vec2 p, float r) { float d = length(p), a = atan(p.x, p.y), k = round(a / 0.46); nook *= 1.0 - 0.75 * smoothstep(r * 1.9, r * 1.1, d); dark(on(d - r * 1.5)); if (abs(k) < 5.5) { float t = on(max(abs(d - r * 1.78) - 0.0016, abs(a - k * 0.46) * d - 0.0005)); lamp(t, k == 0.0 ? vec3(1.0, 0.5, 0.16) : vec3(0.85, 0.78, 0.68), 0.42); } }
+void marks(vec2 p, float r) { float d = length(p), a = atan(p.x, p.y), k = round(a / 0.46); nook *= 1.0 - 0.75 * smoothstep(r * 1.9, r * 1.1, d); dark(on(d - r * 1.5)); if (abs(k) < 5.5) { float t = on(max(abs(d - r * 1.78) - 0.0016, abs(a - k * 0.46) * d - 0.0005)); lamp(t, k == 0.0 ? vec3(1.0, 0.5, 0.16) : vec3(0.85, 0.78, 0.68), k == 0.0 ? 0.16 : 0.04); } }
 /** A key of a keyboard, half b, lit by a line in it. */
 void key(vec2 p, vec2 b, vec3 of, float bright) {
   float d = slab(p, b, 0.0026); nook *= 1.0 - 0.8 * smoothstep(0.0030, 0.0, d); dark(on(d - 0.0012)); float k = on(d); c = mix(c, vec3(0.055, 0.057, 0.060), k); rough = mix(rough, 0.40, k); nook = mix(nook, 1.0, k);
@@ -63,7 +63,7 @@ void key(vec2 p, vec2 b, vec3 of, float bright) {
 }
 vec3 hue(float k) { return k < 0.5 ? vec3(0.05, 0.85, 0.72) : k < 1.5 ? vec3(1.0, 0.48, 0.14) : vec3(0.85, 0.76, 0.64); }
 /** Paint comes off at edges first. \`edge\`: m to the nearest. */
-void chipped(float edge, vec4 w) { float e = exp(-max(edge, 0.0) * 260.0), k = smoothstep(0.60, 0.66, 0.42 * w.b + 0.52 * e) ; c = mix(c, vec3(0.34, 0.33, 0.31), k); metal = mix(metal, 1.0, k); rough = mix(rough, 0.42, k); c *= 1.0 + 0.5 * e * (1.0 - k) * w.b; }
+void chipped(float edge, vec4 w) { float e = exp(-max(edge, 0.0) * 260.0), k = smoothstep(0.60, 0.66, 0.42 * w.b + 0.52 * e) ; c = mix(c, vec3(0.26, 0.25, 0.235), k); metal = mix(metal, 1.0, k); rough = mix(rough, 0.42, k); c *= 1.0 + 0.5 * e * (1.0 - k) * w.b; }
 void main() {
   int of = int(vC.a + 0.5); vec3 p1 = dFdx(vP), p2 = dFdy(vP);
   n0 = normalize(vN); c = vC.rgb; lit = 0.0; metal = 0.0; rough = 0.36; nook = 1.0; power = 0.0; lean = vec2(0.0); px = max(0.5 * (length(p1) + length(p2)), 1e-5);
@@ -73,12 +73,12 @@ void main() {
   if (of == ${BLANK}) { o0 = o1 = vec4(0.0); o2 = vec4(0.5, 0.5, 0.5, 0.0); return; }
   if (of == ${LEATHER}) {
     warm = vU.w; lean = (g.rg - 0.5) * 1.25 + vec2(0.0, (w.b - 0.5) * 0.14); nook = 1.0 - 0.45 * dot(lean, lean); // darker where it was touched, and glossier
-    c *= (0.60 + 0.80 * w.b) * (1.0 - 0.35 * w.g); rough = 0.46 + 0.10 * g.a - 0.15 * w.g; if (vC.r < 0.03) { rough = 0.66; lean *= 0.6; } // the hood is matte, so that it mirrors nothing in the window
+    c *= (0.60 + 0.80 * w.b) * (1.0 - 0.35 * w.g); rough = 0.46 + 0.10 * g.a - 0.15 * w.g; if (vC.r < 0.019) { rough = 0.66; lean *= 0.6; } // the hood is matte, so that it mirrors nothing in the window
     float z = vU.z, s = abs(z);
     if (s < 0.05) { // a seam, and a row of stitches on both sides of it
       lean.y -= sign(z) * 0.75 * exp(-s / 0.005); nook *= 1.0 - 0.8 * exp(-s * s / (3e-6 + px * px));
       float d = abs(fract(vU.x / 0.0090) - 0.5) * 0.0090, k = on(max(abs(s - 0.0064) - 0.0009, d - 0.0030)); nook *= 1.0 - 0.45 * on(abs(s - 0.0064) - 0.0022) * (1.0 - k);
-      c = mix(c, vec3(0.62, 0.34, 0.12), k); rough = mix(rough, 0.55, k); nook = mix(nook, 1.0, k); lean = mix(lean, vec2(0.0), k);
+      c = mix(c, vec3(0.20, 0.13, 0.07), k); rough = mix(rough, 0.55, k); nook = mix(nook, 1.0, k); lean = mix(lean, vec2(0.0), k);
     }
   } else if (of == ${METAL}) {
     warm = vU.w; vec4 b = textureGrad(uFine, vU.xy * vec2(1.3, 7.0), vec2(px * 7.0, 0.0), vec2(0.0, px * 7.0)); metal = 1.0; lean.y = (b.b - 0.5) * -0.22; c *= 0.75 + 0.45 * w.b; rough = 0.33 + 0.16 * (b.b - 0.5) + 0.05 * w.g + 0.07 * w.r; nook = 1.0 - 0.3 * w.r;
@@ -92,7 +92,7 @@ void main() {
       nook *= 1.0 - inner * 0.94 * smoothstep(0.50, 0.66, f) * smoothstep(1.0, 0.94, f); lean.y += inner * (f < 0.55 ? 0.55 - 1.3 * smoothstep(0.38, 0.55, f) : 0.0); edge = min(edge, mix(9.0, abs(f - 0.5) * 0.024, inner)); nook *= 1.0 - 0.5 * exp(-abs(in_) * 260.0);
     } else { // a cover with two pressed beads, and a strip of tape where it opens
       vec2 b = vec2(o.x - 0.066, q.y); b.y -= clamp(b.y, -0.125, 0.125); float d = length(b); lean += b / max(d, 1e-4) * vec2(sign(q.x), 1.0) * 0.85 * smoothstep(0.046, 0.034, d) * smoothstep(0.016, 0.028, d); nook *= 1.0 - 0.25 * smoothstep(0.030, 0.012, d);
-      c = mix(c, mix(vec3(0.38, 0.19, 0.015), vec3(0.02), step(0.5, fract((q.x + q.y) / 0.026))) * (0.5 + 0.6 * w.b), on(slab(q - vec2(0.0, -0.213), vec2(0.052, 0.009), 0.0)) * smoothstep(0.28, 0.36, w.b + 0.06));
+      c = mix(c, mix(vec3(0.17, 0.085, 0.010), vec3(0.02), step(0.5, fract((q.x + q.y) / 0.026))) * (0.5 + 0.6 * w.b), on(slab(q - vec2(0.0, -0.213), vec2(0.052, 0.009), 0.0)) * smoothstep(0.28, 0.36, w.b + 0.06));
     }
     chipped(edge, w); bolt(o - vec2(0.190, 0.234), 0.0062);
   } else if (of == ${CLOTH}) { // over foam, sewn in ribs, with a welt along its edges
@@ -104,34 +104,34 @@ void main() {
     dark(on(s - 0.0052)); nook *= 1.0 - 0.75 * on(s - 0.0052); lean.y += sign(vU.y) * -0.8 * on(abs(s - 0.0057) - 0.0011); // a groove in its middle
     dark(on(W - 0.0002 - s)); bolt(vec2((fract(vU.x / vU.w) - 0.5) * vU.w, s - (W + 0.0005) * 0.5), 0.0034);
   } else if (of == ${HATCH}) { // x and y from its middle
-    float in_ = slab(at, vec2(0.33, 0.62), 0.11), bead = slab(vec2(abs(at.x) - 0.155, abs(at.y) - 0.33), vec2(0.075, 0.17), 0.06); c = vec3(0.21, 0.225, 0.235) * (0.88 + 0.24 * w.b); rough = 0.38 + 0.1 * g.a - 0.08 * w.g; lean = (g.rg - 0.5) * 0.12;
+    float in_ = slab(at, vec2(0.33, 0.62), 0.11), bead = slab(vec2(abs(at.x) - 0.155, abs(at.y) - 0.33), vec2(0.075, 0.17), 0.06); c = vec3(0.090, 0.098, 0.098) * (0.88 + 0.24 * w.b); rough = 0.38 + 0.1 * g.a - 0.08 * w.g; lean = (g.rg - 0.5) * 0.12;
     nook = (1.0 - 0.9 * on(abs(in_) - 0.003)) * (1.0 - 0.35 * exp(-abs(in_) * 60.0)); vec2 e = vec2(abs(at.x) - 0.155, abs(at.y) - 0.33), to = max(abs(e) - vec2(0.015, 0.11), 0.0) * sign(e) * sign(at);
     lean += normalize(at + 1e-5) * 0.6 * smoothstep(0.018, 0.0, abs(in_ + 0.012)) + step(in_, 0.0) * normalize(to + 1e-5) * 0.7 * smoothstep(0.014, 0.0, abs(bead)); nook *= 1.0 - 0.3 * step(in_, 0.0) * smoothstep(0.012, 0.0, abs(bead + 0.008));
-    chipped(abs(in_ + 0.005), w); for (float s = -1.0; s < 2.0; s += 2.0) { vec2 q = at - vec2(0.0, 0.50 * s); c = mix(c, mix(vec3(0.38, 0.19, 0.015), vec3(0.02), step(0.5, fract((q.x + q.y) / 0.05))) * (0.5 + 0.6 * w.b), on(slab(q, vec2(0.14, 0.014), 0.002)) * smoothstep(0.26, 0.36, w.b + 0.08)); }
-    float l = slab(at - vec2(0.0, 0.525 + 0.04), vec2(0.060, 0.007), 0.006); lamp(on(l), vec3(0.05, 0.85, 0.72), 0.9);
+    chipped(abs(in_ + 0.005), w); for (float s = -1.0; s < 2.0; s += 2.0) { vec2 q = at - vec2(0.0, 0.50 * s); c = mix(c, mix(vec3(0.17, 0.085, 0.010), vec3(0.02), step(0.5, fract((q.x + q.y) / 0.05))) * (0.5 + 0.6 * w.b), on(slab(q, vec2(0.14, 0.014), 0.002)) * smoothstep(0.26, 0.36, w.b + 0.08)); }
+    float l = slab(at - vec2(0.0, 0.525 + 0.04), vec2(0.060, 0.007), 0.006); lamp(on(l), vec3(0.05, 0.85, 0.72), 0.10);
   } else if (of == ${HULL}) {
-    c = vec3(0.25, 0.25, 0.245); rough = 0.56;
+    c = vec3(0.095, 0.10, 0.096); rough = 0.52;
     if (n0.y > 0.75) { // the floor: rubber, with ridges, and where feet go it shines
-      float f = abs(fract(vP.x * 16.0) - 0.5), walked = smoothstep(0.55, 0.0, abs(vP.x)); c = vec3(0.050, 0.051, 0.054) * (0.7 + 0.6 * w.b); rough = 0.50 - 0.16 * walked * (0.4 + 0.6 * w.b);
+      float f = abs(fract(vP.x * 16.0) - 0.5), walked = smoothstep(0.55, 0.0, abs(vP.x)); c = vec3(0.030, 0.031, 0.032) * (0.7 + 0.6 * w.b); rough = 0.50 - 0.16 * walked * (0.4 + 0.6 * w.b);
       nook = 1.0 - 0.6 * smoothstep(0.30, 0.42, f); lean.x = -0.45 * sign(fract(vP.x * 16.0) - 0.5) * smoothstep(0.16, 0.30, f) * (1.0 - smoothstep(0.34, 0.42, f));
     } else if (abs(n0.z) > 0.6) { // the back, behind the hatch
       vec2 h = vP.xy - vec2(0.0, -0.20); float d = slab(h, vec2(0.43, 0.72), 0.17); nook = 1.0 - 0.6 * exp(-abs(d) * 28.0); c *= 0.86 + 0.22 * w.b; rough = 0.42 + 0.1 * g.a - 0.06 * w.g; bolt(vec2(abs(h.x) - 0.505, mod(h.y + 0.09, 0.18) - 0.09) + (abs(h.y) < 0.68 ? 0.0 : 9.0), 0.008);
     } else { // padding, a cushion between every two arches and every two seams
       vec2 q = vec2(fract((vP.z - 0.16) / 0.36) - 0.5, fract((vP.y - 0.14) / 0.30) - 0.5) * 2.0, e = pow(abs(q), vec2(5.0)) * sign(q); float up = max(smoothstep(0.76, 0.80, abs(vP.y)), smoothstep(0.25, 0.50, abs(n0.z))); // not at the ceiling, nor round the corner at the back
       n0 = normalize(n0 - vec3(0.0, e.y, e.x) * 0.62 * (1.0 - up)); vec2 k = pow(abs(q), vec2(22.0)); nook = 1.0 - 0.75 * (1.0 - up) * max(k.y, k.x * 0.6); lean = (g.rg - 0.5) * 0.5 * (1.0 - up);
-      c = mix(c * (0.90 + 0.2 * w.b), vec3(0.23, 0.24, 0.25) * (0.93 + 0.14 * w.b), up) * (1.0 - 0.45 * smoothstep(-0.758, -0.762, vP.y));
+      c = mix(c * (0.90 + 0.2 * w.b), vec3(0.085, 0.09, 0.09) * (0.93 + 0.14 * w.b), up) * (1.0 - 0.45 * smoothstep(-0.758, -0.762, vP.y));
     }
   } else if (of >= ${SWITCHES}) { // whole panels of switches, in their own m from the middle
     vec2 b = of == ${SWITCHES} ? vec2(0.031, 0.098) : of == ${KEYS} ? vec2(0.075, 0.098) : vec2(0.190, 0.090); c *= 0.8 + 0.4 * w.b; rough = 0.34 + 0.12 * g.a + 0.12 * w.g; lean = (g.rg - 0.5) * 0.10; warm = of == ${OVERHEAD} ? 0.0 : 0.0030 / (0.016 + b.y - at.y);
     bolt(abs(at) - b + 0.0065, 0.0027);
     if (of == ${SWITCHES}) { float i = clamp(round((0.072 - at.y) / 0.030), 0.0, 3.0); toggle(at - vec2(0.006, 0.072 - i * 0.030), mod(i + vU.z, 3.0) > 0.5); marks(at - vec2(0.0, -0.066), 0.0105); nook *= 1.0 - 0.6 * on(slab(at - vec2(0.0, -0.0345), vec2(0.024, 0.0005), 0.0)); }
     else if (of == ${KEYS}) {
-      vec2 k = vec2(clamp(round((at.x + 0.049) / 0.0327), 0.0, 3.0), clamp(round((0.074 - at.y) / 0.0225), 0.0, 2.0)); float t = mod(k.y * 4.0 + k.x * 3.0 + vU.z, 5.0) < 0.5 ? 0.0 : mod(k.x + k.y, 4.0) == 1.0 ? 1.0 : 2.0; if (at.y > 0.014) key(at - vec2(-0.049 + k.x * 0.0327, 0.074 - k.y * 0.0225), vec2(0.0125, 0.0075), hue(t), t < 1.5 ? 1.1 : 0.35);
+      vec2 k = vec2(clamp(round((at.x + 0.049) / 0.0327), 0.0, 3.0), clamp(round((0.074 - at.y) / 0.0225), 0.0, 2.0)); float t = mod(k.y * 4.0 + k.x * 3.0 + vU.z, 5.0) < 0.5 ? 0.0 : mod(k.x + k.y, 4.0) == 1.0 ? 1.0 : 2.0; if (at.y > 0.014) key(at - vec2(-0.049 + k.x * 0.0327, 0.074 - k.y * 0.0225), vec2(0.0125, 0.0075), hue(t), t < 1.5 ? 0.5 : 0.03);
       float j = clamp(round((0.005 - at.y) / 0.0062), 0.0, 5.0); vec2 q = at - vec2(0.0, 0.005 - j * 0.0062); float d = slab(q, vec2(0.055, 0.0017), 0.0016); dark(on(d)); nook *= 1.0 - 0.7 * smoothstep(0.0016, 0.0, d); marks(vec2(abs(at.x) - 0.036, at.y + 0.066), 0.0135);
     } else {
       float i = clamp(round(at.x / 0.13), -1.0, 1.0); vec2 q = vec2(at.x - i * 0.13, at.y); nook *= 1.0 - 0.6 * on(abs(abs(at.x) - 0.065) - 0.0006);
       if (q.y > 0.035) { float k = clamp(round((q.x + 0.039) / 0.030), 0.0, 3.0); toggle(q - vec2(-0.039 + k * 0.030, 0.056), mod(k + i * 2.0 + 3.0, 3.0) > 0.5); }
-      else if (q.y > -0.020) { vec2 k = vec2(clamp(round((q.x + 0.042) / 0.028), 0.0, 3.0), q.y > 0.0035 ? 0.0 : 1.0); float t = mod(k.y + 2.0 * k.x + i + 1.0, 5.0) < 0.5 ? 0.0 : mod(k.y * 3.0 + k.x, 4.0) < 0.5 ? 1.0 : 2.0; key(q - vec2(-0.042 + k.x * 0.028, 0.014 - k.y * 0.021), vec2(0.011, 0.007), hue(t), t < 1.5 ? 1.1 : 0.35); }
+      else if (q.y > -0.020) { vec2 k = vec2(clamp(round((q.x + 0.042) / 0.028), 0.0, 3.0), q.y > 0.0035 ? 0.0 : 1.0); float t = mod(k.y + 2.0 * k.x + i + 1.0, 5.0) < 0.5 ? 0.0 : mod(k.y * 3.0 + k.x, 4.0) < 0.5 ? 1.0 : 2.0; key(q - vec2(-0.042 + k.x * 0.028, 0.014 - k.y * 0.021), vec2(0.011, 0.007), hue(t), t < 1.5 ? 0.5 : 0.03); }
       float x = at.x < -0.0875 ? -0.13 : at.x < 0.0 ? -0.045 : at.x < 0.0875 ? 0.045 : 0.13; marks(at - vec2(x, -0.052), 0.0115);
     }
     chipped(min(b.x - abs(at.x), b.y - abs(at.y)), w);
@@ -140,9 +140,10 @@ void main() {
   }
   n = normalize(n0 - T * lean.x - B * lean.y);
   // The light: straight from the lamps, turned with the relief, and what comes back from all around.
-  vec2 h = 0.5 / vec2(textureSize(uStraight, 0)); vec4 m = 0.25 * (texture(uStraight, vM + h) + texture(uStraight, vM - h) + texture(uStraight, vM + vec2(h.x, -h.y)) + texture(uStraight, vM + vec2(-h.x, h.y))); float k = clamp(vD.w, 0.0, 1.0); vec3 d = vD.xyz / max(k, 1e-4); float was = max(dot(normalize(vN), d), 0.10), now = max(dot(n, d), 0.0);
-  vec3 E = m.rgb * mix(1.0, min(now / was, 2.5), k) * (0.4 + 0.6 * nook) + vL.rgb * nook * m.a + vec3(1.0, 0.56, 0.22) * 7.0 * warm * (0.35 + 1.1 * max(dot(n, vec3(0.0, 0.8, 0.6)), 0.0)) * nook;
-  E = E * (1.0 - lit) + power;
+  vec2 h = 0.5 / vec2(textureSize(uStraight, 0)); vec4 m = 0.25 * (texture(uStraight, vM + h) + texture(uStraight, vM - h) + texture(uStraight, vM + vec2(h.x, -h.y)) + texture(uStraight, vM + vec2(-h.x, h.y))); float k = clamp(length(vD.xyz), 0.0, 1.0); vec3 d = vD.xyz / max(k, 1e-4); float was = max(dot(normalize(vN), d), 0.10), now = max(dot(n, d), 0.0);
+  float turned = mix(1.0, min(now / was, 2.5), k) * (0.4 + 0.6 * nook), blink = 0.25 * (texture(uBlink, vM + h).r + texture(uBlink, vM - h).r + texture(uBlink, vM + vec2(h.x, -h.y)).r + texture(uBlink, vM + vec2(-h.x, h.y)).r) * turned + vD.w * nook * m.a;
+  vec3 E = m.rgb * turned + vL.rgb * nook * m.a + vec3(1.0, 0.45, 0.15) * 0.8 * warm * (0.35 + 1.1 * max(dot(n, vec3(0.0, 0.8, 0.6)), 0.0)) * nook;
+  E = E * (1.0 - lit) + power; blink *= 1.0 - lit;
   float fine = (hash(gl_FragCoord.xy) - 0.5) / 255.0; // so that no steps are seen where it is dark
-  o0 = vec4(sqrt(sqrt(clamp(E / 8.0, 0.0, 1.0))) + fine, sqrt(clamp(vL.a * nook * min(m.a, 1.0), 0.0, 1.0)) + fine); o1 = vec4(sqrt(clamp(c, 0.0, 1.0)) + fine, metal); float r4 = rough * rough * rough * rough; o2 = vec4(n * 0.5 + 0.5, log2(max(0.72 / r4 - 0.72, 1.0)) / 10.0);
+  o0 = vec4(sqrt(sqrt(clamp(E / 2.0, 0.0, 1.0))) + fine, sqrt(clamp(vL.a * nook * min(m.a, 1.0), 0.0, 1.0)) + fine); o1 = vec4(sqrt(clamp(c, 0.0, 1.0)) + fine, sqrt(sqrt(clamp(blink / 2.0, 0.0, 1.0))) + fine); float r4 = rough * rough * rough * rough; o2 = vec4(n * 0.5 + 0.5, 0.5 * step(0.5, metal) + min(log2(max(0.72 / r4 - 0.72, 1.0)) / 20.0, 0.49));
 }`;
