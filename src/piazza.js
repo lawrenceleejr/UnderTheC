@@ -581,6 +581,14 @@ export class Piazza {
     for (const m of [this.orbMesh, this.haloMesh]) { const a = m.geometry.attributes.iOrb; a.setW(i, size); a.needsUpdate = true; }
   }
   reset() { this.orbs.forEach((o, i) => { o.left = true; this.show(i, 0.15); }); }
+  /** For a while only these orbs, at [x, z]; or all of them again where they were. */
+  lay(places) {
+    this.homes ??= this.orbs.map((o) => o.x.clone());
+    this.orbs.forEach((o, i) => {
+      const p = places?.[i]; if (p) o.x.set(p[0], this.ground(...p) + 1.25, p[1]); else o.x.copy(this.homes[i]);
+      o.left = !places || !!p; for (const m of [this.orbMesh, this.haloMesh]) m.geometry.attributes.iOrb.setXYZ(i, ...o.x.toArray()); this.show(i, o.left ? 0.15 : 0);
+    });
+  }
 
   flash(x, t) {
     const v = day.uFlash.value;

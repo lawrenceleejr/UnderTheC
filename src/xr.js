@@ -21,6 +21,7 @@ export class Headset {
   tools = new Group();
   was = {};
   clear = false; // nothing but the speed of light
+  bare = false; // nothing but words: on the ride
 
   constructor(renderer, act) {
     this.renderer = renderer; this.act = act;
@@ -48,7 +49,7 @@ export class Headset {
   async start(ended) {
     const session = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'layers'] });
     this.session = session; this.fresh = true; this.was = {}; this.aims = {}; this.hand = 'right'; this.clear = false; this.toggle(false);
-    this.renderer.xr.setReferenceSpaceType('local-floor');
+    this.renderer.xr.setReferenceSpaceType('local-floor'); this.renderer.xr.setReferenceSpace(null);
     this.off = this.seen = 0; this.done = false; session.addEventListener('visibilitychange', () => { if (session.visibilityState === 'hidden') this.off = performance.now(); }); // nobody wears it
     session.addEventListener('end', () => { this.session = null; ended(); });
     // A hand has no buttons but the pinch: the right one means yes, the left one walks.
@@ -61,12 +62,19 @@ export class Headset {
     if (rates?.includes?.(72)) session.updateTargetFrameRate?.(72)?.catch?.(() => {});
   }
 
+  /** Ahead is where one looks now, and the middle is where one sits. */
+  center() {
+    const { xr } = this.renderer, f = _v.set(0, 0, -1).applyQuaternion(this.look), a = Math.atan2(-f.x, -f.z) / 2;
+    xr.setReferenceSpace(xr.getReferenceSpace().getOffsetReferenceSpace(new XRRigidTransform({ x: this.head.x, y: 0, z: this.head.z }, { x: 0, y: Math.sin(a), z: 0, w: Math.cos(a) })));
+    this.moving = true;
+  }
   /** Poses and buttons of this frame; false while there are none. */
   read(frame) {
     const space = this.renderer.xr.getReferenceSpace(), pose = space && frame?.getViewerPose(space);
     if (!pose) return false;
     const { position: p, orientation: o } = pose.transform;
     this.head.set(p.x, p.y, p.z); this.look.set(o.x, o.y, o.z, o.w);
+    if (this.moving) { this.moving = false; this.fresh = true; this.placed = null; this.yaw = undefined; }
     if (this.fresh) { this.seat.copy(this.head); this.fresh = false; }
     // One view that holds those of both eyes, with some room to turn before it is drawn.
     const v = [0, 0, 0, 0];
@@ -163,7 +171,7 @@ export class Headset {
   }
   /** Follows the laser. */
   point() {
-    const aim = this.aims[this.hand] ?? this.aims.right ?? this.aims.left; this.on = null; if (!aim) return;
+    const aim = this.aims[this.hand] ?? this.aims.right ?? this.aims.left; this.on = null; if (!aim || this.bare) return;
     for (const m of this.menu.visible ? [this.menu] : [this.words, this.tab, ...(this.ship ? [this.dash.mid] : [])]) { if (!m.zones.length) continue; const h = meets(m, ...aim); if (h && (!this.on || h.d < this.on.d)) this.on = h; }
     return aim;
   }
@@ -171,6 +179,7 @@ export class Headset {
   /** What the left hand's panel, or the middle screen of the ship, offers. With controllers Y is the one way to the menu; bare hands need a button. */
   lever(slider) {
     const keys = !!this.grips.left, menu = keys ? { title: 'Hit Y for a menu' } : { cols: 1, high: 92, buttons: [{ label: 'Menu', run: () => this.act('menu') }] };
+    if (this.bare) return [...(this.ship && this.beside ? [{ title: this.beside }] : []), { slider }];
     return [...(this.ship && this.beside ? [{ title: this.beside }] : []), { slider }, ...(keys && !this.clear ? [{ title: 'Left trigger: faster. Right: slower.' }] : []), ...(this.clear ? [{ title: 'Click the left stick to show everything again' }] : []), ...(this.ship || !this.clear || !keys ? [menu] : [])];
   }
   /** Lasers, buttons, controllers. */
@@ -180,14 +189,14 @@ export class Headset {
     if (over !== this.over) { this.over = over; this.drawn = null; if (over) this.knock(0.12, 10); if (this.text) write(this.words, this.text, this.actions, over, this.formula); this.tick = 1; }
     this.since = (this.since ?? 0) + dt;
     if (open && (this.drawn === null || this.since > 0.5)) { this.drawn = 1; this.since = 0; menu(this.menu, this.rows(), over); }
-    this.raise(dt); const up = (m, t, k) => !open && !this.ship && !!t && (this.up[k] > 0 || (m.visible && m.material.opacity > 0.03));
+    this.raise(dt); const up = (m, t, k) => !open && !this.ship && !this.bare && !!t && (this.up[k] > 0 || (m.visible && m.material.opacity > 0.03));
     this.tab.visible = up(this.tab, this.left, 'left'); this.wrist.visible = !this.clear && up(this.wrist, this.right, 'right'); // only at a raised hand; the ship has a dashboard
     if (this.tab.visible) this.at(this.tab, this.left, -0.03, 0.12); else this.tab.material.opacity = 0;
     if (this.wrist.visible) this.at(this.wrist, this.right, 0.03, 0.155); else this.wrist.material.opacity = 0;
     const lit = !!aim && (open || !!this.on);
     this.ray.visible = lit; this.dot.visible = lit && !!this.on;
     if (lit) { this.ray.position.copy(aim[0]); this.ray.quaternion.setFromUnitVectors(_v.set(0, 0, -1), aim[1]); this.ray.scale.set(1, 1, this.on?.d ?? 2.5); if (this.on) this.dot.position.copy(aim[0]).addScaledVector(aim[1], this.on.d); }
-    for (const k of ['left', 'right']) { const h = this.hands[k], t = this.grips[k]; h.visible = !!t && (!this.clear || open); if (!h.visible) { h.label.visible = false; continue; } h.position.copy(t.position); h.quaternion.copy(t.orientation); h.label.visible = true; this.at(h.label, t, 0, -0.10); }
+    for (const k of ['left', 'right']) { const h = this.hands[k], t = this.grips[k]; h.visible = !!t && !this.bare && (!this.clear || open); if (!h.visible) { h.label.visible = false; continue; } h.position.copy(t.position); h.quaternion.copy(t.orientation); h.label.visible = true; this.at(h.label, t, 0, -0.10); }
     const b = this.eye ? '' : this.ship ? 'B  Engines' : 'B  Delay of light'; if (this.named !== b) { this.named = b; this.hands.right.write('A  Mesh', b, 'Trigger  Slower light'); }
   }
 
@@ -224,7 +233,7 @@ export class Headset {
     const { words, pointer, dash, menu: { visible: open } } = this;
     this.tick = (this.tick ?? 0) + dt;
     const ship = this.ship = state.kind === 'fly'; this.beside = state.beside; this.eye = state.eye;
-    const bare = open || this.clear;
+    const bare = open || this.clear || this.bare;
     this.star.forEach((m, i) => { const d = this.twins?.[i]; m.visible = !!d && ship && !bare; if (m.visible) { m.position.copy(this.head).addScaledVector(d, 12); face(m, this.head); } });
     for (const k in dash) { const m = dash[k], { x, y, z, yaw, tilt } = SCREENS[k]; m.visible = ship && !state.eye; m.position.copy(this.seat).add(_v.set(x, y, z)); m.rotation.set(tilt, yaw, 0, 'YXZ'); }
     this.redraw(state, ship, dt);

@@ -13,6 +13,7 @@ import { covers, overlap } from './sheet.js';
 import { Headset } from './xr.js';
 import { metric, Panel, chart, fall, matrix, race, reading, speed, watch } from './hud.js';
 import { rel, day } from './glsl.js';
+import { GOLD, LANE, LONG as LASTS, Ride, WORDS } from './ride.js';
 import * as R from './relativity.js';
 import { STOPS, SPACE_LIGHT, kg, WALK, WALK_LIGHT, YOU, BUCHDAHL, escape, lightAt } from './stops.js';
 import { BARN, BARN_LIGHT, LADDER, ladder, slam } from './barn.js';
@@ -33,7 +34,7 @@ const panels = { fall: new Panel($('fall').firstChild, fall), race: new Panel($(
 const camera = new PerspectiveCamera(66, 1, 0.05, 2500), rig = new Group();
 rig.add(camera);
 const [town, space] = [new Piazza(), new Space()];
-const [walk, fly] = [new Walk(town), new Fly(space)];
+const [walk, fly] = [new Walk(town), new Fly(space)], ride = new Ride();
 const scenes = { walk: new Scene(), fly: new Scene() };
 scenes.walk.add(town.group);
 scenes.fly.add(space.dome, space.shuttle, fly.cabin, fly.board);
@@ -67,6 +68,7 @@ function glow([show, at] = []) {
 }
 const ARROW = '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 12h15.5M13 5l7 7-7 7"/></svg>';
 function say(text, { action = null, hold = 0, hint = false, formula = false, glow: on, where = null } = {}) {
+  if (ride.on && !ride.speaks) return; // it says what it has to say itself
   if (hint && !set.hints) return;
   if (asked && !action) return; // a question stays until it is answered
   const names = text.match(/\{(\w+)\}/)?.[1]; glow(on ?? GLOW[names]);
@@ -122,9 +124,9 @@ function toMode(mode) {
   scenes[mode === 'fly' || mode === 'end' ? 'fly' : 'walk'].add(rig);
   $('t-assist').hidden = mode !== 'fly'; $('t-see').hidden = !onGround();
   input.active = onGround() || mode === 'fly';
-  if (input.active && !game.options && !headset.session) input.lock();
+  if (input.active && !game.options && !headset.session && !ride.on) input.lock();
   town.orbMesh.visible = town.haloMesh.visible = !diagram();
-  town.rockets.group.visible = mode === 'bell'; town.ladder.group.visible = mode !== 'bell' && mode !== 'lab'; town.train.group.visible = mode === 'lab'; game.step = null; space.bare = !!game.level && mode === 'fly';
+  town.rockets.group.visible = mode === 'bell'; town.ladder.group.visible = mode !== 'bell' && mode !== 'lab'; town.train.group.visible = mode === 'lab'; game.step = null; space.bare = (!!game.level || ride.on) && mode === 'fly';
   $('frames').hidden = !diagram(); document.body.classList.toggle('diagram', diagram());
   [...$('frames').children].forEach((b, i) => { b.lastChild.textContent = (mode === 'lab' ? ['Platform', 'Train', 'You'] : mode === 'bell' ? ['Ground', 'Rear rocket', 'You'] : ['Barn', 'Ladder', 'You'])[i]; });
   $('ways').hidden = $('names').hidden = mode !== 'fly' || !!game.level;
@@ -468,6 +470,7 @@ function credits(el) {
   requestAnimationFrame(step);
 }
 function title() {
+  if (ride.on) ride.end();
   if (game.mode === 'end') { game.sky = 0; space.fallen.me = 0; }
   $('end').hidden = true;
   quiet(); input.unlock(); game.level = game.back = null; game.orbs = game.got = game.s = 0; toMode('title'); home(); tune(0, true); town.reset(); town.time = 0; walk.beta.set(0, 0, 0); walk.gamma = 1; game.t = 0;
@@ -489,7 +492,7 @@ function show(k, on) {
   if (k === 'turn') input.stick = on;
   if (k === 'shutter') lens.shutter = on ? 1 : 0;
   if (k === 'flare') lens.flare = on ? 1 : 0;
-  if (KEPT.includes(k)) try { localStorage.setItem('under-the-c', JSON.stringify(Object.fromEntries(KEPT.map((q) => [q, set[q]])))); } catch { /* private window */ }
+  if (KEPT.includes(k) && !ride.on) try { localStorage.setItem('under-the-c', JSON.stringify(Object.fromEntries(KEPT.map((q) => [q, set[q]])))); } catch { /* private window */ }
 }
 function openOptions(on) {
   game.options = on; ask(false);
@@ -499,6 +502,7 @@ function openOptions(on) {
 function act(what, own = false) {
   if (what === 'anew') { if (kiosk) return startOver(); what = 'home'; }
   if (what === 'home') return goHome();
+  if (ride.on && (headset.session || !['options', 'freed', 'full'].includes(what))) return; // hands off
   if (what === 'menu') { sound.click(); headset.toggle(); if (!headset.menu.visible) shut(); return; }
   if (what === 'options') return openOptions(!game.options);
   if (what === 'freed') { escaped(); return; }
@@ -681,17 +685,17 @@ $('o-clear').onclick = reset;
 /** In kiosk mode: the settings with which every visitor starts. They are those of the moment when it was turned on. */
 const KIOSK = 'under-the-c-kiosk';
 let kiosk = null;
-function exhibit(on) {
-  kiosk = on ? { set: { ...FIRST, open: set.open, ...Object.fromEntries(KEPT.map((k) => [k, set[k]])) }, volume: sound.volume } : null;
+function exhibit(on, tour = false) {
+  kiosk = on ? { tour, set: { ...FIRST, open: set.open, ...Object.fromEntries(KEPT.map((k) => [k, set[k]])) }, volume: sound.volume } : null;
   try { if (on) localStorage.setItem(KIOSK, JSON.stringify(kiosk)); else localStorage.removeItem(KIOSK); } catch { /* private window */ }
-  $('o-kiosk').checked = on; $('anew').hidden = !on; document.body.classList.toggle('kiosk', on);
+  $('o-kiosk').checked = on; $('o-tour').checked = on && tour; $('anew').hidden = !on; document.body.classList.toggle('kiosk', on);
 }
 /** For the next visitor: nothing is found, learned or changed yet, and the page loads again. In a headset it does not, or that would leave VR;
  *  nor where the net is down, or the page would be gone. */
 async function anew() {
-  const vr = !!headset.session, there = vr ? null : fetch(location.href, { cache: 'no-store', signal: AbortSignal.timeout(2500) }).then((r) => r.ok, () => false); quiet(); headset.toggle(false); headset.clear = false; if (game.options) openOptions(false); turning = null;
+  const vr = !!headset.session, there = vr ? null : fetch(location.href, { cache: 'no-store', signal: AbortSignal.timeout(2500) }).then((r) => r.ok, () => false); quiet(); headset.toggle(false); headset.clear = false; if (game.options) openOptions(false); turning = null; sound.tell(null); ride.pause = 0;
   cut(async () => {
-    clean(); if (vr) { goWalk(); sit(); return; }
+    clean(); if (vr) { goWalk(); greet(); return; }
     if (!(await there)) return;
     try { if (document.fullscreenElement) sessionStorage.setItem(FULL, 1); } catch { /* private window */ }
     location.reload();
@@ -715,7 +719,7 @@ function startOver() {
   const calm = () => { b.classList.remove('sure'); t.textContent = 'Start over'; };
   if (b.classList.contains('sure')) { calm(); anew(); } else { b.classList.add('sure'); t.textContent = 'Press again to start over'; b.wait = setTimeout(calm, 3500); }
 }
-$('anew').onclick = startOver; $('o-kiosk').onchange = (e) => exhibit(e.target.checked);
+$('anew').onclick = startOver; $('o-kiosk').onchange = (e) => exhibit(e.target.checked); $('o-tour').onchange = (e) => exhibit(true, e.target.checked);
 /** Someone puts the headset on, or wakes the screen: `ms` after the last one looked. */
 let unseen = 0;
 document.addEventListener('visibilitychange', () => { if (document.hidden) unseen = performance.now(); else if (kiosk && !headset.session && unseen && performance.now() - unseen > 3000) anew(); });
@@ -735,8 +739,63 @@ function puton(now, ms) {
   if (kiosk && !done && away > OFF) { ready(); headset.done = false; }
 }
 try { kiosk = JSON.parse(localStorage.getItem(KIOSK)); } catch { /* private window */ }
-if (kiosk) { $('o-kiosk').checked = true; $('anew').hidden = false; document.body.classList.add('kiosk'); } else if (/[?&]kiosk\b/.test(location.search)) exhibit(true);
+if (kiosk) { $('o-kiosk').checked = true; $('o-tour').checked = !!kiosk.tour; $('anew').hidden = false; document.body.classList.add('kiosk'); } else if (/[?&]kiosk\b/.test(location.search)) exhibit(true, /[?&]kiosk=ride\b/.test(location.search));
 game.exhibit = exhibit; game.anew = anew;
+
+/* ---------- the ride ---------- */
+ride.drives = {
+  /** Goes there in the dark, and calls `there`. */
+  place(name, there) { if (!turning) cut(() => { ride.push = null; RIDES[name](); there(); }); },
+  light(s, now) { if (s !== undefined) tune(s, now); return game.s; },
+  happened: (what) => (what === 'inside' ? !!space.inside : !!space.watch) && !turning,
+  cue({ say: line, screen, go, turn, set: s, mesh, push }) {
+    if (line) { const name = (!headset.session && screen) || line; ride.speaks = true; say(WORDS[name], { hold: LASTS[name] * 1000 + 1500 }); ride.speaks = false; sound.tell(name); }
+    if (go !== undefined) ride.go = go;
+    if (turn !== undefined) ride.turn = turn;
+    if (mesh !== undefined) show('mesh', mesh);
+    if (push) ride.push = push;
+    if (s) { PREPARE[game.mode](s); if (game.mode === 'barn') { town.ladder.way = town.ladder.from; town.ladder.told = [false, false]; } }
+  },
+  over() { cut(() => { const vr = !!headset.session; if (kiosk) clean(); else title(); if (vr) { goWalk(); say(WORDS.thanks, { hold: 11000 }); ride.pause = 14; } }); }, // who still wears it may ride again
+};
+game.ride = ride;
+Object.assign(ride, { go: 0, turn: 0, push: null, speaks: false, pause: 0 });
+/** What the engines do to go to the thing beside one. */
+const towards = (k) => _v.set(...R.unit(R.add(space.bodies[0].x, space.x, -1))).applyQuaternion(_q.copy(space.turn).invert()).multiplyScalar(k).toArray();
+const RIDES = {
+  town() { if (headset.session) headset.center(); goWalk(); ride.go = ride.turn = 0; town.lay(GOLD.map(([z]) => [LANE.x, z])); tune(0, true); walk.x.set(LANE.x, town.ground(LANE.x, LANE.from), LANE.from); },
+  train: goLab, barn: goBarn, rockets: goBell,
+  earth() { goFly(1, 0); show('mesh', false); },
+  saturn() { goFly(0, 0); show('mesh', false); },
+  out() { if (space.watch) wayOut(); else { goFly(0, 5); space.x = R.add(STOPS[0].at, STOPS[0].from, 1.35); } },
+};
+/** From the beginning. What one had is put aside until it is over. */
+ride.begin = () => {
+  ride.had = { ...set }; ride.on = true; for (const k of ['hints', 'watch']) show(k, false); for (const k of ['open', 'assist', 'color', 'beam', 'see']) show(k, true);
+  headset.bare = true; headset.clear = false; headset.toggle(false); document.body.classList.add('ride'); for (const name in WORDS) if (sound.ctx) sound.line(name);
+  ride.pause = 0; ride.start();
+};
+ride.end = () => {
+  ride.stop(); sound.tell(null); headset.bare = false; document.body.classList.remove('ride'); town.lay(null);
+  if (game.saw) { for (const k in game.saw) show(k, game.saw[k]); game.saw = null; }
+  for (const k in ride.had) if (set[k] !== ride.had[k]) show(k, ride.had[k]);
+  game.flown = false; // what one has found in space counts again
+};
+/** In kiosk mode with the ride: it begins when somebody has worn the headset for a moment, and on a screen when nobody touches it. */
+let worn = 0, touched = -Infinity;
+function idle(dt, vr) {
+  if (!kiosk?.tour || ride.on || turning || game.dark < 0.9) { worn = 0; return; }
+  worn += dt;
+  if (vr) { if (headset.menu.visible) { if (worn > 25) { headset.toggle(false); worn = 0; } } else if (worn > Math.max(2.5, ride.pause)) ride.begin(); return; }
+  const still = (performance.now() - touched) / 1000;
+  if (game.mode === 'title') { if (!game.options && worn > 5 && still > 12) ride.begin(); } else if (still > 120) anew();
+}
+for (const t of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(t, (e) => {
+  touched = performance.now();
+  if (ride.on && !headset.session && !turning && (t === 'pointerdown' ? e.target === $('gl') : t === 'keydown' && /^(Key[A-NP-Z]|Arrow|Space|Enter|Digit)/.test(e.code))) cut(title); // somebody wants to play
+}, { passive: true });
+const greet = () => { if (kiosk?.tour) say('Welcome! The ride starts in a moment.', { hold: 5000 }); else sit(); };
+
 /** Moving without moving makes many people sick, less so when they sit. */
 function sit() {
   say('Please sit down. This is more comfortable in a chair.', { action: { label: 'Ready', run: () => cut(() => { headset.fresh = true; if (game.mode === 'walk' && !game.level && !knows('walk-xr') && headset.grips.left) teach('walk'); else headset.toggle(true); }) } });
@@ -748,7 +807,7 @@ $('vr').onclick = async () => {
     await headset.start(() => { if (kiosk) anew(); headset.tools.visible = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); lens.cut(); resize(true); if (input.active && !kiosk) openOptions(true); });
     headset.tools.visible = true;
     if (game.options) openOptions(false);
-    if (game.mode === 'title') cut(() => { goWalk(); sit(); }); else sit();
+    if (game.mode === 'title') cut(() => { goWalk(); greet(); }); else greet();
   } catch (e) { $('error').textContent = `The headset would not start: ${e.message}`; }
 };
 
@@ -819,12 +878,14 @@ function frame(now, xrFrame) {
   rel.uDay.value = (today() + ahead() - town.time + 86400) % 43200;
   const look = input.read(dt);
   if (input.active) {
-    const by = input.light + (vr ? headset.light * dt * 3 : 0);
+    const by = ride.on ? 0 : input.light + (vr ? headset.light * dt * 3 : 0);
     if (by) { if (!lesson) glow(); tune(game.s + by); if (vr) say(speed(game.aim), { hold: 900 }); }
   }
   input.light = 0;
+  idle(dt, vr);
+  if (ride.on) { if (!turning) ride.step(run); look.x = look.y = 0; Object.assign(headset, { move: { x: 0, y: 0, z: 0, roll: 0 }, turn: { x: 0, y: 0 }, boost: false }); Object.assign(input.move, { x: 0, y: 0, z: 0, roll: 0 }); input.boost = false; if (game.mode === 'fly' && ride.push) [input.move.x, input.move.y, input.move.z] = ride.push === 'in' ? towards(0.55) : ride.push; }
   if (game.mode === 'fly' && !game.level) game.sky = game.s;
-  if (vr) { Object.assign(input.move, headset.move); input.boost = headset.boost; }
+  if (vr && !ride.on) { Object.assign(input.move, headset.move); input.boost = headset.boost; }
   const f = game.mode === 'walk' ? onFoot : game.mode === 'barn' || game.mode === 'lab' ? beside : game.mode === 'bell' ? astern : game.mode === 'title' ? opening : aboard;
   f(run, dt, look, vr, was);
   if (lesson && !turning && game.dark > 0.9) learn(dt);
@@ -962,12 +1023,14 @@ function onFoot(run, dt, look, vr) {
     smooth.x += look.x; smooth.y += look.y;
     const [dx, dy] = [smooth.x * k, smooth.y * k];
     smooth.x -= dx; smooth.y -= dy;
+    if (ride.on) { walk.yaw += (ride.turn - walk.yaw) * (1 - Math.exp(-dt * 1.4)); walk.pitch = 0; }
     if (run) { walk.yaw -= dx; walk.pitch = Math.max(-1.45, Math.min(1.45, walk.pitch - dy)); }
     walk.sway(run, -dx / dt, !set.sway || calm.matches);
     yaw = walk.yaw;
   }
   walk.yaw = yaw;
   _d.set(m.x, 0, m.z).applyAxisAngle(UP, yaw);
+  if (ride.on) _d.set(Math.max(-0.1, Math.min(0.1, (LANE.x - walk.x.x) * 0.2)), 0, -ride.go).multiplyScalar(1 / STROLL);
   if (run) { walk.step(run, _d, input.boost, game.c); if (game.mode === 'walk' && !game.tracks && !asked && game.orbs > 0 && Math.abs(walk.x.z - town.info.track) < 3.2 && Math.abs(walk.x.x) > 8) { game.tracks = true; say(TRACKS, { hint: true, hold: 7500 }); } }
   if (walk.foot) sound.step(Math.min(1, walk.w.length() / 8));
 
@@ -1005,6 +1068,7 @@ function onFoot(run, dt, look, vr) {
       sound.orb(game.orbs, WALK.orbs); headset.knock(); navigator.vibrate?.(18);
       count(true);
       const done = game.orbs === town.orbs.length;
+      if (ride.on) { tune(GOLD[i][1]); return; }
       path.town.push(i); keep();
       const open = opens(false);
       if (open) say(open.text, open);
@@ -1042,7 +1106,7 @@ function aboard(run, dt, look, vr, was) {
     }
     // Then one sees oneself from outside, and only then there is a way out.
     if (space.inside && space.inside.t > 8.5 && game.sunk === true && !game.lit && (set.mesh || vr)) { game.sunk = 2; say(SIGN, { hold: 4500 }); }
-    if (space.inside && space.inside.t > (game.sunk === 2 ? 13.5 : 10.5) && !game.lit /* someone reads the metric */ && !turning && (space.shuttle.done || space.inside.t > 25)) cut(() => { space.leave(); for (const v of [fly.spin, fly.push, fly.lean, fly.leanV]) v.set(0, 0, 0); game.sunk = false; say(THREAD, { hold: 9000 }); });
+    if (space.inside && space.inside.t > (ride.on ? 9 : game.sunk === 2 ? 13.5 : 10.5) && !game.lit /* someone reads the metric */ && !turning && (space.shuttle.done || space.inside.t > 25)) cut(() => { space.leave(); for (const v of [fly.spin, fly.push, fly.lean, fly.leanV]) v.set(0, 0, 0); game.sunk = false; say(THREAD, { hold: 9000 }); });
     if (space.watch && space.watch.t > 8 && !game.sunk && !turning) { game.sunk = true; say(NEVER, { action: { label: 'Magic Way Out', run: () => cut(wayOut) } }); }
     if (event === 'ground' && game.bump !== true) { sound.thud(); headset.knock(0.8, 80); }
     game.bump = event === 'ground';
