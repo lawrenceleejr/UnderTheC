@@ -139,7 +139,7 @@ void main() {
   s += ring * vec3(0.045, 0.038, 0.050) * smoothstep(0.10, 0.45, r);
   gl_FragColor = vec4(s * 0.15, 1.0); }`;
 const PRINT = `${COLOUR} ${HEAD.replace('precision highp float;', '')}
-uniform sampler2D uSoft, uGlow, uGhost, uStreak, uMeter, uGrainTex; uniform float uFlare, uBloom, uAspect, uTime, uFade, uEye, uDof;
+uniform sampler2D uSoft, uGlow, uGhost, uStreak, uMeter, uGrainTex; uniform float uFlare, uBloom, uAspect, uTime, uFade, uEye, uDof, uGrade;
 void main() {
   vec3 c = texture2D(uTex, vUv).rgb;
   if (uDof > 0.5) { vec4 s = 0.2 * texture2D(uSoft, vUv); for (int i = 0; i < 4; i++) s += 0.2 * texture2D(uSoft, vUv + 1.6 * uPx * vec2(i % 2 == 0 ? -1.0 : 1.0, i < 2 ? -1.0 : 1.0)); /* it has half the pixels, and grain */ c = mix(c, s.rgb, smoothstep(0.0009, 0.0026, s.a)); }
@@ -154,6 +154,7 @@ void main() {
   float r2 = dot(q, q); c *= 1.0 / ((1.0 + 0.75 * r2) * (1.0 + 0.75 * r2)); // cos⁴
   c *= uFade;
   c = tone(c);
+  c = mix(c, c * c * (3.0 - 2.0 * c), uGrade * smoothstep(2.4, 1.0, e)); // the town is printed harder than space: haze takes the black out of it, unless it is dark already
   vec3 k = fract(vec3(gl_FragCoord.xy, 997.0 * fract(uTime)) * 0.1031); k += dot(k, k.zyx + 31.32); // no sine of a large number: some phones get stripes from it
   float n = fract((k.x + k.y) * k.z) - 0.5;
   c += n * (0.022 * (1.0 - c) * sqrt(c + 0.002) + 1.0 / 255.0);
@@ -177,6 +178,7 @@ export class Lens {
   flare = 1;
   bloom = 0.075;
   shutter = 1;
+  grade = 0.45; // on foot, how hard the print is
   glare = 3; // how much brighter than white a thing must be to flare
 
   constructor(renderer) {
@@ -203,7 +205,7 @@ export class Lens {
       nearby: pass(NEARBY, { ...depth, uMeter: meter, uIris: v(0.01) }),
       bokeh: pass(BOKEH, { uAspect: aspect, uTaps: v(40), uWide: v(0.014) }),
       pick: pass(PICK, { uMeter: meter, uFrom: glare }), bright: pass(BRIGHT, { uAspect: aspect }), short: pass(SHORT, { uAspect: aspect }), streak: pass(STREAK, { uAspect: aspect, uPick: v(this.pick.texture) }), ghosts: pass(GHOSTS, { uAspect: aspect }),
-      print: pass(PRINT, { uMeter: meter, uAspect: aspect, uSpec: rel.uSpec, uColor: v(1), uBeam: v(1), uExposure: v(1), uPost: v(0), uSoft: v(this.soft.texture), uGlow: v(this.chain[0].up.texture), uGhost: v(this.ghost.texture), uStreak: v(this.streak.texture), uGrainTex: day.uGrain, uFlare: v(1), uBloom: v(0.08), uTime: v(0), uFade: v(1), uDof: v(1) }),
+      print: pass(PRINT, { uMeter: meter, uAspect: aspect, uSpec: rel.uSpec, uColor: v(1), uBeam: v(1), uExposure: v(1), uPost: v(0), uSoft: v(this.soft.texture), uGlow: v(this.chain[0].up.texture), uGhost: v(this.ghost.texture), uStreak: v(this.streak.texture), uGrainTex: day.uGrain, uFlare: v(1), uBloom: v(0.08), uTime: v(0), uFade: v(1), uDof: v(1), uGrade: v(0) }),
     };
     this.quad = new Mesh(triangle);
     this.quad.frustumCulled = false;
@@ -289,7 +291,7 @@ export class Lens {
       this.run('ghosts', this.ghost, this.bright.texture);
     }
     this.time = ((this.time ?? 0) + dt) % 100;
-    this.run('print', null, picture, { uFlare: this.flare, uBloom: this.bloom, uTime: this.time, uFade: this.fade, uDof: this.dof ? 1 : 0 });
+    this.run('print', null, picture, { uFlare: this.flare, uBloom: this.bloom, uTime: this.time, uFade: this.fade, uDof: this.dof ? 1 : 0, uGrade: turn ? 0 : this.grade });
   }
   /** After a cut: nothing to smear from, and the eye starts afresh. */
   cut() { this.was = null; }

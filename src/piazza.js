@@ -1,5 +1,7 @@
 // The piazza: everything one walks through. All of it is lit in the frame in which it is
 // at rest; only then is it seen from mine (glsl.js).
+import { leaves } from './leaves.js';
+import { Sparks } from './sparks.js';
 import { Show } from './ladder.js';
 import { Rockets } from './rockets.js';
 import { trolley } from './trolley.js';
@@ -45,7 +47,12 @@ void main() {
   vGi = vec4(aGi.rgb * aGi.rgb * ${S.GI_MAX.toFixed(2)}, aGi.a);
   int w = int(aPos.w * 32767.0 + 0.5); // +100: far out
   vMat = w % 100;
-  place(aPos.xyz * (w > 99 ? ${(2 * S.HALF).toFixed(1)} : ${S.HALF.toFixed(1)}));
+  vec3 X = aPos.xyz * (w > 99 ? ${(2 * S.HALF).toFixed(1)} : ${S.HALF.toFixed(1)});
+  if (vMat == 5) { // a banner hangs from its beam and moves in the wind, as it was when its light left
+    float t = eyeTime() - length(X - eyeAt()) / uC, h = max(5.6 - X.y, 0.0) / 2.9, a = 1.7 * t - 2.2 * X.y + 1.1 * X.z, b = 0.6 * t + 0.35 * X.z;
+    X.x += h * h * (0.075 * sin(a) + 0.11 * sin(b)); vN = normalize(vN - vec3(0.0, sign(vN.x) * h * h * 0.165 * cos(a), -sign(vN.x) * h * h * 0.08 * cos(a)));
+  }
+  place(X);
 }`, /* glsl */ `
 varying vec3 vN, vC;
 varying vec4 vGi;
@@ -60,7 +67,7 @@ void main() {
   vec3 eye = eyeAt(), p = eye + vR, n = normalize(vN), m = n;
   float dist = length(vR), t = eyeTime() - dist / uC;
   vec3 view = vR / dist, c = vC, gi = vGi.rgb;
-  float metal = 0.0, thin = 0.0, gloss = 0.0, near = 1.0 - smoothstep(9.0, 28.0, dist);
+  float metal = 0.0, thin = 0.0, gloss = 0.0, wet = 0.0, near = 1.0 - smoothstep(9.0, 28.0, dist);
   if (vMat == 6) { gl_FragColor = develop(thermal(2700.0, dopplerOf(view)) * 700.0); return; }
   if (vMat == 0) { // a field at the end of summer, and gravel along the rails
     vec4 a = texture2D(uGrain, p.xz * 0.031), b = texture2D(uGrain, p.xz * 0.47), e = texture2D(uGrain, p.xz * 2.7);
@@ -69,39 +76,43 @@ void main() {
     float bed = smoothstep(1.9, 1.5, abs(p.z - 6.0) + 0.5 * (b.r - 0.5)), pave = smoothstep(9.2, 7.6, abs(p.x) + 1.2 * (b.r - 0.5)) * step(-30.0, p.z) * step(p.z, 37.0);
     float gravel = max(bed, max(pave * 0.8, smoothstep(24.5, 22.5, length(p.xz - vec2(0.0, -42.0)) + 1.5 * (b.r - 0.5))));
     c = mix(c, mix(vec3(0.40, 0.34, 0.26), vec3(0.60, 0.53, 0.43), e.b) * (0.75 + 0.5 * b.g), gravel);
-    m = bump(n, near * (relief(p, n, 0.47, vec2(0.10 * (1.0 - gravel), 0.0)) + relief(p, n, 2.7, vec2(0.02 * (1.0 - gravel), 0.018 * gravel))));
-    c *= 0.70 + 0.55 * mix(e.g, e.b, gravel);
+    float straw = texture2D(uGrain, p.xz * vec2(1.9, 0.63) + 0.2 * b.rg).g; // short grass, combed by the wind
+    m = bump(n, relief(p, n, 0.47, near * vec2(0.022 * (1.0 - gravel), 0.0)) + relief(p, n, 2.7, near * vec2(0.007 * (1.0 - gravel), 0.009 * gravel)));
+    c *= mix(0.60 + 0.52 * straw + 0.35 * smoothstep(0.55, 0.75, straw) * (1.0 - smoothstep(12.0, 50.0, dist)), 0.70 + 0.55 * e.b, gravel);
   } else if (vMat == 1) { // travertine: veins, holes and weather
-    vec4 a = tri(p, n, 0.11), b = tri(p, n, 0.73);
-    float pits = smoothstep(0.40, 0.08, b.b) * smoothstep(0.38, 0.62, a.r);
-    m = bump(n, relief(p, n, 0.73, vec2(0.010, 0.013 * smoothstep(0.38, 0.62, a.r) * smoothstep(0.75, 0.35, b.b))) * near);
-    c *= 0.72 + 0.36 * a.g + 0.34 * a.r - 0.42 * pits;
+    vec4 a = tri(p, n, 0.11), b = tri(p * vec3(1.0, 1.9, 1.0), n, 0.73); // its beds lie flat, and so do its holes
+    float some = smoothstep(0.46, 0.66, a.r + 0.25 * (b.a - 0.5)), pits = smoothstep(0.40, 0.08, b.b) * some;
+    m = bump(n, relief(p * vec3(1.0, 1.9, 1.0), n, 0.73, near * vec2(0.0045, 0.0105 * some * smoothstep(0.75, 0.35, b.b))));
+    wet = smoothstep(0.50, 0.62, a.r + 0.16 * (b.r - 0.5) + 0.05 * (b.b - 0.5)) * smoothstep(0.985, 0.998, n.y) * step(p.y, 0.6); // it has rained
+    c *= 0.72 + 0.36 * a.g + 0.34 * a.r - 0.42 * pits * (1.0 - wet);
     c *= mix(vec3(1.0), vec3(0.82, 0.72, 0.60), smoothstep(0.72, 0.9, b.a) * 0.5);
     // Rain runs down it and leaves it dark; lichen likes what faces the sky.
     float run = smoothstep(0.52, 0.80, texture2D(uGrain, vec2(p.x + p.z, p.y * 0.07) * 0.55).r + 0.10 * (b.r - 0.5)) * (1.0 - abs(n.y));
     c *= 1.0 - 0.42 * run;
-    c = mix(c, vec3(0.30, 0.27, 0.15), 0.55 * smoothstep(0.58, 0.74, a.r * 0.75 + 0.25 * b.g + 0.10 * n.y));
+    c = mix(c, vec3(0.30, 0.27, 0.15), (p.y < 0.6 ? 0.12 : 0.55) * smoothstep(0.58, 0.74, a.r * 0.75 + 0.25 * b.g + 0.10 * n.y));
     gloss = 0.35 * smoothstep(0.8, 1.0, n.y);
+    c *= mix(vec3(1.0), vec3(0.66, 0.69, 0.74), wet); m = normalize(mix(m, n, 0.93 * wet));
   } else if (vMat == 2) {
     vec4 a = tri(p, n, 0.16), b = tri(p, n, 0.9);
-    m = bump(n, near * (relief(p, n, 0.16, vec2(0.12, 0.05)) + relief(p, n, 0.9, vec2(0.02, 0.0))));
+    m = bump(n, relief(p, n, 0.16, near * vec2(0.12, 0.05)) + relief(p, n, 0.9, near * vec2(0.02, 0.0)));
     c *= 0.55 + 0.9 * b.g;
   } else if (vMat == 3) { // leaves: a rough skin that the light gets into
-    vec4 b = tri(p, n, 0.9), e = tri(p, n, 1.9);
-    float leaf = 1.0 - e.b, h = b.g * 0.45 + leaf * 0.55; // every pit, turned inside out, is a leaf
-    m = bump(n, (relief(p, n, 0.9, vec2(0.05, 0.0)) - relief(p, n, 1.9, vec2(0.0, 0.050))) * (1.0 - smoothstep(20.0, 60.0, dist)));
-    c *= 0.30 + 1.9 * h * h * (0.7 + 0.6 * b.g);
-    c += vec3(0.05, 0.055, 0.0) * smoothstep(0.55, 0.8, b.g) * leaf;
-    gi *= 0.55 + 0.75 * h;
+    vec4 b = tri(p, n, 0.45), e = tri(p * vec3(1.0, 0.45, 1.0), n, 1.3);
+    float h = clamp(1.25 * e.g + 0.9 * (b.r - 0.5), 0.0, 1.0);
+    m = bump(n, relief(p, n, 0.9, vec2(0.030, 0.0) * (1.0 - smoothstep(20.0, 60.0, dist))));
+    c *= 0.25 + 1.9 * h * h * h;
+    c *= mix(vec3(1.0), vec3(1.5, 1.05, 0.7), smoothstep(0.45, 0.7, b.g));
+    gi *= 0.35 + 1.1 * h;
+    c *= 1.0 - 0.6 * near;
     thin = 0.35;
   } else if (vMat == 4) { // bronze: bright where it is touched, green where it is not
     vec4 a = tri(p, n, 0.55), b = tri(p, n, 2.1);
     float green = smoothstep(0.46, 0.70, a.r + 0.25 * (0.6 - vGi.a) + 0.15 * (b.g - 0.5)) * step(0.05, c.r - c.b);
-    m = bump(n, relief(p, n, 2.1, vec2(0.0025, 0.0)) * near);
+    m = bump(n, relief(p, n, 2.1, near * vec2(0.0025, 0.0)));
     c = mix(c, vec3(0.13, 0.33, 0.27) * (0.6 + 0.7 * b.g), green * 0.8);
     metal = 1.0 - green * 0.9;
   } else if (vMat == 7) { // oranges
-    m = bump(n, relief(p, n, 5.0, vec2(0.0, 0.0012)) * near);
+    m = bump(n, relief(p, n, 5.0, near * vec2(0.0, 0.0012)));
     gloss = 0.8; thin = 0.1;
   } else if (vMat == 8) { // boards
     float u = abs(n.z) > abs(n.x) ? p.x : p.z, v = abs(n.y) > 0.6 ? p.z : p.y;
@@ -111,8 +122,13 @@ void main() {
     c *= 1.0 - 0.6 * smoothstep(0.44, 0.48, abs(fract(u / 0.19) - 0.5)) * near;
     gloss = 0.10;
   } else { // cloth
-    c *= 0.90 + 0.10 * sin(p.y * 240.0) * near + 0.12 * (tri(p, n, 0.8).g - 0.5);
-    thin = 0.55;
+    vec2 q = vec2(p.z - 2.0 - 4.0 * floor((p.z - 2.0) / 4.0 + 0.5), p.y - 2.72), w = fwidth(p.zy) + 1e-4; // across, and up from the hem
+    c *= 0.95 + 0.10 * (sin(q.y * 240.0) * smoothstep(0.012, 0.004, w.y) + 0.5 * sin(q.x * 260.0) * smoothstep(0.012, 0.004, w.x)) + 0.16 * (tri(p, n, 0.8).g - 0.5);
+    // A border in gold thread, and a light cone: the future and the past of one event.
+    vec2 k = abs(q - vec2(0.0, 1.45)); float e = w.x + w.y, rim = min(0.545 - abs(q.x), min(q.y - 0.10, 2.72 - q.y));
+    float gold = max(smoothstep(e, 0.0, abs(rim) - 0.014), smoothstep(e, 0.0, max(abs(k.x - k.y) - 0.016, k.y - 0.34)) + smoothstep(e, 0.0, abs(length(k * vec2(1.0, 3.4) - vec2(0.0, 0.34 * 3.4)) - 0.34) * 0.6 - 0.008));
+    c = mix(0.68 * c, vec3(0.78, 0.50, 0.15) * (0.8 + 0.4 * sin(q.x * 180.0 + q.y * 180.0) * smoothstep(0.012, 0.004, e)), min(gold, 1.0) * 0.9); gloss = 0.8 * min(gold, 1.0);
+    thin = 0.50;
   }
   gi *= 1.0 + 0.5 * (m.y - n.y);
   vec3 e = light(p, m, t, gi);
@@ -125,6 +141,13 @@ void main() {
   } else if (gloss > 0.0 || vMat == 3) { // worn stone shines at a glance
     float f = 0.03 + 0.5 * pow(1.0 - max(dot(-view, m), 0.0), 5.0);
     L += (vMat == 3 ? 0.35 : gloss) * f * (mirror(r) * vGi.a + KEY * 3.0 * pow(max(dot(r, SUN), 0.0), 14.0) * shadow(p + n * 0.05));
+  }
+  if (wet > 0.0) { // what stands along the avenue is in the water, too: columns four meters apart, and the beam on them
+    float cosine = max(dot(-view, m), 0.0), f = 0.02 + 0.98 * pow(1.0 - cosine, 5.0), away = (sign(r.x) * 6.3 - p.x) / (abs(r.x) < 1e-3 ? 1e-3 : r.x), up = p.y + away * r.y, z = p.z + away * r.z;
+    vec3 s = mirror(vec3(r.x, abs(r.y), r.z)) + KEY * 30.0 * pow(max(dot(r, SUN), 0.0), 900.0) * shadow(p + n * 0.05);
+    float stone = abs(p.x) < 6.0 && z > -30.0 && z < 34.0 ? smoothstep(0.62, 0.50, abs(z - 4.0 * floor(z / 4.0 + 0.5))) * step(up, 6.2) + step(5.6, up) * step(up, 6.5) : 0.0;
+    s = mix(s, vec3(0.62, 0.50, 0.37) * (r.x > 0.0 ? 1.9 : 0.6), min(stone, 1.0) * 0.8);
+    L = mix(L, s * (0.35 + 0.65 * vGi.a), wet * f);
   }
   vec2 x = vec2(vIr, 0.35 * c.b + 0.04) * dot(e, LUM);
   gl_FragColor = finish(L, x, metric(p, n, uGamma * (dist + dot(uBeta, vR)) / uC));
@@ -144,9 +167,9 @@ void main() {
   vec3 d = normalize(unboost(normalize(vQ)));
   vec3 c = firmament(d);
   vec2 x = vec2(0.75, 0.45) * dot(c, LUM);
-  vec3 g = vec3(0.0); vec2 y = vec2(0.0);
-  through(g, y, eyeAt(), d, 60.0);
-  gl_FragColor = develop(shift(c + 0.15 * g, x + 0.15 * y, dopplerOf(d)));
+  // Of the sun in the air before it one sees too little here to look for shadows in it.
+  float s = max(dot(d, SUN), 0.0); c += KEY * (0.10 + 0.9 * s * s * s * s + 1.6 * pow(s, 24.0)) * 0.018;
+  gl_FragColor = develop(shift(c, x, dopplerOf(d)));
 }`, { depthWrite: false, depthFunc: 3 });
 
 /* ---------- grass ---------- */
@@ -164,11 +187,12 @@ void main() {
   float gust = 0.6 + 0.4 * sin(0.35 * t + 0.09 * base.x + 0.05 * base.z);
   vec2 wind = vec2(0.8, 0.45) * gust * (0.16 + 0.10 * sin(1.9 * t + 0.35 * base.x + 0.21 * base.z) + 0.04 * sin(5.3 * t + iShape.y));
   vec2 off = out_ * (0.05 + 0.10 * iShape.x) * (0.4 + s) + (out_ * 0.30 + wind) * h * s * s;
-  float w = iShape.z * (1.0 - 0.88 * s);
+  float bloom = step(0.955, fract(sin(aK.z * 37.1 + iShape.y * 5.3) * 91.0)) * step(iShape.w, 0.62); // some are poppies
+  float w = mix(iShape.z * (1.0 - 0.88 * s), s > 0.9 ? 0.038 : s > 0.6 ? 0.010 : 0.005, bloom);
   vec3 side = vec3(-out_.y, 0.0, out_.x);
   vec3 X = base + vec3(off.x, h * s * (1.0 - 0.16 * s), off.y) + side * w * aK.y;
   vN = normalize(vec3(out_.x, 0.55, out_.y));
-  vK = vec4(s, aK.y, iShape.w, fract(aK.z * 0.37 + iShape.y));
+  vK = vec4(s, aK.y, bloom > 0.5 ? 2.0 : iShape.w, fract(aK.z * 0.37 + iShape.y));
   place(X);
 }`, /* glsl */ `
 varying vec3 vN;
@@ -177,6 +201,7 @@ void main() {
   vec3 p = eyeAt() + vR, n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
   float t = eyeTime() - length(vR) / uC;
   vec3 c = mix(vec3(0.15, 0.20, 0.045), vec3(0.62, 0.43, 0.14), clamp(vK.z + 0.5 * vK.x * vK.w, 0.0, 1.0)) * (0.35 + 0.9 * vK.x) * (0.8 + 0.4 * vK.w);
+  if (vK.z > 1.5) c = mix(vec3(0.10, 0.15, 0.04), vec3(0.80, 0.045, 0.02), smoothstep(0.70, 0.76, vK.x));
   float k = dot(n, SUN), sh = shade1(p + vec3(0.0, 0.05, 0.0));
   vec3 e = ambient(vec3(0.0, 1.0, 0.0)) * (0.35 + 0.65 * vK.x) + KEY * sh * (0.25 + 0.55 * abs(k)) + echo(p, vec3(0.0, 1.0, 0.0), t);
   gl_FragColor = finish(c * e, vec2(0.95, 0.03) * dot(e, LUM)); // leaves are bright in the infrared
@@ -297,6 +322,9 @@ void main() {
   vec3 c = vec3(0.90, 0.89, 0.85) * (g * 0.7 + 1.3 * glow * vec3(1.0, 0.92, 0.78) + KEY * max(dot(vN, SUN), 0.0) * 0.8 * shadow(p + vN * 0.12));
   c = mix(c, vec3(0.012), ink.x);
   c = mix(c, vec3(1.25, 0.035, 0.03), ink.y);
+  // It lies deep in its case, behind glass.
+  vec3 d = vR / length(vR), m = reflect(d, vN); float f = 0.04 + 0.7 * pow(1.0 - max(dot(-d, vN), 0.0), 5.0);
+  c = c * (1.0 - 0.45 * smoothstep(0.90, 1.0, r + 0.03 * vQ.y)) * (1.0 - f) + f * min(mirror(m), 4.0);
   gl_FragColor = finish(c, vec2(0.9, 0.2) * dot(c, LUM));
 }`);
 
@@ -314,10 +342,11 @@ varying float vT;
 void main() {
   vec3 d = normalize(vR), n = normalize(vN);
   float k = max(dot(-d, n), 0.0);
-  float swirl = texture2D(uGrain, n.xy * 0.35 + vec2(0.03, 0.05) * vT).r * texture2D(uGrain, n.zy * 0.5 - vec2(0.04, 0.02) * vT).g;
-  float T = 2300.0 + 700.0 * k + 900.0 * swirl;
+  vec2 q = n.xz / (1.0 + abs(n.y)) + n.y * vec2(0.5, -0.3);
+  float swirl = texture2D(uGrain, q * 0.27 + vec2(0.03, 0.05) * vT).r * texture2D(uGrain, q.yx * 0.40 - vec2(0.04, 0.02) * vT).a * 1.25;
+  float T = 2480.0 + 320.0 * k * k + 2000.0 * swirl * swirl; // cool enough to have a color: gold, with fire in it
   float len = length(vR);
-  vec3 c = thermal(T, dopplerOf(d)) * (420.0 * k * k + 90.0 + 700.0 * swirl * swirl);
+  vec3 c = thermal(T, dopplerOf(d)) * (190.0 + 1100.0 * swirl * swirl * swirl);
   gl_FragColor = develop(c * exp(-0.004 * len));
 }`);
 const HALO = make(/* glsl */ `${BOB}
@@ -335,7 +364,7 @@ void main() {
   float r = dot(vQ, vQ);
   if (r > 1.0) discard;
   float len = length(vR), D = dopplerOf(vR / len);
-  float g = (0.020 / (0.012 + r) - 0.0198) * (1.0 + 0.10 * sin(2.0 * vT));
+  float g = (0.020 / (0.012 + r) - 0.0198) * (1.0 + 0.10 * sin(2.0 * vT)) * mix(0.45, 1.0, smoothstep(2.0, 26.0, len));
   vec3 c = thermal(3000.0, D) * g * (uPost > 0.5 ? 60.0 : 9.0) * exp(-0.004 * len);
   gl_FragColor = vec4(uPost > 0.5 ? c : tone(c * uExposure), 1.0);
 }`, { transparent: true, depthWrite: false, blending: AdditiveBlending });
@@ -447,6 +476,8 @@ export class Piazza {
     this.info = info;
     const add = (geometry, material, order = 0) => { const m = new Mesh(geometry, material); m.frustumCulled = false; m.renderOrder = order; this.group.add(m); return m; };
     this.solid = add(g, STATIC);
+    for (const m of leaves(make, g)) this.group.add(m);
+    this.sparks = new Sparks(make); this.group.add(this.sparks.mesh);
 
     const quad = new BufferGeometry();
     quad.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
@@ -468,17 +499,19 @@ export class Piazza {
     this.blocked = (x, z) => this.room(x, z) < 0.32;
     const paved = (x, z) => (Math.abs(x) < 7.6 && z < 36 && z > -30) || Math.hypot(x - info.plaza[0], z - info.plaza[1]) < 24 || Math.abs(z - info.track) < 1.7;
     const [ka, ks] = [[], []];
-    for (let i = 0; i < 30000 && ks.length < 4 * 3400; i++) {
-      const [x, z] = [span(-52, 52), span(-62, 48)], k = Math.sin(x * 0.31 + 1) * Math.cos(z * 0.27) + 0.6 * Math.sin(x * 0.13 - z * 0.17);
+    for (let i = 0; i < 30000 && ks.length < 4 * 3600; i++) {
+      const side = span(-1, 1), [x, z] = [Math.sign(side) * (7.4 + 44.6 * Math.abs(side) ** 1.6), span(-62, 48)], k = Math.sin(x * 0.31 + 1) * Math.cos(z * 0.27) + 0.6 * Math.sin(x * 0.13 - z * 0.17);
       if (paved(x, z) || this.blocked(x, z) || k < span(-1.2, 0.6)) continue;
       ka.push(x, this.ground(x, z) - 0.03, z, rnd() * 6.3); ks.push(span(0.30, 0.75) * (0.8 + 0.3 * k), rnd() * 6.3, 0.012, Math.min(1, Math.max(0, 0.45 + 0.5 * k * rnd())));
     }
+    const close = ks.length / 4;
     // Out in the country it stands in tufts.
     for (let i = 0; i < 260; i++) {
       const [a, r] = [rnd() * 6.283, span(60, 170)], [cx, cz] = [r * Math.sin(a), r * Math.cos(a) - 10];
-      for (let k = 0; k < 13; k++) { const [x, z] = [cx + span(-3, 3) * rnd(), cz + span(-3, 3) * rnd()]; if (paved(x, z)) continue; ka.push(x, this.ground(x, z) - 0.05, z, rnd() * 6.3); ks.push(span(0.35, 0.8), rnd() * 6.3, 0.012, rnd()); }
+      for (let k = 0; k < 13; k++) { const [x, z] = [cx + span(-3, 3) * rnd(), cz + span(-3, 3) * rnd()]; if (paved(x, z)) continue; ka.push(x, this.ground(x, z) - 0.05, z, rnd() * 6.3); ks.push(span(0.35, 0.8), rnd() * 6.3, 0.022, rnd()); }
     }
-    add(instanced(ribbons(6, 3), { iAt: [ka, 4], iShape: [ks, 4] }, ks.length / 4), GRASS);
+    add(instanced(ribbons(4, 3), { iAt: [ka.slice(0, close * 4), 4], iShape: [ks.slice(0, close * 4), 4] }, close), GRASS);
+    add(instanced(ribbons(3, 2), { iAt: [ka.slice(close * 4), 4], iShape: [ks.slice(close * 4), 4] }, ks.length / 4 - close), GRASS);
 
     // Flocks are 1 to 3; path 0 is the tram's.
     this.lines = [[[0, 0.275, info.track], [1, 0, 0], 6.0, 136], [[4, 13, 4], [-0.6, 0, -1], 7.0, 170], [[-8, 17, -30], [1, 0, 0.45], 8.0, 170], [[10, 11, -20], [-1, 0, 0.3], 6.5, 170]]
@@ -562,7 +595,7 @@ export class Piazza {
 
   /** Move on by dt seconds of the world. */
   update(dt, c, own = dt) {
-    this.time += dt;
+    this.time += dt; this.sparks?.update(this.time, c);
     if (this.train?.group.visible) this.train.update(dt, c, this.time, rel.uBeta.value.x, own);
     this.ladder?.update(dt, c, this.time);
     this.lines?.forEach((l, i) => {
@@ -577,7 +610,7 @@ export class Piazza {
 
   take(i) {
     this.orbs[i].left = false;
-    this.show(i, 0);
+    this.show(i, 0); if (this.time > 0) this.sparks.fly(this.orbs[i].x, this.time);
   }
   show(i, size) {
     for (const m of [this.orbMesh, this.haloMesh]) { const a = m.geometry.attributes.iOrb; a.setW(i, size); a.needsUpdate = true; }
@@ -600,5 +633,5 @@ export class Piazza {
   /** Flashes long gone cost nothing. */
   tidy(t, c) { for (const v of day.uFlash.value) if (v.w > -1e8 && t - v.w > 4 + 240 / c) v.w = -1e9; }
 
-  setScreen(w, h) { DUST.uniforms.uScreen.value.set(w, h); }
+  setScreen(w, h) { DUST.uniforms.uScreen.value.set(w, h); this.sparks?.view.value.set(w, h); }
 }

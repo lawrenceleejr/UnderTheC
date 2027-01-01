@@ -167,6 +167,7 @@ live link.
 | `src/relativity.js`, `src/probe.js` | the physics, free of three.js |
 | `src/spectrum.js` | spectra and the Doppler shift of colors |
 | `src/piazza.js`, `src/glsl.js` | the town and its relativistic shaders |
+| `src/leaves.js`, `src/sparks.js` | leaves on its trees, and what flies out of an orb |
 | `src/space.js` | the ray tracer for curved spacetime |
 | `src/lens.js` | the camera: exposure, focus, motion blur, flares, film |
 | `src/walk.js`, `src/fly.js`, `src/input.js`, `src/xr.js` | feet, ship, hands, headset |
