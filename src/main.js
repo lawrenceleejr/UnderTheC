@@ -1295,7 +1295,7 @@ function state() {
 const narrow = matchMedia('(max-width: 720px), (max-height: 480px)');
 function fit() {
   const box = $('panels'), all = narrow.matches ? [...box.children].filter((e) => e.offsetHeight && getComputedStyle(e).position === 'relative') : []; if (!all.length) return;
-  let low = innerHeight - (touch && !(document.body.classList.contains('asks') && innerHeight > 480 && innerHeight < 721) ? 168 : 0); if (!touch && $('watch').offsetHeight) low = Math.min(low, $('watch').getBoundingClientRect().top); if (!$('launch').hidden && innerHeight > 480) low = Math.min(low, $('launch').getBoundingClientRect().top);
+  let low = innerHeight - (touch && !(document.body.classList.contains('asks') && innerHeight > 480 && innerHeight < 721) ? 168 : 0); if (!touch && $('watch').offsetHeight && !all.includes($('watch'))) low = Math.min(low, $('watch').getBoundingClientRect().top); if (!$('launch').hidden && innerHeight > 480) low = Math.min(low, $('launch').getBoundingClientRect().top);
   const said = $('say').getBoundingClientRect(); if ($('say').classList.contains('up') && said.left < box.getBoundingClientRect().left + 232) low = Math.min(low, said.top);
   const was = +(box.style.getPropertyValue('--fit') || 1), room = low - 10 - box.getBoundingClientRect().top; let [pad, tall] = [(all.length - 1) * 10, 0];
   for (const e of all) { const h = e.firstElementChild.getBoundingClientRect().height; tall += h; pad += e.offsetHeight - h; }
