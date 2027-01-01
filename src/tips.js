@@ -24,7 +24,7 @@ export class Tips extends Group {
     for (const [k, s] of [['position', 3], ['aTo', 3]]) g.setAttribute(k, new BufferAttribute(new Float32Array(s * n), s).setUsage(DynamicDrawUsage));
     g.setAttribute('aAt', new BufferAttribute(at, 2)); g.setIndex(idx);
     this.ink = new Mesh(g, new ShaderMaterial({
-      transparent: true, depthTest: false, depthWrite: false, uniforms: { uOn: { value: 0 } },
+      side: 2, transparent: true, depthTest: false, depthWrite: false, uniforms: { uOn: { value: 0 } },
       vertexShader: `attribute vec3 aTo; attribute vec2 aAt; varying vec2 vAt; varying float vDot;
         void main() { vAt = aAt; vec4 a = modelViewMatrix * vec4(position, 1.0), b = modelViewMatrix * vec4(aTo, 1.0); vec2 d = b.xy - a.xy; float l = length(d); vDot = step(l, 1e-6);
           vec4 p = aAt.x < 0.0 ? a : b; // from the one end to the other, or round a dot
@@ -35,10 +35,12 @@ export class Tips extends Group {
     })); this.ink.frustumCulled = false; this.ink.renderOrder = 41.1;
     this.add(this.text, this.ink);
   }
-  write(rows) {
-    const { g, map } = this.text, left = this.side < 0, x = left ? PX[0] - 14 : 14; g.clearRect(0, 0, ...PX); g.textBaseline = 'middle'; g.textAlign = left ? 'right' : 'left'; g.lineJoin = 'round';
+  /** `plain`: on something dark, as the screens of the ship are behind them. */
+  write(rows, plain) {
+    const { g, map } = this.text, left = this.side < 0, x = left ? PX[0] - 22 : 22; g.clearRect(0, 0, ...PX); if (plain) { const w = Math.max(...rows.map(([a, b]) => { g.font = '500 54px Inter, sans-serif'; const l = g.measureText(a).width; g.font = '500 40px Inter, sans-serif'; return l + (b ? 18 + g.measureText(b).width : 0); })) + 44, h = rows.length * ROW * K + 24; g.fillStyle = 'rgba(12,12,13,0.86)'; g.beginPath(); g.roundRect(left ? PX[0] - w : 0, (PX[1] - h) / 2, w, h, 30); g.fill(); }
+    g.textBaseline = 'middle'; g.textAlign = left ? 'right' : 'left'; g.lineJoin = 'round';
     const put = (t, x, y, size, color) => { g.font = `500 ${size}px Inter, sans-serif`; g.lineWidth = 13; g.strokeStyle = 'rgba(16,13,12,0.72)'; g.strokeText(t, x, y); g.fillStyle = color; g.fillText(t, x, y); return g.measureText(t).width + 18; };
-    rows.forEach(([name, more], i) => { const y = PX[1] / 2 + (i - (rows.length - 1) / 2) * ROW * K, w = put(name, x, y, 62, '#f5eee6'); if (more) put(more, left ? x - w : x + w, y + 4, 42, '#d8cfc5'); });
+    rows.forEach(([name, more], i) => { const y = PX[1] / 2 + (i - (rows.length - 1) / 2) * ROW * K, w = put(name, x, y, 54, '#f5eee6'); if (more) put(more, left ? x - w : x + w, y + 4, 40, '#d8cfc5'); });
     map.needsUpdate = true;
   }
   /** `want`: whether the hand is up; `head`: where the eyes are. */
@@ -51,7 +53,7 @@ export class Tips extends Group {
     c.updateMatrixWorld(); const said = names(this.hand, state), all = SPOTS.filter((s) => said[s] && c.spots[s]).map((s) => { const p = c.spots[s].mid.clone().applyQuaternion(c.quaternion).add(c.position); return { s, p, y: _a.copy(p).sub(c.position).dot(Y) }; });
     // From top to bottom as they are seen. Two that are almost level keep their places.
     const before = this.order.split(','), rank = (o) => o.y + (before.length - before.indexOf(o.s)) * 0.0025; all.sort((a, b) => rank(b) - rank(a));
-    const order = all.map((o) => o.s).join(), key = JSON.stringify([order, said]); this.order = order; if (key !== this.key) { this.key = key; this.write(all.map((o) => said[o.s])); }
+    const order = all.map((o) => o.s).join(), key = JSON.stringify([order, said, state.ship]); this.order = order; if (key !== this.key) { this.key = key; this.write(all.map((o) => said[o.s]), state.ship && !state.eye); }
     const { position: P, aTo: Q } = this.lines.attributes; let q = 0; const piece = (a, b) => { for (let i = 0; i < 4; i++) { a.toArray(P.array, 3 * (4 * q + i)); b.toArray(Q.array, 3 * (4 * q + i)); } q++; };
     all.forEach(({ p }, i) => {
       const y = MID + ((all.length - 1) / 2 - i) * ROW; _b.copy(c.position).addScaledVector(X, side * (OUT - 0.002)).addScaledVector(Y, y); // the end at its name
