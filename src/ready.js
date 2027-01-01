@@ -11,12 +11,13 @@ export function context(canvas) {
 }
 
 const wait = new Set(), breath = (ms = 0) => new Promise((r) => setTimeout(r, ms));
-let since = 0, drawn = false, slow = 0, rest = 0;
-/** True when a picture of the title is better left out: one that takes so long (ms) would hold up what is made ready behind it. */
-export function crowded(now) {
-  const took = now - since; since = now; if (now < rest) return true;
-  if (drawn) slow = took > 150 ? slow + 1 : 0; // one hitch is nothing
-  drawn = slow < 2 || rest > 0; rest = drawn ? 0 : now + Math.min(3 * took, 1500); return !drawn;
+let began = 0, tries = 0, slow = 0;
+/** True when a picture of the title is better left out. A slow machine would have no time left for what is made ready behind it, so there
+ *  the title stands still until then. How long a picture takes one knows only once a pixel of it can be read. */
+export function crowded(gl) {
+  if (slow > 1) return true;
+  if (began && tries++ < 6) { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); slow = performance.now() - began > 150 ? slow + 1 : 0; } // one hitch is nothing
+  began = performance.now(); return slow > 1;
 }
 /** Programs for these objects, as they will be needed for drawing into `target`. Few at a time, as the picture goes on beside it. */
 async function programs(renderer, target, objects, camera, scene, few = objects.length) {
