@@ -782,7 +782,7 @@ const RIDES = {
 ride.begin = () => {
   ride.had = { ...set }; ride.on = true; for (const k of ['hints', 'watch']) show(k, false); for (const k of ['open', 'assist', 'color', 'beam', 'see']) show(k, true);
   headset.bare = true; headset.clear = false; headset.toggle(false); document.body.classList.add('ride'); for (const name in WORDS) if (sound.ctx) sound.line(name);
-  ride.pause = 0; ride.start();
+  ride.pause = 0; ride.quit = false; ride.start();
 };
 ride.end = () => {
   ride.stop(); sound.tell(null); headset.bare = false; document.body.classList.remove('ride'); town.lay(null);
@@ -793,16 +793,18 @@ ride.end = () => {
 /** In kiosk mode with the ride: it begins when somebody has worn the headset for a moment, and on a screen when nobody touches it. */
 let worn = 0, touched = -Infinity;
 function idle(dt, vr) {
+  if (ride.quit && !turning) { ride.quit = false; if (ride.on) cut(title); }
+  const still = (performance.now() - touched) / 1000;
+  if (kiosk?.tour && !vr && !turning && still > 120 && (game.options || !(ride.on || game.mode === 'title'))) { touched = performance.now(); anew(); } // somebody has gone away
   const open = vr && headset.menu.visible; headset.bare = ride.on && !open;
   if (!kiosk?.tour || (ride.on && !open) || turning || game.dark < 0.9) { worn = 0; return; }
   worn += dt;
   if (vr) { if (open) { if (worn > 25) { headset.toggle(false); worn = 0; } } else if (worn > Math.max(2.5, ride.pause)) ride.begin(); return; }
-  const still = (performance.now() - touched) / 1000;
-  if (game.mode === 'title') { if (!game.options && worn > 5 && still > 12) ride.begin(); } else if (still > 120) anew();
+  if (game.mode === 'title' && !game.options && worn > 5 && still > 12) ride.begin();
 }
 for (const t of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(t, (e) => {
   touched = performance.now();
-  if (ride.on && !headset.session && !turning && (t === 'pointerdown' ? e.target === $('gl') : t === 'keydown' && /^(Key[A-NP-Z]|Arrow|Space|Enter|Digit)/.test(e.code))) cut(title); // somebody wants to play
+  if (ride.on && !headset.session && !game.options && (t === 'pointerdown' ? !e.target.closest?.('#tools, #options, #anew') : t === 'keydown' && /^(Key[A-NP-Z]|Arrow|Space|Enter|Digit)/.test(e.code))) ride.quit = true; // somebody wants to play
 }, { passive: true });
 const greet = () => { if (kiosk?.tour) say('Welcome! The ride starts in a moment.', { hold: 5000 }); else sit(); };
 
