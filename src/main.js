@@ -652,7 +652,7 @@ headset.rows = () => {
     if (game.mode !== 'end') rows.push({ slider: headset.lamp() });
     if (diagram() && game.step === null) rows.push({ title: 'Point of view' }, { cols: 3, buttons: [...$('frames').children].map((b, i) => ({ label: b.lastChild.textContent, on: i === game.frame, run: does(`to${i}`) })) });
     if (game.mode === 'fly' && !game.level) rows.push({ title: 'Fly to' }, { cols: 5, size: 34, buttons: [...ways.children].map((b, i) => ({ label: b.childNodes[touch ? 0 : 1].textContent, on: i === space.order[0], run: does(`to${i}`) })) });
-    rows.push({ cols: 3, buttons: [{ label: 'Walk around town', run: go(toTown) }, { label: 'Fly in space', run: go(toSpace) }, { label: 'Automatic ride', run: go(() => { title(); ride.begin(); }) }] }, { title: 'Chapters' });
+    rows.push({ cols: 3, buttons: [{ label: 'Walk around town', run: go(toTown) }, { label: 'Fly in space', run: go(toSpace) }, { label: 'Auto ride', run: go(() => { title(); ride.begin(); }) }] }, { title: 'Chapters' });
     rows.push({ cols: 2, size: 36, buttons: LEVELS.map((l, i) => { const w = set.open || path.done.includes(l.id) ? null : waits(i); return { left: 1, label: i ? `${i}  ${l.title}` : l.title, on: game.level === l, off: !!w, note: w ? (w.after ? 'After the one before' : `Find ${orbsMore(w)}`) : '', run: go(() => enter(i)) }; }) });
     rows.push({ cols: 2, size: 36, buttons: [{ label: 'Synchronize clocks', run: does('sync') }, { label: 'Leave VR', run: () => headset.session.end() }] });
   } else if (page === 'reset') {
