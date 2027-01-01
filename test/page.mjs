@@ -193,6 +193,23 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     return page;
   },
 
+  async 'the mesh weighs nothing'() {
+    const page = await open(small); await page.evaluate(() => { game.dark = 1; game.set('open', true); game.goFly(1, 9); }); await page.frames(2);
+    const all = await page.evaluate(() => {
+      const { space, renderer } = game, W = 200, H = 120, view = space.uniforms.uView.value.clone().set(-1, 1, -0.6, 0.6), look = space.turn.clone().identity(), out = []; game.options = true; renderer.setAnimationLoop(null);
+      const half = (h) => { const e = (h >> 10) & 31, m = h & 1023; return e ? 2 ** (e - 15) * (1 + m / 1024) : (m / 1024) * 2 ** -14; };
+      const shot = (ink) => { space.grid = space.uniforms.uGrid.value = ink; space.render(renderer, look, view, W, H, 0.016); const px = new Uint16Array(W * H * 4); renderer.readRenderTargetPixels(space.target, 0, 0, W, H, px); return px; };
+      for (const [i, s] of [[0, 3], [0, 6], [1, 5], [1, 9], [2, 14]]) for (const quick of [false, true]) for (const steps of [64, 105]) {
+        game.goFly(i, s); game.c = game.aim; space.arrive(i, game.c); space.quick = quick; space.uniforms.uSteps.value = steps; space.uniforms.uOrb.value.forEach((o) => (o.w = 0));
+        const a = shot(0), b = shot(1e-6); let n = 0; // the same mesh, without its color
+        for (let k = 0; k < W * H; k++) { const [p, q] = [a, b].map((x) => half(x[4 * k]) + half(x[4 * k + 1]) + half(x[4 * k + 2])); if (Math.abs(p - q) > 0.1 * (p + q) + 0.002) n++; }
+        out.push([i, s, quick, steps, n / (W * H)]);
+      }
+      space.quick = true; return out;
+    });
+    console.log(JSON.stringify(all)); for (const [i, s, quick, steps, part] of all) assert(part < (quick ? 0.03 : 0.002), `${part} of the picture changes with the mesh: ${[i, s, quick, steps]}`);
+    return page;
+  },
   async 'the shadow of a hole has the size it should'() {
     const page = await open(small);
     await page.evaluate(() => { game.dark = 1; game.set('open', true); game.goFly(3, 20); }); await page.frames(2);

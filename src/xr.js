@@ -1,10 +1,13 @@
 // In a headset: both hands, the instruments on the left wrist, and words that keep in front of you.
 // No blur, no flares, no swaying of the head in here: one's own eyes and neck do that.
 import { CapsuleGeometry, ConeGeometry, CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, TorusGeometry, Vector3, Vector4 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { chart, fall, matrix, metric, paint, race, watch } from './hud.js';
 import { SCREENS } from './fly.js';
 import { covers, face, meets, menu, overlap, pane, sheet as plane, words as write } from './sheet.js';
 
+/** The arrow of the whole game, in rods, along x. */
+const arrow = () => mergeGeometries([[0, 0, 0.05, 0], [0.0147, 0.0115, 0.0325, -Math.PI / 4], [0.0147, -0.0115, 0.0325, Math.PI / 4]].map(([x, y, l, a]) => new CapsuleGeometry(0.0052, l, 4, 8).rotateZ(Math.PI / 2 + a).translate(x, y, 0)));
 /** A dark sheet to write on. */
 function back({ g, canvas }, h) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, canvas.width, canvas.height); g.fillStyle = 'rgba(14,12,11,0.84)'; g.beginPath(); g.roundRect(0, 0, canvas.width, h, 40); g.fill(); }
 
@@ -31,8 +34,7 @@ export class Headset {
     this.dot = new Mesh(new SphereGeometry(0.008, 16, 12), new MeshBasicMaterial({ color: 0xffffff, depthTest: false, toneMapped: false, transparent: true })); this.dot.renderOrder = 44;
     this.hands = { left: controller('Y  Menu', 'X  Set clocks'), right: controller() };
     this.words.material.opacity = 0;
-    this.pointer = new Mesh(new ConeGeometry(0.018, 0.07, 4), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.85, depthTest: false }));
-    this.pointer.geometry.rotateX(-Math.PI / 2);
+    this.pointer = new Mesh(arrow(), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.85, depthTest: false }));
     this.pointer.renderOrder = 41;
     this.star = ['one star', 'the same star'].map((name) => { // rings around two places in the sky
       const m = plane(3, 2, 384, 256), { g } = m; g.strokeStyle = g.fillStyle = '#ffc46b'; g.lineWidth = 3; g.beginPath(); g.arc(192, 128, 48, 0, 6.2832); g.stroke(); g.font = '400 30px Inter, sans-serif'; g.textAlign = 'center'; g.fillText(name, 192, 58); m.map.needsUpdate = true; m.visible = false; return m;
@@ -242,7 +244,7 @@ export class Headset {
       const f = _v.clone(); // ahead
       const side = aim.clone().addScaledVector(f, -aim.dot(f)).normalize();
       pointer.position.copy(this.head).addScaledVector(f, 0.9).addScaledVector(side, 0.24);
-      pointer.quaternion.setFromUnitVectors(_v.set(0, 0, -1), side);
+      const back = f.multiplyScalar(-1); pointer.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(side, back.clone().cross(side), back));
     }
   }
 }

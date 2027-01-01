@@ -288,6 +288,30 @@ void inked(vec2 p, float far, float steep, inout vec3 c, inout float T) {
   c += T * ink * o * 0.8; T *= 1.0 - 0.6 * o;
 }
 
+/** Where a straight piece of a ray meets the sheet. The sheet is only a drawing, without any weight: no ray may depend on it. */
+void sheet(vec3 x, vec3 v, float l, float hit, float path, inout float above, inout vec3 c, inout float T, inout int over, inout bool bad, inout vec4 mark) {
+  float from = 0.0;
+  for (int i = 0; i < 8 && from < 1.0; i++) {
+    float to = i == 7 ? 1.0 : min(1.0, from + max(0.22, 0.55 * abs(above)) / l); vec3 y = x + v * l * to;
+    float now = y.y - sheetAt(y.xz);
+    if ((now > 0.0) != (above > 0.0) && length(y.xz) < 13.5) {
+      float lo = from, hi = to, t = 0.5 * (lo + hi);
+      for (int w = 0; w < 6; w++) { t = 0.5 * (lo + hi); vec3 z = x + v * l * t; if ((z.y - sheetAt(z.xz) > 0.0) == (above > 0.0)) lo = t; else hi = t; }
+      if (t < hit) {
+        vec3 z = x + v * l * t;
+        vec2 sl = vec2(sheetAt(z.xz + vec2(0.02, 0.0)) - z.y, sheetAt(z.xz + vec2(0.0, 0.02)) - z.y) / 0.02;
+        float steep = abs(dot(v, normalize(vec3(-sl.x, 1.0, -sl.y))));
+#ifdef MAP
+        if (over != 0) bad = true; over = 3; mark = vec4(z.xz, path + t * l, steep);
+#else
+        inked(z.xz, path + t * l, steep, c, T);
+#endif
+      }
+    }
+    above = now; from = to;
+  }
+}
+
 /* Most rays are not followed one by one. MAP follows one in 16 or more and writes down where each ends:
    its way out and its place there, the glow of orbs, and where it crossed rings or the sheet. CELLS looks at the 16
    around each gap. Where all of them met the same and change evenly, a curve between them is as good as a ray, and
@@ -382,12 +406,12 @@ void trace(vec3 q) {
   }
 #endif
 #ifdef MAP
-  int code = 1, over = 0; bool bad = false; vec4 mark = vec4(0.0); float wide = uCell * pix;
+  int code = 1; float wide = uCell * pix;
 #endif
 #ifndef EASY
+  int over = 0; bool bad = false; vec4 mark = vec4(0.0);
   for (int i = 0; i < (deep ? 0 : uSteps); i++) {
     float n = index(f.w), h = uStride * near * (1.0 - 0.7 * f.w);
-    if (uGrid > 0.0) h = min(h, max(0.22, 0.55 * abs(above)));
     vec3 k1 = k + a * (0.5 * h / n), y = x + k1 * (h / n);
     f = field(y, near);
     vec3 s = y - x;
@@ -438,25 +462,7 @@ void trace(vec3 q) {
       else if (abs(v.y) < 0.06 && abs(yb) < 3.0 * wide * (path + l) && length(y.xz - uBody[uRing].xz) < 6.5) bad = true; // thin, seen from the edge
 #endif
     }
-    // The sheet.
-    if (uGrid > 0.0) {
-      float now = y.y - sheetAt(y.xz);
-      if ((now > 0.0) != (above > 0.0) && length(y.xz) < 13.5) {
-        float lo = 0.0, hi = 1.0, t = 0.5;
-        for (int w = 0; w < 6; w++) { t = 0.5 * (lo + hi); vec3 z = x + s * t; if ((z.y - sheetAt(z.xz) > 0.0) == (above > 0.0)) lo = t; else hi = t; }
-        if (t < hit) {
-          vec3 z = x + s * t;
-          vec2 sl = vec2(sheetAt(z.xz + vec2(0.02, 0.0)) - z.y, sheetAt(z.xz + vec2(0.0, 0.02)) - z.y) / 0.02;
-          float steep = abs(dot(v, normalize(vec3(-sl.x, 1.0, -sl.y))));
-#ifdef MAP
-          if (over != 0) bad = true; over = 3; mark = vec4(z.xz, path + t * l, steep);
-#else
-          inked(z.xz, path + t * l, steep, c, T);
-#endif
-        }
-      }
-      above = now;
-    }
+    if (uGrid > 0.0) sheet(x, v, l, hit, path, above, c, T, over, bad, mark);
     // Orbs: small glowing clouds, summed exactly along each piece.
     for (int j = 0; j < 2; j++) {
       if (uOrb[j].w <= 0.0) continue;
@@ -502,7 +508,13 @@ void trace(vec3 q) {
       vec3 o = x - uBody[j].xyz; float to = dot(o, k) / length(k), l2 = dot(o, o);
       if ((to < 0.0 && l2 - to * to < 60.0) || l2 < 196.0 * uMass[j] * uMass[j]) out_ = false;
     }
-    if (out_ && (uGrid <= 0.0 || length(x.xz) > 13.5)) break;
+    if (out_) {
+      if (uGrid > 0.0 && length(x.xz) < 13.5) { // the sheet goes on a little farther
+        vec3 w = normalize(k); float A = max(dot(w.xz, w.xz), 1e-3), B = dot(x.xz, w.xz);
+        sheet(x, w, min((sqrt(B * B + A * (182.25 - dot(x.xz, x.xz))) - B) / A, 40.0), 2.0, path, above, c, T, over, bad, mark);
+      }
+      break;
+    }
     if (T < 0.01) break;
   }
 #endif

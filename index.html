@@ -26,7 +26,7 @@
   <div class="glass" id="chart" hidden><canvas></canvas><button id="learn" class="ask" title="How to read it (?)" aria-label="How to read the diagram">?</button></div>
   <div class="glass" id="watch" hidden><canvas></canvas><button id="sync" class="key" title="Set your watch and all lab clocks to the same time (R)">Synchronize clocks <kbd>R</kbd></button></div>
 </div>
-<div id="mark" hidden aria-hidden="true"><i></i></div>
+<div id="mark" hidden aria-hidden="true"><i></i><svg class="way" viewBox="0 0 24 24" width="34" height="34"><path d="M4 12h15.5M13 5l7 7-7 7"/><path d="M4 12h15.5M13 5l7 7-7 7"/></svg></div>
 <div id="mark2" hidden aria-hidden="true"><i></i></div>
 <div id="star0" class="twin" hidden aria-hidden="true"><i></i><span>one star</span></div>
 <div id="star1" class="twin" hidden aria-hidden="true"><i></i><span>the same star</span></div>
@@ -55,7 +55,7 @@
 <div id="names"></div>
 <div id="end" tabindex="0" hidden><div id="roll"><p></p><div id="cast"></div></div><button id="e-home" class="key">Home</button></div>
 <button id="launch" class="icon" hidden aria-label="Launch a clock"><svg viewBox="0 0 24 24" width="30" height="30"><circle cx="12" cy="13" r="7.5"/><path d="M12 8.5V13l3 2M9.5 2.5h5M12 2.5v3"/></svg><kbd>L</kbd></button>
-<div id="say" aria-live="polite"><div id="where" hidden><span></span></div><p></p><p id="formula" hidden aria-label="G mu nu equals eight pi G over c to the fourth times T mu nu"><i>G<sub>μν</sub></i> = <span><b>8π<i>G</i></b><b><i>c</i><sup>4</sup></b></span> <i>T<sub>μν</sub></i></p><div class="row"><button id="back" class="key" title="One step back (B)" aria-label="One step back" hidden><svg viewBox="0 0 24 24" width="24" height="24"><path d="M20.5 12H4M10.5 5.5 4 12l6.5 6.5"/></svg></button><button id="go" class="key" hidden></button><button id="stay" class="key" hidden></button></div></div>
+<div id="say" aria-live="polite"><div id="where" hidden><span></span></div><p></p><p id="formula" hidden aria-label="G mu nu equals eight pi G over c to the fourth times T mu nu"><i>G<sub>μν</sub></i> = <span><b>8π<i>G</i></b><b><i>c</i><sup>4</sup></b></span> <i>T<sub>μν</sub></i></p><div class="row"><button id="back" class="key" title="One step back (B)" aria-label="One step back" hidden><svg viewBox="0 0 24 24" width="24" height="24"><path d="M20 12H4.5M11 5 4 12l7 7"/></svg></button><button id="go" class="key" hidden></button><button id="stay" class="key" hidden></button></div></div>
 <nav id="tools" hidden>
   <button class="icon" id="t-home" title="Home (H)" aria-label="Home"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M3.5 11.5 12 4l8.5 7.5M6 9.5V20h12V9.5M10 20v-5.5h4V20"/></svg><kbd>H</kbd></button>
   <button class="icon" id="t-watch" aria-pressed="false" title="Watch and ruler (T)" aria-label="Watch and ruler"><svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="5.5"/><path d="M12 9.2V12l2 1.2M9 7l.6-4.5h4.8L15 7M9 17l.6 4.5h4.8L15 17"/></svg><kbd>T</kbd></button>

@@ -32,7 +32,7 @@ function button(g, z, x, y, w, h, hover, size = 40) {
     const l = z.label && Math.min(g.measureText(z.label).width, w - 100), d = z.arrow, s = x + w / 2 + (l ? (l + 22) / 2 : 0), c = y + h / 2;
     if (d > 0) { g.fillStyle = hover ? '#ffdba6' : GOLD; box(g, x, y, w, h, h / 2); g.fill(); }
     g.fillStyle = g.strokeStyle = d > 0 ? '#1c1714' : INK; g.textAlign = 'left'; if (l) g.fillText(z.label, s - l - 34, m, l);
-    g.lineWidth = 5; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(s - 22 * d, c); g.lineTo(s + 22 * d, c); g.moveTo(s + 6 * d, c - 16); g.lineTo(s + 22 * d, c); g.lineTo(s + 6 * d, c + 16); g.stroke(); g.lineCap = 'butt'; g.lineJoin = 'miter';
+    g.lineWidth = 8; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(s - 20 * d, c); g.lineTo(s + 19 * d, c); g.moveTo(s + 2.5 * d, c - 17.5); g.lineTo(s + 20 * d, c); g.lineTo(s + 2.5 * d, c + 17.5); g.stroke(); g.lineCap = 'butt'; g.lineJoin = 'miter';
   }
   else { g.textAlign = 'center'; g.fillText(z.label, x + w / 2, m, w - 30); }
   g.globalAlpha = 1; g.textBaseline = 'alphabetic';

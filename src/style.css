@@ -52,7 +52,7 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
 #light { --w: 300px; --d: calc((var(--w) - 20px) / var(--n)); position: relative; width: var(--w); height: 36px; margin: 2px 0 0 -8px; }
 #light i { position: absolute; left: 0; right: 0; top: 15px; height: 6px; background: linear-gradient(#ffc46b, #ffc46b) 0 0 / calc(13px + var(--k) * var(--d)) 100% no-repeat, rgba(245, 238, 230, 0.42);
   -webkit-mask: radial-gradient(circle at 50% 50%, #000 2.2px, transparent 2.7px) calc(10px - var(--d) / 2) 0 / var(--d) 6px; mask: radial-gradient(circle at 50% 50%, #000 2.2px, transparent 2.7px) calc(10px - var(--d) / 2) 0 / var(--d) 6px; }
-#light input { position: absolute; inset: 0; width: 100%; height: 100%; background: none; pointer-events: auto; }
+#light input { position: absolute; inset: 0 -10px; box-sizing: border-box; width: calc(100% + 20px); padding: 0 10px; height: 100%; /* Safari cuts the knob at the edge of this box */ background: none; pointer-events: auto; }
 #light input::-webkit-slider-thumb { width: 20px; height: 20px; background: #ffc46b; box-shadow: 0 0 0 3px rgba(10, 8, 7, 0.45); }
 #light input::-moz-range-thumb { width: 20px; height: 20px; background: #ffc46b; box-shadow: 0 0 0 3px rgba(10, 8, 7, 0.45); }
 #ways, #frames { display: flex; gap: 18px; }
@@ -121,7 +121,7 @@ body.title #tools > :not(#t-full) { display: none; }
 #where { display: flex; justify-content: center; align-items: center; height: 20px; margin-bottom: 6px; font-size: 14px; color: #ddd5cc; } #where[hidden] { display: none; }
 #say #back { min-width: 56px; padding: 0 14px; border-radius: 99px; } #say #back:not([data-key=''])::after { content: attr(data-key); font: 400 14px 'IBM Plex Mono', monospace; color: #ffc46b; margin-left: 8px; }
 #say #go.on { border-radius: 99px; background: #ffc46b; border-color: #ffc46b; color: #1c1714; font-weight: 500; } #say #go.on b { color: rgba(28, 23, 20, 0.66); } @media (hover: hover) { #say #go.on:hover { background: #ffdba6; } }
- #say .key svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; } #go svg:not(:only-child) { margin-left: 8px; } #go b + svg { margin-left: 0; }
+ #say .key svg { fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; } #go svg:not(:only-child) { margin-left: 8px; } #go b + svg { margin-left: 0; }
 #say #go { order: 2; } #say #stay { order: 1; } #say.first #stay { order: 3; } /* back on the left, on to the right */
 @media (max-width: 440px) { #say .row { gap: 8px; } #say .row button { padding: 0 14px; } #say .row .key { min-width: 76px; } #say #back.key { min-width: 46px; padding: 0 10px; } }
 #formula { font: 400 30px/1.1 'Times New Roman', Tinos, serif; color: #ffc46b; margin: 14px 0 0; } #formula sub, #formula sup { font-size: 0.58em; line-height: 0; }
@@ -139,7 +139,8 @@ body.title #tools > :not(#t-full) { display: none; }
 #say button.plain { background: none; border-color: transparent; font-weight: 400; font-size: 15px; color: #ddd5cc; text-decoration: underline; text-shadow: 0 0 4px rgba(8, 6, 4, 0.9), 0 0 12px rgba(8, 6, 4, 0.8); }
 #mark, #mark2, .twin { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
 #mark i { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; }
-#mark.off { filter: drop-shadow(0 0 3px rgba(8, 6, 4, 0.9)); } #mark.off i { left: -12px; top: -11px; width: 24px; height: 22px; background: #ffc46b; clip-path: polygon(100% 50%, 0 0, 26% 50%, 0 100%); }
+/* one arrow for all: here, on the buttons, in the diagrams and in a headset */
+#mark.off i, #mark.on svg { display: none; } .way { position: absolute; left: -17px; top: -17px; fill: none; stroke-linecap: round; stroke-linejoin: round; overflow: visible; } .way path { stroke: rgba(8, 6, 4, 0.6); stroke-width: 5.6; } .way path + path { stroke: #ffc46b; stroke-width: 3.2; }
 #mark.on i { left: -17px; top: -17px; width: 34px; height: 34px; border: 1px solid rgba(255, 196, 107, 0.75); border-radius: 50%; }
 .twin.off { visibility: hidden; } .twin i { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; border: 1.5px solid #ffc46b; border-radius: 50%; } .twin span { position: absolute; bottom: 21px; transform: translateX(-50%); white-space: nowrap; font-size: 14px; color: #ffc46b; text-shadow: 0 0 4px rgba(8, 6, 4, 0.95), 0 0 12px rgba(8, 6, 4, 0.9); }
 #mark2 i { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border: 1px solid rgba(111, 214, 207, 0.8); border-radius: 50%; }

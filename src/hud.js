@@ -154,9 +154,14 @@ function guides(g, { spot, cone = 0, hyper = 0 }, events, w) {
 }
 
 /** What the two directions are. */
-const names = (g, h) => { const { tag } = pens(g), way = (...p) => { for (const [c, n] of [['rgba(28,23,19,0.85)', 5], [INK, 1.4]]) pens(g).line(c, n, ...p); };
-  tag('time', 17, 14); way([8, 18], [8, 3]); way([4, 8], [8, 3], [12, 8]);
-  tag('space', 4, h - 6); way([44, h - 10], [64, h - 10]); way([59, h - 14], [64, h - 10], [59, h - 6]); };
+const names = (g, h) => { const { tag } = pens(g);
+  tag('time', 20, 15); arrow(g, 9, 11, 0, -1); tag('space', 4, h - 6); arrow(g, 53, h - 10, 1, 0); };
+/** The arrow of the whole game, 16 px long, around (x, y) and along (u, v). */
+const arrow = (g, x, y, u, v) => {
+  const at = (a, b) => [x + a * u - b * v, y + a * v + b * u]; g.lineCap = g.lineJoin = 'round';
+  for (const [c, n] of [['rgba(28,23,19,0.85)', 5.5], [INK, 2.4]]) { pens(g).line(c, n, at(-8, 0), at(7.5, 0)); pens(g).line(c, n, at(1, -6.5), at(8, 0), at(1, 6.5)); }
+  g.lineCap = 'butt'; g.lineJoin = 'miter';
+};
 /** Space across, time upward, in my frame, along the line through the barn: the barn and the ladder as
  *  bands, a slam as a dot, and the moment I have got to. To me what is at rest stands upright. */
 export function chart(g, s) {
@@ -249,8 +254,8 @@ function rails(g, s) {
   g.restore();
   const F = `400 14px ${SANS}`, y = h + 24, me = relative(0, b).g, own = relative(t.b, b).g;
   if (on('axes')) {
-    line(DIM, 1.2, [6, 2], [6, h - 6], [w, h - 6]); line(DIM, 1.2, [2, 9], [6, 2], [10, 9]); line(DIM, 1.2, [w - 7, h - 10], [w, h - 6], [w - 7, h - 2]);
-    text('space', w - 12, h - 13, F, INK, 'right'); text('time', 16, 16, F, INK);
+    line(DIM, 1.2, [6, 2], [6, h - 6], [w, h - 6]); arrow(g, 7, 10, 0, -1); arrow(g, w - 9, h - 6, 1, 0);
+    text('space', w - 24, h - 14, F, INK, 'right'); text('time', 20, 16, F, INK);
   }
   else names(g, h);
   if (on('still')) text('stands still', 0, y, F, GOLD);

@@ -64,7 +64,7 @@ function glow([show, at] = []) {
   if (show) document.querySelector(show).classList.add('teach');
   headset.ringAt(headset.session ? at : null);
 }
-const ARROW = '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M3.5 12h16.5M13.5 5.5 20 12l-6.5 6.5"/></svg>';
+const ARROW = '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 12h15.5M13 5l7 7-7 7"/></svg>';
 function say(text, { action = null, hold = 0, hint = false, formula = false, glow: on, where = null } = {}) {
   if (hint && !set.hints) return;
   if (asked && !action) return; // a question stays until it is answered
