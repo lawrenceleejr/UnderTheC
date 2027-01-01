@@ -4,10 +4,10 @@ import { metric, reading } from './hud.js';
 const $ = (id) => document.getElementById(id);
 const seen = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
 
-/** On a large screen all that one reads grows, half as fast as the screen. In its own px the room is never less than on a
+/** On a large screen all that one reads grows, more slowly than the screen. In its own px the room is never less than on a
  *  laptop of 1512 × 860, so nothing meets that did not meet there. */
 function grow() {
-  const k = Math.min(innerWidth / 1512, innerHeight / 860), z = Math.min(2, Math.max(1, Math.round((0.5 + 0.5 * k) * 20) / 20));
+  const k = Math.min(innerWidth / 1512, innerHeight / 860), z = Math.min(2, Math.max(1, Math.round((0.4 + 0.6 * k) * 20) / 20));
   document.documentElement.style.setProperty('--big', z);
 }
 addEventListener('resize', grow); grow();
