@@ -19,7 +19,7 @@ for (const what of process.argv.slice(2)) {
   await page.evaluate((w) => {
     const h = game.headset; h.toggle(false); 
     if (w === 'title') game.goWalk();
-    if (['menu', 'options', 'reset'].includes(w)) { h.toggle(true); if (w !== 'menu') h.rows()[0].buttons[1].run(); if (w === 'reset') h.rows().at(-2).buttons[1].run(); h.drawn = null; }
+    if (['menu', 'options', 'reset', 'controls'].includes(w)) { h.toggle(true); if (w !== 'menu') h.rows()[0].buttons[w === 'controls' ? 2 : 1].run(); if (w === 'reset') h.rows().at(-2).buttons[1].run(); h.drawn = null; }
     if (['space', 'planet', 'grid', 'far'].includes(w)) { game.level = null; game.set('mesh', w === 'grid'); game.goFly(w === 'planet' ? 1 : 0, w === 'far' ? 0 : w === 'planet' ? 8 : 4); game.dark = 1; }
     h.clear = w.startsWith('clear');
     if (w === 'clearspace') { game.level = null; game.goFly(1, 8); game.dark = 1; }

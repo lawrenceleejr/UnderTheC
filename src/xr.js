@@ -114,7 +114,7 @@ export class Headset {
     this.up ??= { left: 0, right: 0 }; // s
     for (const k of ['left', 'right']) {
       const t = this[k]; if (!t) { this.up[k] = 0; continue; }
-      _v.copy(t.position).sub(this.head); const on = this.up[k] > 0, near = _v.length() < (on ? 0.66 : 0.56) && _v.y > (on ? -0.30 : -0.22) && _v.y < 0.3;
+      _v.copy(t.position).sub(this.head); const on = this.up[k] > 0, near = _v.length() < (on ? 0.66 : 0.56) && _v.y > (on ? -0.24 : -0.18) && _v.y < 0.3;
       this.up[k] = near ? this.up[k] + dt : 0;
     }
   }
@@ -171,8 +171,8 @@ export class Headset {
     if (open && (this.drawn === null || this.since > 0.5)) { this.drawn = 1; this.since = 0; menu(this.menu, this.rows(), over); }
     this.raise(dt); const up = (m, t, k) => !open && !this.ship && !!t && (this.up[k] > 0 || (m.visible && m.material.opacity > 0.03));
     this.tab.visible = up(this.tab, this.left, 'left'); this.wrist.visible = !this.clear && up(this.wrist, this.right, 'right'); // only at a raised hand; the ship has a dashboard
-    if (this.tab.visible) this.at(this.tab, this.left, -0.06, 0.12); else this.tab.material.opacity = 0;
-    if (this.wrist.visible) this.at(this.wrist, this.right, 0.06, 0.155); else this.wrist.material.opacity = 0;
+    if (this.tab.visible) this.at(this.tab, this.left, -0.03, 0.12); else this.tab.material.opacity = 0;
+    if (this.wrist.visible) this.at(this.wrist, this.right, 0.03, 0.155); else this.wrist.material.opacity = 0;
     const lit = !!aim && (open || !!this.on);
     this.ray.visible = lit; this.dot.visible = lit && !!this.on;
     if (lit) { this.ray.position.copy(aim[0]); this.ray.quaternion.setFromUnitVectors(_v.set(0, 0, -1), aim[1]); this.ray.scale.set(1, 1, this.on?.d ?? 2.5); if (this.on) this.dot.position.copy(aim[0]).addScaledVector(aim[1], this.on.d); }
