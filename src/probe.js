@@ -26,7 +26,7 @@ export function fall(s, dt, bodies, c) {
     const f = R.field(s.x, bodies), g = Math.sqrt(1 + R.dot(s.u, s.u)), rate = Math.max(f.alpha, 1e-4) / g;
     let near = Infinity;
     for (const b of bodies) near = Math.min(near, R.len(R.add(s.x, b.x, -1)) - 0.93 * b.m);
-    const h = Math.min(left, (0.12 * Math.max(near, 0.01)) / (c * (R.len(s.u) / g + Math.sqrt(f.S) + 1e-6)));
+    const h = Math.min(left, (0.12 * Math.max(near, 0.01)) / (c * (R.len(s.u) / g + Math.sqrt(f.S)) + 1e-3));
     const to = R.fly({ x: s.x, u: s.u, t: 0 }, bodies, c, h * rate);
     if (!to.x.every(Number.isFinite)) break;
     s.x = to.x; s.u = to.u; s.tau += h * rate;

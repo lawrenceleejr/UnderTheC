@@ -5,6 +5,7 @@ import { Quaternion, Vector2, Vector3 } from 'three';
 import { Ears } from '../src/ears.js';
 import { rel } from '../src/glsl.js';
 import * as R from '../src/relativity.js';
+import { THROW, fall } from '../src/probe.js';
 
 const rows = [[0, 13.9, -60], [2.5, 13.9, -62.5], [0, 13.9, -65], [-2.5, 13.9, -62.5], [-3.9, 2.7, 26.06], [-3.9, 2.7, 25.94], [-60, 7.3, 6], [-60.8, 7.3, 6], [86, 7.3, 62], [86.2, 7.3, 62.1]];
 /** A town without a picture, where somebody goes with γv = `w`, and a list of all that sounded. */
@@ -35,3 +36,6 @@ test('the tower strikes the hour, and no more', () => {
   const q = world(1e9); rel.uDay.value = 3 * 3600 - 5; q.game.walk.x.set(0, 0, -30); q.run(30); assert.equal(q.out.filter(([k]) => k === 'strike').length, 3);
 });
 test('feet know the ground', () => { const { ears } = world(20); assert.deepEqual([[0, 0], [30, 30], [0, 100], [50, 6]].map((p) => ears.floor(...p)), ['stone', 'grass', 'wood', 'stone']); });
+test('a clock thrown at the bowling ball gets there, with fast light too', () => {
+  for (const c of [3e12, 1e4, 3]) { const s = { x: [0, 0, 0], u: [THROW / c, 0, 0], tau: 0 }; for (let i = 0; i < 60; i++) fall(s, 1 / 60, [{ x: [4.5, 0, 0], m: 1e-20 }], c); assert.ok(s.x[0] > 1.8 && s.x[0] < 2.5, `${s.x[0]} of 2.4 m at ${c}`); }
+});
