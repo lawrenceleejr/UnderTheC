@@ -329,7 +329,7 @@ function unteach() {
 function teachStep(n) {
   const l = lesson; if (l.steps[n].orb && game.orbs > l.from) n++; // one has run into it already
   const s = l.steps[n]; unteach(); game.lesson = l;
-  Object.assign(l, { n, done: 0, sum: {}, was: null });
+  Object.assign(l, { n, done: 0, sum: {} });
   if (s.show) document.querySelector(s.show).classList.add('teach'); if (headset.session) headset.ringAt(s.at);
   tell('');
 }

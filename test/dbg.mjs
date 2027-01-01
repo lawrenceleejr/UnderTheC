@@ -1,7 +1,0 @@
-import { chromium } from 'playwright'; import { preview } from 'vite';
-const server = await preview({ preview: { port: 4999 }, logLevel: 'error' }); const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: 480, height: 270 } }); page.on('pageerror', (e) => console.log(e.stack)); page.on('console', (m) => console.log(m.text().slice(0, 200)));
-await page.goto(server.resolvedUrls.local[0]); await page.waitForFunction('window.game?.ready'); await page.evaluate(() => { game.renderer.render = () => {}; }); await page.click('#walk'); await page.waitForFunction(() => game.lesson && game.dark > 0.9);
-await page.evaluate(() => { const o = game.town.orbs.find((q) => q.left); game.walk.x.x = o.x.x; game.walk.x.z = o.x.z; }); await page.waitForTimeout(700); await page.evaluate(() => { game.lesson.from = game.orbs; game.lesson.n = 2; game.lesson.done = 0.01; }); await page.waitForTimeout(500);
-console.log(JSON.stringify(await page.evaluate(async () => { const o = game.town.orbs.find((q) => q.left), a = [game.lesson.n, game.orbs, o.x.x, o.x.z, game.walk.x.x, game.walk.x.z]; game.walk.x.x = o.x.x; game.walk.x.z = o.x.z; await new Promise((r) => setTimeout(r, 1000)); return [a, game.lesson.n, game.orbs, game.lesson.sum, o.left, game.walk.x.x, game.walk.x.z, game.options]; })));
-await browser.close(); process.exit();

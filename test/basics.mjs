@@ -1,4 +1,4 @@
-// Pictures of the tutorial, and a walk through it in a headset: node test/basics.mjs phone|laptop|headset. Needs `npm run build`.
+// Pictures of the tutorial, and a walk through it in a headset: node test/basics.mjs phone|laptop|headset|"headset fly". Needs `npm run build`.
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 import { fileURLToPath } from 'node:url';
@@ -18,14 +18,22 @@ if (!xr) {
   await page.click('#vr'); await page.waitForFunction(() => game.renderer.xr.isPresenting && game.mode === 'walk' && game.dark > 0.9, null, { timeout: 60000 });
   await page.evaluate(() => { for (const [k, s] of [['left', -1], ['right', 1]]) { const c = device.controllers[k]; c.position.set(s * 0.22, 0.95, -0.42); c.quaternion.set(0.25, 0, 0, 0.968); } });
   await page.waitForTimeout(500); await page.evaluate(() => game.act('go', true)); await page.waitForFunction(() => game.lesson && game.dark > 0.95);
-  const at = () => page.evaluate(() => [game.lesson?.n, game.headset.text]), next = async (n) => { try { await page.waitForFunction((k) => !game.lesson || (game.lesson.n === k && !game.lesson.done), n, { timeout: 15000 }); } catch { console.log('STUCK', await at()); } console.log(...await at()); };
-  const c = (hand, f, ...a) => page.evaluate(([h, g, b]) => device.controllers[h][g](...b), [hand, f, a]), press = async (hand, b) => { await c(hand, 'updateButtonValue', b, 1); await page.waitForTimeout(250); await c(hand, 'updateButtonValue', b, 0); await page.waitForTimeout(250); };
+  const at = () => page.evaluate(() => [game.lesson?.n, game.headset.text]), next = async (n) => { try { await page.waitForFunction((k) => !game.lesson || (game.lesson.n === k && !game.lesson.done), n, { timeout: 9000 }); } catch { console.log('STUCK', JSON.stringify(await page.evaluate(() => [game.lesson?.sum, game.lesson?.done, game.headset.clear, game.headset.menu.visible, game.headset.was, !!game.space.probe.now, !!game.space.probe.on, game.frames, game.mode, game.space.lost, game.headset.on?.zone?.id, game.headset.must, log.slice(-6)]))); } console.log(...await at()); };
+  const c = (hand, f, ...a) => page.evaluate(([h, g, b]) => device.controllers[h][g](...b), [hand, f, a]), press = async (hand, b) => { await c(hand, 'updateButtonValue', b, 1); await frames(4); await c(hand, 'updateButtonValue', b, 0); await frames(4); }, frames = (k) => page.evaluate((m) => new Promise((ok) => { const to = game.frames + m, f = () => (game.frames >= to ? ok() : setTimeout(f, 8)); f(); }), k);
   const draw = game => page.evaluate((on) => { const r = window.game.renderer, sp = window.game.space; r.was ??= r.render; r.render = on ? r.was : () => {}; }, game), pic = async (n) => { await draw(true); await page.waitForTimeout(900); await shot(n); await draw(false); }; await draw(false);
+  await page.evaluate(() => { window.log = []; const a = game.headset.act; game.headset.act = (w) => { log.push([w, game.frames]); a(w); }; const t = game.headset.toggle; game.headset.toggle = function (o) { log.push(['menu', o, game.frames]); t.call(this, o); }; });
+  if (process.argv[3] !== 'fly') {
   console.log(...await at()); await page.evaluate(() => { let a = 0; const t = setInterval(() => { a += 0.12; device.quaternion.set(0, Math.sin(Math.sin(a) * 0.5), 0, Math.cos(Math.sin(a) * 0.5)); if (a > 6.28) { clearInterval(t); device.quaternion.set(0, 0, 0, 1); } }, 40); }); await next(1);
   await c('right', 'updateAxes', 'thumbstick', 1, 0); await next(2); await c('right', 'updateAxes', 'thumbstick', 0, 0); await page.waitForTimeout(300); await pic(2);
   await c('left', 'updateAxes', 'thumbstick', 0, -1); await next(3); await c('left', 'updateButtonValue', 'trigger', 1); await next(4); await c('left', 'updateButtonValue', 'trigger', 0); await c('left', 'updateAxes', 'thumbstick', 0, 0);
   await pic(4); await page.evaluate(() => { const o = game.town.orbs.find((q) => q.left); game.walk.x.x = o.x.x; game.walk.x.z = o.x.z; game.headset.placed = null; }); await next(5);
   await c('right', 'updateAxes', 'thumbstick', 0, -1); await next(6); await c('right', 'updateAxes', 'thumbstick', 0, 0); await page.evaluate(() => { const p = game.headset.wrist.position, h = game.headset.head, d = [p.x - h.x, p.y - h.y, p.z - h.z], y = Math.atan2(-d[0], -d[2]), x = Math.atan2(d[1], Math.hypot(d[0], d[2])); device.quaternion.set(Math.sin(x / 2) * Math.cos(y / 2), Math.cos(x / 2) * Math.sin(y / 2), -Math.sin(x / 2) * Math.sin(y / 2), Math.cos(x / 2) * Math.cos(y / 2)); }); await next(7); await page.evaluate(() => device.quaternion.set(0, 0, 0, 1));
   await press('right', 'b-button'); await next(8); await press('right', 'a-button'); await next(9); await press('left', 'thumbstick'); await press('left', 'thumbstick'); await next(10); await press('left', 'y-button'); await press('left', 'y-button'); await next(11); await pic(11);
+  } else {
+  await page.evaluate(() => { game.act('stay'); game.space.render = () => {}; }); await page.waitForFunction(() => !game.lesson); await page.evaluate(() => { game.headset.rows().flatMap((r) => r.buttons ?? []).find((b) => b.label === 'Fly in space').run(); }); await page.waitForFunction(() => game.lesson?.key === 'fly-xr' && game.dark > 0.95);
+  console.log(...await at()); await c('right', 'updateAxes', 'thumbstick', 1, 0); await next(1); await c('right', 'updateAxes', 'thumbstick', 0, 0); await c('left', 'updateAxes', 'thumbstick', 0, -1); await next(2); await c('left', 'updateButtonValue', 'trigger', 1); await next(3);
+  await c('left', 'updateButtonValue', 'trigger', 0); await c('left', 'updateAxes', 'thumbstick', 0, 0); await c('right', 'updateButtonValue', 'squeeze', 1); await next(4); await c('right', 'updateButtonValue', 'squeeze', 0);
+  await page.evaluate(() => { game.headset.rows().filter((r) => r.cols === 5)[0].buttons[1].run(); }); await next(5); await press('right', 'trigger'); await next(6); await press('right', 'b-button'); await next(7); console.log(await page.evaluate(() => localStorage['under-the-c-basics']));
+  }
 }
 await browser.close(); await server.close(); process.exit(0);
