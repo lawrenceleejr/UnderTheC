@@ -539,7 +539,7 @@ void trace(vec3 q) {
 #ifdef MAP
     if (who >= 0) {
       code = 10 + who; if (who == ${N} || uKind[who] == 3) bad = true;
-      if (who < ${N} && uDense[who] >= 0.99) { code = 2; bad = false; }
+      if (who < ${N} && (uDense[who] >= 0.99 || uKind[who] == 5)) { code = 2; bad = false; }
       k = v; x = hn; path += hit * l; done = true;
       break;
     }
@@ -655,30 +655,31 @@ void main() {
   if (uOrb[0].w > 0.0) c += thermal(3000.0, vSun.w) * FOUR(uMap2).w;
   gl_FragColor = vec4(film(c), 1.0);
 }`];
-/** Which program draws a pixel: this only writes a depth, and the others draw where it is theirs. */
+/** Which program draws a pixel: this only writes a depth, and the others draw where it is theirs. What is black is done with that. */
 const PICK = /* glsl */ `
 precision highp float; uniform highp sampler2D uMap0; uniform highp usampler2D uCell0; uniform ivec2 uPart; uniform float uAll; varying vec2 vUv;
 void main() {
-  ivec2 tile = ivec2(gl_FragCoord.xy) >> 4; gl_FragDepth = 0.0;
-  if ((tile.x + 2 * tile.y) % uPart.y != uPart.x) return; // in another frame
-  if (uAll > 0.5) { gl_FragDepth = 0.75; return; }
+  ivec2 tile = ivec2(gl_FragCoord.xy) >> 4; gl_FragDepth = 0.75; gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+  if ((tile.x + 2 * tile.y) % uPart.y != uPart.x) discard; // in another frame
+  if (uAll > 0.5) return;
   ivec2 n = textureSize(uMap0, 0); uint code = texelFetch(uCell0, clamp(ivec2(floor(vUv * vec2(n) - 0.5)), ivec2(1), n - 3), 0).x;
-  gl_FragDepth = code == 1u ? 0.25 : code == 0u ? 0.75 : code == ${WALL}u ? 0.0 : 0.5;
+  gl_FragDepth = code == 1u ? 0.25 : code == 0u ? 0.75 : code == ${WALL}u || code == 2u ? 0.0 : 0.5;
 }`;
 
 /** One ray a pixel leaves stairs at the edges of things. This finds the edges and smooths along them.
  *  (After FXAA, by T. Lottes.) It works on what the eye makes of the light, so that suns stay small. */
 const SMOOTH = /* glsl */ `
-uniform sampler2D uMap; uniform vec2 uPx; uniform float uExposure; varying vec2 vUv;
+precision highp float; precision highp int;
+uniform sampler2D uMap; uniform highp usampler2D uCell0; uniform vec2 uPx; uniform float uExposure, uAll; varying vec2 vUv;
 const vec3 LUM = vec3(0.2126, 0.7152, 0.0722); uniform float uFilm; // film: what is there has been developed already
 float eye(vec3 c) { float l = dot(c, LUM); if (uFilm > 0.5) return l * l; l *= uExposure; return l / (1.0 + l); }
 vec3 pull(vec2 p) { vec3 c = texture2D(uMap, p).rgb; return uFilm > 0.5 ? c : c / (1.0 + dot(c, LUM) * uExposure); }
 void main() {
-  vec4 m = texture2D(uMap, vUv);
+  vec4 m = texture2D(uMap, vUv); gl_FragColor = m;
+  if (uAll < 0.5) { ivec2 n = textureSize(uCell0, 0); uint code = texelFetch(uCell0, clamp(ivec2(floor(vUv * vec2(n) - 0.5)), ivec2(1), n - 3), 0).x; if (code == 1u || code == ${WALL}u) return; } // only sky: there is no edge
   float a = eye(texture2D(uMap, vUv + uPx * vec2(-1.0, -1.0)).rgb), b = eye(texture2D(uMap, vUv + uPx * vec2(1.0, -1.0)).rgb);
   float c = eye(texture2D(uMap, vUv + uPx * vec2(-1.0, 1.0)).rgb), d = eye(texture2D(uMap, vUv + uPx * vec2(1.0, 1.0)).rgb), e = eye(m.rgb);
   float lo = min(e, min(min(a, b), min(c, d))), hi = max(e, max(max(a, b), max(c, d)));
-  gl_FragColor = m;
   if (hi - lo < max(0.02, hi * 0.10) || e > max(max(a, b), max(c, d)) * 1.6) return; // no edge, or a star
   vec2 g = vec2(c + d - a - b, a + c - b - d);
   g = clamp(g / (min(abs(g.x), abs(g.y)) + max((a + b + c + d) * 0.03, 0.004)), -8.0, 8.0) * uPx;
@@ -775,7 +776,7 @@ export class Space {
     // A few rays first, and then the pixels between them: what is only sky, what is more, and the few that have to be followed, each by a program of its own.
     const make = (fragmentShader, z, { vertexShader = at(z), ...more } = {}) => new ShaderMaterial({ uniforms: this.uniforms, vertexShader, fragmentShader, depthTest: z !== null, depthWrite: false, depthFunc: EqualDepth, ...more });
     this.few = make(TRACE, null, { defines: { MAP: 1 }, glslVersion: GLSL3 }); this.sort = make(CELLS, null, { glslVersion: GLSL3 });
-    this.pick = make(PICK, 0, { depthWrite: true, depthFunc: AlwaysDepth, colorWrite: false }); this.open = make(OPEN[1], -0.5, { vertexShader: OPEN[0] }); this.easy = make(TRACE, 0, { defines: { EASY: 1 } }); this.hard = make(TRACE, 0.5);
+    this.pick = make(PICK, 0, { depthWrite: true, depthFunc: AlwaysDepth }); this.open = make(OPEN[1], -0.5, { vertexShader: OPEN[0] }); this.easy = make(TRACE, 0, { defines: { EASY: 1 } }); this.hard = make(TRACE, 0.5);
     const show = (m, g = triangle(), order = 0) => { const q = new Mesh(g, m); q.frustumCulled = false; q.renderOrder = order; return q; };
     this.scene = new Scene(); this.scene.add(...[this.pick, this.open, this.easy, this.hard].map((m, i) => show(m, m === this.open ? new PlaneGeometry(2, 2, 40, 36) : triangle(), i)));
     this.first = [this.few, this.sort].map((m) => new Scene().add(show(m)));
@@ -785,7 +786,7 @@ export class Space {
       t.textures.forEach((x, i) => { this.uniforms[name + i].value = x; }); return t;
     });
     this.camera = new Camera();
-    this.edges = show(new ShaderMaterial({ uniforms: { uMap: { value: null }, uPx: { value: new Vector2() }, uExposure: rel.uExposure, uFilm: this.uniforms.uFilm }, vertexShader: at(0), fragmentShader: SMOOTH, depthTest: false, depthWrite: false }));
+    this.edges = show(new ShaderMaterial({ uniforms: { uMap: { value: null }, uPx: { value: new Vector2() }, uExposure: rel.uExposure, uFilm: this.uniforms.uFilm, uAll: this.uniforms.uAll, uCell0: this.uniforms.uCell0 }, vertexShader: at(0), fragmentShader: SMOOTH, depthTest: false, depthWrite: false }));
 
     // How the picture is put behind the cockpit, by direction, so that it also fits an eye that has turned a little since.
     // In a headset this fills all of both screens in every frame. So the corners of a mesh find the place, and a pixel has hardly anything to do.
@@ -1092,7 +1093,7 @@ void main() { vec3 c = texture2D(uMap, vAt).rgb; gl_FragColor = uWarp > 0.5 ? ve
   draw(renderer, scene, target) {
     const [xr, to, clear] = [renderer.xr.enabled, renderer.getRenderTarget(), renderer.autoClear];
     renderer.xr.enabled = renderer.autoClear = false;
-    renderer.setRenderTarget(target); renderer.render(scene, this.camera);
+    renderer.setRenderTarget(target); if (scene === this.scene) renderer.clear(false, true, false); renderer.render(scene, this.camera);
     renderer.setRenderTarget(to); renderer.xr.enabled = xr; renderer.autoClear = clear;
   }
   /** The pixels of this frame. */
