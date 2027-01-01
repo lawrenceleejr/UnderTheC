@@ -40,7 +40,7 @@ export function chaos({ seed, steps, vr }) {
     if (!on && (game.mode === 'title') !== document.body.classList.contains('title')) return 'the title does not match the place';
     if (!game.lesson && game.ride.on !== document.body.classList.contains('ride')) return 'the ride does not match';
     if (on || turning()) return null;
-    const way = game.options ? (seen($('o-keep')) ? 'o-keep' : 'close') : game.mode === 'title' ? 'walk' : game.mode === 'end' && !game.ride.on ? 'e-home' : game.mode === 'end' ? null : 't-options';
+    const way = game.options ? (seen($('o-keep')) ? 'o-keep' : 'close') : game.mode === 'title' ? 'walk' : game.mode === 'end' && !game.ride.on ? 'e-home' : game.mode === 'end' || document.body.classList.contains('bare') /* U hides it all; Esc still opens the options */ ? null : 't-options';
     if (way && !seen($(way))) return `no way on: ${way} in ${game.mode}${game.options ? ' with options' : ''}`;
     if (game.ride.on && game.lesson) return 'the tutorial on the ride';
     return null;
