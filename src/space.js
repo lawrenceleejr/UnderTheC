@@ -770,8 +770,13 @@ void main() {
   }
 
   /** Make the nearest thing invisible: only its gravity is left, and a star almost behind it. */
-  hide(on) {
+  hide(on, half = 1) {
     this.dark = on; if (!on) return;
+    // Both pictures of the star have to fit on a narrow screen, which shows `half` rad to each side, and above the words.
+    if (half < 0.7) {
+      const b = this.bodies[0], d = R.add(this.x, b.x, -1), r = Math.max(R.len(d), (8 * b.m) / (0.72 * half * (0.72 * half - 0.1)));
+      this.x = R.add(b.x, R.unit(d), r); this.turn.multiply(_q.setFromAxisAngle(_v.set(1, 0, 0), -0.24));
+    }
     const to = R.unit(R.add(this.bodies[0].x, this.x, -1)), side = new Vector3(1, 0.06, 0).applyQuaternion(this.turn).normalize().toArray();
     this.lamp = R.unit(R.add(to, side, 0.10));
   }

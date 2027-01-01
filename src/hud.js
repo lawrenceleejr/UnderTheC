@@ -64,13 +64,13 @@ const pens = (g) => ({
 
 /** The metric where I am, as a matrix. What is not zero stands out. */
 export function matrix(g, s) {
-  const { text, line } = pens(g), right = [166, 230, 294, 358], top = 16; // rows and columns have names
+  const { text, line } = pens(g), right = [168, 240, 312, 384], top = 16; // rows and columns have names
   ['ct', 'x', 'y', 'z'].forEach((n, i) => { const f = `italic 400 14px ${SANS}`; text(n, right[i] - 14, 11, f, DIM, 'center'); text(n, 62, top + 15 + i * 20, f, DIM, 'center'); });
   text('g', 0, top + 46, `400 22px ${MONO}`, TEAL); text('μν', 14, top + 52, `400 12px ${SANS}`, TEAL); text('=', 32, top + 47, `400 20px ${MONO}`, TEAL);
   metric(s, s.plus).forEach((r, i) => r.forEach((v, j) => text(v, right[j], top + 15 + i * 20, `${s.lit?.includes(`${i}${j}`) ? 600 : 400} ${s.inside ? 12 : 14}px ${MONO}`, s.lit?.length ? (s.lit.includes(`${i}${j}`) ? GOLD : FAINT) : v === '0' ? FAINT : TEAL, 'right')));
-  for (const [x, k] of [[76, 1], [368, -1]]) line(TEAL, 1.2, [x + 5 * k, top + 1], [x, top + 1], [x, top + 83], [x + 5 * k, top + 83]);
+  for (const [x, k] of [[76, 1], [394, -1]]) line(TEAL, 1.2, [x + 5 * k, top + 1], [x, top + 1], [x, top + 83], [x + 5 * k, top + 83]);
 }
-matrix.size = [370, 102];
+matrix.size = [396, 102];
 
 /** My watch and my ruler, white; beside them, gold, those of the town, or of someone far away. */
 export function watch(g, s) {

@@ -271,8 +271,8 @@ const PREPARE = {
   barn(s) { town.ladder.force = !!s.force; if (s.force) { town.ladder.way = town.ladder.from; town.ladder.told = [false, false]; } },
   bell(s) { const { rockets: k } = town; k.loose = !!s.loose; if (!!s.run !== k.run) k.reset(town.time, game.c, 1.6); k.run = !!s.run; },
   fly(s) {
-    if (space.dark !== !!s.dark) { if (s.dark) space.arrive(game.level.stop, game.aim); space.hide(!!s.dark); }
-    if (s.try === 'ring' && TRY.ring()) { space.arrive(game.level.stop, game.aim); space.hide(true); }
+    if (space.dark !== !!s.dark) { if (s.dark) space.arrive(game.level.stop, game.aim); space.hide(!!s.dark, beside()); }
+    if (s.try === 'ring' && TRY.ring()) { space.arrive(game.level.stop, game.aim); space.hide(true, beside()); }
     if (s.try === 'landed' || s.try === 'thrown') space.probe.clear();
     if (fly.assist === !!s.fall) show('assist', !s.fall);
   },
@@ -1070,6 +1070,8 @@ function picture(scene, dt, { iris, focus, most, glare = 3, turn = null, cabin =
   lens.render(scene, camera, dt, { turn, cabin });
 }
 
+/** How far one sees to each side, in rad. */
+const beside = () => (headset.session ? 1 : Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect));
 const _star = [new Vector3(), new Vector3()];
 /** Where to go next: a ring around it, or an arrow at the edge. `q`: seen from the camera. */
 function mark(q, ring, id = 'mark') {

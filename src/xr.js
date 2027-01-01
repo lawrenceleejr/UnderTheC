@@ -35,7 +35,7 @@ export class Headset {
     this.pointer.geometry.rotateX(-Math.PI / 2);
     this.pointer.renderOrder = 41;
     this.star = ['one star', 'the same star'].map((name) => { // rings around two places in the sky
-      const m = plane(3, 2, 384, 256), { g } = m; g.strokeStyle = g.fillStyle = '#ffc46b'; g.lineWidth = 3; g.beginPath(); g.arc(192, 128, 48, 0, 6.2832); g.stroke(); g.font = '400 30px Inter, sans-serif'; g.textAlign = 'center'; g.fillText(name, 192, 214); m.map.needsUpdate = true; m.visible = false; return m;
+      const m = plane(3, 2, 384, 256), { g } = m; g.strokeStyle = g.fillStyle = '#ffc46b'; g.lineWidth = 3; g.beginPath(); g.arc(192, 128, 48, 0, 6.2832); g.stroke(); g.font = '400 30px Inter, sans-serif'; g.textAlign = 'center'; g.fillText(name, 192, 58); m.map.needsUpdate = true; m.visible = false; return m;
     });
     this.tools.add(...this.star, this.wrist, this.words, this.race, this.fall, this.chart, this.pointer, this.menu, this.tab, this.ray, this.dot, this.hands.left, this.hands.right, this.hands.left.label, this.hands.right.label, ...Object.values(this.dash));
   }
@@ -194,11 +194,11 @@ export class Headset {
       [this.fall, 0.12, !!state.fall, null, () => { back(this.fall, 732); paint(this.fall.g, fall, state, 3, 60, 48, false); }],
       [this.chart, 0.12, !!state.chart, null, () => { back(this.chart, 903); paint(this.chart.g, chart, state, 2.9, 65, 56, false); }],
       [left, 0.25, ship && left.visible, null, () => { pane(left); paint(left.g, watch, state, 2.94, 74, 78, false); }],
-      [right, 0.2, ship && right.visible, table, () => { pane(right); paint(right.g, matrix, state, 3.3, 84, 78, false); }],
+      [right, 0.2, ship && right.visible, table, () => { pane(right); paint(right.g, matrix, state, 3.1, 76, 88, false); }],
       [wrist, 0.12, wrist.visible, null, () => {
         const { g } = wrist;
         back(wrist, 920); g.font = '400 40px Inter, sans-serif'; g.textAlign = 'left'; g.fillStyle = '#ffc46b'; g.fillText('speed of light', 60, 84); g.textAlign = 'right'; g.font = '400 54px "IBM Plex Mono", monospace'; g.fillText(light.text, 1320, 88);
-        paint(g, watch, state, 3, 60, 150, false); paint(g, matrix, state, 3.35, 60, 555, false);
+        paint(g, watch, state, 3, 60, 150, false); paint(g, matrix, state, 3.14, 60, 565, false);
       }],
     ];
     let next = null, most = 1;
