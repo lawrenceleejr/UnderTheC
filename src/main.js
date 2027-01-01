@@ -81,7 +81,7 @@ function say(text, { action = null, hold = 0, hint = false, formula = false, glo
   if (action?.label) put($('go'), action.label, action.swap ? 2 : 1, '↵');
   if (action?.stay) put($('stay'), action.stay, action.swap ? 1 : 2, action.lesson ? '(K)' : 'K');
   $('stay').classList.toggle('plain', !!action?.lesson);
-  asked = action; document.body.classList.toggle('asks', !!action && !action.lesson);
+  asked = action; document.body.classList.toggle('asks', !!action && (!action.lesson || !!action.still)); // `still`: nobody has to move
   $('say').classList.add('up'); fit();
   const answers = action ? [action.label && { label: action.label, run: () => act('go', true) }, action.stay && { label: action.stay, run: () => act('stay', true) }].filter(Boolean) : [];
   headset.say(text, action?.swap ? answers.reverse() : answers, !!action?.ask, formula);
@@ -284,7 +284,7 @@ function tour(n) {
   PREPARE[l.mode](s);
   if (s.try) { game.tried = { for: 0, off: false }; }
   const back = n > 0 && (() => pass(n - 1)), where = `${n + 1} of ${l.steps.length}`;
-  if (s.try) return say(s.text, { where, action: { lesson: true, back, stay: 'Skip', no: () => pass(n + 1) } });
+  if (s.try) return say(s.text, { where, action: { lesson: true, still: s.try !== 'ring', back, stay: 'Skip', no: () => pass(n + 1) } });
   const go = (right) => () => { if (s.ask) game.guess = right; if (l.steps[n + 1]) pass(n + 1); else done(); };
   const no = () => { if (s.ask) go(false)(); else if (s.table) readTable(() => tour(n), 1); else pass(0); };
   say(s.text ?? (game.guess ? s.yes : s.no), { formula: s.formula, where, action: { back, ask: s.ask, second: s.second, label: s.go, stay: s.stay, run: go(true), no: s.stay && no } });
@@ -1094,7 +1094,7 @@ function state() {
 const narrow = matchMedia('(max-width: 720px), (max-height: 480px)');
 function fit() {
   const box = $('panels'), all = narrow.matches ? [...box.children].filter((e) => e.offsetHeight && getComputedStyle(e).position === 'relative') : []; if (!all.length) return;
-  let low = innerHeight - (document.body.classList.contains('asks') && innerHeight > 480 && innerHeight < 621 ? 0 : 168); if (!$('launch').hidden && innerHeight > 480) low = Math.min(low, $('launch').getBoundingClientRect().top);
+  let low = innerHeight - (document.body.classList.contains('asks') && innerHeight > 480 && innerHeight < 721 ? 0 : 168); if (!$('launch').hidden && innerHeight > 480) low = Math.min(low, $('launch').getBoundingClientRect().top);
   const said = $('say').getBoundingClientRect(); if ($('say').classList.contains('up') && said.left < box.getBoundingClientRect().left + 232) low = Math.min(low, said.top);
   const was = +(box.style.getPropertyValue('--fit') || 1), room = low - 10 - box.getBoundingClientRect().top; let [pad, tall] = [(all.length - 1) * 10, 0];
   for (const e of all) { const h = e.firstElementChild.getBoundingClientRect().height; tall += h; pad += e.offsetHeight - h; }

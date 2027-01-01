@@ -175,8 +175,10 @@ body.title #tools > :not(#t-full) { display: none; }
   #card { bottom: 14px; width: min(700px, calc(100% - 48px)); } #card p { margin-top: 8px; } h1 { font-size: 40px; }
 }
 
-@media (max-height: 620px) and (min-height: 481px) and (max-width: 720px) { /* a small phone: what is said lies where the thumbs are; they work as before */
-  .asks:not(.diagram) #say { bottom: 20px; } .asks:not(.diagram) .stick { visibility: hidden; } .asks:not(.diagram) #launch { bottom: 214px; right: 16px; } #panels:has(#race:not([hidden])) #watch { display: none; } /* the race has the time as well */
+@media (max-height: 620px) and (min-height: 481px) and (max-width: 720px) { #panels:has(#race:not([hidden])) #watch { display: none; } /* the race has the time as well */ }
+@media (max-height: 480px) { #levels .here small { display: none; } }
+@media (max-height: 720px) and (min-height: 481px) and (max-width: 720px) { /* a small phone: what is said lies where the thumbs are; they work as before */
+  .asks:not(.diagram) #say { bottom: 20px; } .asks:not(.diagram) .stick { visibility: hidden; } .asks:not(.diagram) #launch { bottom: 214px; right: 16px; }
 }
 
 #options {
