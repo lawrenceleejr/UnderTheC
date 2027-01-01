@@ -238,3 +238,4 @@ select { font: 400 15px 'IBM Plex Mono', monospace; color: inherit; background: 
 @media (max-height: 480px) { #quick { top: 28%; font-size: 13px; width: 60ch; } #quick h1 { font-size: 26px; margin-bottom: 4px; } #quick p { margin-top: 4px; } #quick br { display: none; } #quick img { width: 44px; height: 44px; margin-top: 8px; } }
 .ride #anew kbd { display: none; }
 #again { position: fixed; z-index: 4; left: 50%; top: max(20px, env(safe-area-inset-top)); transform: translateX(-50%); margin: 0; padding: 8px 16px; border-radius: 99px; background: rgba(28, 26, 25, 0.72); font-size: 15px; pointer-events: none; } #again[hidden] { display: none; }
+@media (max-height: 300px) { #card { max-height: calc(100% - 20px); overflow-y: auto; } } /* a very small window */

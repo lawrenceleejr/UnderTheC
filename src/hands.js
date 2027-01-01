@@ -25,7 +25,7 @@ export function hand(side) {
   const load = async () => {
     asked = true;
     const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), { scene } = await new GLTFLoader().loadAsync(`./controllers/hand-${side}.glb`);
-    skin.matcap = glove(); scene.traverse((o) => { if (o.isSkinnedMesh) { o.material = skin; o.frustumCulled = false; h.mesh = o; } });
+    skin.matcap = glove(); scene.traverse((o) => { if (o.isSkinnedMesh) { o.material = skin; o.frustumCulled = false; o.renderOrder = 45; /* nearer than all there is to read, so in front of it */ h.mesh = o; } });
     h.add(scene); h.model = scene;
   };
   h.follow = (input, frame, space) => {
