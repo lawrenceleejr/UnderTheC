@@ -28,6 +28,7 @@ for (const what of process.argv.slice(2)) {
     if (w === 'falls') { game.level = null; game.set('open', true); game.goFly(4, 24); game.dark = 1; setTimeout(() => { game.tune(25); const i = setInterval(() => { if (game.falls) { game.space.collapse = () => []; clearInterval(i); } }, 20); }, 500); }
     if (w === 'rings') { game.enter(5); game.tour(1); game.tour(2); game.dark = 1; }
     if (w === 'lost') { game.level = null; game.goFly(2, 15); game.dark = 1; setTimeout(() => { const s = game.space; s.cross(s.bodies[0]); s.leave(); }, 1500); }
+    if (/^\d+\.\d+$/.test(w)) { const [l, n] = w.split('.').map(Number); game.enter(l); for (let i = 1; i <= n; i++) { game.guess = true; game.tour(i); } game.dark = 1; } // a chapter and its step
     if (w === 'question') { game.enter(1); for (let i = 1; i <= 4; i++) game.tour(i); game.dark = 1; }
   }, what);
   await frames(what === 'words' ? 6 : 12); await page.waitForTimeout(what === 'words' ? 300 : 3500);
