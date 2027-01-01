@@ -1,19 +1,4 @@
-// Who watches the ride on a screen: it stays lit, a finger or the mouse looks around, and only a tap asks it to stop.
-
-/** Keeps the screen lit while `on()`. A phone that nobody touches locks itself after half a minute. A browser lets go of the
- *  screen when the page is hidden, and some grant it only just after a touch; so we ask again. Returns what asks at once. */
-export function awake(on) {
-  let lock = null, asks = false;
-  const look = async () => {
-    if (!navigator.wakeLock || asks) return;
-    if (!on() || document.hidden) { const was = lock; lock = null; was?.release().catch(() => {}); return; }
-    if (lock && !lock.released) return;
-    asks = true; try { lock = await navigator.wakeLock.request('screen'); } catch { lock = null; /* the battery is low, or it wants a touch first */ } asks = false;
-  };
-  for (const t of ['pointerup', 'visibilitychange']) document.addEventListener(t, look);
-  setInterval(look, 2500);
-  return look;
-}
+// Who watches the ride on a screen: a finger or the mouse looks around, and only a tap asks it to stop.
 
 const FAR = [0.75, 0.42]; // rad, how far to the side and up or down
 const STILL = 9, LONG = 600; // px and ms: more than that is no tap

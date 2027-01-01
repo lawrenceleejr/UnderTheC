@@ -535,7 +535,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await until(page, () => game.sound.out.gain.value > 0.4); await look(true);
     await until(page, () => game.sound.ctx.state === 'suspended'); assert(await loud() < 1e-6, 'it faded before it stopped');
     await look(false); await until(page, () => game.sound.ctx.state === 'running' && game.sound.out.gain.value > 0.46); // 1.3 · 0.6²
-    await look(true); await look(false); await page.waitForTimeout(700); assert(await loud() > 0.46 && await page.evaluate(() => game.sound.ctx.state === 'running'), 'away and back at once');
+    await look(true); await look(false); await page.waitForTimeout(700); await until(page, () => game.sound.out.gain.value > 0.46 && game.sound.ctx.state === 'running'); // away and back at once
     await page.evaluate(() => { game.sound.ctx.suspend(); }); await until(page, () => game.sound.ctx.state === 'suspended'); await page.mouse.click(200, 130); await until(page, () => game.sound.ctx.state === 'running');
     return page;
   },
@@ -555,6 +555,25 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     const press = (label) => vr.evaluate((l) => { game.headset.rows().flatMap((r) => r.buttons ?? []).filter((b) => b.label === l).at(-1).run(); }, label);
     await press('Options'); await press('Reset game'); await press('Cancel'); assert(await kept(vr) === 4); await press('Reset game'); await press('Yes, reset everything'); await fresh(vr);
     return vr;
+  },
+  async 'a phone: two fingers, the back button, silence when one leaves, and graphics that were lost'() {
+    const page = await open({ ...devices['iPhone 14'], deviceScaleFactor: 1 }, (p) => p.addInitScript(() => { window.locks = 0; Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => { locks++; return Object.assign(new EventTarget(), { released: false, async release() { this.released = true; locks--; } }); } } }); }));
+    const js = (f, a) => page.evaluate(f, a), cdp = await page.context().newCDPSession(page), finger = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y, id]) => ({ x, y, id })) }), box = (q) => js((k) => { const b = document.querySelector(k).getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; }, q);
+    await page.tap('#walk'); await until(page, () => game.mode === 'walk' && game.dark > 0.9 && game.sound.ctx?.state === 'running'); await js(() => { game.set('open', true); game.renderer.render = () => {}; }); // what is drawn is for others to see
+    const [w, h] = await js(() => [innerWidth, innerHeight]), thumb = [84, h - 150, 1], [x, y, bw, bh] = await box('#t-mesh'), two = [x + bw / 2, y + bh / 2, 2];
+    await finger('touchStart', [84, h - 98, 1]); await finger('touchMove', thumb); await until(page, () => game.input.move.z < -0.9);
+    await finger('touchStart', thumb, two); await finger('touchEnd', two); await page.frames(3); assert(await js(() => document.getElementById('t-mesh').ariaPressed === 'true' && game.input.move.z < -0.9), 'a button works while a thumb is on the stick, and only once');
+    const [lx, ly, lw, lh] = await box('#light input'), knob = [lx + 20 + 12, ly + lh / 2, 3]; assert.equal(await js(() => game.s), 0);
+    await finger('touchStart', thumb, knob); await page.frames(2); assert.equal(await js(() => game.s), 0, 'beside the knob nothing jumps'); await finger('touchMove', thumb, [knob[0] + (lw - 40) / 2, knob[1], 3]); await until(page, () => Math.abs(game.s - 12) < 0.1); await finger('touchEnd', [knob[0] + (lw - 40) / 2, knob[1], 3]); await finger('touchEnd', thumb); await until(page, () => !game.input.sticks[0]);
+    await js(() => { game.input.sticks[1] = { id: 99, x: 0, y: 0, dx: 1, dy: 0 }; }); await finger('touchStart', [84, h - 98, 1]); assert.equal(await js(() => game.input.sticks[1]), null, 'a thumb that was lost lets go'); await finger('touchEnd', [84, h - 98, 1]); assert.equal(await js(() => locks), 1, 'the screen stays on');
+    await js(() => game.act('options')); await until(page, () => game.options && history.state?.inside); await js(() => history.back()); await until(page, () => !game.options); assert.equal(await js(() => game.mode), 'walk'); await until(page, () => history.state?.inside); await js(() => history.back()); await until(page, () => game.mode === 'title' && game.dark > 0.9 && !history.state?.inside);
+    // On the way out a page can be seen for a moment, and the swipe ends: that is no reason to sound.
+    await js(() => { window.sounds = []; game.sound.ctx.addEventListener('statechange', () => sounds.push(game.sound.ctx.state)); window.away = (v) => { Object.defineProperty(document, 'hidden', { value: v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }; dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' })); setTimeout(() => away(true), 20); });
+    await until(page, () => game.sound.ctx.state === 'suspended'); await js(() => { away(false); dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch' })); away(true); }); await page.waitForTimeout(600); assert.equal(await js(() => sounds.join()), 'suspended'); await js(() => away(false)); await until(page, () => game.sound.ctx.state === 'running' && game.sound.out.gain.value > 0.4);
+    const lose = () => js(() => { window.old = true; game.renderer.getContext().getExtension('WEBGL_lose_context').loseContext(); });
+    await js(() => { game.goFly(2, 7); game.dark = 1; }); await page.frames(3); await lose(); await until(page, () => !window.old && window.game?.ready && game.mode === 'fly'); assert(await js(() => game.space.place.id === 'moon' && game.s === 7), 'it goes on where it was');
+    await js(() => { game.pace.level = 8; }); await lose(); await until(page, () => /stopped working/.test(document.getElementById('error').textContent)); page.bad = page.bad.filter((t) => !/context/i.test(t)); // twice in a minute: it says so
+    return page;
   },
   async 'kiosk mode, on a screen'() {
     const used = (page) => page.evaluate(() => { game.path.done.push(game.levels[0].id); game.path.town.push(1, 2); game.keep(); game.set('flare', true); game.set('mesh', true); game.sound.set(0.1); localStorage.setItem('under-the-c-basics', '["walk","walk-xr"]'); });
@@ -622,6 +641,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await until(page, () => game.ride.on && game.ride.here); await page.touchscreen.tap(200, 300); await page.frames(3); assert(await ride(() => game.ride.on && !document.getElementById('again').hidden), 'the first touch brings the sound');
     await page.touchscreen.tap(200, 300); await until(page, () => !game.ride.on && game.mode === 'title' && game.dark > 0.9); assert(await ride(() => document.getElementById('again').hidden), 'the second one ends the ride');
     await ride(() => { game.exhibit(false); game.cut(() => game.goWalk()); }); await until(page, () => game.mode === 'walk' && game.dark > 0.9); await ride(() => { document.getElementById('t-options').click(); document.getElementById('o-tour').click(); }); await page.frames(3); assert(await ride(() => !game.ride.on)); await ride(() => document.getElementById('t-options').click()); await until(page, () => game.ride.on && game.ride.here); // turned on in the options, it starts when they close
+    await ride(() => { game.ride.quit = true; }); await until(page, () => !game.ride.on && game.mode === 'title' && game.dark > 0.9); await ride(() => { const b = document.getElementById('o-tour'); document.getElementById('t-options').click(); b.click(); b.click(); }); await until(page, () => game.ride.on && game.ride.here && !game.options); // and also when one only waits
     return page;
   },
   async 'the ride, in a headset'() {

@@ -86,7 +86,7 @@ body:not(.title) #card { opacity: 0; pointer-events: none; visibility: hidden; t
 }
 @media (max-width: 940px) and (min-width: 721px) and (min-height: 481px) { #metric { width: 400px; } } /* beside the clocks */
 @media (min-width: 1381px) and (min-height: 481px) { .kiosk #anew { min-height: 26px; } .kiosk #metric { margin-bottom: 8px; } } /* above the button */
-#launch { position: fixed; z-index: 1; width: 60px; height: 60px; right: 54px; bottom: 186px; border-radius: 50%; border: 1.5px solid rgba(111, 214, 207, 0.8); color: #6fd6cf; background: rgba(10, 8, 7, 0.35); }
+#launch { position: fixed; z-index: 1; width: 60px; height: 60px; right: calc(54px + env(safe-area-inset-right)); bottom: 186px; border-radius: 50%; border: 1.5px solid rgba(111, 214, 207, 0.8); color: #6fd6cf; background: rgba(10, 8, 7, 0.35); }
 #tools { z-index: 3; position: fixed; right: max(14px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); display: flex; }
 .icon { width: 48px; height: 48px; padding: 0; display: grid; place-items: center; filter: drop-shadow(0 0 4px rgba(8, 6, 4, 0.7)); }
 .icon svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -182,11 +182,11 @@ body.title #tools > :not(#t-full) { display: none; }
 @media (max-height: 480px) {
   #levels { grid-template-columns: 1fr 1fr 1fr; margin-top: 12px; column-gap: 20px; } #levels button { min-height: 36px; font-size: 14.5px; } body.title #keys { display: none; }
   #say, .watching #say { bottom: 18px; width: calc(100% - 400px); min-width: 300px; left: 50%; right: auto; transform: translateX(-50%); font-size: 15px; }
-  #panels { width: 330px; right: auto; gap: 8px; } #panels #metric { width: calc(276px * var(--fit, 1)); padding-right: 38px; } #panels #race, #panels #fall { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 52px); right: max(14px, env(safe-area-inset-right)); width: 176px; padding: 5px 10px; } #panels #chart { position: fixed; left: auto; right: 14px; bottom: 12px; width: 178px; padding: 8px 12px; }
+  #panels { width: 330px; right: auto; gap: 8px; } #panels #metric { width: calc(276px * var(--fit, 1)); padding-right: 38px; } #panels #race, #panels #fall { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 52px); right: max(14px, env(safe-area-inset-right)); width: 176px; padding: 5px 10px; } #panels #chart { position: fixed; left: auto; right: max(14px, env(safe-area-inset-right)); bottom: 12px; width: 178px; padding: 8px 12px; }
   #say { left: calc(50% + 40px); width: calc(100% - 480px); } .diagram #say, .watching #say { left: 50%; } #formula { font-size: 23px; margin-top: 8px; } #say .row { margin-top: 8px; } /* beside the metric */
   .diagram.feet #panels #chart { right: calc(50% - 76px); width: 152px; padding: 6px 10px; } .diagram.feet #say { bottom: 156px; }
   #panels #watch { position: fixed; left: calc(50% - 165px); bottom: 14px; width: 330px; } .watching #say { bottom: 146px; }
-  #launch { bottom: 166px; right: 54px; } #light { --w: 300px; height: 38px; } #light i { top: 16px; }
+  #launch { bottom: 166px; } #light { --w: 300px; height: 38px; } #light i { top: 16px; }
   #card { bottom: 14px; width: min(700px, calc(100% - 48px)); } #card p { margin-top: 8px; } h1 { font-size: 40px; }
 }
 
@@ -199,7 +199,7 @@ body.title #tools > :not(#t-full) { display: none; }
 
 #options {
   --move: 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
-  position: fixed; z-index: 2; top: calc(max(10px, env(safe-area-inset-top)) + 54px); right: 12px; bottom: 12px; width: min(372px, calc(100% - 24px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 20px; font-size: 15px;
+  position: fixed; z-index: 2; top: calc(max(10px, env(safe-area-inset-top)) + 54px); right: max(12px, env(safe-area-inset-right)); bottom: 12px; width: min(372px, calc(100% - 24px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 20px; font-size: 15px;
   background: linear-gradient(rgba(74, 66, 59, 0.62), rgba(26, 23, 21, 0.80)); -webkit-backdrop-filter: blur(30px) saturate(1.5) brightness(0.8); backdrop-filter: blur(30px) saturate(1.5) brightness(0.8);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 16px 60px rgba(0, 0, 0, 0.45);
   transform: translateY(calc(100% + 24px)); visibility: hidden; transition: transform var(--move), visibility 0s 0.42s;

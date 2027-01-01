@@ -18,6 +18,7 @@ export class Input {
   sticks = [null, null]; // under the left and the right thumb: { id, x, y, dx, dy }, −1..1
   drag = null;
   stick = 1; // the same for a thumb
+  inset = [0, 0]; // px: what the edges of a phone take on the left and on the right
   mouse = 1.6; // how far the head turns with it: 1 is 0.12° for each pixel
   wanted = false; // whether we want the mouse held
   since = Infinity; // ms, when it was last given to us
@@ -34,7 +35,9 @@ export class Input {
       if (PRESS[e.code] && !e.repeat) act(PRESS[e.code]);
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
-    addEventListener('blur', () => { this.keys.clear(); this.sticks = [null, null]; this.drag = null; });
+    const drop = () => { this.keys.clear(); this.sticks = [null, null]; this.drag = null; };
+    addEventListener('blur', drop); document.addEventListener('visibilitychange', drop);
+    let side = innerWidth > innerHeight; addEventListener('resize', () => { if (side !== (side = innerWidth > innerHeight)) drop(); }); // the phone was turned: the sticks are somewhere else now
     addEventListener('mousemove', (e) => {
       if (document.pointerLockElement !== canvas) return;
       // Some browsers report a jump now and then.
@@ -70,13 +73,13 @@ export class Input {
   unlock() { this.wanted = false; this.tries = 0; if (document.pointerLockElement) document.exitPointerLock(); }
 
   /** Where the sticks rest, in px: 0 on the left, 1 on the right. */
-  home(k) { const r = STICK + 26; return [k ? innerWidth - r : r, innerHeight - r - 14]; }
+  home(k) { const r = STICK + 26; return [k ? innerWidth - r - this.inset[1] : r + this.inset[0], innerHeight - r - 14]; }
 
   down(e) {
     if (!this.active) return;
     if (e.pointerType === 'mouse') { this.used = 'mouse'; if (this.held) this.act('click');
       else { this.lock(); this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; } return; }
-    this.used = 'touch';
+    this.used = 'touch'; if (e.isPrimary) this.sticks = [null, null]; // no other finger is down, whatever became of the last ones
     const k = e.clientX < innerWidth / 2 ? 0 : 1;
     if (this.sticks[k]) return;
     // A thumb that lands on the stick takes hold of it there; anywhere else on its side the stick comes to the thumb.

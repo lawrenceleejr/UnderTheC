@@ -3,7 +3,7 @@
 import { Quaternion, Vector3 } from 'three';
 import * as R from './relativity.js';
 
-const _q = new Quaternion(), _v = new Vector3(), _d = new Vector3();
+const _one = new Quaternion(), _q = new Quaternion(), _v = new Vector3(), _d = new Vector3();
 const soft = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * k * (10 + k * (6 * k - 15)));
 const FAST = 0.3; // of light: more would turn the sky too much, as light comes from ahead
 const RINGS = 2.3; // of Saturn, as wide as they are
@@ -42,10 +42,11 @@ export class Steer {
     const side = _d.set(1, 0, 0).applyQuaternion(space.turn); side.addScaledVector(_v.set(...to), -side.dot(_v)).normalize();
     const was = this.far.now, now = this.far.step(dt), lap = this.rate.step(dt) * far, most = Math.min(1, (FAST * c) / Math.max(Math.abs(lap), 1e-9));
     let v = R.mul(side.toArray(), lap * most);
-    if (this.falls !== undefined) { this.falls += dt; v = R.add(v, to, Math.min(0.85, 0.28 * this.falls) * soft(this.falls / 2) * Math.min(1, 0.35 + far / 6)); }
+    if (this.falls !== undefined) { this.falls += dt; v = R.add(v, to, Math.min(0.85, 0.28 * this.falls) * soft(this.falls / 2) * Math.min(1.25, 0.35 + far / 6)); }
     else if (this.goal) { const k = this.to.now, next = this.to.step(dt); v = R.add(R.mul(this.way, (next - k) / dt), R.add(R.add(this.goal, this.way, next - 1), space.x, -1), 1.5); }
     else v = R.add(v, to, (was - now) / dt + 1.5 * (far - now));
-    const q = this.sees(); space.turn.premultiply(_q.setFromUnitVectors(_v.copy(this.at).applyQuaternion(space.turn), q)).normalize();
+    const hold = this.falls === undefined ? 1 : Math.min(1, Math.max(0, far / this.thing.m / 2 - 1)); // so near that it is everywhere ahead, there is nothing to turn to
+    if (hold) space.turn.premultiply(_q.setFromUnitVectors(_v.copy(this.at).applyQuaternion(space.turn), this.sees()).slerp(_one, 1 - hold)).normalize();
     const a = _v.set(...R.add(R.mul(v, 2), space.u, -0.3 * c)).applyQuaternion(_q.copy(space.turn).invert()); // the brakes of the ship do the rest
     return [a.x / 0.875, a.y / 0.875, a.z / 1.25];
   }

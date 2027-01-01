@@ -154,7 +154,8 @@ void main() {
   float r2 = dot(q, q); c *= 1.0 / ((1.0 + 0.75 * r2) * (1.0 + 0.75 * r2)); // cos⁴
   c *= uFade;
   c = tone(c);
-  float n = fract(sin(dot(gl_FragCoord.xy + 61.0 * fract(uTime), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+  vec3 k = fract(vec3(gl_FragCoord.xy, 997.0 * fract(uTime)) * 0.1031); k += dot(k, k.zyx + 31.32); // no sine of a large number: some phones get stripes from it
+  float n = fract((k.x + k.y) * k.z) - 0.5;
   c += n * (0.022 * (1.0 - c) * sqrt(c + 0.002) + 1.0 / 255.0);
   gl_FragColor = vec4(c, 1.0);
 }`;
