@@ -5,7 +5,7 @@ import { BufferAttribute, BufferGeometry, Mesh, ShaderMaterial, Vector3 } from '
 /** How much to darken, 0 to 1: v: m/s, turn: rad/s. At a walk next to nothing. */
 export const needed = (v, turn) => Math.min(1, Math.max(0.85 * Math.min(1, Math.max(0, v - 3) / 5), Math.min(1, Math.max(0, turn - 0.15) / 1.5)));
 /** How far from the middle the dark begins, in rad. */
-export const opening = (k) => 1.15 - 0.55 * k;
+export const opening = (k) => 1.15 - 0.45 * k;
 
 const [AROUND, RINGS, SOFT, OUT] = [48, 6, 0.24, 1.5]; // SOFT: rad from clear to dark; OUT: rad, past the corners of any headset
 export class Tunnel extends Mesh {

@@ -10,7 +10,7 @@ const near = (a, b, e = 1e-6) => assert(Math.abs(a - b) < e, `${a} is not ${b}`)
 
 test('edges go dark with speed and with turning, not at a stroll', () => {
   assert.equal(needed(0, 0), 0); assert.equal(needed(2.3, 0), 0, 'the ride'); assert(needed(4.2, 0) < 0.25, 'a walk'); assert(needed(8, 0) > 0.7, 'a run'); assert(needed(0, 1.9) > 0.9, 'a turn');
-  assert(opening(0) > 1.1 && opening(1) > 0.55, 'the middle always stays clear');
+  assert(opening(0) > 1.1 && opening(1) > 0.65, 'the middle always stays clear');
 });
 test('only the sticks count, not the head itself', () => {
   const t = new Tunnel(), rig = new Group(), head = new Vector3(0, 1.2, 0);
