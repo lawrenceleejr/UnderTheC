@@ -501,7 +501,7 @@ function show(k, on) {
   set[k] = on;
   const box = $(`o-${k}`);
   if (k === 'sign') box.value = on;
-  if (k === 'open') count();
+  if (k === 'open') { count(); if (game.frames && game.mode === 'title') home(); }
   if (k === 'watch') { $('t-watch').setAttribute('aria-pressed', on); document.body.classList.toggle('watching', on); }
   if (box?.type === 'checkbox') box.checked = on;
   if (k === 'mesh') $('t-mesh').setAttribute('aria-pressed', on);
