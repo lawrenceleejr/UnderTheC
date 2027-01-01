@@ -67,7 +67,7 @@ export class Headset {
       const { hand, handedness: k } = e.inputSource, pinch = this.pinches[k]; if (!hand || !pinch) return;
       if (on) { this.pinched[k] = !!this.hits(k) && !!this.pick(k); pinch.hold(!this.pinched[k]); } else { const tap = pinch.hold(false); if (tap && !this.pinched[k] && k === 'right') this.pick(k); this.pinched[k] = false; }
     });
-    await this.renderer.xr.setSession(session);
+    try { await this.renderer.xr.setSession(session); } catch (e) { await session.end().catch(() => {}); this.session = null; throw e; }
     // The headset has been told that ahead is somewhere else now: the seat goes there too, and one goes on looking the same way.
     this.renderer.xr.getReferenceSpace().addEventListener?.('reset', () => { if (this.session !== session) return; this.renderer.xr.setReferenceSpace(null); this.heading = this.facing; this.moving = true; });
     this.sharp = null; this.edge(0.6);

@@ -5,6 +5,8 @@ const HELD = {
 };
 const PRESS = { Home: 'home', Backspace: 'anew', KeyM: 'mesh', KeyV: 'see', KeyF: 'assist', KeyT: 'watch', KeyR: 'sync', KeyL: 'launch', KeyK: 'stay', KeyH: 'home', KeyU: 'hud', Slash: 'how', Enter: 'go', KeyN: 'next', KeyB: 'back', Digit1: 'to0', Digit2: 'to1', Digit3: 'to2', Digit4: 'to3', Digit5: 'to4', KeyO: 'options', KeyG: 'full' };
 const LIGHT = { BracketLeft: -1, Minus: -1, BracketRight: 1, Equal: 1 };
+/** A page inside of another page may not be allowed to ask. */
+const pads = () => { try { return navigator.getGamepads?.() ?? []; } catch { return []; } };
 export const STICK = 58; // px, how far a stick goes
 
 export class Input {
@@ -119,7 +121,7 @@ export class Input {
       const l = Math.hypot(turn.dx, turn.dy), k = l > 0.10 ? ((l - 0.10) / 0.90) ** 1.6 / l : 0; // fine near the middle
       this.look.x += turn.dx * k * 2.5 * dt * this.stick; this.look.y += turn.dy * k * 1.7 * dt * this.stick;
     }
-    for (const g of navigator.getGamepads?.() ?? []) {
+    for (const g of pads()) {
       if (!g?.connected || g.mapping !== 'standard') continue;
       const [a, b, c, d] = g.axes.map((v) => (Math.abs(v) < 0.14 ? 0 : (v - Math.sign(v) * 0.14) / 0.86));
       const on = (i) => g.buttons[i]?.value ?? 0;

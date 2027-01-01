@@ -118,6 +118,7 @@ body.title #tools > :not(#t-full) { display: none; }
 #doors { padding: 16px 0 6px; } #doors svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; margin-right: 8px; vertical-align: -4px; }
 #sure { padding: 24px 0 0; } #sure p { margin: 12px 0; line-height: 1.5; } #sure .key { display: block; width: 100%; margin: 12px 0 0; } #sure-p { margin-bottom: 20px; }
 #options.asks { bottom: auto; max-height: calc(100% - 104px); } #options.asks :is(.top, .scroll > :not(#sure)) { display: none; } /* then there is only the question */
+body:has(> #options.asks) > :not(#options), body:has(> #options.asks) > :not(#options) * { pointer-events: none !important; } /* the box is smaller than the options were: a second click in a hurry would go to a chapter behind it */
 #o-clear { background: #b4331f; border-color: #e8705a; color: #fff; }
 @media (max-height: 480px) { body #options.asks { top: 10px; width: min(460px, calc(100% - 24px)); max-height: calc(100% - 20px); } #options.asks .scroll { padding-bottom: 16px; } #sure { padding-top: 16px; } #sure p { margin: 6px 0; } #sure-p { margin-bottom: 10px; } #sure .key { display: inline-block; width: calc(50% - 6px); margin: 0; padding: 0 8px; } #sure #o-clear { margin-right: 12px; } }
 
