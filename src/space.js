@@ -18,7 +18,7 @@ import { STOPS, EACH, YOU, BUCHDAHL, FROM, SUNWARD, orbAt } from './stops.js';
 
 const MAN = { tall: 0.42, from: 7, at: 4.6 }; // half as long as the ship looks at this distance from a hole, in its rs: far too large, like the clock
 const HOLD = 1.6; // L/s²: what the engines can do against gravity. Within a tenth of rs of a horizon it is not enough.
-const N = 3, FAR = 3; // bodies: the two nearest and you, whose field each ray is traced through; and those further off
+const N = 3, FAR = 3; // bodies: up to N whose field each ray is traced through, which are the nearest, the next one if it is near too, and you if you are heavy; and those further off
 
 const RAYS = 330; // across the picture of a headset; what is between them is worked out from them
 const FOVEA = 0.65, f4 = (x) => x.toFixed(7); // how coarse the middle of the picture is in a headset, beside an even one
@@ -46,7 +46,8 @@ uniform float uCatch; // no light comes back from that close to it
 uniform vec3 uTwist, uDrag; // 2GJ/c³ of the nearest; and how fast it drags space along here, times n
 uniform float uSoft; // of an invisible mass, that is spread out
 uniform vec4 uLamp; // a star behind it
-uniform int uSteps;
+uniform int uSteps, uNear, uMany; // of the bodies, those a ray is traced through come first
+uniform float uLong, uHere; // steps may be longer where little bends; and S where the eye is
 uniform vec4 uIn; // beside a hole, or in it: which way is out, and how far from the middle, in rs; 0 elsewhere
 varying vec2 vUv;
 
@@ -58,8 +59,7 @@ const float PI = 3.14159265;
 vec4 field(vec3 x, out float near) {
   vec3 g = vec3(0.0); float S = 0.0;
   near = 1e9;
-  for (int i = 0; i < ${N}; i++) {
-    if (uMass[i] <= 0.0 && uBody[i].w <= 0.0) continue;
+  for (int i = 0; i < uNear; i++) {
     vec3 d = x - uBody[i].xyz;
     float r2 = dot(d, d) + (i == 0 ? uSoft : 0.0), q = inversesqrt(r2), s = uMass[i] * q;
     S += s; g -= d * (s * q * q);
@@ -67,8 +67,8 @@ vec4 field(vec3 x, out float near) {
   }
   return vec4(g, S);
 }
-float index(float S) { return (1.0 + S) * (1.0 + S) * (1.0 + S) / (1.0 - S); }
-vec3 pull(vec4 f) { float n = index(f.w); return f.xyz * (n * n * (3.0 / (1.0 + f.w) + 1.0 / (1.0 - f.w))); }
+float index(float S) { S = min(S, 0.985); return (1.0 + S) * (1.0 + S) * (1.0 + S) / (1.0 - S); }
+vec3 pull(vec4 f) { float n = index(f.w); f.w = min(f.w, 0.985); return f.xyz * (n * n * (3.0 / (1.0 + f.w) + 1.0 / (1.0 - f.w))); }
 
 /** A spin drags light along: twist() of relativity.js. */
 vec3 twist(vec3 k, vec3 x) {
@@ -104,22 +104,23 @@ vec3 stars(vec3 d, float D, float crowd) {
   float k = hash(vec3(j, float(face))), m = hash(vec3(j.yx, float(face) + 31.0));
   if (k < 0.12 + 0.8 * crowd) {
     vec2 e = (h - j - 0.15 - 0.7 * vec2(hash(vec3(j, 71.0)), hash(vec3(j, 13.0)))) / 90.0;
-    c += thermal(2700.0 + 26000.0 * m * m * m, D) * (0.15 + 0.85 * m * m * m) * exp(-dot(e, e) / (far * s * s)) * 1.1e-8 / (s * s);
+    float r2 = dot(e, e) / (far * s * s);
+    if (r2 < 12.0) c += thermal(2700.0 + 26000.0 * m * m * m, D) * (0.15 + 0.85 * m * m * m) * exp(-r2) * 1.1e-8 / (s * s);
   }
   return c;
 }
 /** The Milky Way, as Gaia measured it. */
-vec3 galaxy(vec3 d, float D, float lod) {
-  vec3 q = uSky * d;
-  vec2 uv = vec2(atan(-q.z, -q.x) / (2.0 * PI) + 0.5, asin(clamp(q.y, -1.0, 1.0)) / PI + 0.5);
+vec2 wayAt(vec3 q) { return vec2(atan(-q.z, -q.x) / (2.0 * PI) + 0.5, asin(clamp(q.y, -1.0, 1.0)) / PI + 0.5); }
+vec3 way(vec2 uv, float D, float lod) {
   vec3 c = textureLod(uWay, uv, lod).rgb;
   c = c * c * uGlow + vec3(0.0006, 0.0007, 0.0010);
   return shift(c, vec2(1.1 * c.r, 0.5 * c.b), D);
 }
-float crowdAt(vec3 d) { vec3 q = uSky * d; return textureLod(uWay, vec2(atan(-q.z, -q.x) / (2.0 * PI) + 0.5, asin(clamp(q.y, -1.0, 1.0)) / PI + 0.5), 3.0).g; }
+vec3 galaxy(vec3 d, float D, float lod) { return way(wayAt(uSky * d), D, lod); }
 vec3 sky(vec3 d, float D) {
   float s = dot(d, uSun);
-  vec3 g = galaxy(d, D, 0.0), c = stars(uSky * d, D, min(1.2 * crowdAt(d), 0.7)) + g;
+  vec3 q = uSky * d; vec2 uv = wayAt(q);
+  vec3 c = stars(q, D, min(1.2 * textureLod(uWay, uv, 3.0).g, 0.7)) + way(uv, D, 0.0);
   float a = acos(clamp(s, -1.0, 1.0));
   if (uLamp.w > 0.0) { float q = acos(clamp(dot(d, uLamp.xyz), -1.0, 1.0)); c += thermal(3000.0, D) * uLamp.w * (smoothstep(0.014, 0.008, q) * 7.0 + 0.12 * exp(-q * 45.0)); }
   c += thermal(5800.0, D) * (900.0 * smoothstep(0.0125, 0.0105, a) + 0.0016 / (a * a + 0.0009) + 0.012 * exp(-a * 5.0));
@@ -272,7 +273,7 @@ float well(float r, int i) {
   else { float k = at * at * at / rs, a = at; z = 2.0 * sqrt(max(rs * (at - rs), 0.0)) - sqrt(k) * (sqrt(max(1.0 - R_ * R_ / k, 0.0)) - sqrt(max(1.0 - a * a / k, 0.0))); }
   return -(2.0 * sqrt(rs * max(edge - rs, 0.0)) - z);
 }
-float sheetAt(vec2 p) { float h = -1.55; for (int i = 0; i < ${N}; i++) h += well(length(p - uBody[i].xz), i); return h; }
+float sheetAt(vec2 p) { float h = -1.55; for (int i = 0; i < uNear; i++) h += well(length(p - uBody[i].xz), i); return h; }
 
 /** The lines of the sheet at p, seen from far away and this steeply. */
 void inked(vec2 p, float far, float steep, inout vec3 c, inout float T) {
@@ -281,18 +282,22 @@ void inked(vec2 p, float far, float steep, inout vec3 c, inout float T) {
   float w = far * pix / max(steep, 0.06) * 0.5;
   vec2 e2 = abs(fract(p * 2.0 - 0.5) - 0.5) / 2.0, w2 = vec2(w) * sqrt(1.0 / (1.0 + sl * sl)) + 1e-5;
   vec2 on = (1.0 - smoothstep(vec2(0.6), vec2(1.9), e2 / w2)) * min(vec2(1.0), 0.10 / w2);
-  float S = 0.0; for (int j = 0; j < ${N}; j++) S += uMass[j] / max(length(p - uBody[j].xz), uMass[j]);
+  float S = 0.0; for (int j = 0; j < uNear; j++) S += uMass[j] / max(length(p - uBody[j].xz), uMass[j]);
   float rate = clamp((1.0 - S) / (1.0 + S), 0.0, 1.0); // how fast clocks run there
   vec3 ink = mix(vec3(2.6, 0.30, 0.04), mix(vec3(2.0, 1.15, 0.35), vec3(0.16, 0.62, 0.66), smoothstep(0.55, 0.95, rate)), smoothstep(0.0, 0.55, rate));
   float o = uGrid * smoothstep(13.5, 8.0, length(p)) * max(max(on.x, on.y) * 0.75, 0.05);
   c += T * ink * o * 0.8; T *= 1.0 - 0.6 * o;
 }
 
+// See MAP: what a ray went through on its way, up to two of them: 1 rings from above, 2 rings from below, 3 the sheet; and where.
+int over = 0; bool bad = false; vec4 mark = vec4(0.0), mark2 = vec4(0.0);
+void note(int what, vec4 m) { if (over == 0) { over = what; mark = m; } else if (over < 4) { over += 4 * what; mark2 = m; } else bad = true; }
+
 /** Where a straight piece of a ray meets the sheet. The sheet is only a drawing, without any weight: no ray may depend on it. */
-void sheet(vec3 x, vec3 v, float l, float hit, float path, inout float above, inout vec3 c, inout float T, inout int over, inout bool bad, inout vec4 mark) {
+void sheet(vec3 x, vec3 v, float l, float hit, float path, inout float above, inout vec3 c, inout float T) {
   float from = 0.0;
-  for (int i = 0; i < 8 && from < 1.0; i++) {
-    float to = i == 7 ? 1.0 : min(1.0, from + max(0.22, 0.55 * abs(above)) / l); vec3 y = x + v * l * to;
+  for (int i = 0; i < 16 && from < 1.0; i++) {
+    float to = i == 15 ? 1.0 : min(1.0, from + max(0.22, 0.55 * abs(above)) / l); vec3 y = x + v * l * to;
     float now = y.y - sheetAt(y.xz);
     if ((now > 0.0) != (above > 0.0) && length(y.xz) < 13.6) { // a ray that goes out ends at just 13.5, where the ink has faded
       float lo = from, hi = to, t = 0.5 * (lo + hi);
@@ -302,7 +307,7 @@ void sheet(vec3 x, vec3 v, float l, float hit, float path, inout float above, in
         vec2 sl = vec2(sheetAt(z.xz + vec2(0.02, 0.0)) - z.y, sheetAt(z.xz + vec2(0.0, 0.02)) - z.y) / 0.02;
         float steep = abs(dot(v, normalize(vec3(-sl.x, 1.0, -sl.y))));
 #ifdef MAP
-        if (over != 0) bad = true; over = 3; mark = vec4(z.xz, path + t * l, steep);
+        note(3, vec4(z.xz, path + t * l, steep));
 #else
         inked(z.xz, path + t * l, steep, c, T);
 #endif
@@ -320,7 +325,7 @@ void sheet(vec3 x, vec3 v, float l, float hit, float path, inout float above, in
 layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec4 o3;
 #endif
 #if defined(EASY) || defined(HARD)
-uniform highp sampler2D uMap0, uMap1, uMap2, uMap3, uCell0, uCell1, uCell2, uCell3;
+uniform highp sampler2D uMap0, uMap1, uMap2, uMap3, uCell0, uCell1, uCell2, uCell3, uCell4, uCell5;
 #define FOUR(m) mix(mix(texelFetch(m, i, 0), texelFetch(m, i + ivec2(1, 0), 0), f.x), mix(texelFetch(m, i + ivec2(0, 1), 0), texelFetch(m, i + 1, 0), f.x), f.y)
 bool quick(out int code, out vec4 m0, out vec4 m1, out vec4 m2, out vec4 m3) {
   ivec2 n = textureSize(uMap0, 0); vec2 p = vUv * vec2(n) - 0.5;
@@ -328,19 +333,21 @@ bool quick(out int code, out vec4 m0, out vec4 m1, out vec4 m2, out vec4 m3) {
   vec4 cell = texelFetch(uCell0, i, 0); code = int(cell.w + 0.5);
   m0 = m1 = m2 = m3 = vec4(0.0);
   if (code == 0) return false;
-  if (uOrb[0].w > 0.0) m2 = FOUR(uMap2);
-  if (code % 100 != 2) {
-    m0 = FOUR(uMap0); m1 = FOUR(uMap1);
-    vec3 more = cell.xyz * bend.x + texelFetch(uCell1, i, 0).xyz * bend.y;
-    if (code % 100 >= 10) m1.xyz += more; else m0.xyz += more;
+  int end = code & 15;
+  if (uOrb[0].w > 0.0 || code >= 64) m2 = FOUR(uMap2);
+  if (end != 1 && end != 2 || code >= 64) m1 = FOUR(uMap1); // where it is matters little for the sky
+  if (end != 2) {
+    m0 = FOUR(uMap0); vec3 more = cell.xyz * bend.x + texelFetch(uCell1, i, 0).xyz * bend.y;
+    if (end >= 10) m1.xyz += more; else m0.xyz += more;
   }
-  if (code >= 100) m3 = FOUR(uMap3) + texelFetch(uCell2, i, 0) * bend.x + texelFetch(uCell3, i, 0) * bend.y;
+  if (code >= 16) m3 = FOUR(uMap3) + texelFetch(uCell2, i, 0) * bend.x + texelFetch(uCell3, i, 0) * bend.y;
+  if (code >= 64) { vec4 more = texelFetch(uCell4, i, 0) * bend.x + texelFetch(uCell5, i, 0) * bend.y; m2.xyz += more.xyz; m1.w += more.w; }
   return true;
 }
 #endif
 
 /** How much a ray that is on its way out will still be bent, all in one go. */
-vec3 rest(vec3 x, vec3 d) { vec3 turn = vec3(0.0); for (int j = 0; j < ${N}; j++) { vec3 o = x - uBody[j].xyz; float r = length(o), cs = dot(o, d) / r; turn -= 4.0 * uMass[j] * (o - d * dot(o, d)) / (r * r * max(1.0 + cs, 0.05)); } return turn; }
+vec3 rest(vec3 x, vec3 d) { vec3 turn = vec3(0.0); for (int j = 0; j < uNear; j++) { vec3 o = x - uBody[j].xyz; float r = length(o), cs = dot(o, d) / r; turn -= 4.0 * uMass[j] * (o - d * dot(o, d)) / (r * r * max(1.0 + cs, 0.05)); } return turn; }
 
 /** The view of someone who falls in: plunge() of relativity.js, with the rings on the way. */
 void plunge(inout vec3 d, float D, inout float T, inout vec3 c) {
@@ -374,6 +381,13 @@ bool hidden(vec3 q) {
   if (off <= by) return false;
   return !clearOf(uPod.xyz, (mid * sin(by) + d * sin(off - by)) / max(sin(off), 1e-4));
 }
+#ifdef EASY
+/** What lies at a mark: see note(). */
+void passed(int what, vec4 m, float D, inout vec3 c, inout float T) {
+  if (what == 1 || what == 2) { vec4 ring = rings(vec3(m.x, 0.0, m.y), vec3(m.z, (what == 1 ? -1.0 : 1.0) * sqrt(max(1.0 - dot(m.zw, m.zw), 0.0)), m.w), uRing, D); c += T * ring.rgb; T *= 1.0 - ring.a; }
+  else if (what == 3) inked(m.xy, m.z, m.w, c, T);
+}
+#endif
 void trace(vec3 q) {
   // From the ship's frame to that of someone at rest here.
   vec3 e = uTurn * q;
@@ -382,44 +396,47 @@ void trace(vec3 q) {
   float near;
   vec3 x = uEye;
   vec4 f = field(x, near);
-  float alpha = (1.0 - f.w) / (1.0 + f.w);
+  float alpha = (1.0 - uHere) / (1.0 + uHere);
   float D = g * (1.0 + dot(uVel, d)) / (alpha * (1.0 - dot(uDrag, d))); // all I see from far away is shifted by this, as my clock is slow
   bool spun = uTwist.y != 0.0 && uIn.w <= 0.0;
   vec3 k = (spun ? normalize(d - uDrag) : d) * index(f.w), c = vec3(0.0);
-  float T = 1.0, path = 0.0, seen = 1e4, low = 1e9;
+  float T = 1.0, path = 0.0, low = 1e9;
   vec3 lowN = vec3(0.0, 1.0, 0.0);
   vec3 a = pull(f); if (spun) a += twist(k, x);
   float above = uGrid > 0.0 ? x.y - sheetAt(x.xz) : 1.0;
   bool done = false;
   bool deep = uIn.w > 0.0;
   if (deep) { D = g * (1.0 + dot(uVel, d)); float E = 1.0 + inversesqrt(uIn.w) * dot(d, uIn.xyz); plunge(d, D, T, c); D /= max(E, 1e-6); }
-  bool easy = false;
+  bool easy = false, beside = true; // whether one of those further off may be there
 #ifdef EASY
   int code = 0; vec4 m0, m1, m2, m3;
   if (deep || !quick(code, m0, m1, m2, m3)) { discard; return; } else {
-    easy = true; k = m0.xyz; x = m1.xyz; path = m1.w; c = m2.rgb; f.w = 0.0;
-    int over = code / 100, end = code % 100;
-    if (over == 1 || over == 2) { vec4 ring = rings(vec3(m3.x, 0.0, m3.y), vec3(m3.z, (over == 1 ? -1.0 : 1.0) * sqrt(max(1.0 - dot(m3.zw, m3.zw), 0.0)), m3.w), uRing, D); c += T * ring.rgb; T *= 1.0 - ring.a; }
-    if (over == 3) inked(m3.xy, m3.z, m3.w, c, T);
+    easy = true; k = m0.xyz; x = m1.xyz; if (m2.w > 0.0) c = thermal(3000.0, D) * m2.w; f.w = 0.0;
+    int end = code & 15;
+    passed((code >> 4) & 3, m3, D, c, T); passed(code >> 6, vec4(m2.xyz, m1.w), D, c, T);
     if (end >= 10) c += T * surface(end - 10, normalize(m1.xyz), normalize(k), D);
-    if (end != 1) { T = 0.0; seen = path; done = true; }
+    if (end != 1 && end != 3) { T = 0.0; done = true; }
+    beside = end == 3;
   }
 #endif
 #ifdef MAP
-  int code = 1; float wide = uCell * pix;
+  int code = 1; float wide = uCell * pix, glow = 0.0;
 #endif
 #ifndef EASY
-  int over = 0; bool bad = false; vec4 mark = vec4(0.0);
+  // Steps after Nyström, of the fourth order, each in two pieces: to its middle, and on from there. So it takes a fifth of the
+  // steps that the plain way would take to be as exact, and the field only once for each piece.
+  float h = 0.0; vec3 x0 = x, a0 = a, am = a;
   for (int i = 0; i < (deep ? 0 : uSteps); i++) {
-    float n = index(f.w), h = uStride * near * (1.0 - 0.7 * f.w);
-    vec3 k1 = k + a * (0.5 * h / n), y = x + k1 * (h / n);
+    bool on = (i & 1) == 1; vec3 y; // on: the second piece
+    if (on) y = x0 + k * h + (a0 + 2.0 * am) * (h * h / 6.0);
+    else { h = uStride * uLong * near * (1.0 - 0.6 * f.w) / index(f.w); x0 = x; a0 = a; y = x + (k + a * (0.25 * h)) * (0.5 * h); }
     f = field(y, near);
     vec3 s = y - x;
     float l = length(s);
     vec3 v = s / l;
     // What does this piece of the ray meet first?
     float hit = 2.0; int who = -1; vec3 hn = vec3(0.0);
-    for (int j = 0; j < ${N}; j++) {
+    for (int j = 0; j < uNear; j++) {
       float r = uBody[j].w;
       if (r <= 0.0) continue;
       vec3 o = x - uBody[j].xyz;
@@ -453,16 +470,16 @@ void trace(vec3 q) {
         float t = ya / (ya - yb);
 #ifdef MAP
         vec3 z = x + s * t - uBody[uRing].xyz; float m = uMass[uRing], r = length(z.xz), R_ = r * (1.0 + m / r) * (1.0 + m / r);
-        if (t < hit && R_ < 6.0 && R_ > 1.0) { if (over != 0 || abs(v.y) < 0.06) bad = true; over = v.y < 0.0 ? 1 : 2; mark = vec4(z.xz, v.xz); }
+        if (t < hit && R_ < 6.0 && R_ > 1.0) { if (abs(v.y) < 0.06) bad = true; note(v.y < 0.0 ? 1 : 2, vec4(z.xz, v.xz)); }
 #else
-        if (t < hit) { vec4 ring = rings(x + s * t - uBody[uRing].xyz, v, uRing, D); c += T * ring.rgb; T *= 1.0 - ring.a; if (ring.a > 0.002) seen = min(seen, path + t * l); }
+        if (t < hit) { vec4 ring = rings(x + s * t - uBody[uRing].xyz, v, uRing, D); c += T * ring.rgb; T *= 1.0 - ring.a; }
 #endif
       }
 #ifdef MAP
       else if (abs(v.y) < 0.06 && abs(yb) < 3.0 * wide * (path + l) && length(y.xz - uBody[uRing].xz) < 6.5) bad = true; // thin, seen from the edge
 #endif
     }
-    if (uGrid > 0.0) sheet(x, v, l, hit, path, above, c, T, over, bad, mark);
+    if (uGrid > 0.0) sheet(x, v, l, hit, path, above, c, T);
     // Orbs: small glowing clouds, summed exactly along each piece.
     for (int j = 0; j < 2; j++) {
       if (uOrb[j].w <= 0.0) continue;
@@ -474,7 +491,11 @@ void trace(vec3 q) {
 #endif
       float s0 = -b, s1 = min(hit, 1.0) * l - b, hh = sqrt(h2);
       float I = (s1 / (s1 * s1 + h2) - s0 / (s0 * s0 + h2) + (atan(s1 / hh) - atan(s0 / hh)) / hh) / (2.0 * h2);
+#ifdef MAP
+      glow += I * 0.0022 * uOrb[j].w;
+#else
       c += T * thermal(3000.0, D) * I * 0.0022 * uOrb[j].w;
+#endif
     }
 #ifdef MAP
     if (who >= 0) {
@@ -487,10 +508,10 @@ void trace(vec3 q) {
     if (who >= 0) {
       if (who == ${N}) c += T * dial(hn, v, D, pix * (path + hit * l) / uDial.w);
       else if (uDense[who] < 0.99) c += T * surface(who, hn, v, D);
-      T = 0.0; seen = min(seen, path + hit * l); done = true;
+      T = 0.0; done = true;
       break;
     }
-    if (f.w > 0.985 || (spun && dot(y - uBody[0].xyz, k) < 0.0 && distance(y, uBody[0].xyz) < uCatch && uDense[0] >= 0.99)) {
+    if (f.w > 0.985 || (spun && dot(y - uBody[0].xyz, v) < 0.0 && distance(y, uBody[0].xyz) < uCatch && uDense[0] >= 0.99)) {
       T = 0.0; done = true;
 #ifdef MAP
       code = 2;
@@ -499,30 +520,40 @@ void trace(vec3 q) {
     }
     path += l;
     x = y;
-    a = pull(f); if (spun) a += twist(k1, x);
-    k = k1 + a * (0.5 * h / n);
+    a = pull(f); if (spun) a += twist(k + (on ? am * h : a0 * (0.5 * h)), x);
+    if (T < 0.01) break;
+    if (!on) { am = a; continue; }
+    k += (a0 + 4.0 * am + a) * (h / 6.0);
     k *= index(f.w) / length(k); // light stays light
     // Out in the open: the rest of the bending in one go.
     bool out_ = length(x) > 8.0;
-    for (int j = 0; j < ${N}; j++) if (uBody[j].w > 0.0 || uMass[j] > 0.0) {
+    for (int j = 0; j < uNear; j++) {
       vec3 o = x - uBody[j].xyz; float to = dot(o, k) / length(k), l2 = dot(o, o);
       if ((to < 0.0 && l2 - to * to < 60.0) || l2 < 196.0 * uMass[j] * uMass[j]) out_ = false;
     }
     if (out_) {
       if (uGrid > 0.0 && length(x.xz) < 13.5) { // the sheet goes on a little farther
         vec3 w = normalize(k); float A = max(dot(w.xz, w.xz), 1e-3), B = dot(x.xz, w.xz);
-        sheet(x, w, min((sqrt(B * B + A * (182.25 - dot(x.xz, x.xz))) - B) / A, 40.0), 2.0, path, above, c, T, over, bad, mark);
+        sheet(x, w, min((sqrt(B * B + A * (182.25 - dot(x.xz, x.xz))) - B) / A, 40.0), 2.0, path, above, c, T);
       }
       break;
     }
-    if (T < 0.01) break;
   }
 #endif
 #ifdef MAP
   if (!done && f.w > 0.55) code = 2;
   if (!done && uAura > 0.0 && low < 0.12 * uBody[0].w) bad = true;
-  k = normalize(k); if (code == 1) k = normalize(k + rest(x, k));
-  o0 = vec4(k, bad ? 0.0 : float(code + 100 * over)); o1 = vec4(x, path); o2 = vec4(c, 1.0); o3 = mark;
+  k = normalize(k);
+  if (code == 1) {
+    k = normalize(k + rest(x, k)); vec3 turn = vec3(0.0);
+    for (int j = uNear; j < uMany; j++) { // those further off: only right beside one is there more to do for each pixel than this
+      vec3 o = x - uBody[j].xyz; float b = dot(o, k), l2 = dot(o, o), p = sqrt(max(l2 - b * b, 0.0));
+      if (b < 0.0 && p < (uKind[j] == 0 ? 6.3 : uBody[j].w) + 1.0 + 4.0 * uMass[j]) code = 3;
+      turn -= 4.0 * uMass[j] * (o - k * b) / (l2 * max(1.0 + b / sqrt(l2), 1e-4));
+    }
+    if (code == 1) k = normalize(k + turn);
+  }
+  o0 = vec4(k, bad ? 0.0 : float(code + 16 * over)); o1 = vec4(x, mark2.w); o2 = vec4(mark2.xyz, glow); o3 = mark;
 #else
   if (!deep && !easy && !done && f.w > 0.55) T = 0.0; // still circling: it will not come out
   if (T > 0.0) {
@@ -532,7 +563,7 @@ void trace(vec3 q) {
     d = normalize(d + turn);
     // Those further off: as large as they look from afar, and with their bending all at once.
     int who = -1; float ft = 1e9; turn = vec3(0.0);
-    for (int j = ${N}; j < ${N + FAR}; j++) {
+    for (int j = uNear; j < uMany && beside; j++) {
       vec3 o = x - uBody[j].xyz;
       float b = dot(o, d), l2 = dot(o, o), p2 = l2 - b * b, r = uBody[j].w, t = -b - sqrt(max(r * r - p2, 0.0));
       if (p2 < r * r && t > 0.0 && t < ft) { ft = t; who = j; }
@@ -541,17 +572,17 @@ void trace(vec3 q) {
     }
     if (who >= 0) {
       if (uDense[who] < 0.99) c += T * surface(who, normalize(x + d * ft - uBody[who].xyz), d, D);
-      T = 0.0; seen = min(seen, path + ft);
+      T = 0.0;
     }
     d = normalize(d + turn);
     if (T > 0.0) c += T * sky(d, D);
-    if (uAura > 0.0) {
+    if (uAura > 0.0 && !easy) {
       float lit = smoothstep(-0.25, 0.5, uDense[0] + (1.0 - uDense[0]) * dot(lowN, uSun));
       vec3 L = vec3(0.16, 0.42, 1.0) * uAura * exp(-max(low, 0.0) / (0.013 * uBody[0].w)) * lit * 1.5 * (1.0 - uDense[0]);
       c += T * shift(L, vec2(0.0, 0.4) * L.b, D);
     }
   }
-  gl_FragColor = vec4(min(c, vec3(6000.0)), seen);
+  gl_FragColor = vec4(min(c, vec3(6000.0)), 1.0);
 #endif
 }
 void main() {
@@ -599,8 +630,8 @@ void main() {
 }`;
 /** See MAP: what is between four rays, from the 16 around it. How they bend along x and y, and what they met, or 0. */
 const CELLS = /* glsl */ `
-uniform highp sampler2D uMap0, uMap1, uMap3; varying vec2 vUv;
-layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec4 o3;
+uniform highp sampler2D uMap0, uMap1, uMap2, uMap3; varying vec2 vUv;
+layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec4 o3; layout(location = 4) out vec4 o4; layout(location = 5) out vec4 o5;
 int met[16];
 bool even(vec4 p[16], out vec4 x, out vec4 y) {
   float bent = 0.0, on = 0.0; vec2 n = vec2(0.0); x = y = vec4(0.0);
@@ -619,12 +650,13 @@ void main() {
 #define SIXTEEN(m) for (int k = 0; k < 16; k++) a[k] = texelFetch(m, i + ivec2((k & 3) - 1, (k >> 2) - 1), 0)
   SIXTEEN(uMap0);
   for (int k = 0; k < 16; k++) met[k] = int(a[k].w + 0.5);
-  int code = met[5], end = code % 100;
+  int code = met[5], end = code & 15;
   if (met[6] != code || met[9] != code || met[10] != code) code = 0;
-  o0 = o1 = o2 = o3 = vec4(0.0);
+  o0 = o1 = o2 = o3 = o4 = o5 = vec4(0.0);
   if (code != 0 && end >= 10) SIXTEEN(uMap1); // on a surface: the way it faces there
   if (code != 0 && end != 2 && !even(a, o0, o1)) code = 0;
-  if (code >= 100) { SIXTEEN(uMap3); if (!even(a, o2, o3)) code = 0; }
+  if (code >= 16) { SIXTEEN(uMap3); if (!even(a, o2, o3)) code = 0; }
+  if (code >= 64) { for (int k = 0; k < 16; k++) { ivec2 at = i + ivec2((k & 3) - 1, (k >> 2) - 1); a[k] = vec4(texelFetch(uMap2, at, 0).xyz, texelFetch(uMap1, at, 0).w); } if (!even(a, o4, o5)) code = 0; }
   o0.w = float(code);
 }`;
 const FULL = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -657,7 +689,7 @@ export class Space {
       uSky: { value: new Matrix3() }, uGlow: { value: 0.34 }, uWay: { value: null }, uStars: { value: null }, uEarth: { value: null }, uNight: { value: null }, uMoon: { value: null }, uCloud: { value: null },
       uBody: vec4s(N + FAR), uMass: { value: new Float32Array(N + FAR) }, uDense: { value: new Float32Array(N + FAR) }, uKind: { value: new Int32Array(N + FAR) }, uRing: { value: -1 }, uOrb: vec4s(2), uDial: { value: new Vector4() }, uDialV: { value: new Vector3() }, uDialRate: { value: 1 }, uDialHand: { value: new Vector3() },
       uEye: { value: new Vector3() }, uVel: { value: new Vector3() }, uSun: { value: new Vector3(0, 1, 0) }, uTurn: { value: new Matrix3() }, uView: { value: new Vector4(-1, 1, -1, 1) },
-      uPod: { value: new Vector4() }, uAboard: { value: new Matrix3() }, uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uTurned: { value: new Float32Array(N + FAR) }, uTwist: { value: new Vector3() }, uCatch: { value: 0 }, uDrag: { value: new Vector3() }, uSoft: { value: 0 }, uLamp: { value: new Vector4() }, uSteps: { value: 90 }, uWarp: { value: 0 }, uCell: { value: 4 }, uPart: { value: new Vector2(0, 1) }, uIn: { value: new Vector4() }, uMap0: { value: null }, uMap1: { value: null }, uMap2: { value: null }, uMap3: { value: null }, uCell0: { value: null }, uCell1: { value: null }, uCell2: { value: null }, uCell3: { value: null },
+      uPod: { value: new Vector4() }, uAboard: { value: new Matrix3() }, uPix: { value: 0.001 }, uClock: { value: 0 }, uGrid: { value: 0 }, uStride: { value: 0.16 }, uAura: { value: 0 }, uTurned: { value: new Float32Array(N + FAR) }, uTwist: { value: new Vector3() }, uCatch: { value: 0 }, uDrag: { value: new Vector3() }, uSoft: { value: 0 }, uLamp: { value: new Vector4() }, uSteps: { value: 90 }, uNear: { value: 1 }, uMany: { value: 5 }, uLong: { value: 2 }, uHere: { value: 0 }, uWarp: { value: 0 }, uCell: { value: 4 }, uPart: { value: new Vector2(0, 1) }, uIn: { value: new Vector4() }, uMap0: { value: null }, uMap1: { value: null }, uMap2: { value: null }, uMap3: { value: null }, uCell0: { value: null }, uCell1: { value: null }, uCell2: { value: null }, uCell3: { value: null }, uCell4: { value: null }, uCell5: { value: null },
     };
     this.material = new ShaderMaterial({ uniforms: this.uniforms, vertexShader: FULL, fragmentShader: TRACE, depthTest: false, depthWrite: false });
     const quad = new Mesh(triangle(), this.material);
@@ -670,7 +702,7 @@ export class Space {
     this.whole = this.material; this.few = make({ MAP: 1 }, { glslVersion: GLSL3 }); this.easy = make({ EASY: 1 }); this.hard = make({ HARD: 1 }); // the few that are left are traced, by a program of their own, so that the other stays small
     this.sort = new ShaderMaterial({ uniforms: this.uniforms, glslVersion: GLSL3, vertexShader: FULL, fragmentShader: CELLS, depthTest: false, depthWrite: false });
     [this.map, this.cells] = ['uMap', 'uCell'].map((name) => {
-      const t = new WebGLRenderTarget(8, 8, { count: 4, type: FloatType, format: RGBAFormat, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false });
+      const few = name === 'uMap', t = new WebGLRenderTarget(8, 8, { count: few ? 4 : 6, type: few ? FloatType : HalfFloatType, format: RGBAFormat, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false });
       t.textures.forEach((x, i) => { this.uniforms[name + i].value = x; }); return t;
     });
     this.camera = new Camera();
@@ -945,15 +977,18 @@ void main() {
     U.uRing.value = -1;
     const deep = this.inside ?? (this.bodies[0].gone && this.bodies[0].rs > 0.99 ? this.beside(this.bodies[0]) : null);
     if (deep && deep.R < 1.12) { U.uIn.value.set(...deep.n, deep.R); U.uVel.value.set(...R.mul(deep.w, 1 / Math.sqrt(1 + R.dot(deep.w, deep.w)))); } else U.uIn.value.w = 0;
-    [...this.bodies.slice(0, 2), this.you, ...this.bodies.slice(2)].forEach((b, k) => {
+    // Rays are traced through the field of few things: the nearest, the next while one is between them, and you, when you weigh enough.
+    const second = R.len(R.add(this.bodies[1].x, this.x, -1)) < 18, near = [this.bodies[0], ...(second ? [this.bodies[1]] : []), ...(this.heavy ? [this.you] : [])], all = [...near, ...this.bodies.slice(second ? 2 : 1)], n = near.length;
+    U.uNear.value = n; U.uMany.value = all.length; let most = 0;
+    all.forEach((b, k) => {
       // From afar a compact thing looks larger, as light from beside it is bent toward you.
-      const size = k >= N ? (b.rs < 2 / 3 ? (b.gone ? 0 : 1) / Math.sqrt(1 - b.rs) : 2.598 * b.rs) : b === this.you ? b.r * 0.985 : b.r * (b.gone ? 1.02 : 1);
-      U.uBody.value[k].set(...from(b.x), size);
+      const size = k >= n ? (b.rs < 2 / 3 ? (b.gone ? 0 : 1) / Math.sqrt(1 - b.rs) : 2.598 * b.rs) : b === this.you ? b.r * 0.985 : b.r * (b.gone ? 1.02 : 1);
+      U.uBody.value[k].set(...from(b.x), size); if (k < n) most = Math.max(most, this.dark && !k ? 1 : b.m / size);
       U.uMass.value[k] = b.m; U.uDense.value[k] = b.gone ? 0.9999 : b.dense; U.uKind.value[k] = b.kind;
       U.uTurned.value[k] = b.day ? (-this.turned / b.day) % 1 * 2 * Math.PI : 0; // to the east
-      if (this.dark && !k) U.uBody.value[k].w = 0; else if (b.kind === 0 && k < 2) U.uRing.value = k;
+      if (this.dark && !k) U.uBody.value[k].w = 0; else if (b.kind === 0 && k < n) U.uRing.value = k;
     });
-    if (!this.heavy) { U.uBody.value[2].w = 0; U.uMass.value[2] = 0; }
+    U.uLong.value = Math.min(0.9, 0.38 * Math.max(most, 1e-6) ** -0.16) / 0.19; // the stronger the field that a ray can come to, the shorter its steps
     const orbs = this.dark || this.watch ? [] : this.orbs();
     [0, 1].forEach((k) => { const o = orbs[k]; if (o) U.uOrb.value[k].set(...from(o.x), 1 + 0.25 * Math.sin(U.uClock.value * 3 + k)); else U.uOrb.value[k].w = 0; });
     const p = this.probe.seen;
@@ -965,7 +1000,7 @@ void main() {
     }
     U.uSun.value.set(...SUNWARD).normalize();
     U.uAura.value = this.bodies[0].kind === 1 && !this.bodies[0].gone ? 1 - this.fallen.earth : 0;
-    U.uClock.value += dt; const { x, bodies: [b] } = this, S = Math.min(R.field(x, this.feltAll).S, 0.95);
+    U.uClock.value += dt; const { x, bodies: [b] } = this, S0 = R.field(x, this.feltAll).S, S = Math.min(S0, 0.95); U.uHere.value = Math.min(S0, 0.9995);
     U.uCatch.value = b.spin && b.m > 0 ? R.noReturn(b) : 0; U.uTwist.value.set(...(b.spin ?? [0, 0, 0])); U.uDrag.value.set(...R.mul(R.drag(x, [b]), (1 + S) ** 3 / (1 - S))).clampLength(0, 0.9);
     U.uSoft.value = this.dark ? 0.5 : 0; U.uLamp.value.set(...(this.lamp ?? [0, 0, 0]), this.dark ? 1 : 0);
     // The sheet belongs to the nearest thing, and fades on the way to the next.
