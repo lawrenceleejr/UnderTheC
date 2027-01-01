@@ -271,7 +271,7 @@ function rails(g, s) {
 export class Panel {
   constructor(canvas, draw) { this.canvas = canvas; this.g = canvas.getContext('2d'); this.of = draw; canvas.style.aspectRatio = draw.size.join('/'); }
   draw(s) {
-    const [w0, h0] = this.of.size, k = this.canvas.clientWidth / w0;
+    const [w0, h0] = this.of.size, k = this.canvas.getBoundingClientRect().width / w0; // as large as it is in the end, --big and all
     if (!k) return;
     const r = Math.min(3, devicePixelRatio) * k, w = Math.round(w0 * r), h = Math.round(h0 * r);
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
