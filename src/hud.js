@@ -64,12 +64,12 @@ const pens = (g) => ({
 
 /** The metric where I am, as a matrix. What is not zero stands out. */
 export function matrix(g, s) {
-  const { text, line } = pens(g), right = [122, 186, 250, 314];
-  text('g', 0, 46, `400 22px ${MONO}`, TEAL); text('μν', 14, 52, `400 12px ${SANS}`, TEAL);
+  const { text, line } = pens(g), right = [144, 208, 272, 336];
+  text('g', 0, 46, `400 22px ${MONO}`, TEAL); text('μν', 14, 52, `400 12px ${SANS}`, TEAL); text('=', 34, 47, `400 20px ${MONO}`, TEAL);
   metric(s, s.plus).forEach((r, i) => r.forEach((v, j) => text(v, right[j], 15 + i * 20, `${s.lit?.includes(`${i}${j}`) ? 600 : 400} ${s.inside ? 12 : 14}px ${MONO}`, s.lit?.length ? (s.lit.includes(`${i}${j}`) ? GOLD : FAINT) : v === '0' ? FAINT : TEAL, 'right')));
-  for (const [x, k] of [[36, 1], [324, -1]]) line(TEAL, 1.2, [x + 5 * k, 1], [x, 1], [x, 83], [x + 5 * k, 83]);
+  for (const [x, k] of [[58, 1], [346, -1]]) line(TEAL, 1.2, [x + 5 * k, 1], [x, 1], [x, 83], [x + 5 * k, 83]);
 }
-matrix.size = [326, 86];
+matrix.size = [348, 86];
 
 /** My watch and my ruler, white; beside them, gold, those of the town, or of someone far away. */
 export function watch(g, s) {

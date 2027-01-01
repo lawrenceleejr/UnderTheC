@@ -191,7 +191,7 @@ export class Headset {
       [this.fall, 0.12, !!state.fall, null, () => { back(this.fall, 732); paint(this.fall.g, fall, state, 3, 60, 48, false); }],
       [this.chart, 0.12, !!state.chart, null, () => { back(this.chart, 903); paint(this.chart.g, chart, state, 2.9, 65, 56, false); }],
       [left, 0.25, ship && left.visible, null, () => { pane(left); paint(left.g, watch, state, 2.94, 74, 78, false); }],
-      [right, 0.2, ship && right.visible, table, () => { pane(right); paint(right.g, matrix, state, 3.7, 92, 102, false); }],
+      [right, 0.2, ship && right.visible, table, () => { pane(right); paint(right.g, matrix, state, 3.5, 88, 108, false); }],
       [wrist, 0.12, wrist.visible, null, () => {
         const { g } = wrist;
         back(wrist, 920); g.font = '400 40px Inter, sans-serif'; g.textAlign = 'left'; g.fillStyle = '#ffc46b'; g.fillText('speed of light', 60, 84); g.textAlign = 'right'; g.font = '400 54px "IBM Plex Mono", monospace'; g.fillText(light.text, 1320, 88);
