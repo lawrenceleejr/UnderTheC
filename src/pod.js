@@ -207,6 +207,6 @@ void main() {
   }));
   m.frustumCulled = false; m.visible = false;
   m.light = (renderer, others = []) => { if (own.uLight.value) return; m.geometry = build(); m.glow(renderer, ...others, m); };
-  m.glow = (renderer, ...all) => { for (const o of all) if (!o.material.uniforms.uLight.value) o.material.uniforms.uLight.value = bake(renderer, o.geometry, o === m).texture; };
+  m.glow = (renderer, ...all) => { for (const o of all) if (!o.material.uniforms.uLight.value) { const to = bake(renderer, o.geometry, o === m); o.material.uniforms.uLight.value = to.texture; if (o === m) m.baked = to; } };
   return m;
 }

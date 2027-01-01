@@ -662,7 +662,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     assert(await page.evaluate(() => game.headset.view.y > 0.5 && game.space.target.width > 200 && !!game.space.shown), 'a wide picture of space'); assert(await page.evaluate(() => game.headset.dash.right.visible && !game.headset.wrist.visible && !game.headset.tab.visible), 'readings on the dashboard');
     assert(await page.evaluate(() => game.space.mapped), 'most rays are not followed');
     const light = await page.evaluate(() => { // of the pod, worked out as the headset came on
-      const { pod, board } = game.fly, t = pod.light.to, d = new Uint16Array(4 * t.width * t.height); game.renderer.readRenderTargetPixels(t, 0, 0, t.width, t.height, d);
+      const { pod, board } = game.fly, t = pod.baked, d = new Uint16Array(4 * t.width * t.height); game.renderer.readRenderTargetPixels(t, 0, 0, t.width, t.height, d);
       const n = pod.geometry.attributes.position.count, green = []; for (let i = 0; i < n; i++) green.push(d[4 * i + 1]); // half floats: in order, as bits
       return { seen: pod.visible && !!board.material.uniforms.uLight.value, bad: green.filter((x) => x >= 0x7c00).length, lit: green.filter((x) => x > 0x2400).length / n };
     });
