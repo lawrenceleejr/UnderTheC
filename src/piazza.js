@@ -498,7 +498,7 @@ export class Piazza {
     this.blocked = (x, z) => this.room(x, z) < 0.32;
     const paved = (x, z) => (Math.abs(x) < 7.6 && z < 36 && z > -30) || Math.hypot(x - info.plaza[0], z - info.plaza[1]) < 24 || Math.abs(z - info.track) < 1.7;
     const [ka, ks] = [[], []];
-    for (let i = 0; i < 30000 && ks.length < 4 * 4000; i++) {
+    for (let i = 0; i < 30000 && ks.length < 4 * 3600; i++) {
       const side = span(-1, 1), [x, z] = [Math.sign(side) * (7.4 + 44.6 * Math.abs(side) ** 1.6), span(-62, 48)], k = Math.sin(x * 0.31 + 1) * Math.cos(z * 0.27) + 0.6 * Math.sin(x * 0.13 - z * 0.17);
       if (paved(x, z) || this.blocked(x, z) || k < span(-1.2, 0.6)) continue;
       ka.push(x, this.ground(x, z) - 0.03, z, rnd() * 6.3); ks.push(span(0.30, 0.75) * (0.8 + 0.3 * k), rnd() * 6.3, 0.012, Math.min(1, Math.max(0, 0.45 + 0.5 * k * rnd())));
@@ -509,7 +509,7 @@ export class Piazza {
       const [a, r] = [rnd() * 6.283, span(60, 170)], [cx, cz] = [r * Math.sin(a), r * Math.cos(a) - 10];
       for (let k = 0; k < 13; k++) { const [x, z] = [cx + span(-3, 3) * rnd(), cz + span(-3, 3) * rnd()]; if (paved(x, z)) continue; ka.push(x, this.ground(x, z) - 0.05, z, rnd() * 6.3); ks.push(span(0.35, 0.8), rnd() * 6.3, 0.022, rnd()); }
     }
-    add(instanced(ribbons(5, 3), { iAt: [ka.slice(0, close * 4), 4], iShape: [ks.slice(0, close * 4), 4] }, close), GRASS);
+    add(instanced(ribbons(4, 3), { iAt: [ka.slice(0, close * 4), 4], iShape: [ks.slice(0, close * 4), 4] }, close), GRASS);
     add(instanced(ribbons(3, 2), { iAt: [ka.slice(close * 4), 4], iShape: [ks.slice(close * 4), 4] }, ks.length / 4 - close), GRASS);
 
     // Flocks are 1 to 3; path 0 is the tram's.

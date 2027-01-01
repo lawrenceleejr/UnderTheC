@@ -196,7 +196,7 @@ vec3 firmament(vec3 d) {
     vec2 q = d.xz / (d.y + 0.15), to = normalize(SUN.xz) * 0.16;
     vec4 a = texture2D(uGrain, q * 0.057 + vec2(0.18, 0.43)), b = texture2D(uGrain, q * 0.21 + 0.10 * a.rg);
     float n = a.r * 0.60 + b.r * 0.26, fine = texture2D(uGrain, q * 0.90 + 0.25 * b.rg).r;
-    float thick = n + 0.15 * fine + 0.05 * b.b, toSun = texture2D(uGrain, (q + to) * 0.057 + vec2(0.18, 0.43)).r * 0.60 + texture2D(uGrain, (q + to) * 0.21 + 0.10 * a.rg).r * 0.26 + 0.10;
+    float thick = n + 0.15 * fine + 0.05 * b.b, toSun = texture2D(uGrain, (q + to) * 0.057 + vec2(0.18, 0.43)).r * 0.60 + (uFine > 0.5 ? texture2D(uGrain, (q + to) * 0.21 + 0.10 * a.rg).r : b.r) * 0.26 + 0.10;
     float low = smoothstep(0.03, 0.17, d.y), w = smoothstep(0.545, 0.66, thick) * low, deep = smoothstep(0.58, 0.80, thick);
     float lit = clamp(0.62 + 5.0 * (thick - toSun) - 0.45 * deep, 0.0, 1.0), rim = (0.25 * s * s * s + pow(s, 10.0)) * (1.0 - 0.8 * deep);
     vec3 cloud = mix(vec3(0.36, 0.38, 0.47), vec3(1.95, 1.42, 0.98), lit) + rim * vec3(3.4, 2.1, 1.1);

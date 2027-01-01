@@ -16,7 +16,7 @@ void main() {
   float stir = (0.5 + 0.5 * sin(0.35 * t + 0.09 * X.x + 0.05 * X.z)) * sin((${broad ? '5.1' : '2.3'} + h) * t + 40.0 * h + X.x);
 ${broad ? `
   vec3 dir = normalize(T + N * (0.15 + 0.75 * h) + vec3(0.0, -0.18 + 0.10 * stir, 0.0)), S = normalize(cross(dir, N + 0.35 * T)), U = cross(S, dir);
-  float l = 0.070 + 0.050 * h;
+  float l = 0.080 + 0.055 * h;
   X += T * 0.075 * fract(h * 7.3) - N * 0.012 + dir * l * s + S * aK.y * l * 0.27 + U * (abs(aK.y) * 0.016 - 0.16 * l * s * s);
   vN = U - S * aK.y * 0.55 + 0.25 * N;` : `
   vec3 dir = normalize(vec3(0.045 * stir, 1.0, 0.03 * stir) + N * (0.16 + 0.34 * h) + T * 0.22), S = normalize(cross(dir, N));
@@ -54,13 +54,13 @@ export function leaves(make, solid) {
     if (orange || (i * 0.1545085) % 1 < 0.5) lists[orange ? 0 : 1].push(i, x, y, z);
   }
   return lists.map((l, kind) => {
-    const broad = kind === 0, [p, q] = [[], []], each = broad ? 4 : 3;
+    const broad = kind === 0, [p, q] = [[], []], each = 3;
     for (let b = 0; b < each; b++) { const at = p.length / 3; if (broad) { p.push(0, 0, b, 0.45, -1, b, 0.45, 1, b, 1, 0, b); q.push(at, at + 3, at + 1, at, at + 2, at + 3); } else { p.push(0, -1, b, 0, 1, b, 1, 0, b); q.push(at, at + 1, at + 2); } }
     const g = new InstancedBufferGeometry(), n = l.length / 4, at = new Float32Array(n * 4), up = new Int8Array(n * 4), tone = new Uint8Array(n * 4), gi = new Uint8Array(n * 4);
     for (let j = 0; j < n; j++) { const i = l[j * 4]; at.set([l[j * 4 + 1], l[j * 4 + 2], l[j * 4 + 3], (j * 0.618034) % 1], j * 4); for (let k = 0; k < 4; k++) { up[j * 4 + k] = N[i + k]; tone[j * 4 + k] = C[i + k]; gi[j * 4 + k] = G[i + k]; } }
     g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('aK', g.attributes.position); g.setIndex(q);
     g.setAttribute('iAt', new InstancedBufferAttribute(at, 4)); g.setAttribute('iUp', new InstancedBufferAttribute(up, 4, true)); g.setAttribute('iTone', new InstancedBufferAttribute(tone, 4, true)); g.setAttribute('iGi', new InstancedBufferAttribute(gi, 4, true));
     g.instanceCount = n;
-    const m = new Mesh(g, make(VERT(broad), FRAG(broad), { side: DoubleSide })); m.frustumCulled = false; return m;
+    const m = new Mesh(g, make(VERT(broad), FRAG(broad), { side: DoubleSide })); m.frustumCulled = false; m.renderOrder = -1; return m; // first, so that nothing behind them is worked out for nothing
   });
 }
