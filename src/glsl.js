@@ -192,13 +192,17 @@ vec3 firmament(vec3 d) {
   float s = max(dot(d, SUN), 0.0);
   vec3 c = heaven(vec3(d.x, max(d.y, 0.0), d.z));
   if (d.y > 0.0) {
-    vec2 q = d.xz / (d.y + 0.16);
-    vec4 a = texture2D(uGrain, q * 0.055 + 0.21), b = texture2D(uGrain, q * vec2(0.20, 0.13) + 0.13 * a.rg);
-    float n = a.r * 0.62 + b.r * 0.30 + b.g * 0.08;
-    float w = smoothstep(0.46, 0.72, n) * smoothstep(0.02, 0.16, d.y);
-    // Their edges toward the sun are thin, and burn.
-    vec3 lit = mix(vec3(0.95, 0.72, 0.58), vec3(3.2, 1.9, 1.0), pow(s, 6.0)) * (1.25 - 0.75 * smoothstep(0.55, 0.9, n));
-    c = mix(c, lit, w * 0.80);
+    // Two layers: torn clouds after the rain, and ice far above them. How thick a cloud is a little nearer to the sun says how much light gets to it.
+    vec2 q = d.xz / (d.y + 0.15), to = normalize(SUN.xz) * 0.16;
+    vec4 a = texture2D(uGrain, q * 0.057 + vec2(0.18, 0.43)), b = texture2D(uGrain, q * 0.21 + 0.10 * a.rg);
+    float n = a.r * 0.60 + b.r * 0.26, fine = texture2D(uGrain, q * 0.90 + 0.25 * b.rg).r;
+    float thick = n + 0.15 * fine + 0.05 * b.b, toSun = texture2D(uGrain, (q + to) * 0.057 + vec2(0.18, 0.43)).r * 0.60 + texture2D(uGrain, (q + to) * 0.21 + 0.10 * a.rg).r * 0.26 + 0.10;
+    float low = smoothstep(0.03, 0.17, d.y), w = smoothstep(0.545, 0.66, thick) * low, deep = smoothstep(0.58, 0.80, thick);
+    float lit = clamp(0.62 + 5.0 * (thick - toSun) - 0.45 * deep, 0.0, 1.0), rim = pow(s, 8.0) * (1.0 - deep);
+    vec3 cloud = mix(vec3(0.36, 0.38, 0.47), vec3(1.95, 1.42, 0.98), lit) + rim * vec3(3.4, 2.1, 1.1);
+    float ice = smoothstep(0.50, 0.95, texture2D(uGrain, vec2(q.x * 0.55 + 0.9 * q.y, q.y * 0.16 - 0.1 * q.x) * 0.42 + 0.1 * a.ra).r * 0.7 + 0.45 * a.a) * low;
+    c = mix(c, vec3(1.15, 1.02, 0.92) + 1.2 * rim * vec3(1.0, 0.7, 0.45), ice * 0.40);
+    c = mix(c, cloud, w * 0.94);
     c += vec3(1.0, 0.80, 0.52) * ((smoothstep(0.99995, 0.99998, s) * 900.0 + 7.0 * pow(s, 2200.0)) * (1.0 - 0.9 * w) + 0.9 * pow(s, 160.0));
   }
   float az = atan(d.z, d.x);

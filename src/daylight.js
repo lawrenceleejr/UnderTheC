@@ -4,8 +4,8 @@ const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
 export const SUN = unit([-0.78, 0.42, 0.44]); // toward the sun: long shadows across the avenue
 export const KEY = [5.4, 3.75, 2.05]; // what a white surface that faces the sun gives back
 export const SIGMA = [0.0034, 0.0042, 0.0058]; // haze, per meter
-export const ZENITH = [0.062, 0.235, 0.70];
-export const HORIZON = [0.70, 0.68, 0.66];
+export const ZENITH = [0.050, 0.205, 0.66];
+export const HORIZON = [0.60, 0.68, 0.78];
 export const EARTH = [0.20, 0.155, 0.095]; // what comes up from fields that are not there
 export const LAMP = [3.4, 1.55, 0.50]; // a lamp in the arcade, at one meter
 export const HALF = 128; // m, what ±1 stands for in the packed positions
