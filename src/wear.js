@@ -104,7 +104,7 @@ void main() {
     dark(on(s - 0.0052)); nook *= 1.0 - 0.75 * on(s - 0.0052); lean.y += sign(vU.y) * -0.8 * on(abs(s - 0.0057) - 0.0011); // a groove in its middle
     dark(on(W - 0.0002 - s)); bolt(vec2((fract(vU.x / vU.w) - 0.5) * vU.w, s - (W + 0.0005) * 0.5), 0.0034);
   } else if (of == ${HATCH}) { // x and y from its middle
-    float in_ = slab(at, vec2(0.33, 0.62), 0.11), bead = slab(vec2(abs(at.x) - 0.155, abs(at.y) - 0.33), vec2(0.075, 0.17), 0.06); c = vec3(0.27, 0.285, 0.295) * (0.78 + 0.44 * w.b); rough = 0.38 + 0.1 * g.a - 0.08 * w.g; lean = (g.rg - 0.5) * 0.12;
+    float in_ = slab(at, vec2(0.33, 0.62), 0.11), bead = slab(vec2(abs(at.x) - 0.155, abs(at.y) - 0.33), vec2(0.075, 0.17), 0.06); c = vec3(0.27, 0.285, 0.295) * (0.88 + 0.24 * w.b); rough = 0.38 + 0.1 * g.a - 0.08 * w.g; lean = (g.rg - 0.5) * 0.12;
     nook = (1.0 - 0.9 * on(abs(in_) - 0.003)) * (1.0 - 0.35 * exp(-abs(in_) * 60.0)); vec2 e = vec2(abs(at.x) - 0.155, abs(at.y) - 0.33), to = max(abs(e) - vec2(0.015, 0.11), 0.0) * sign(e) * sign(at);
     lean += normalize(at + 1e-5) * 0.6 * smoothstep(0.018, 0.0, abs(in_ + 0.012)) + step(in_, 0.0) * normalize(to + 1e-5) * 0.7 * smoothstep(0.014, 0.0, abs(bead)); nook *= 1.0 - 0.3 * step(in_, 0.0) * smoothstep(0.012, 0.0, abs(bead + 0.008));
     chipped(abs(in_ + 0.005), w); for (float s = -1.0; s < 2.0; s += 2.0) { vec2 q = at - vec2(0.0, 0.50 * s); c = mix(c, mix(vec3(0.38, 0.19, 0.015), vec3(0.02), step(0.5, fract((q.x + q.y) / 0.05))) * (0.5 + 0.6 * w.b), on(slab(q, vec2(0.14, 0.014), 0.002)) * smoothstep(0.26, 0.36, w.b + 0.08)); }
@@ -115,11 +115,11 @@ void main() {
       float f = abs(fract(vP.x * 16.0) - 0.5), walked = smoothstep(0.55, 0.0, abs(vP.x)); c = vec3(0.050, 0.051, 0.054) * (0.7 + 0.6 * w.b); rough = 0.50 - 0.16 * walked * (0.4 + 0.6 * w.b);
       nook = 1.0 - 0.6 * smoothstep(0.30, 0.42, f); lean.x = -0.45 * sign(fract(vP.x * 16.0) - 0.5) * smoothstep(0.16, 0.30, f) * (1.0 - smoothstep(0.34, 0.42, f));
     } else if (abs(n0.z) > 0.6) { // the back, behind the hatch
-      vec2 h = vP.xy - vec2(0.0, -0.20); float d = slab(h, vec2(0.43, 0.72), 0.17); nook = 1.0 - 0.6 * exp(-abs(d) * 28.0); c *= 0.72 + 0.4 * w.b; rough = 0.42 + 0.1 * g.a; bolt(vec2(abs(h.x) - 0.505, mod(h.y + 0.09, 0.18) - 0.09) + (abs(h.y) < 0.68 ? 0.0 : 9.0), 0.008);
+      vec2 h = vP.xy - vec2(0.0, -0.20); float d = slab(h, vec2(0.43, 0.72), 0.17); nook = 1.0 - 0.6 * exp(-abs(d) * 28.0); c *= 0.86 + 0.22 * w.b; rough = 0.42 + 0.1 * g.a - 0.06 * w.g; bolt(vec2(abs(h.x) - 0.505, mod(h.y + 0.09, 0.18) - 0.09) + (abs(h.y) < 0.68 ? 0.0 : 9.0), 0.008);
     } else { // padding, a cushion between every two arches and every two seams
       vec2 q = vec2(fract((vP.z - 0.16) / 0.36) - 0.5, fract((vP.y - 0.14) / 0.30) - 0.5) * 2.0, e = pow(abs(q), vec2(5.0)) * sign(q); float up = max(smoothstep(0.76, 0.80, abs(vP.y)), smoothstep(0.25, 0.50, abs(n0.z))); // not at the ceiling, nor round the corner at the back
       n0 = normalize(n0 - vec3(0.0, e.y, e.x) * 0.62 * (1.0 - up)); vec2 k = pow(abs(q), vec2(22.0)); nook = 1.0 - 0.75 * (1.0 - up) * max(k.y, k.x * 0.6); lean = (g.rg - 0.5) * 0.5 * (1.0 - up);
-      c = mix(c * (0.80 + 0.4 * w.b), vec3(0.30, 0.31, 0.32) * (0.85 + 0.3 * w.b), up) * (1.0 - 0.45 * smoothstep(-0.758, -0.762, vP.y));
+      c = mix(c * (0.90 + 0.2 * w.b), vec3(0.30, 0.31, 0.32) * (0.93 + 0.14 * w.b), up) * (1.0 - 0.45 * smoothstep(-0.758, -0.762, vP.y));
     }
   } else if (of >= ${SWITCHES}) { // whole panels of switches, in their own m from the middle
     vec2 b = of == ${SWITCHES} ? vec2(0.031, 0.098) : of == ${KEYS} ? vec2(0.075, 0.098) : vec2(0.190, 0.090); c *= 0.8 + 0.4 * w.b; rough = 0.34 + 0.12 * g.a + 0.12 * w.g; lean = (g.rg - 0.5) * 0.10; warm = of == ${OVERHEAD} ? 0.0 : 0.0030 / (0.016 + b.y - at.y);
@@ -141,7 +141,7 @@ void main() {
   n = normalize(n0 - T * lean.x - B * lean.y);
   // The light: straight from the lamps, turned with the relief, and what comes back from all around.
   vec4 m = texture(uStraight, vM); float k = clamp(vD.w, 0.0, 1.0); vec3 d = vD.xyz / max(k, 1e-4); float was = max(dot(normalize(vN), d), 0.10), now = max(dot(n, d), 0.0);
-  vec3 E = m.rgb * mix(1.0, min(now / was, 2.5), k) * (0.4 + 0.6 * nook) + vL.rgb * nook * m.a + vec3(1.0, 0.56, 0.22) * 9.0 * warm * (0.35 + 1.1 * max(dot(n, vec3(0.0, 0.8, 0.6)), 0.0)) * nook;
+  vec3 E = m.rgb * mix(1.0, min(now / was, 2.5), k) * (0.4 + 0.6 * nook) + vL.rgb * nook * m.a + vec3(1.0, 0.56, 0.22) * 7.0 * warm * (0.35 + 1.1 * max(dot(n, vec3(0.0, 0.8, 0.6)), 0.0)) * nook;
   E = E * (1.0 - lit) + power;
   float fine = (hash(gl_FragCoord.xy) - 0.5) / 255.0; // so that no steps are seen where it is dark
   o0 = vec4(sqrt(sqrt(clamp(E / 8.0, 0.0, 1.0))) + fine, sqrt(clamp(vL.a * nook * min(m.a, 1.0), 0.0, 1.0)) + fine); o1 = vec4(sqrt(clamp(c, 0.0, 1.0)) + fine, metal); float r4 = rough * rough * rough * rough; o2 = vec4(n * 0.5 + 0.5, log2(max(0.72 / r4 - 0.72, 1.0)) / 10.0);

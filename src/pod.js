@@ -31,7 +31,7 @@ function build() {
   const [nu, nv] = [72, 20]; // round it, and from the middle of the back to the front
   parts.push(paint(chart(grid(nu + 1, nv + 1, (i, j) => { const t = (j / nv) * far, c = Math.cos(t) * (Math.cos(t) ** 4 + Math.sin(t) ** 4) ** -0.25, p = wall((i / nu) * 2 * Math.PI, MID[2] + HALF[2] * Math.min(c, 0.99999)); return [p, leans(p)]; }), nu + 1, 1340, 440), [0, 0, 0], HULL)); // the first: lamps.js looks up in it what the walls send back
   // Before that only the floor, under the dashboard, and the foot of the walls.
-  const sill = (z) => -0.28 - 0.62 * Math.min(1, Math.max(0, (-0.40 - z) / 0.27)) ** 1.5, N = 32, M = 6;
+  const sill = (z) => -0.28 - 0.62 * Math.min(1, Math.max(0, (-0.41 - z) / 0.25)) ** 2, N = 32, M = 6;
   parts.push(paint(chart(grid(N + 1, M + 1, (i, j) => { const z = FRONT + 0.03 - 0.62 * (j / M), w4 = 1 - ((z - MID[2]) / HALF[2]) ** 4, y = Math.max(-(w4 ** 0.25) * 0.9999, (sill(z) - MID[1]) / HALF[1]), a = Math.atan2(y, Math.max(0, w4 - y ** 4) ** 0.25), p = wall(a - ((Math.PI + 2 * a) * i) / N, z).map((x, k) => (k < 2 ? MID[k] + (x - MID[k]) * 1.004 : x)); return [p, leans(p)]; }), N + 1, 560, 100), [0, 0, 0], HULL));
   // Flat arches, padded, and a thicker one round the opening.
   const arch = (z, wide, deep, c, from = -Math.PI / 2, to = 1.5 * Math.PI) => {

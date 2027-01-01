@@ -5,7 +5,7 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CatmullR
 import { assemble, chart, DASH, HALF, MID, model, OVER, paint, rise, SPOTS } from './lamps.js';
 import { BEAM, DRIVE, KEYS, LAMP, LEATHER, METAL, OVERHEAD, PAINT, RUBBER, SHELL, SWITCHES } from './wear.js';
 
-const [LIGHT, BLACK, DARK, STEEL, BRASS, TAN] = [[0.20, 0.205, 0.21], [0.016, 0.017, 0.019], [0.070, 0.073, 0.080], [0.50, 0.51, 0.53], [0.80, 0.53, 0.26], [0.27, 0.105, 0.042]];
+const [LIGHT, BLACK, DARK, STEEL, BRASS, TAN] = [[0.20, 0.205, 0.21], [0.016, 0.017, 0.019], [0.070, 0.073, 0.080], [0.50, 0.51, 0.53], [0.80, 0.53, 0.26], [0.19, 0.068, 0.027]];
 const WARM = [1.6, 0.80, 0.26], RED = [1.3, 0.16, 0.06];
 
 /* ---------- shapes ---------- */
@@ -44,7 +44,7 @@ function frame(way, top, W) {
   return parts;
 }
 const NEAR = [[[1.05, -0.60, -0.66], [0.90, 0.05, -0.86], [0.60, 0.50, -0.84], [0.45, 0.80, -0.25], [0.40, 0.90, 0.5]], [[0.60, 0.50, -0.84], [0.32, 0.545, -0.90], [0, 0.565, -0.92]], 0.026];
-const WIDE = [[[1.10, -0.52, -0.58], [1.10, -0.20, -0.69], [1.06, 0.20, -0.72], [0.90, 0.58, -0.66], [0.70, 0.80, -0.50], [0.60, 0.92, -0.26]], [[0.70, 0.80, -0.50], [0.38, 0.855, -0.66], [0, 0.875, -0.72]], 0.020];
+const WIDE = [[[1.10, -0.52, -0.58], [1.10, -0.20, -0.69], [1.06, 0.20, -0.72], [0.90, 0.58, -0.66], [0.70, 0.80, -0.50], [0.655, 0.875, -0.395]], [[0.70, 0.80, -0.50], [0.38, 0.855, -0.66], [0, 0.875, -0.72]], 0.022];
 
 /** On a screen one sees the frame, and of the dashboard only the top, at the lower edge of the picture. */
 export const ledge = () => model(() => {
@@ -111,7 +111,7 @@ export const dashboard = () => model(() => {
     }
   };
   const strip = (d, h, r, c, of) => parts.push(paint(new TubeGeometry(curve(us.map((u) => at(u, d, h)).filter((p, i, a) => !i || Math.hypot(p[0] - a[i - 1][0], p[2] - a[i - 1][2]) > 1e-3)), 64, r, 5), c, of));
-  sweep([[-0.34, -0.30], [-0.20, -0.04], [-0.105, 0.078], [-0.050, 0.110], [-0.012, 0.117], [0.010, 0.1115], [0.011, 0.1035], [-0.004, 0.0985]], DARK, LEATHER, { seam: [-0.030, 0.1145], fine: 2, cell: 0.0016 });
+  sweep([[-0.34, -0.30], [-0.20, -0.04], [-0.105, 0.078], [-0.050, 0.110], [-0.012, 0.117], [0.010, 0.1115], [0.011, 0.1035], [-0.004, 0.0985]], [0.034, 0.036, 0.042], LEATHER, { seam: [-0.030, 0.1145], fine: 2, cell: 0.0016 });
   sweep([[-0.004, 0.0985], face(0.108, -0.006)], BLACK, RUBBER, { smooth: false, cell: 0.004 });
   sweep([face(0.108, -0.006), face(0.054, -0.006), face(0, -0.006), face(-0.054, -0.006), face(-0.108, -0.006)], [0.15, 0.155, 0.165], METAL, { smooth: false, cell: 0.0012 });
   sweep([face(-0.108, -0.006), [0.072, -0.096], [0.118, -0.097], [0.160, -0.106], [0.177, -0.128], [0.162, -0.156], [0.118, -0.168]], TAN, LEATHER, { seam: [0.106, -0.096], cell: 0.0009 });

@@ -1,7 +1,7 @@
 // The hull of the ship, the lamps in it, and how all of it is seen. Nothing in there moves but you, so what the lamps give
 // is worked out once, before the first flight, together with what each thing is made of (wear.js): for each mm or so of a
 // surface how much light falls on it, its color, and how it leans and shines. To draw a point is then to look these up.
-import { BufferAttribute, BufferGeometry, Camera, Color, DataTexture, DepthTexture, FloatType, GLSL3, HalfFloatType, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, Scene, ShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
+import { BufferAttribute, BufferGeometry, Camera, Color, DataTexture, DepthTexture, FloatType, GLSL3, HalfFloatType, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, LinearMipmapNearestFilter, Matrix4, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, Scene, ShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COLOUR, rel } from './glsl.js';
 import { BLANK, DRIVE, LAMP, METAL, WEAR, gloss, surfaces, worn } from './wear.js';
@@ -13,7 +13,7 @@ const v3 = (v) => `vec3(${v.map((x) => x.toFixed(4)).join(', ')})`, f4 = (x) => 
 
 /** The dashboard ducks down in the middle. How much higher it is x m to the side: a small step beside the middle screen, then a gentle slope. */
 const run = (t) => (t <= 0 ? 0 : t >= 1 ? t - 0.5 : t * t * t * (1 - 0.5 * t)), step = (t) => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); };
-export const rise = (x) => { const t = (Math.abs(x) - 0.236) / 0.096; return 0.024 * step(t) + 0.0164 * run(t) - 0.033 * run((Math.abs(x) - 0.80) / 0.30); };
+export const rise = (x) => { const t = (Math.abs(x) - 0.236) / 0.096; return 0.010 * step(t) + 0.0182 * run(t) - 0.045 * run((Math.abs(x) - 0.80) / 0.30); };
 export const DASH = { y: -0.615, z: -0.945, tilt: -0.56, x: 0.542, side: -0.803, yaw: 0.50 }; // m and rad: the middle of its band, and where the screens at the sides are
 
 /** pod(): below 0 inside. clearOf(): whether someone at p sees out in the direction d. */
@@ -65,15 +65,15 @@ function points() {
   const all = [], unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
   const spot = (at, to, edge, c, r = 0.016) => all.push({ at, r, to: unit(to.map((x, i) => x - at[i])), edge, c });
   const line = (a, b, to, n, c, r = 0.03) => { for (let i = 0; i < n; i++) { const f = (i + 0.5) / n; all.push({ at: a.map((x, k) => x + (b[k] - x) * f), r, to: unit(to), edge: -1, c: many(c, 1 / n) }); } };
-  spot(...SPOTS[0], 0.945, many(TUNGSTEN, 3.4)); spot(...SPOTS[1], 0.955, many(TUNGSTEN, 2.1)); // over the dashboard
+  spot(...SPOTS[0], 0.945, many(TUNGSTEN, 1.9)); spot(...SPOTS[1], 0.955, many(TUNGSTEN, 1.3)); // over the dashboard
   for (const s of [-1, 1]) {
     line([s * 0.44, 0.845, 0.17], [s * 0.44, 0.845, 1.09], [0, -1, 0], 4, many(ICE, 0.055), 0.09);
     line([s * 0.600, -0.845, 0.20], [s * 0.600, -0.845, 1.20], [-s, -0.5, 0], 6, many(AMBER, 0.075), 0.04);
     line([s * 1.145, -0.12, -0.318], [s * 1.145, 0.44, -0.318], [-s, 0, -0.1], 4, many(ICE, 0.16), 0.03);
     line([s * 0.30, DASH.y + 0.085, -0.90], [s * 0.95, DASH.y + 0.20, -0.58], [-0.3 * s, -0.5, 0.8], 2, many(TUNGSTEN, 0.020), 0.05); // the strip under the hood, for what is far from it
   }
-  line([-0.985, 0.352, 0.58], [-0.985, 0.352, 0.82], [0.25, -1, 0], 3, many(TUNGSTEN, 0.34)); line([0.985, 0.352, 0.94], [0.985, 0.352, 1.18], [-0.25, -1, 0], 3, many(TUNGSTEN, 0.28));
-  line([-0.13, 0.728, 1.30], [0.13, 0.728, 1.30], [0, -1, 0.12], 3, many(DAY, 0.62)); spot([0, 0.615, 1.33], [0, 0.2, 1.1], -1, many(TEAL, 0.016));
+  line([-0.985, 0.352, 0.58], [-0.985, 0.352, 0.82], [0.25, -1, 0], 3, many(TUNGSTEN, 0.24)); line([0.985, 0.352, 0.94], [0.985, 0.352, 1.18], [-0.25, -1, 0], 3, many(TUNGSTEN, 0.20));
+  line([-0.13, 0.728, 1.30], [0.13, 0.728, 1.30], [0, -1, 0.12], 3, many(DAY, 0.48)); spot([0, 0.615, 1.33], [0, 0.2, 1.1], -1, many(TEAL, 0.016));
   for (const x of [-1, 0, 1]) for (const k of [-0.11, 0.11]) spot([0.542 * x + k * (x ? 0.88 : 1), DASH.y + rise(0.542 * x + k), -0.935 + 0.135 * Math.abs(x) + k * x * 0.48], [0.18 * x, 0.1, 0.4], -1, many(GLASS, 0.022), 0.06); // and the screens
   return all;
 }
@@ -82,7 +82,7 @@ function points() {
 const solid = BOXES.filter((o) => !o.small && !(o.row && o.at[2] !== 0.70)), LAMPS = points(), [CT, ST] = [Math.cos(DASH.tilt), -Math.sin(DASH.tilt)];
 const SOLIDS = /* glsl */ `
 ${POD}
-float rise(float x) { float t = (x - 0.236) / 0.096, s = clamp(t, 0.0, 1.0), u = (x - 0.80) / 0.30, r = clamp(u, 0.0, 1.0); return 0.024 * s * s * (3.0 - 2.0 * s) + 0.0164 * (s * s * s * (1.0 - 0.5 * s) + max(t - 1.0, 0.0)) - 0.033 * (r * r * r * (1.0 - 0.5 * r) + max(u - 1.0, 0.0)); }
+float rise(float x) { float t = (x - 0.236) / 0.096, s = clamp(t, 0.0, 1.0), u = (x - 0.80) / 0.30, r = clamp(u, 0.0, 1.0); return 0.010 * s * s * (3.0 - 2.0 * s) + 0.0182 * (s * s * s * (1.0 - 0.5 * s) + max(t - 1.0, 0.0)) - 0.045 * (r * r * r * (1.0 - 0.5 * r) + max(u - 1.0, 0.0)); }
 float room(vec3 p) { vec3 q = (p - ${v3(MID)}) / ${v3(HALF)}, g = 4.0 * q * q * q / ${v3(HALF)}; float l = max(length(g), 0.8); return -pod(p) / l; } // m to the wall, about
 float block(vec3 q, vec3 b, float r) { q = abs(q) - b + r; return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - r; }
 float things(vec3 p) {
@@ -219,7 +219,7 @@ void main() { int i = int(aId + 0.5); ivec2 at = ivec2(i % ${WIDE}, i / ${WIDE})
     yield* draw(quad, to, Math.ceil(tall / 12)); uP.dispose(); uN.dispose();
     // And now what it all looks like.
     const { tall: high, flat } = m.geometry.userData, skin = new WebGLRenderTarget(SHEET, high, { count: 3, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: false, anisotropy: 2, depthBuffer: false });
-    W.uStraight.value = light.get(m).texture; [W.uLight.value, W.uWay.value] = to.textures; empty(skin);
+    skin.textures[1].minFilter = skin.textures[2].minFilter = LinearMipmapNearestFilter; W.uStraight.value = light.get(m).texture; [W.uLight.value, W.uWay.value] = to.textures; empty(skin);
     yield* draw(new Mesh(flat, wear), skin, 6, () => { for (const t of skin.textures) t.generateMipmaps = true; });
     const U = m.material.uniforms; [U.uLight.value, U.uWay.value] = to.textures; [U.uA.value, U.uB.value, U.uC.value] = skin.textures; m.light.to = to; m.light.skin = skin; U.uBlank.value.set(8 / SHEET, 8 / high);
     flat.dispose(); delete m.geometry.userData.flat; if (m !== hull) { light.get(m).dispose(); delete m.light.sharp; }
