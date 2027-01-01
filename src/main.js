@@ -429,7 +429,7 @@ function goFly(i, s = game.flown ? game.sky ?? 0 : 0) {
   if (!game.flown) { game.flown = true; space.left.forEach((l, i) => l.forEach((_, k) => { l[k] = !path.sky.includes(i * 5 + k); })); space.own = space.far = 0; game.zero = { own: 0, far: 0 }; }
   game.zero = { own: space.own, far: space.far };
   game.s = s; game.got = space.got;
-  toMode('fly'); tune(s, true); space.hide(false);
+  toMode('fly'); tune(s, true); space.hide(false); if (!headset.session) fly.light(renderer);
   space.arrive(i, game.c); space.arrive(i, game.c);
   fly.spin.set(0, 0, 0); fly.push.set(0, 0, 0); fly.course = null;
   game.since = 0; game.goal = next(); if (game.level) return;
@@ -835,7 +835,7 @@ function sit() {
 $('vr').onclick = async () => {
   sound.start();
   try {
-    space.warm(renderer); fly.pod.light(renderer, [fly.board]);
+    space.warm(renderer); fly.light(renderer, true);
     await headset.start(() => { if (kiosk) anew(); headset.tools.visible = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); lens.cut(); resize(true); if (input.active && !kiosk) openOptions(true); });
     headset.tools.visible = true;
     if (game.options) openOptions(false);

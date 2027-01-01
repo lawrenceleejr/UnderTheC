@@ -25,6 +25,15 @@ bool dashed(vec3 p, vec3 d) {
 }
 bool clearOf(vec3 p, vec3 d) { return opening(p, d) > 0.0 && !dashed(p, d); }`;
 
+/** What a mirror at p shows in the direction r, if it is this rough: the lamps and the walls, or through the window. */
+export const AROUND = /* glsl */ `
+vec3 around(vec3 p, vec3 r, float a) {
+  vec3 in_ = vec3(0.085, 0.083, 0.078) * (0.75 + 0.45 * r.y); float w = 0.05 + 0.6 * a, out_ = r.z < 0.0 ? smoothstep(-w, w, p.z < ${FRONT.toFixed(2)} ? -r.z : opening(p, r)) * smoothstep(-0.55 - 0.4 * a, -0.20, r.y) : 0.0;
+  if (r.y > 0.02) { float t = (0.855 - p.y) / r.y; vec3 at = p + r * t; float s = a * a * t + 0.012, x = abs(abs(at.x) - 0.44) - 0.022, z = abs(at.z - 0.63) - 0.46; in_ += vec3(1.0, 0.94, 0.86) * 2.2 * smoothstep(s, -s, x) * smoothstep(s, -s, z) * min(1.0, 0.045 / s); }
+  float q = max(dot(r, uPlanet), 0.0);
+  return mix(in_, vec3(0.012, 0.015, 0.023) + uGlow * (1.5 * pow(q, 2.0) + mix(6.0, 1.0, a) * pow(q, mix(26.0, 5.0, a))), out_);
+}`;
+
 /* ---------- what stands in it ---------- */
 const [CLOTH, SHELL, DARK, STEEL, ORANGE] = [[0.085, 0.175, 0.235], [0.46, 0.47, 0.475], [0.085, 0.09, 0.10], [0.36, 0.37, 0.385], [0.80, 0.30, 0.045]];
 const [METAL, SOFT, LAMP] = [0, 1, 2]; // what it is made of
@@ -113,7 +122,7 @@ vec3 direct(vec3 p, vec3 n, bool fine) {
     to = vec3(side * 0.625, -0.81, mix(0.20, 1.20, f)) - p; d = length(to); to /= d;
     e = max(dot(n, to), 0.0) * max(0.0, 0.35 - side * to.x * -0.65) / (d * d + 0.01); if (e > 0.0) L += AMBER * 0.020 / float(m) * e * (fine ? free(p, to, d - 0.03) : 1.0);
   }
-  for (int i = 0; i < 3; i++) { float x = float(i - 1); vec3 at = vec3(0.542 * x, -0.383, -0.90 + 0.10 * abs(x)), to = at - p; float d = length(to); to /= d; L += SCREEN * 0.010 * max(dot(n, to), 0.0) * max(dot(-to, normalize(vec3(-0.5 * x, 0.36, 0.9))), 0.0) / (d * d + 0.04); }
+  for (int i = 0; i < 3; i++) { float x = float(i - 1); vec3 at = vec3(0.542 * x, -0.383, -0.90 + 0.10 * abs(x)), to = at - p; float d = length(to); to /= d; L += SCREEN * 0.016 * max(dot(n, to), 0.0) * max(dot(-to, normalize(vec3(-0.5 * x, 0.36, 0.9))), 0.0) / (d * d + 0.04); }
   return L;
 }
 void main() {
@@ -197,6 +206,7 @@ void main() {
 }`,
   }));
   m.frustumCulled = false; m.visible = false;
-  m.light = (renderer, others = []) => { if (own.uLight.value) return; m.geometry = build(); for (const o of [...others, m]) { m.light.to = bake(renderer, o.geometry, o === m); o.material.uniforms.uLight.value = m.light.to.texture; } };
+  m.light = (renderer, others = []) => { if (own.uLight.value) return; m.geometry = build(); m.glow(renderer, ...others, m); };
+  m.glow = (renderer, ...all) => { for (const o of all) if (!o.material.uniforms.uLight.value) o.material.uniforms.uLight.value = bake(renderer, o.geometry, o === m).texture; };
   return m;
 }

@@ -39,8 +39,8 @@ function button(g, z, x, y, w, h, hover, size = 40) {
 }
 /** The black glass of a screen in the ship. */
 export function pane({ g, canvas: { width: w, height: h } }) {
-  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#050709'; g.fillRect(0, 0, w, h);
-  const s = g.createLinearGradient(0, 0, w * 0.6, h); s.addColorStop(0, 'rgba(150,190,210,0.10)'); s.addColorStop(0.45, 'rgba(150,190,210,0.03)'); s.addColorStop(0.451, 'rgba(0,0,0,0)'); g.fillStyle = s; g.fillRect(0, 0, w, h);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+  const s = g.createRadialGradient(w / 2, h * 0.45, 0, w / 2, h * 0.45, w * 0.62); s.addColorStop(0, '#020405'); s.addColorStop(1, '#000101'); g.fillStyle = s; g.fillRect(0, 0, w, h);
 }
 /** A menu of rows: { title }, { cols, buttons, high } or { slider: { label, text, v, max, set } }. Returns nothing, but leaves its zones on the sheet. */
 export function menu(m, rows, hover) {
