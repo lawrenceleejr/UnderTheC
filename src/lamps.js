@@ -283,7 +283,7 @@ void main() {
   float s = clamp(0.3 - 2.0 * r.z, 0.0, 1.0) * open;
   L += (c * open + F * s * 2.0) * uSky;
   // And what falls in, unless something is in the way.
-  float d = dot(n, uKey.xyz); if (d > 0.0 && uKeyC.g > 1e-4) { float k = min(K, uKey.w); L += uKeyC * (lets(vS, vH.z) * blades(vH) * d) * (c * 1.1 + F * min((0.1 + 0.10 * k) * exp2(k * (dot(r, uKey.xyz) - 1.0)), 20.0)); }
+  float d = dot(n, uKey.xyz); if (d > 0.0 && uKeyC.g > 1e-4) { float k = min(K, uKey.w); L += uKeyC * (lets(vS, vH.z) * blades(vH) * d) * (c * 1.7 + F * min((0.1 + 0.10 * k) * exp2(k * (dot(r, uKey.xyz) - 1.0)), 20.0)); }
   gl_FragColor = develop(L);
 }`,
 });

@@ -65,7 +65,7 @@ vec3 hue(float k) { return k < 0.5 ? vec3(0.05, 0.85, 0.72) : k < 1.5 ? vec3(1.0
 /** Paint comes off at edges first. \`edge\`: m to the nearest. */
 void chipped(float edge, vec4 w) { float e = exp(-max(edge, 0.0) * 260.0), k = smoothstep(0.60, 0.66, 0.42 * w.b + 0.52 * e) ; c = mix(c, vec3(0.26, 0.25, 0.235), k); metal = mix(metal, 1.0, k); rough = mix(rough, 0.42, k); c *= 1.0 + 0.5 * e * (1.0 - k) * w.b; }
 /** What has run down a wall for years: how much of it is \`down\` m below where it came from. */
-float ran(float across, float down) { return smoothstep(0.50, 0.74, textureLod(uWorn, vec2(across * 1.7, down * 0.10 + 0.37), 1.0).b); }
+float ran(float across, float down) { return smoothstep(0.50, 0.74, textureLod(uWorn, vec2(across * 5.0, down * 0.10 + 0.37), 1.0).b); }
 void stain(float k) { c = mix(c, vec3(0.020, 0.013, 0.008), clamp(k, 0.0, 0.85)); rough = mix(rough, 0.62, clamp(k, 0.0, 1.0)); }
 /** Scratches down to the primer, in patches. */
 void scraped(vec4 w, float much) { float k = smoothstep(0.30, 0.75, w.r) * smoothstep(0.35, 0.65, w.b) * much; c = mix(c, vec3(0.21, 0.205, 0.195), k); rough = mix(rough, 0.36, k); }
