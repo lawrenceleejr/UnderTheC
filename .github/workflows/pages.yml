@@ -28,7 +28,7 @@ jobs:
             public/world.bin.gz
             public/world.json
             public/ground.json
-          key: world-${{ hashFiles('scripts/*.mjs', 'src/daylight.js', 'src/barn.js') }}
+          key: world-${{ hashFiles('scripts/world.mjs', 'scripts/bake.mjs', 'scripts/ground.mjs', 'src/daylight.js', 'src/barn.js') }}
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
