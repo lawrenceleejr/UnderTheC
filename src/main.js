@@ -127,6 +127,7 @@ function toMode(mode) {
   $('frames').hidden = !diagram(); document.body.classList.toggle('diagram', diagram());
   [...$('frames').children].forEach((b, i) => { b.lastChild.textContent = (mode === 'lab' ? ['Platform', 'Train', 'You'] : mode === 'bell' ? ['Ground', 'Rear rocket', 'You'] : ['Barn', 'Ladder', 'You'])[i]; });
   $('ways').hidden = $('names').hidden = mode !== 'fly' || !!game.level;
+  for (const id of ['mark', 'mark2', 'star0', 'star1']) $(id).hidden = true;
   count();
 }
 /** On foot, or beside the barn. */
