@@ -49,11 +49,11 @@ export class Sound {
     const cut = new BiquadFilterNode(ctx, { type: 'highpass', frequency: 38 });
     cut.connect(this.out).connect(new DynamicsCompressorNode(ctx, { threshold: -8, ratio: 8, attack: 0.004 })).connect(ctx.destination);
     this.mix = cut;
-    const n = ctx.sampleRate * 4, hall = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: ctx.sampleRate });
+    const n = Math.round(ctx.sampleRate * 2.6), hall = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: ctx.sampleRate });
     for (let c = 0; c < 2; c++) {
       const d = hall.getChannelData(c);
       let low = 0;
-      for (let i = 0; i < n; i++) { const t = i / n; low += (Math.random() * 2 - 1 - low) * (0.45 * (1 - t) ** 2 + 0.03); d[i] = low * Math.exp(-5.5 * t) * Math.min(1, i / 900); }
+      for (let i = 0; i < n; i++) { const t = (0.65 * i) / n; low += (Math.random() * 2 - 1 - low) * (0.45 * (1 - t) ** 2 + 0.03); d[i] = low * Math.exp(-5.5 * t) * Math.min(1, i / 900, (n - i) / 30000); }
     }
     this.wet = new GainNode(ctx, { gain: 0.9 });
     this.wet.connect(new ConvolverNode(ctx, { buffer: hall })).connect(this.mix);
@@ -153,37 +153,37 @@ export class Sound {
   /** A foot comes down, the left one and then the right one: on `stone`, `grass` or `wood`. */
   step(fast, on = 'stone') {
     const pan = (this.foot = -(this.foot ?? 0.12)), k = (0.8 + 0.5 * fast) * between(0.8, 1.15), d = between(0.9, 1.12);
-    if (on === 'grass') { this.burst(0.34 * k, 1500 * d, 520, 0.17, { type: 'bandpass', Q: 0.7, attack: 0.035, wet: 0.02, pan }); this.burst(0.5 * k, 210, 90, 0.10, { wet: 0, pan }); return; }
-    if (on === 'wood') { this.burst(1.5 * k, 240 * d, 190, 0.16, { type: 'bandpass', Q: 5, attack: 0.003, wet: 0.16, pan }); this.burst(0.28 * k, 1300 * d, 700, 0.04, { type: 'bandpass', attack: 0.002, wet: 0.1, pan }); return; }
-    this.burst(0.62 * k, 430 * d, 130, 0.09, { attack: 0.003, wet: 0.10, pan }); this.burst(0.17 * k, 2300 * d, 1100, 0.045, { type: 'bandpass', Q: 0.8, attack: 0.002, after: 0.012, wet: 0.12, pan });
+    if (on === 'grass') { this.burst(0.28 * k, 1500 * d, 520, 0.17, { type: 'bandpass', Q: 0.7, attack: 0.035, wet: 0.02, pan }); this.burst(0.5 * k, 210, 90, 0.10, { wet: 0, pan }); return; }
+    if (on === 'wood') { this.burst(3.2 * k, 240 * d, 190, 0.16, { type: 'bandpass', Q: 5, attack: 0.003, wet: 0.16, pan }); this.burst(0.55 * k, 1300 * d, 700, 0.04, { type: 'bandpass', attack: 0.002, wet: 0.1, pan }); return; }
+    this.burst(1.1 * k, 430 * d, 130, 0.09, { attack: 0.003, wet: 0.10, pan }); this.burst(0.28 * k, 2300 * d, 1100, 0.045, { type: 'bandpass', Q: 0.8, attack: 0.002, after: 0.012, wet: 0.12, pan });
   }
   /** A heavy door of boards, slammed: the blow, the crack of the wood, the frame that takes it, and the rattle after. */
   slam(loud = 1, pan = 0) {
     if (!this.ctx) return;
-    const t = this.ctx.currentTime, hit = { pan, attack: 0.002, type: 'bandpass' }, o = this.note(t, 38, 1.1 * loud, { attack: 0.002, release: 0.30, pan, wet: 0.2 });
+    const t = this.ctx.currentTime, hit = { pan, attack: 0.002, type: 'bandpass' }, o = this.note(t, 38, 0.7 * loud, { attack: 0.002, release: 0.30, pan, wet: 0.2 });
     o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(52, t + 0.12);
-    this.burst(13 * loud, 640, 330, 0.55, { ...hit, Q: 1.1, wet: 0.22 }); // boards
-    this.burst(11 * loud, 1500, 800, 0.24, { ...hit, Q: 0.9, wet: 0.25 }); // the crack; and small loudspeakers have only this
-    this.burst(6 * loud, 3600, 2000, 0.09, { ...hit, Q: 0.7, wet: 0.3 });
-    [0.085, 0.150, 0.205, 0.250].forEach((after, i) => this.burst(6.0 * loud * 0.6 ** i, between(1000, 1600), 500, 0.13, { ...hit, Q: 2, wet: 0.2, after }));
+    this.burst(5.4 * loud, 640, 330, 0.55, { ...hit, Q: 1.1, wet: 0.22 }); // boards
+    this.burst(4.0 * loud, 1500, 800, 0.24, { ...hit, Q: 0.9, wet: 0.25 }); // the crack; and small loudspeakers have only this
+    this.burst(2.2 * loud, 3600, 2000, 0.09, { ...hit, Q: 0.7, wet: 0.3 });
+    [0.085, 0.150, 0.205, 0.250].forEach((after, i) => this.burst(3.6 * loud * 0.6 ** i, between(1000, 1600), 500, 0.13, { ...hit, Q: 2, wet: 0.2, after }));
   }
   /** A thread that tears. */
   snap(loud = 1, pan = 0) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, o = this.note(t, 88, 0.30 * loud, { attack: 0.001, release: 0.5, pan, wet: 0.8, type: 'triangle' });
     o.frequency.setValueAtTime(1500, t); o.frequency.exponentialRampToValueAtTime(170, t + 0.35);
-    this.burst(9 * loud, 2600, 1300, 0.10, { type: 'bandpass', Q: 0.9, wet: 0.5, pan, attack: 0.001 });
+    this.burst(4.2 * loud, 2600, 1300, 0.10, { type: 'bandpass', Q: 0.9, wet: 0.5, pan, attack: 0.001 });
   }
-  launch() { this.burst(1.1, 2400, 300, 0.45, { type: 'bandpass', wet: 0.5 }); this.burst(0.9, 180, 60, 0.16, { attack: 0.003 }); }
-  thud() { this.burst(1.0, 160, 45, 0.5); this.burst(0.30, 620, 180, 0.18, { attack: 0.003 }); }
-  click() { if (this.ctx) this.note(this.ctx.currentTime, 84, 0.10, { attack: 0.004, release: 0.15 }); }
+  launch() { this.burst(0.8, 2400, 300, 0.45, { type: 'bandpass', wet: 0.5 }); this.burst(0.9, 180, 60, 0.16, { attack: 0.003 }); }
+  thud() { this.burst(2.6, 160, 45, 0.5); this.burst(0.9, 620, 180, 0.18, { attack: 0.003 }); }
+  click() { if (this.ctx) this.note(this.ctx.currentTime, 84, 0.13, { attack: 0.004, release: 0.15 }); }
   /** Light goes past an orb of the slider: `k`, 0 real light … 1 as slow as it gets. */
-  notch(k) { if (this.ctx) this.note(this.ctx.currentTime, 98 - 36 * k, 0.055 + 0.05 * k, { attack: 0.003, release: 0.09, type: 'triangle' }); }
+  notch(k) { if (this.ctx) this.note(this.ctx.currentTime, 98 - 36 * k, 0.09 + 0.08 * k, { attack: 0.003, release: 0.09, type: 'triangle' }); }
   /** What one expected was right, or it was something else. It never scolds. */
   answer(right) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime + 0.05, r = (this.root ?? 2) + 60;
-    if (right) { this.bell(t, r + 7, 0.11); this.bell(t + 0.11, r + 14, 0.11); } else this.note(t, r - 5, 0.13, { attack: 0.02, release: 0.5, wet: 0.5 });
+    if (right) { this.bell(t, r + 7, 0.07); this.bell(t + 0.11, r + 14, 0.08); } else this.note(t, r - 5, 0.13, { attack: 0.02, release: 0.5, wet: 0.5 });
   }
   /** Something is done: the chord that is played just now, upward. `all`: a whole chapter. */
   well(all = false) {
@@ -192,8 +192,8 @@ export class Sound {
     (all ? [0, 7, 11, 14, 19, 23, 26] : [7, 11, 14, 19]).forEach((d, i) => this.bell(t + i * (all ? 0.13 : 0.09), r + d, 0.085));
     if (all) for (const d of [-24, -12, -5]) this.note(t + 0.1, r + d, 0.10, { attack: 0.5, hold: 0.8, release: 3, wet: 0.6 });
   }
-  /** The dark between two places: a breath in, and out on the other side. */
-  away() { this.burst(0.35, 260, 620, 1.9, { type: 'bandpass', Q: 0.8, attack: 0.55, wet: 0.7 }); }
+  /** The dark between two places: a breath in, and out on the other side. `short`: only to another point of view. */
+  away(short) { this.burst(short ? 0.22 : 0.35, 260, 620, short ? 1.1 : 1.9, { type: 'bandpass', Q: 0.8, attack: short ? 0.33 : 0.55, wet: 0.7 }); }
   /** A sound that is made already, `rate` times as fast. */
   play(name, loud, rate = 1, at = 0, { after = 0, wet = 0.5 } = {}) {
     if (!this.ctx) return;
@@ -203,7 +203,7 @@ export class Sound {
   /** A clock strikes the note `n`. */
   strike(n, loud, rate = 1, at = 0, after = 0) { this.play('bell', loud, (rate * hz(n)) / A, at, { after, wet: 0.7 }); }
   /** The works of a clock, near by; and of one that was thrown, `rate` times as fast as mine: lower, and less often. */
-  tick(loud, rate = 1, at = 0) { if (this.ctx) this.note(this.ctx.currentTime, 88 + 12 * Math.log2(rate), 0.10 * loud, { attack: 0.002, release: 0.07, pan: at, wet: 0.25 }); }
+  tick(loud, rate = 1, at = 0) { if (this.ctx) this.note(this.ctx.currentTime, 88 + 12 * Math.log2(rate), 0.20 * loud, { attack: 0.002, release: 0.07, pan: at, wet: 0.25 }); }
   /** A bird, high up. */
   chirp(loud, rate = 1, at = 0) {
     if (!this.ctx) return;
@@ -214,7 +214,7 @@ export class Sound {
   /** Grains of ice on the hull. */
   ice(loud, n = 1) { for (let i = 0; i < n; i++) { const f = between(2600, 7000); this.burst(loud * between(0.4, 1), f, f * 0.8, between(0.02, 0.05), { type: 'bandpass', Q: 7, attack: 0.001, wet: 0.5, pan: between(-0.9, 0.9), after: Math.random() * 0.06 * n }); } }
   /** All ten pins. */
-  pins() { for (let i = 0; i < 12; i++) { const f = between(620, 1350); this.burst(4.2 * 0.86 ** i, f, f * 0.96, between(0.07, 0.14), { type: 'bandpass', Q: 9, attack: 0.001, wet: 0.35, pan: between(-0.4, 0.4), after: i ? between(0.01, 0.10) + 0.035 * i : 0 }); } }
+  pins() { for (let i = 0; i < 12; i++) { const f = between(620, 1350); this.burst(6.5 * 0.86 ** i, f, f * 0.96, between(0.07, 0.14), { type: 'bandpass', Q: 9, attack: 0.001, wet: 0.35, pan: between(-0.4, 0.4), after: i ? between(0.01, 0.10) + 0.035 * i : 0 }); } }
   /** Something falls in on itself. */
   collapse(time, mine) {
     if (!this.ctx) return;
@@ -237,9 +237,9 @@ export class Sound {
   hear({ wind = 0, thrust = 0, ship = false, idle = true, shift = 1 }) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, to = (p, v, k = 0.15) => p.setTargetAtTime(v, t, k), on = ship ? (idle ? 1 : 0.25) : 0;
-    to(this.air.g, ship ? 0.012 * on + 0.10 * thrust : 0.006 + 0.05 * wind * wind); to(this.air.f, ship ? 480 + 420 * thrust : 240 + 300 * wind); // a breath of air: more of it is only a hiss
+    to(this.air.g, ship ? 0.03 * on + 0.18 * thrust : 0.006 + 0.05 * wind * wind); to(this.air.f, ship ? 480 + 420 * thrust : 240 + 300 * wind); // a breath of air: more of it is only a hiss
     to(this.engine.g, 0.09 * on + (ship ? 0.62 * thrust : 0)); to(this.engine.f, 85 + 230 * thrust);
-    this.hum.forEach((h, i) => { to(h.g, [0.050, 0.028, 0.006][i] * (on + (ship ? 1.4 * thrust : 0)), 0.35); to(h.o.frequency, [41, 82.6, 247][i] * (1 + 0.22 * thrust) * shift, 0.4); });
+    this.hum.forEach((h, i) => { to(h.g, [0.050, 0.028, 0.016][i] * (on + (ship ? 1.4 * thrust : 0)), 0.35); to(h.o.frequency, [41, 82.6, 247][i] * (1 + 0.22 * thrust) * shift, 0.4); });
     for (const k in this.voices) { const v = this.voices[k]; if (v.kept) v.kept = false; else { this.end(v); delete this.voices[k]; } }
   }
 }

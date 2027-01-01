@@ -39,7 +39,7 @@ export class Ears {
     const { game } = this, { sound, space, headset, ride } = game;
     sound.worn = !!headset.session;
     if (!sound.ctx) { this.mode = game.mode; this.dark = game.dark; this.s = game.s; return; }
-    if (game.dark < this.dark && this.dark > 0.98 && game.dark > 0) sound.away((this.dark - game.dark) / dt > 2.4);
+    const darker = game.dark < this.dark; if (darker && !this.darker && game.dark > 0) sound.away((this.dark - game.dark) / dt > 2.4); this.darker = darker;
     if (game.mode === 'end' && this.mode !== 'end') sound.rest(4.5); // after the collapse
     // The slider goes past an orb.
     if (this.mode !== game.mode || ride.on || game.since < 0.4 || game.dark < 0.9) this.s = game.s;
@@ -47,7 +47,7 @@ export class Ears {
     this.mode = game.mode; this.dark = game.dark;
     // For someone who falls from rest, light from the world behind is shifted by 1/(1 + √(rs/R)): by half at the edge.
     const cents = game.mode === 'fly' && space.inside ? -1200 * Math.log2(1 + 1 / Math.sqrt(space.inside.R)) : clamp(140 * Math.log(game.aim / game.c), -160, 160);
-    if (Math.abs(cents - this.cents) > 0.5) sound.bend(this.cents = cents, space.inside ? 0.5 : 0.1);
+    if (Math.abs(cents - this.cents) > 2) sound.bend(this.cents = cents, space.inside ? 0.5 : 0.1);
     if (game.mode === 'walk' || game.mode === 'title') this.town(run); else if (game.mode === 'fly') this.sky(run); else this.call = null;
   }
 
