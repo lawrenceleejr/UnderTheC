@@ -7,6 +7,9 @@ import { SCREENS } from './cabin.js';
 import { controller } from './controller.js';
 import { hand } from './hands.js';
 import { Tips } from './tips.js';
+import { Tunnel } from './comfort.js';
+import { Pinch } from './pinch.js';
+import { numbers, times } from './screens.js';
 import { covers, face, meets, menu, overlap, pane, sheet as plane, words as write } from './sheet.js';
 
 /** The arrow of the whole game, in rods, along x. */
@@ -40,14 +43,15 @@ export class Headset {
     this.dot = new Mesh(new SphereGeometry(0.008, 16, 12), new MeshBasicMaterial({ color: 0xffffff, depthTest: false, toneMapped: false, transparent: true })); this.dot.renderOrder = 44;
     this.hands = { left: controller('left', 'Y  Menu', 'X  Light travel time', 'Trigger  Faster light'), right: controller('right') };
     this.tips = { left: new Tips('left', this.hands.left), right: new Tips('right', this.hands.right) };
-    this.own = { left: hand('left'), right: hand('right') }; // without controllers: your hands
+    this.own = { left: hand('left'), right: hand('right') }; this.pinches = { left: new Pinch(), right: new Pinch() }; // without controllers: your hands
+    this.tunnel = new Tunnel();
     this.words.material.opacity = 0;
     this.pointer = new Mesh(arrow(), new MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.85, depthTest: false }));
     this.pointer.renderOrder = 41;
     this.star = ['one star', 'the same star'].map((name) => { // rings around two places in the sky
       const m = plane(3, 2, 384, 256), { g } = m; g.strokeStyle = g.fillStyle = '#ffc46b'; g.lineWidth = 3; g.beginPath(); g.arc(192, 128, 48, 0, 6.2832); g.stroke(); g.font = '400 30px Inter, sans-serif'; g.textAlign = 'center'; g.fillText(name, 192, 58); m.map.needsUpdate = true; m.visible = false; return m;
     });
-    this.tools.add(...this.star, this.wrist, this.words, this.race, this.fall, this.chart, this.pointer, this.menu, this.tab, this.bar, this.credits, this.ray, this.dot, this.hands.left, this.hands.right, this.hands.left.label, this.hands.right.label, this.tips.left, this.tips.right, this.own.left, this.own.right, ...Object.values(this.dash));
+    this.tools.add(...this.star, this.wrist, this.words, this.race, this.fall, this.chart, this.pointer, this.menu, this.tab, this.bar, this.credits, this.ray, this.dot, this.hands.left, this.hands.right, this.hands.left.label, this.hands.right.label, this.tips.left, this.tips.right, this.own.left, this.own.right, this.tunnel, ...Object.values(this.dash));
   }
 
   async supported() { try { return !!(await navigator.xr?.isSessionSupported('immersive-vr')); } catch { return false; } }
@@ -56,13 +60,16 @@ export class Headset {
     const session = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'layers'] });
     this.session = session; this.fresh = true; this.was = {}; this.aims = {}; this.hand = 'right'; this.clear = false; this.toggle(false);
     this.renderer.xr.setReferenceSpaceType('local-floor'); this.renderer.xr.setReferenceSpace(null);
-    this.off = this.seen = 0; this.done = false; session.addEventListener('visibilitychange', () => { if (session.visibilityState === 'hidden') this.off = performance.now(); }); // nobody wears it
+    this.off = this.seen = 0; this.done = false; this.paused = false; session.addEventListener('visibilitychange', () => { const now = session.visibilityState; this.paused = now !== 'visible'; if (now === 'hidden') this.off = performance.now(); this.onlook?.(now !== 'hidden'); }); // hidden: nobody wears it; blurred: the menu of the headset itself is in front
     session.addEventListener('end', () => { this.session = null; ended(); });
-    // A hand has no buttons but the pinch: the right one means yes, the left one walks.
-    session.addEventListener('select', (e) => { if (e.inputSource.hand && e.inputSource.handedness === 'right') this.pick('right'); });
-    session.addEventListener('selectstart', (e) => { if (e.inputSource.hand && e.inputSource.handedness === 'left') { if (this.menu.visible) this.pick('left'); else this.pinch = true; } });
-    session.addEventListener('selectend', (e) => { if (e.inputSource.handedness === 'left') this.pinch = false; });
+    // A hand has no buttons but the pinch. It presses what the laser is on, or takes hold of a stick in the air (pinch.js); a short one of the right hand means yes.
+    this.pinched = {}; for (const on of [true, false]) session.addEventListener(on ? 'selectstart' : 'selectend', (e) => {
+      const { hand, handedness: k } = e.inputSource, pinch = this.pinches[k]; if (!hand || !pinch) return;
+      if (on) { this.pinched[k] = !!this.hits(k) && !!this.pick(k); pinch.hold(!this.pinched[k]); } else { const tap = pinch.hold(false); if (tap && !this.pinched[k] && k === 'right') this.pick(k); this.pinched[k] = false; }
+    });
     await this.renderer.xr.setSession(session);
+    // The headset has been told that ahead is somewhere else now: the seat goes there too, and one goes on looking the same way.
+    this.renderer.xr.getReferenceSpace().addEventListener?.('reset', () => { if (this.session !== session) return; this.renderer.xr.setReferenceSpace(null); this.heading = this.facing; this.moving = true; });
     this.sharp = null; this.edge(0.6);
     const rates = session.supportedFrameRates;
     if (rates?.includes?.(72)) session.updateTargetFrameRate?.(72)?.catch?.(() => {});
@@ -74,19 +81,23 @@ export class Headset {
     xr.setReferenceSpace(xr.getReferenceSpace().getOffsetReferenceSpace(new XRRigidTransform({ x: this.head.x, y: 0, z: this.head.z }, { x: 0, y: Math.sin(a), z: 0, w: Math.cos(a) })));
     this.moving = true;
   }
+  /** The same when somebody asks for it: where one looks is ahead from now on, and one goes on looking the same way. */
+  recenter() { this.center(); this.heading = this.facing; }
+  /** In a new place the cockpit, or the street, is in front of one, also if the chair has turned meanwhile. A glance to the side does not count. */
+  ahead() { const f = _v.set(0, 0, -1).applyQuaternion(this.look); if (!this.moving && Math.abs(Math.atan2(-f.x, -f.z)) > 0.6) this.center(); }
   /** Poses and buttons of this frame; false while there are none. */
   read(frame) {
     const space = this.renderer.xr.getReferenceSpace(), pose = space && frame?.getViewerPose(space);
     if (!pose) return false;
     const { position: p, orientation: o } = pose.transform;
     this.head.set(p.x, p.y, p.z); this.look.set(o.x, o.y, o.z, o.w);
-    if (this.moving) { this.moving = false; this.fresh = true; this.placed = null; this.yaw = undefined; }
+    if (this.moving) { this.moving = false; this.fresh = true; this.placed = null; this.yaw = undefined; this.tunnel.before = null; if (this.menu.visible) this.toggle(true); } else this.heading = null;
     if (this.fresh) { this.seat.copy(this.head); this.fresh = false; }
     // One view that holds those of both eyes, with some room to turn before it is drawn.
     const v = [0, 0, 0, 0];
     for (const { projectionMatrix: m } of pose.views) [(m[8] - 1) / m[0], (m[8] + 1) / m[0], (m[9] - 1) / m[5], (m[9] + 1) / m[5]].forEach((t, i) => { v[i] = i % 2 ? Math.max(v[i], t) : Math.min(v[i], t); });
     this.view.set(...v.map((t) => t * 1.04));
-    this.move = { x: 0, y: 0, z: this.pinch ? -1 : 0, roll: 0 }; this.turn = { x: 0, y: 0 }; this.boost = false; this.light = 0; this.left = this.right = null;
+    this.move = { x: 0, y: 0, z: 0, roll: 0 }; this.turn = { x: 0, y: 0 }; this.boost = false; this.light = 0; this.left = this.right = null;
     this.grips = {}; this.busy ??= {}; this.aims = {}; this.held = false;
     const down = [...this.session.inputSources].some((s) => !s.hand && s.gamepad?.buttons.some((b) => b.pressed)); this.any = down && !this.down; this.down = down; // whether somebody has just pressed something, whatever it is; fingers that touch do not count
     const dead = (x = 0) => (Math.abs(x) < 0.15 ? 0 : (x - Math.sign(x) * 0.15) / 0.85);
@@ -98,8 +109,9 @@ export class Headset {
       if (grip && !s.hand) this.grips[s.handedness] = grip.transform;
       const aim = s.targetRaySpace && frame.getPose(s.targetRaySpace, space);
       if (aim) { const { position: a, orientation: b } = aim.transform; this.aims[s.handedness] = [new Vector3(a.x, a.y, a.z), new Vector3(0, 0, -1).applyQuaternion(_q.set(b.x, b.y, b.z, b.w))]; }
+      if (s.hand) { this.grasp(s.handedness, grip?.transform.position); continue; }
       const pad = s.gamepad;
-      if (!pad || s.hand) continue;
+      if (!pad) continue;
       this.hands[s.handedness]?.load(s.profiles).catch(() => {}); this.hands[s.handedness]?.feel(pad);
       const on = (i) => pad.buttons[i]?.value ?? 0, x = dead(pad.axes[2]), y = dead(pad.axes[3]);
       const press = (i, what) => { const k = `${s.handedness}${i}`, now = !!pad.buttons[i]?.pressed; if (now && !this.was[k]) { if (typeof what === 'string') this.act(what); else what(); } this.was[k] = now; };
@@ -108,15 +120,25 @@ export class Headset {
       const trigger = (way) => { if (on(0) < 0.1) this.busy[s.handedness] = false; else if (!this.busy[s.handedness] && !this.menu.visible && !this.must) this.light += (way * (on(0) - 0.1)) / 0.9; };
       if (s.handedness === 'left') {
         this.move.x += x; this.move.z += y;
-        press(0, () => { if (this.menu.visible) { this.busy.left = true; this.pick('left'); } }); trigger(-1);
+        press(0, () => { if (this.menu.visible || this.hits('left')?.run /* a slider is for the hand with the laser */) { this.busy.left = true; this.pick('left'); } }); trigger(-1);
         press(3, () => { this.clear = !this.clear; this.tick = 1; this.knock(0.3, 20); }); press(4, 'see'); press(5, 'menu');
       } else {
         this.turn.x += x; if (this.ship) { this.turn.y += y; press(1, 'launch'); }
         press(0, () => { if (this.pick('right', true)) this.busy.right = true; }); trigger(1); this.boost ||= !!pad.buttons[4]?.pressed; press(5, 'mesh');
       }
     }
+    for (const k of ['left', 'right']) if (this.pinches[k].held && ![...this.session.inputSources].some((s) => s.hand && s.handedness === k)) this.pinches[k].hold(false); // it has taken up a controller
     return true;
   }
+  /** A pinch of a hand without a controller, which is at `p`: it drags what the laser is on, or pushes a stick. */
+  grasp(k, p) {
+    if (this.pinched[k] && k === this.hand) this.held = true;
+    if (!p || !this.pinches[k]?.held) return;
+    const f = _v.set(0, 0, -1).applyQuaternion(this.look), now = performance.now(), was = (this.stirred ??= {})[k] ?? 0, s = this.pinches[k].stick(_w.set(p.x, p.y, p.z), Math.atan2(-f.x, -f.z), now - was < 400 ? (now - was) / 1000 : 0); this.stirred[k] = now;
+    this.air = s; if (k === 'left') { this.move.x += s.x; this.move.z += s.z; this.boost ||= s.fast; } else { this.turn.x += s.x; if (this.ship) this.turn.y -= s.y; }
+  }
+  /** What the laser of a hand would press. */
+  hits(hand) { const was = [this.hand, this.on]; this.hand = hand; this.point(); const hit = this.aims[hand] ? this.on?.zone : null; [this.hand, this.on] = was; return hit; }
   /** Whether the head has come to rest at another height, as when one sits down. */
   moved(dt) {
     const y = this.head.y; this.level ??= y;
@@ -124,7 +146,8 @@ export class Headset {
     if (this.still < 1.2 || Math.abs(y - this.seat.y) < 0.2) return false;
     this.still = 0; return true;
   }
-  knock(k = 0.5, ms = 60) { for (const s of this.session?.inputSources ?? []) s.gamepad?.hapticActuators?.[0]?.pulse?.(k, ms)?.catch?.(() => {}); }
+  /** `hand`: only that one. */
+  knock(k = 0.5, ms = 60, hand = null) { for (const s of this.session?.inputSources ?? []) if (!hand || s.handedness === hand) s.gamepad?.hapticActuators?.[0]?.pulse?.(k, ms)?.catch?.(() => {}); }
 
   /** Words, and what one can answer: { label, run }. */
   say(text, actions = [], must = false, formula = false) { this.formula = formula; this.text = text; this.actions = actions; this.must = must; this.words.want = text ? 1 : 0; if (text) write(this.words, text, actions, this.over, formula); else this.words.zones = []; }
@@ -153,7 +176,7 @@ export class Headset {
     const first = [...[chart, race, fall, open].filter((m) => m.visible).map(seen), words.visible && !words.aside ? said : null, ...shown].filter(Boolean);
     for (const m of [hands.left.label, hands.right.label]) {
       if (!m.visible) continue;
-      if (this.tips[m === hands.left.label ? 'left' : 'right'].visible) { m.visible = false; m.material.opacity = 0; continue; } // each name stands at its button now
+      { const h = m === hands.left.label ? hands.left : hands.right; h.told ||= this.tips[h === hands.left ? 'left' : 'right'].on > 0.9; if (h.told) { m.visible = false; m.material.opacity = 0; continue; } } // each name stands at its button, as soon as one holds the hand up; who has seen that once knows where to look
       const a = seen(m), gap = m.away ? 0.05 : 0; // rad: it does not flicker at the edge
       m.away = !!a && first.some((b) => overlap(a, b) > -gap);
       m.material.opacity += ((m.away ? 0 : 1) - m.material.opacity) * ease; m.visible = m.material.opacity > 0.03;
@@ -175,7 +198,7 @@ export class Headset {
   /** A trigger: what the laser is on, or else what a trigger does. */
   pick(hand, pad = false) {
     this.hand = hand; this.point(); const zone = this.on?.zone;
-    if (zone?.run) { this.knock(0.3, 20); zone.run(); this.drawn = null; return true; }
+    if (zone?.run) { this.knock(0.3, 20, hand); zone.run(); this.drawn = null; return true; }
     if (zone) return true;
     if (!this.menu.visible && !this.must && (!pad || this.actions?.some((z) => z.yes))) { this.act('go'); return true; } // with one way on, one need not aim
   }
@@ -188,7 +211,7 @@ export class Headset {
   /** The speed of light, and the way to the menu. */
   /** What the left hand's panel, or the middle screen of the ship, offers. With controllers Y is the one way to the menu; bare hands need a button. */
   lever(slider) {
-    const keys = !!this.grips.left, menu = keys ? { title: 'Hit Y for a menu' } : { cols: 1, high: 92, buttons: [{ label: 'Menu', run: () => this.act('menu') }] };
+    const keys = !!this.grips.left, menu = keys ? { title: 'Hit Y for a menu' } : { cols: this.ship ? 2 : 1, high: 92, buttons: [{ label: 'Menu', run: () => this.act('menu') }, ...(this.ship ? [{ label: 'Launch a clock', run: () => this.act('launch') }] : [])] };
     if (this.bare) return [...(this.ship && this.beside && !this.eye ? [{ title: this.beside }] : []), { slider }];
     return [...(this.ship && this.beside ? [{ title: this.beside }] : []), { slider }, ...(keys && !this.clear ? [{ title: 'Left trigger: faster. Right: slower.' }] : []), ...(this.clear ? [{ title: 'Click the left stick to show everything again' }] : []), ...(this.ship || !this.clear || !keys ? [menu] : [])];
   }
@@ -196,7 +219,7 @@ export class Headset {
   show(dt) {
     const aim = this.point(), over = this.on?.zone?.id ?? null, open = this.menu.visible;
     if (this.held && this.on?.zone?.drag) { this.on.zone.drag(this.on.u); this.drawn = null; this.tick = 1; }
-    if (over !== this.over) { this.over = over; this.drawn = null; if (over) this.knock(0.12, 10); if (this.text) write(this.words, this.text, this.actions, over, this.formula); this.tick = 1; }
+    if (over !== this.over) { this.over = over; this.drawn = null; if (over) this.knock(0.12, 10, this.hand); if (this.text) write(this.words, this.text, this.actions, over, this.formula); this.tick = 1; }
     this.since = (this.since ?? 0) + dt;
     if (open && (this.drawn === null || this.since > 0.5)) { this.drawn = 1; this.since = 0; menu(this.menu, this.rows(), over); }
     this.raise(dt); const up = (m, t, k) => !open && !this.ship && !this.bare && !!t && (this.up[k] > 0 || (m.visible && m.material.opacity > 0.03));
@@ -208,6 +231,10 @@ export class Headset {
     if (lit) { this.ray.position.copy(aim[0]); this.ray.quaternion.setFromUnitVectors(_v.set(0, 0, -1), aim[1]); this.ray.scale.set(1, 1, this.on?.d ?? 2.5); if (this.on) this.dot.position.copy(aim[0]).addScaledVector(aim[1], this.on.d); }
     for (const k of ['left', 'right']) { const h = this.hands[k], t = this.grips[k]; h.visible = !!t && (!this.clear || open); this.own[k].show(dt, !t, this.around ?? [1, 1, 1]); if (!h.visible || this.bare) { h.label.visible = false; continue; } h.position.copy(t.position); h.quaternion.copy(t.orientation); h.label.visible = true; this.at(h.label, t, 0, -0.10); }
     for (const k of ['left', 'right']) this.tips[k].show(dt, this.up[k] > 0 && !open && (!this.bare || k === 'left'), this.head, { ship: this.ship, eye: this.eye, ride: this.bare });
+    if (this.air && !lit && !this.bare) { // the stick in the air
+      const { from, to } = this.air, l = from.distanceTo(to); this.ray.visible = this.dot.visible = true; this.dot.position.copy(from); this.ray.position.copy(from); this.ray.quaternion.setFromUnitVectors(_v.set(0, 0, -1), _w.copy(to).sub(from).divideScalar(l || 1)); this.ray.scale.set(1, 1, Math.max(0.001, l));
+    }
+    this.air = null;
     const a = this.ship ? 'A  Fly faster' : 'A  Run'; if (this.named !== a) { this.named = a; this.hands.right.write(a, 'B  Mesh', 'Trigger  Slower light'); }
   }
 
@@ -222,8 +249,8 @@ export class Headset {
       [this.race, 0.12, !!state.race, null, () => { back(this.race, 456); paint(this.race.g, race, state, 3, 60, 48, false); }],
       [this.fall, 0.12, !!state.fall, null, () => { back(this.fall, 732); paint(this.fall.g, fall, state, 3, 60, 48, false); }],
       [this.chart, 0.12, !!state.chart, null, () => { back(this.chart, 903); paint(this.chart.g, chart, state, 2.9, 65, 56, false); }],
-      [left, 0.25, ship && left.visible, null, () => { pane(left); paint(left.g, watch, state, 2.94, 74, 78, false); }],
-      [right, 0.2, ship && right.visible, table, () => { pane(right); paint(right.g, matrix, state, 3.1, 76, 88, false); }],
+      [left, 0.25, ship && left.visible, null, () => { pane(left); times(left.g, state); }],
+      [right, 0.2, ship && right.visible, table, () => { pane(right); numbers(right.g, state); }],
       [wrist, 0.12, wrist.visible, null, () => {
         const { g } = wrist;
         back(wrist, 920); g.font = '400 40px Inter, sans-serif'; g.textAlign = 'left'; g.fillStyle = '#ffc46b'; g.fillText('speed of light', 60, 84); g.textAlign = 'right'; g.font = '400 54px "IBM Plex Mono", monospace'; g.fillText(light.text, 1320, 88);
@@ -250,6 +277,8 @@ export class Headset {
   }
   /** The tools live in the frame of the floor one stands on, as the head does. */
   place(state, dt, aim) {
+    const rig = this.tools.parent, { move: m, turn: q } = this; this.tunnel.tick(dt, rig, this.head, state.eye ? 0.7 * Math.min(1, Math.max(Math.hypot(m.x, m.z), Math.hypot(q.x, q.y))) : 0);
+    { const f = _v.set(0, 0, -1).applyQuaternion(this.look); this.facing = Math.atan2(-f.x, -f.z) + rig.rotation.y; }
     this.show(dt);
     const { words, pointer, dash, menu: { visible: open } } = this;
     this.tick = (this.tick ?? 0) + dt;
@@ -289,5 +318,4 @@ export class Headset {
     }
   }
 }
-const _v = new Vector3(), _q = new Quaternion();
-const _m = new Matrix4();
+const _v = new Vector3(), _w = new Vector3(), _q = new Quaternion();

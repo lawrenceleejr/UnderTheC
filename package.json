@@ -12,7 +12,7 @@
     "prebuild": "node scripts/bake.mjs --if-missing && node scripts/ground.mjs --if-missing",
     "build": "vite build",
     "preview": "vite preview --host --port 4173",
-    "test": "node --test test/physics.test.mjs test/pace.test.mjs test/ride.test.mjs test/words.test.mjs",
+    "test": "node --test test/physics.test.mjs test/pace.test.mjs test/ride.test.mjs test/words.test.mjs test/headset.test.mjs",
     "test:page": "node test/page.mjs"
   },
   "dependencies": {

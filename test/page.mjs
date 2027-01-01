@@ -660,6 +660,31 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await until(vr, () => !game.ride.on && game.mode === 'walk' && game.dark > 0.9 && game.lesson); assert(await vr.evaluate(() => game.ride.free && !game.headset.bare && game.renderer.xr.isPresenting), 'and who pulls a trigger plays, from the tutorial on');
     return vr;
   },
+  async 'comfort in a headset, and bare hands'() {
+    const page = await open(small, async (p) => { await p.addInitScript({ path: IWER }); await p.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.stereoEnabled = false; d.position.set(0.4, 1.18, 0.3); d.quaternion.set(0, Math.sin(0.5), 0, Math.cos(0.5)); }); });
+    await page.click('#vr'); await until(page, () => game.renderer.xr.isPresenting && game.mode === 'walk' && game.dark > 0.9 && /sit down/.test(game.headset.text));
+    await page.evaluate(() => { game.renderer.render = () => {}; game.space.render = () => {}; game.space.renderWide = () => {}; game.act('go', true); }); await until(page, () => game.headset.menu.visible && game.dark > 0.9);
+    assert(await page.evaluate(() => Math.abs(game.headset.look.y) < 0.02 && Math.hypot(game.headset.head.x, game.headset.head.z) < 0.02), 'ahead is where one looked as one said that one is ready');
+    await page.evaluate(() => { game.headset.toggle(false); game.headset.say(''); }); const left = (x, y, grip = 0) => page.evaluate(([x, y, g]) => { device.controllers.left.updateAxes('thumbstick', x, y); device.controllers.left.updateButtonValue('squeeze', g); }, [x, y, grip]), right = (x) => page.evaluate((x) => device.controllers.right.updateAxes('thumbstick', x, 0), x);
+    // The edges go dark while one runs or turns, and only then.
+    const k = () => page.evaluate(() => game.headset.tunnel.k); assert(await k() < 0.02, 'all of the view while one stands'); await left(0, -1, 1); await until(page, () => game.headset.tunnel.k > 0.45 && game.headset.tunnel.visible); await left(0, 0); await until(page, () => !game.headset.tunnel.visible); await right(1); await until(page, () => game.headset.tunnel.k > 0.5); await page.evaluate(() => game.set('tunnel', false)); await until(page, () => !game.headset.tunnel.visible); await right(0); await page.evaluate(() => game.set('tunnel', true));
+    // Ahead is set anew by the headset: one stays where one is, and looks the same way.
+    const at = () => page.evaluate(() => { const c = game.camera, f = c.getWorldDirection(c.position.clone()); return [Math.atan2(-f.x, -f.z), game.rel.uHead.value.x, game.rel.uHead.value.z]; });
+    await page.evaluate(() => { device.position.set(0.25, 1.18, -0.2); device.quaternion.set(0, Math.sin(-0.35), 0, Math.cos(-0.35)); }); await page.frames(4); const was = await at(); await page.evaluate(() => device.recenter()); await page.frames(4);
+    (await at()).forEach((v, i) => assert(Math.abs(((v - was[i] + 9.42478) % 6.28319) - 3.14159) < 0.03, `recentered: ${v}, was ${was[i]}`)); assert(await page.evaluate(() => Math.abs(game.headset.look.y) < 0.02 && Math.abs(game.headset.seat.x) < 0.02), 'and the seat is there, too');
+    // While the menu of the headset is in front, time stands still.
+    await page.evaluate(() => device.updateVisibilityState('visible-blurred')); await until(page, () => game.headset.paused); const time = await page.evaluate(() => game.town.time); await page.waitForTimeout(300); assert.equal(await page.evaluate(() => game.town.time), time); await page.evaluate(() => device.updateVisibilityState('visible')); await until(page, (t) => game.town.time > t, time);
+    const raise = (up, who = 'controllers') => page.evaluate(([u, w]) => { const { head } = game.headset; for (const [k, s] of [['left', -1], ['right', 1]]) device[w][k].position.set(head.x + 0.14 * s, head.y - (u ? 0.12 : 0.45), head.z - 0.36); }, [up, who]);
+    // Without controllers: a pinch is a stick in the air, or a finger on a button.
+    const pinch = (side, v) => page.evaluate(([s, v]) => device.hands[s].updatePinchValue(v), [side, v]), move = (side, x, y, z) => page.evaluate(([s, x, y, z]) => { const p = device.hands[s].position; p.set(p.x + x, p.y + y, p.z + z); }, [side, x, y, z]);
+    await page.evaluate(() => { device.primaryInputMode = 'hand'; game.set('open', true); }); await raise(false, 'hands'); await until(page, () => Object.values(game.headset.own).every((m) => m.visible) && !game.headset.hands.left.visible);
+    const z = await page.evaluate(() => game.walk.x.z); await pinch('left', 1); await page.frames(3); assert(await page.evaluate((z) => Math.abs(game.walk.x.z - z) < 0.01, z), 'a pinch alone does nothing'); await move('left', 0, 0, -0.1); await until(page, () => game.headset.move.z < -0.7 && game.walk.w.length() > 1); await pinch('left', 0); await until(page, () => game.walk.w.length() < 0.05);
+    await pinch('right', 1); await page.frames(3); await move('right', 0.1, 0, 0); await until(page, () => game.headset.turn.x > 0.7); await move('right', -0.1, 0, 0); await pinch('right', 0); await page.frames(3);
+    await page.evaluate(() => game.goFly(1, 2)); await until(page, () => game.mode === 'fly' && game.dark > 0.9); await page.evaluate(() => game.headset.say('')); await pinch('right', 1); await page.frames(2); await pinch('right', 0); await until(page, () => game.space.probe.on);
+    await page.evaluate(() => { const { dash: { mid: m }, aims } = game.headset, z = m.zones.find((v) => v.drag), V = m.position.constructor, h = device.hands.right, to = new V(((z.x + 0.7 * z.w) / m.canvas.width - 0.5) * m.wide, (0.5 - (z.y + z.h / 2) / m.canvas.height) * m.high, 0).applyQuaternion(m.quaternion).add(m.position), from = new V(0.15, 1, -0.3), q = m.quaternion.clone().setFromUnitVectors(new V(0, 0, -1), to.sub(from).normalize()); h.position.set(from.x, from.y, from.z); h.quaternion.set(q.x, q.y, q.z, q.w); });
+    await until(page, () => game.headset.on?.zone?.drag); await pinch('right', 1); await until(page, () => game.s > 10); await pinch('right', 0);
+    return page;
+  },
   async 'a headset'() {
     const page = await open({ viewport: { width: 640, height: 360 } }, async (p) => {
       await p.addInitScript({ path: IWER });

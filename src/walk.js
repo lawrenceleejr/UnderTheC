@@ -17,6 +17,7 @@ export class Walk {
   roll = 0;
   gamma = 1; beta = new Vector3();
   glide = false; // on the ride one does not bounce
+  soft = false; lift = 0; // in a headset; m/s upward
   trail = []; // [t of the town, x, z]
 
   constructor(town) { this.town = town; }
@@ -52,7 +53,9 @@ export class Walk {
       }
     }
     const floor = town.ground(x.x, x.z);
-    x.y += (floor - x.y) * (1 - Math.exp(-dt * (this.glide ? 2 : 11)));
+    if (this.soft && !this.glide) { // in a headset, where every jolt is felt: as on good springs
+      const k = 5, off = floor - x.y; this.lift = (this.lift + k * k * off * dt) / (1 + k * dt) ** 2; x.y += Math.abs(off) > 1 ? off : this.lift * dt;
+    } else { this.lift = 0; x.y += (floor - x.y) * (1 - Math.exp(-dt * (this.glide ? 2 : 11))); }
     const s = w.length() / c;
     this.gamma = Math.sqrt(1 + s * s);
     this.beta.copy(w).divideScalar(c * this.gamma);
