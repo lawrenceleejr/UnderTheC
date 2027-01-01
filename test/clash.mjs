@@ -23,7 +23,7 @@ function look() { // in the page
     all('#ways button, #frames button', false, (e) => `way ${word(e)}`); all('#light', true); all('#launch', true); all('#names button', false, (e) => `name ${word(e)}`); all('#esc', false);
     document.querySelectorAll('.stick').forEach((e) => { if (!e.hidden && getComputedStyle(e).visibility !== 'hidden') { const q = e.getBoundingClientRect(); items.push({ name: `stick ${e.id}`, e, r: [new DOMRect(q.x - 58, q.y - 58, 116, 116)] }); } });
   }
-  all('#count > p', false, () => 'speed'); all('#tools > .icon', true, (e) => `icon ${e.id.slice(2)}`); all('#card h1, #card > p:not(#start), #start button, #levels button', false, (e) => `home ${word(e)}`);
+  all('#anew', true); all('#count > p', false, () => 'speed'); all('#tools > .icon', true, (e) => `icon ${e.id.slice(2)}`); all('#card h1, #card > p:not(#start), #start button, #levels button', false, (e) => `home ${word(e)}`);
   for (const a of items) for (const q of a.r) if (!a.name.startsWith('name') && (q.left < -1 || q.top < -1 || q.right > W + 1 || q.bottom > H + 1)) { out.push(`${a.name} leaves the screen: ${[q.left, q.top, q.right, q.bottom].map(Math.round)}`); break; }
   for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
     const a = items[i], b = items[j]; if (a.e.contains(b.e) || b.e.contains(a.e) || (a.name.startsWith('name') && b.name.startsWith('name'))) continue;
@@ -46,7 +46,7 @@ async function run(device) {
     if (SHOTS) await page.screenshot({ path: `shots/look-clash-${device}-${name}.png`, timeout: 60000 });
   };
   const js = (f, a) => page.evaluate(f, a), bare = () => js(() => { game.turning = null; game.dark = 1; });
-  await check('home', 600); await js(() => document.getElementById('setup').click()); await check('home-options'); await js(() => document.getElementById('close').click());
+  await js(() => game.exhibit(true)); await check('home', 600); await js(() => document.getElementById('setup').click()); await check('home-options'); await js(() => document.getElementById('close').click());
   for (const kind of ['walk', 'fly']) { // the tutorial, each step; what it asks for is shown
     await js(() => game.home()); await page.waitForFunction(() => game.mode === 'title' && game.dark > 0.3); await js((k) => document.getElementById(k).click(), kind); await page.waitForFunction((k) => game.lesson?.key === k && game.dark > 0.5, kind); await bare();
     for (let n = 0, all = await js(() => game.lesson.steps.length); n < all; n++) {

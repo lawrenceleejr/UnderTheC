@@ -100,6 +100,10 @@ The picture is as fine as your screen allows, and gets coarser only below 24 fra
 own rate, and does not trace what the walls and the dashboard of the ship hide. In space its picture is finest while you
 hardly move. The options there show its size, and can keep it fine.
 
+### For an exhibit
+
+Turn on *Kiosk mode* in the options, or add `?kiosk` to the address. Every visitor then starts from the beginning, with the settings you had when you turned it on. On a screen there is a small *Start over* button in the corner (or Backspace), which has to be pressed twice. A headset starts over by itself when someone puts it on, and stays in VR. If the headset has left VR in the meantime, *Enter VR* has to be pressed once, as browsers do not let a page do this alone.
+
 ## Working on it
 
 ```sh
@@ -125,7 +129,7 @@ live link.
 | `src/lens.js` | the camera: exposure, focus, motion blur, flares, film |
 | `src/walk.js`, `src/fly.js`, `src/input.js`, `src/xr.js` | feet, ship, hands, headset |
 | `src/pod.js`, `src/shuttle.js` | the ship from inside, and as seen from outside |
-| `src/sheet.js` | the menu and the buttons of a headset |
+| `src/sheet.js`, `src/controller.js` | the menu, the buttons and the controllers of a headset |
 | `src/pace.js` | how fine the picture can be on this machine |
 | `src/levels.js` | the chapters: their words, their order, what is kept |
 | `src/trolley.js` | the trolley, built from code |
@@ -134,6 +138,8 @@ live link.
 | `src/main.js` | the game |
 
 ## Credits
+
+The controllers in VR are models of the [WebXR input profiles](https://github.com/immersive-web/webxr-input-profiles) (MIT license, in `public/controllers`).
 
 Made by [Lawrence Lee](https://cern.ch/larry) (Professor of Physics & Astronomy, UTK), with [Claude](https://claude.com/claude-code). Earth, Moon and star maps: NASA. Rendering: [three.js](https://threejs.org). Type: Inter and IBM Plex Mono.
 
