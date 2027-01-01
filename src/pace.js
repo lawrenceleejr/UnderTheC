@@ -23,7 +23,7 @@ export class Pace {
   /** Each place has a level of its own: what the ground leaves time for is too much in space. */
   at(place) {
     if (place === this.place) return;
-    if (this.place) { (this.levels ??= {})[this.place] = this.level; this.level = this.levels[place] ?? Math.max(this.level, 4); this.window = none(); this.strikes = this.easy = 0; this.wait = 1200; this.since = Infinity; }
+    if (this.place) { (this.levels ??= {})[this.place] = this.level; this.level = this.levels[place] ?? Math.max(this.level, 3); this.window = none(); this.strikes = this.easy = 0; this.wait = 1200; this.since = Infinity; }
     this.place = place;
   }
   /** After each frame, which took `ms`. True when the level has changed. */
