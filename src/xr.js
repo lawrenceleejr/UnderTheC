@@ -62,7 +62,7 @@ export class Headset {
     session.addEventListener('select', (e) => { if (e.inputSource.hand && e.inputSource.handedness === 'right') this.pick('right'); });
     session.addEventListener('selectstart', (e) => { if (e.inputSource.hand && e.inputSource.handedness === 'left') { if (this.menu.visible) this.pick('left'); else this.pinch = true; } });
     session.addEventListener('selectend', (e) => { if (e.inputSource.handedness === 'left') this.pinch = false; });
-    await this.renderer.xr.setSession(session);
+    try { await this.renderer.xr.setSession(session); } catch (e) { await session.end().catch(() => {}); this.session = null; throw e; }
     this.sharp = null; this.edge(0.6);
     const rates = session.supportedFrameRates;
     if (rates?.includes?.(72)) session.updateTargetFrameRate?.(72)?.catch?.(() => {});

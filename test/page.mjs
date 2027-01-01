@@ -4,31 +4,49 @@ import { chromium, devices } from 'playwright';
 import { preview } from 'vite';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { chaos } from './chaos.mjs';
 
 const server = await preview({ root: fileURLToPath(new URL('..', import.meta.url)), preview: { port: 4179, strictPort: false }, logLevel: 'error' });
 const url = server.resolvedUrls.local[0];
 const IWER = fileURLToPath(new URL('../node_modules/iwer/build/iwer.min.js', import.meta.url));
 const args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 
-/** As somebody who knows how to walk, unless `new` is set. */
-async function open({ new: fresh, ...options }, before) {
+/** In the page, as soon as the game is loaded, and again each time it loads again: coarse pictures, and only one in `every` is drawn.
+ *  A processor draws them here. One of the town takes it 0.2 s and one for two eyes more than 1 s, while the rest of the game needs 1 ms.
+ *  Between them everything else goes on as always. What is drawn outside of the loop of the game is always drawn. */
+function plain(every) {
+  window.every = every; // a test can change it on the way
+  const ready = (game) => {
+    game.pace.level = 8; game.pace.tick = () => false; game.eyes.tick = () => {}; Object.defineProperty(game.eyes, 'now', { value: [260, 3] });
+    const { renderer, space, lens, loop } = game, scenes = [game.town.group.parent, space.dome.parent]; let blind = false;
+    for (const [o, k, of] of [[renderer, 'render', (s) => scenes.includes(s)], [space, 'render'], [space, 'renderWide'], [lens, 'render']]) { const f = o[k]; o[k] = function (...a) { if (!blind || (of && !of(a[0]))) return f.apply(this, a); }; }
+    let n = 0; game.loop = (...a) => { blind = n++ % window.every > 0; try { loop(...a); } finally { blind = false; } };
+    renderer.setAnimationLoop(game.loop);
+  };
+  let game; Object.defineProperty(window, 'game', { configurable: true, get: () => game, set(g) { let is = false; game = g; Object.defineProperty(g, 'ready', { configurable: true, get: () => is, set(v) { if (v && !is) ready(g); is = v; } }); } });
+}
+/** As somebody who knows how to walk, unless `new` is set. `every`: see above; 1 is for who looks at what the game itself has drawn. */
+async function open({ new: fresh, every = 12, ...options }, before) {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args });
   const page = await browser.newPage(options);
   page.bad = [];
   page.setDefaultTimeout(process.env.CI ? 60000 : 15000);
   page.on('console', (m) => { if (m.type() === 'error') page.bad.push(m.text().slice(0, 900)); });
   page.on('pageerror', (e) => page.bad.push(e.stack));
+  await page.addInitScript(plain, every);
   if (!fresh) await page.addInitScript(() => localStorage.setItem('under-the-c-basics', '["walk","fly","walk-xr","fly-xr"]'));
   if (before) await before(page);
   await page.goto(url);
   await page.waitForFunction('window.game?.ready || document.getElementById("error").textContent', null, { timeout: 60000 });
-  // Small and plain: a processor draws this.
-  await page.evaluate((l) => { game.pace.level = l; game.pace.tick = () => false; game.eyes.tick = () => {}; Object.defineProperty(game.eyes, 'now', { value: [260, 3] }); }, process.env.CI ? 8 : 6);
   page.frames = (n) => page.evaluate((k) => new Promise((r) => { const to = game.frames + k, f = () => (game.frames >= to ? r() : setTimeout(f, 8)); f(); }), n);
   return page;
 }
 const until = (page, f, arg) => page.waitForFunction(f, arg, { timeout: process.env.CI ? 180000 : 50000, /* the machines there are slow */ polling: 60 });
 const small = { viewport: { width: 480, height: 270 } };
+/** The mouse turns the head until the tutorial has seen it, however long a picture takes. */
+const turnHead = (page) => page.evaluate(async () => { const { n, steps } = game.lesson; if (steps[n].of !== 'turned') throw new Error(`asks for ${steps[n].of}`); while (game.lesson?.n === n && !game.lesson.done) { game.input.look.x += 0.2; await new Promise((r) => setTimeout(r, 60)); } });
+/** With a headset, and somebody who sits. */
+const headset = async (p) => { await p.addInitScript({ path: IWER }); await p.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.position.set(0, 1.18, 0); }); };
 
 /** What must have been seen at some steps, before one goes on. */
 const shown = { '4.1': () => game.breaks >= 1, '6.2': () => game.tears >= 1, '9.1': () => game.space.bodies[0].gone };
@@ -59,21 +77,21 @@ const tests = {
 const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); await until(page, (m) => game.lesson.n === m || game.lesson.done, n); for (const q of keys) await k.up(q); await step(n); };
     await page.evaluate(() => { game.renderer.render = () => {}; game.space.render = () => {}; }); // what is drawn is for others to see
     await page.click('#walk'); await until(page, () => game.lesson && game.dark > 0.9); assert.match(await page.textContent('#say p'), /mouse to look/); assert(await page.isVisible('#stay')); assert(await page.isHidden('#go'));
-    await page.evaluate(() => { for (let i = 0; i < 3; i++) setTimeout(() => { game.input.look.x += 0.5; }, i * 120); }); await step(1);
+    await turnHead(page); await step(1);
     await hold(2, 'KeyW'); await k.press('Escape'); await until(page, () => game.options); await page.waitForTimeout(400); await k.press('Escape'); await until(page, () => game.lesson?.n === 3);
     await k.press('Enter'); await until(page, () => !game.lesson); assert.equal(await page.evaluate(() => `${localStorage['under-the-c-basics']} ${game.mode} ${document.querySelectorAll('.teach').length}`), '["walk"] walk 0'); assert.match(await page.textContent('#say p'), /orb|light/i);
     // The rest is told by the orbs, and what they speak of lights up until it is used.
     const lit = (n) => page.evaluate(async (m) => { const o = game.town.orbs.find((q) => q.left); game.orbs = m - 1; game.walk.x.x = o.x.x; game.walk.x.z = o.x.z; while (game.orbs < m) await new Promise((r) => setTimeout(r, 10)); return document.querySelector('.teach')?.id; }, n);
     for (const [n, id, key] of [[3, 'light', 'BracketLeft'], [8, 't-watch', 'KeyT'], [13, 't-see', 'KeyV'], [16, 't-mesh', 'KeyM'], [22, undefined]]) { assert.equal(await lit(n), id, `orb ${n}`); if (key) { await k.down(key); await page.frames(3); await k.up(key); assert.equal(await page.evaluate(() => document.querySelectorAll('.teach').length), 0, `${key} is found`); } }
     await page.evaluate(() => { game.home(); }); await until(page, () => game.mode === 'title' && game.dark > 0.9); await page.click('#fly'); await until(page, () => game.lesson?.key === 'fly' && game.dark > 0.9);
-    await page.evaluate(() => { for (let i = 0; i < 3; i++) setTimeout(() => { game.input.look.x += 0.5; }, i * 120); }); await step(1);
+    await turnHead(page); await step(1);
     await hold(2, 'KeyW'); await hold(3, 'KeyW', 'ShiftLeft'); await hold(4, 'Space'); await k.down('KeyQ'); await until(page, () => !game.lesson); await k.up('KeyQ'); assert.equal(await page.evaluate(() => document.querySelector('.teach')?.id), 'ways'); await k.press('Digit3'); await page.frames(3); assert.equal(await page.evaluate(() => document.querySelectorAll('.teach').length), 0);
     return page;
   },
   async 'the full tutorial, for who asks again'() {
     const page = await open(small), { keyboard: k } = page, step = (of) => until(page, (o) => game.lesson && !game.lesson.done && (game.lesson.steps[game.lesson.n].of ?? 'end') === o, of);
     await page.evaluate(() => { game.renderer.render = () => {}; game.space.render = () => {}; });
-    const look = () => page.evaluate(() => { for (let i = 0; i < 3; i++) setTimeout(() => { game.input.look.x += 0.5; }, i * 120); });
+    const look = () => turnHead(page);
     const hold = async (of, ...keys) => { await step(of); for (const q of keys) await k.down(q); await until(page, (o) => game.lesson.done || game.lesson.steps[game.lesson.n].of !== o, of); for (const q of keys) await k.up(q); };
     const again = async (kind) => { await until(page, () => !game.lesson && game.dark > 0.9); await page.evaluate(() => document.getElementById('o-teach').click()); await until(page, (q) => game.lesson?.key === q && game.lesson.all && game.dark > 0.9, kind); };
     const was = () => page.evaluate(() => ['see', 'mesh', 'watch', 'assist'].map((q) => document.getElementById(`o-${q}`).checked).join()), before = await was();
@@ -295,11 +313,11 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     assert(!(await page.isVisible('#race')));
     // Slow light: it flees so fast that its light is infrared, and still its face is not black.
     const red = await page.evaluate(async () => {
-      game.set('open', true); game.goFly(1, 10); game.dark = 1; game.act('launch', true); const { space, renderer } = game; await new Promise((r) => { const f = () => (space.probe.seen?.tau > 0 ? r() : setTimeout(f, 8)); f(); });
+      window.every = 1; game.set('open', true); game.goFly(1, 10); game.dark = 1; game.act('launch', true); const { space, renderer } = game; await new Promise((r) => { const f = () => (space.probe.seen?.tau > 0 ? r() : setTimeout(f, 8)); f(); });
       const U = space.uniforms, p = space.probe.seen, { width: w, height: h } = space.target, px = new Uint16Array(4 * w * h); await new Promise((r) => { const to = game.frames + 2, f = () => (game.frames >= to ? r() : setTimeout(f, 8)); f(); });
       renderer.readRenderTargetPixels(space.target, 0, 0, w, h, px); let n = 0; // half floats: 0x3000 is 0.125
       for (let i = 0; i < px.length; i += 4) if (px[i] > 0x3000 && px[i] < 0x7c00 && px[i + 2] < 0.6 * px[i]) n++;
-      return { part: n / (w * h), rate: U.uDialRate.value, seen: !!p };
+      window.every = 12; return { part: n / (w * h), rate: U.uDialRate.value, seen: !!p };
     });
     assert(red.seen && red.rate < 0.6 && red.part > 0.004, JSON.stringify(red));
     // Clocks: only at rest.
@@ -550,7 +568,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await page.click('#setup'); await page.waitForTimeout(100); await until(page, () => document.getElementById('options').getAnimations().length === 0); /* it has come to rest */ const at = await page.evaluate(() => { const b = document.getElementById('o-reset').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }); await page.click('#o-reset'); assert(await page.isVisible('#o-clear') && await page.isHidden('#o-see') && /Nothing has been reset yet/.test(await page.textContent('#sure')), 'there is only the question');
     assert(await page.evaluate(([x, y]) => !document.elementFromPoint(x, y).closest('button'), at), 'a second click does no harm'); await page.click('#o-keep'); assert(await kept(page) === 4 && await page.isVisible('#o-reset'), 'one can think again');
     await page.click('#o-reset'); await page.click('#o-clear'); await fresh(page); assert.deepEqual(page.bad, []); await page.context().browser().close();
-    const vr = await open(small, async (p) => { await p.addInitScript({ path: IWER }); await p.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.position.set(0, 1.18, 0); }); });
+    const vr = await open(small, headset);
     await play(vr); await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting);
     const press = (label) => vr.evaluate((l) => { game.headset.rows().flatMap((r) => r.buttons ?? []).filter((b) => b.label === l).at(-1).run(); }, label);
     await press('Options'); await press('Reset game'); await press('Cancel'); assert(await kept(vr) === 4); await press('Reset game'); await press('Yes, reset everything'); await fresh(vr);
@@ -595,7 +613,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
   async 'kiosk mode, in a headset'() {
     const used = (page) => page.evaluate(() => { game.path.done.push(game.levels[0].id); game.path.town.push(1, 2); game.keep(); game.set('flare', true); game.set('mesh', true); game.sound.set(0.1); localStorage.setItem('under-the-c-basics', '["walk","walk-xr"]'); });
     const fresh = (page) => page.evaluate(() => game.path.done.length + game.path.town.length === 0 && !document.getElementById('o-flare').checked && !document.getElementById('o-mesh').checked && game.sound.volume === 0.3 && !localStorage.getItem('under-the-c-basics') && game.orbs === 0);
-    const vr = await open(small, async (p) => { await p.addInitScript({ path: IWER }); await p.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.position.set(0, 1.18, 0); }); });
+    const vr = await open(small, headset);
     await vr.evaluate(() => { game.set('flare', false); game.sound.set(0.3); game.exhibit(true); }); await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting && /sit down/.test(game.headset.text)); await used(vr);
     await vr.evaluate(() => { game.cut(() => game.goFly(1, 3)); }); await until(vr, () => game.mode === 'fly' && game.dark > 0.9);
     const wear = (on) => vr.evaluate((w) => { device.updateVisibilityState(w ? 'visible' : 'hidden'); }, on); // IWER: as when one takes it off
@@ -609,7 +627,6 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
   },
   async 'the ride, on a screen'() {
     const page = await open(small), ride = (f) => page.evaluate(f); await ride(() => { game.exhibit(true, true); }); await page.reload(); await page.waitForFunction('window.game?.ready');
-    await ride(() => { game.pace.level = 8; game.pace.tick = () => false; game.eyes.tick = () => {}; Object.defineProperty(game.eyes, 'now', { value: [64, 1] }); });
     await until(page, () => game.ride.on && game.ride.here); // by itself
     const kept = await ride(() => localStorage.getItem('under-the-c')), to = (n, t) => ride(`{ const r = game.ride; if (r.n !== ${n}) r.to(${n}); ${t ? `r.t = ${t};` : ''} }`);
     assert(await ride(() => { const b = document.getElementById('light').getBoundingClientRect(), s = document.getElementById('say').getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - innerWidth / 2) < 12 && b.top > innerHeight / 2 && b.bottom <= innerHeight && s.bottom <= document.getElementById('count').getBoundingClientRect().top; }), 'the speed of light is in the middle, under the words');
@@ -622,14 +639,14 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     return page;
   },
   async 'a ride for whoever wants one'() {
-    const page = await open(small), ride = (f) => page.evaluate(f), plain = () => ride(() => { game.pace.level = 8; game.pace.tick = () => false; game.eyes.tick = () => {}; Object.defineProperty(game.eyes, 'now', { value: [64, 1] }); });
+    const page = await open(small), ride = (f) => page.evaluate(f);
     await page.click('#tour'); await until(page, () => game.ride.on && game.ride.here && game.mode === 'walk'); assert(await ride(() => !document.body.classList.contains('kiosk') && document.getElementById('anew').hidden), 'without kiosk mode');
     await page.mouse.click(300, 120); await page.frames(3); assert(await ride(() => game.ride.on && /Press again/.test(document.getElementById('again').textContent)), 'one click is an accident'); await page.mouse.click(300, 120); await until(page, () => !game.ride.on && game.mode === 'title' && game.dark > 0.9); await page.frames(40); assert(await ride(() => !game.ride.on), 'and it does not start again by itself');
-    await page.goto(page.url().replace(/[?#].*/, '') + '?ride=hole'); await page.waitForFunction('window.game?.ready'); await plain(); await until(page, () => game.ride.on && game.ride.n === 4 && game.ride.here && game.mode === 'fly'); // straight to one scene
+    await page.goto(page.url().replace(/[?#].*/, '') + '?ride=hole'); await page.waitForFunction('window.game?.ready'); await until(page, () => game.ride.on && game.ride.n === 4 && game.ride.here && game.mode === 'fly'); // straight to one scene
     await ride(() => { game.ride.to(9); }); await until(page, () => game.ride.here && game.mode === 'end'); await ride(() => { game.ride.t = 34.8; }); await until(page, () => !game.ride.on && game.mode === 'title' && game.dark > 0.9); return page;
   },
   async 'a ride from the menu, in VR'() {
-    const vr = await open(small, async (p) => { await p.addInitScript({ path: IWER }); await p.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.position.set(0, 1.18, 0); }); });
+    const vr = await open(small, headset);
     await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting && game.mode === 'walk' && game.dark > 0.9); assert(await vr.evaluate(() => !game.ride.on));
     await vr.evaluate(() => { const h = game.headset; h.toggle(true); h.rows().flatMap((r) => r.buttons ?? []).find((b) => b.label === 'Auto ride').run(); }); await until(vr, () => game.ride.on && game.ride.here && game.mode === 'walk' && game.headset.bare && !game.headset.menu.visible);
     await vr.evaluate(() => { game.ride.to(9); }); await until(vr, () => game.ride.here && game.mode === 'end'); await vr.evaluate(() => { game.ride.t = 34.8; }); await until(vr, () => !game.ride.on && game.mode === 'walk' && game.headset.menu.visible && game.dark > 0.9); // then the menu, and not the ride again
@@ -637,7 +654,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
   },
   async 'the ride, on a phone'() {
     const page = await open({ ...devices['iPhone 14'], deviceScaleFactor: 1 }), ride = (f) => page.evaluate(f); await ride(() => { game.exhibit(true); }); // it was used for something else before
-    await page.goto(page.url().replace(/[?#].*/, '') + '?kiosk=ride'); await page.waitForFunction('window.game?.ready'); await ride(() => { game.pace.level = 8; game.pace.tick = () => false; game.eyes.tick = () => {}; Object.defineProperty(game.eyes, 'now', { value: [64, 1] }); });
+    await page.goto(page.url().replace(/[?#].*/, '') + '?kiosk=ride'); await page.waitForFunction('window.game?.ready');
     await until(page, () => game.ride.on && game.ride.here); await page.touchscreen.tap(200, 300); await page.frames(3); assert(await ride(() => game.ride.on && !document.getElementById('again').hidden), 'the first touch brings the sound');
     await page.touchscreen.tap(200, 300); await until(page, () => !game.ride.on && game.mode === 'title' && game.dark > 0.9); assert(await ride(() => document.getElementById('again').hidden), 'the second one ends the ride');
     await ride(() => { game.exhibit(false); game.cut(() => game.goWalk()); }); await until(page, () => game.mode === 'walk' && game.dark > 0.9); await ride(() => { document.getElementById('t-options').click(); document.getElementById('o-tour').click(); }); await page.frames(3); assert(await ride(() => !game.ride.on)); await ride(() => document.getElementById('t-options').click()); await until(page, () => game.ride.on && game.ride.here); // turned on in the options, it starts when they close
@@ -658,6 +675,35 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await vr.evaluate(() => { game.ride.to(9); }); await until(vr, () => game.ride.here && game.mode === 'end' && game.headset.credits.visible && !game.headset.dash.mid.visible); await vr.evaluate(() => { game.ride.t = 34.8; }); await until(vr, () => !game.ride.on && game.mode === 'walk'); await until(vr, () => game.ride.on && game.ride.here); // again, for who does nothing
     await vr.evaluate(() => { game.ride.to(9); }); await until(vr, () => game.ride.here && game.mode === 'end'); await vr.evaluate(() => { game.ride.t = 8.9; }); await until(vr, () => game.ride.offer); await vr.evaluate(() => device.controllers.left.updateButtonValue('trigger', 1)); await vr.frames(3); await vr.evaluate(() => device.controllers.left.updateButtonValue('trigger', 0));
     await until(vr, () => !game.ride.on && game.mode === 'walk' && game.dark > 0.9 && game.lesson); assert(await vr.evaluate(() => game.ride.free && !game.headset.bare && game.renderer.xr.isPresenting), 'and who pulls a trigger plays, from the tutorial on');
+    return vr;
+  },
+  // SEED=1,2,3 tries others; STEPS is how much of it.
+  async 'anything, in any order'() {
+    const page = await open({ ...small, every: 40 });
+    for (const seed of (process.env.SEED ?? '1,2,3').split(',')) { const bad = await page.evaluate(chaos, { seed: +seed, steps: +(process.env.STEPS ?? 150) }); assert.equal(bad, null, JSON.stringify(bad, null, 1)); assert.deepEqual(page.bad, [], `seed ${seed}`); }
+    return page;
+  },
+  async 'anything, in any order, in a headset'() {
+    const vr = await open({ ...small, every: 60 }, headset);
+    for (const seed of (process.env.SEED ?? '1,2,3').split(',')) { await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting && game.dark > 0.9); const bad = await vr.evaluate(chaos, { seed: +seed, steps: +(process.env.STEPS ?? 150), vr: true }); assert.equal(bad, null, JSON.stringify(bad, null, 1)); assert.deepEqual(vr.bad, [], `seed ${seed}`); }
+    return vr;
+  },
+  async 'a browser that gives little: no WebGL 2, nothing kept, a mistake in one picture'() {
+    const old = await open(small, (p) => p.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : get.call(this, k, ...a); }; }));
+    assert.match(await old.textContent('#error'), /needs WebGL 2/); assert(await old.isHidden('#load')); await old.context().browser().close();
+    const page = await open(small, (p) => p.addInitScript(() => { for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k, { get() { throw new DOMException('not allowed', 'SecurityError'); } }); }));
+    await page.evaluate(() => { game.set('open', true); game.keep(); game.exhibit(true); game.exhibit(false); }); await page.click('#walk'); await until(page, () => game.mode === 'walk' && game.dark > 0.9); assert.deepEqual(page.bad, []);
+    await page.evaluate(() => { const { step } = game.walk; let n = 0; game.walk.step = function (...a) { if (n++ < 3) throw new Error('a mistake'); return step.apply(this, a); }; }); await page.frames(12); // it goes on after it
+    assert(page.bad.length === 1 && /a mistake/.test(page.bad[0]), `said once: ${page.bad}`); page.bad.length = 0;
+    await page.evaluate(() => { game.walk.step = () => { throw new Error('always'); }; }); await until(page, () => game.mode === 'title' && game.dark > 0.9); assert(await page.isVisible('#walk'), 'home, where it works'); page.bad.length = 0;
+    return page;
+  },
+  async 'out of VR at the end, and in the tutorial'() {
+    const vr = await open(small, headset), leave = async () => { await vr.evaluate(() => game.headset.session.end()); await until(vr, () => !game.headset.session && game.dark > 0.9); };
+    await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting && game.mode === 'walk' && /sit down/.test(game.headset.text)); await leave();
+    assert(await vr.evaluate(() => game.options && !document.getElementById('say').classList.contains('up')), 'nobody has to sit down here'); await vr.click('#o-home'); await until(vr, () => game.mode === 'title' && game.dark > 0.9);
+    await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting && game.mode === 'walk' && game.dark > 0.9); await vr.evaluate(() => { game.cut(() => game.end()); }); await until(vr, () => game.mode === 'end' && game.dark > 0.9); await leave();
+    assert(await vr.isVisible('#end') && await vr.isVisible('#e-home'), 'the end has a way home'); await vr.click('#e-home'); await until(vr, () => game.mode === 'title' && game.dark > 0.9);
     return vr;
   },
   async 'a headset'() {
@@ -705,8 +751,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await click(); assert(await page.evaluate(() => game.headset.tab.visible && game.headset.tab.zones.length === 1 && !game.headset.wrist.visible && !game.headset.hands.left.visible), 'the clear view'); await click(); assert(await page.evaluate(() => game.headset.wrist.visible), 'and back'); await hands(false);
     await page.evaluate(() => { game.goBarn(); game.act('to1'); }); await until(page, () => game.frame === 1 && game.dark > 0.9); await page.frames(4);
     assert(await page.evaluate(() => game.headset.tools.visible && Math.abs(game.rel.uHead.value.z - 111) < 1.5), 'beside the barn');
-    await page.evaluate(() => { game.goFly(1); }); await page.frames(9);
-    assert(await page.evaluate(() => game.headset.view.y > 0.5 && game.space.target.width > 200 && !!game.space.shown), 'a wide picture of space'); assert(await page.evaluate(() => game.headset.dash.right.visible && !game.headset.wrist.visible && !game.headset.tab.visible), 'readings on the dashboard');
+    await page.evaluate(() => { window.every = 1; game.goFly(1); }); await until(page, () => game.headset.view.y > 0.5 && game.space.target.width > 200 && !!game.space.shown); /* a wide picture of space */ await page.evaluate(() => { window.every = 12; }); assert(await page.evaluate(() => game.headset.dash.right.visible && !game.headset.wrist.visible && !game.headset.tab.visible), 'readings on the dashboard');
     assert(await page.evaluate(() => game.space.mapped), 'most rays are not followed');
     const light = await page.evaluate(() => { // of the pod, worked out as the headset came on
       const { pod, board } = game.fly, t = pod.baked, d = new Uint16Array(4 * t.width * t.height); game.renderer.readRenderTargetPixels(t, 0, 0, t.width, t.height, d);

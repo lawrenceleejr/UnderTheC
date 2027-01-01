@@ -55,7 +55,7 @@ export class Sound {
   start() {
     if (this.ctx) { this.wake(); return; }
     if (!window.AudioContext) return;
-    const ctx = this.ctx = new AudioContext({ latencyHint: 'interactive' });
+    let ctx; try { ctx = this.ctx = new AudioContext({ latencyHint: 'interactive' }); } catch { return; } // no sound here, but the button that called this still works
     ctx.onstatechange = () => { if (ctx.state === 'interrupted' && this.ctx === ctx) { this.quiet ||= performance.now(); ctx.suspend().catch(() => {}); } }; // a call: it must not start again by itself, in the middle of a wave
     this.out = new GainNode(ctx, { gain: this.volume ** 2 * 1.3 });
     const cut = new BiquadFilterNode(ctx, { type: 'highpass', frequency: 38 });

@@ -9,6 +9,7 @@ import { Input, STICK } from './input.js';
 import { Eyes, Pace } from './pace.js';
 import { Sound } from './audio.js';
 import * as phone from './phone.js';
+import { graphics, steady } from './guard.js';
 import { BASICS, knows, learned, unlearn } from './basics.js';
 import { covers, overlap } from './sheet.js';
 import { Headset } from './xr.js';
@@ -28,7 +29,8 @@ const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)');
 const EYE = 1.65;
 
-const renderer = new WebGLRenderer({ canvas: $('gl'), antialias: !phone.FLAT /* only a headset draws straight to the screen; elsewhere that is memory for nothing */, powerPreference: 'high-performance' });
+const broken = (text) => { $('load').hidden = true; $('error').textContent = text; document.body.classList.add('title'); };
+const renderer = graphics(() => new WebGLRenderer({ canvas: $('gl'), antialias: !phone.FLAT /* only a headset draws straight to the screen; elsewhere that is memory for nothing */, powerPreference: 'high-performance' }), broken);
 renderer.xr.enabled = true;
 renderer.info.autoReset = true;
 const lens = new Lens(renderer), pace = new Pace(3), eyes = new Eyes(), sound = new Sound();
@@ -368,7 +370,7 @@ function teach(kind, after = null, all = false) {
   lesson = { key: kind + (headset.session ? '-xr' : ''), after, all, saw, steps: BASICS[kind].filter(fits) }; game.lesson = lesson; teachStep(0);
 }
 /** From the options: all of it, if one has been through the short one. */
-const again = () => cut(() => { const kind = game.mode === 'fly' ? 'fly' : 'walk'; teach(kind, null, knows(kind + (headset.session ? '-xr' : ''))); });
+const again = () => cut(() => { if (ride.on) { title(); ride.free = !!headset.session; } /* or the ride would begin again in the middle of it */ const kind = game.mode === 'fly' ? 'fly' : 'walk'; teach(kind, null, knows(kind + (headset.session ? '-xr' : ''))); });
 /** What a step has switched goes back, so that the next starts as one is used to. */
 function restore(l) { for (const k in l.saw) if (set[k] !== l.saw[k]) show(k, l.saw[k]); }
 function teachStep(n) {
@@ -428,7 +430,7 @@ function reach() {
 }
 /** To thing i, all at once. What one has found in space stays found until the end of the game. */
 function goFly(i, s = game.flown ? game.sky ?? 0 : 0) {
-  quiet();
+  quiet(); game.falls = null; // who left while collapsing is asked again
   if (!game.flown) { game.flown = true; space.left.forEach((l, i) => l.forEach((_, k) => { l[k] = !path.sky.includes(i * 5 + k); })); space.own = space.far = 0; game.zero = { own: 0, far: 0 }; }
   game.zero = { own: space.own, far: space.far };
   game.s = s; game.got = space.got;
@@ -748,7 +750,7 @@ function puton(now, ms) {
   const away = headset.off ? performance.now() - headset.off : ms > 8000 ? ms : 0, done = headset.done; headset.off = 0; headset.done = false; headset.seen = performance.now();
   if (kiosk && !done && away > OFF) { ready(); headset.done = false; }
 }
-try { kiosk = JSON.parse(localStorage.getItem(KIOSK)); } catch { /* private window */ }
+try { kiosk = JSON.parse(localStorage.getItem(KIOSK)); if (!kiosk?.set) kiosk = null; } catch { /* private window */ }
 const wanted = /[?&]kiosk(=ride)?\b/.exec(location.search); // the address counts for more than what was here before
 if (kiosk && wanted && !kiosk.tour !== !wanted[1]) kiosk = null;
 if (kiosk) { $('o-kiosk').checked = true; $('o-tour').checked = !!kiosk.tour; $('anew').hidden = false; document.body.classList.add('kiosk'); } else if (wanted) exhibit(true, !!wanted[1]);
@@ -818,7 +820,7 @@ ride.end = () => {
   game.flown = false; // what one has found in space counts again
 };
 /** A few words at the top of the screen, for `ms`. */
-function chip(text, ms) { const el = $('again'); el.textContent = text; el.hidden = false; clearTimeout(el.wait); el.wait = setTimeout(() => { el.hidden = true; }, ms); }
+function chip(text, ms = 4000) { const el = $('again'); el.textContent = text; el.hidden = false; clearTimeout(el.wait); el.wait = setTimeout(() => { el.hidden = true; }, ms); }
 /** In kiosk mode with the ride: it begins when somebody has worn the headset for a moment, and on a screen when nobody touches it. */
 let worn = 0, touched = -Infinity, tapped = -Infinity;
 function idle(dt, vr) {
@@ -845,13 +847,22 @@ const greet = () => { if (kiosk?.tour || ride.soon) say('Welcome! The ride start
 
 /** Moving without moving makes many people sick, less so when they sit. */
 function sit() {
-  say('Please sit down. This is more comfortable in a chair.', { action: { label: 'Ready', run: () => cut(() => { headset.fresh = true; if (game.mode === 'walk' && !game.level && !knows('walk-xr') && headset.grips.left) teach('walk'); else headset.toggle(true); }) } });
+  say('Please sit down. This is more comfortable in a chair.', { action: { sit: true, label: 'Ready', run: () => cut(() => { headset.fresh = true; if (game.mode === 'walk' && !game.level && !knows('walk-xr') && headset.grips.left) teach('walk'); else headset.toggle(true); }) } });
+}
+/** Out of VR, on a screen: what was written for a controller in the hand goes, and the end of the game needs its page. */
+function flat() {
+  headset.toggle(false);
+  if (game.mode === 'end') return end();
+  if (lesson) { restore(lesson); lesson = game.lesson = null; }
+  if (game.level && game.step !== null) tour(game.step); else if (!asked || asked.sit) quiet();
 }
 $('vr').onclick = async () => {
+  if (headset.session) return;
+  $('error').textContent = '';
   sound.start(); if (direct) ride.soon = true;
   try {
     space.warm(renderer); fly.light(renderer, true);
-    await headset.start(() => { if (kiosk) anew(); headset.tools.visible = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); lens.cut(); resize(true); if (input.active && !kiosk) openOptions(true); });
+    await headset.start(() => { if (kiosk) anew(); else if (!ride.on) flat(); headset.tools.visible = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); lens.cut(); resize(true); if (input.active && !kiosk) openOptions(true); });
     headset.tools.visible = true;
     if (game.options) openOptions(false);
     if (game.mode === 'title') cut(() => { goWalk(); greet(); }); else greet();
@@ -1336,10 +1347,10 @@ async function load() {
   if (!phone.draws(renderer, space.map)) space.quick = false;
   $('load').hidden = true; $('start').hidden = false;
   if (await vr) $('vr').hidden = false;
-  title(); if (kiosk) clean(); else if (lost?.place) back(lost.place); if (direct) { ride.first = Math.max(0, RIDE.findIndex((s) => s.place === direct[1])); ride.soon = !(await vr); } // with a headset it waits until one is in there
+  title(); if (kiosk) clean(); else if (lost?.place) back(lost.place); if (direct) { ride.first = Math.max(0, RIDE.findIndex((s) => s.place === direct[1])); ride.soon = !(await vr) || phone.FLAT; } // with a headset it waits until one is in there. Phones with Android say that they can do that, too
   if (!kiosk && /[?&]chapter=\d\b/.test(location.search)) { show('open', true); enter(+/chapter=(\d)/.exec(location.search)[1]); for (const t of ['pointerup', 'keydown']) addEventListener(t, () => sound.start(), { once: true }); } // a link from a teacher
-  game.loop = frame;
-  renderer.setAnimationLoop(frame);
+  game.loop = steady(frame, () => { renderer.setRenderTarget(null); turning = null; title(); game.dark = 1; }, () => broken('Something went wrong. Reload the page to continue.'));
+  renderer.setAnimationLoop(game.loop);
   game.ready = true;
 }
 /* ---------- a phone in the hand ---------- */
