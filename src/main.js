@@ -436,6 +436,7 @@ function show(k, on) {
   if (k === 'watch') { $('t-watch').setAttribute('aria-pressed', on); document.body.classList.toggle('watching', on); }
   if (box?.type === 'checkbox') box.checked = on;
   if (k === 'mesh') $('t-mesh').setAttribute('aria-pressed', on);
+  if (!on && (k === 'watch' || k === 'mesh')) $(k === 'mesh' ? 'metric' : k).hidden = true; // at once: words may come in its place
   if (k === 'see') $('t-see').setAttribute('aria-pressed', on);
   if (k === 'assist') { fly.assist = on; $('t-assist').setAttribute('aria-pressed', on); }
   if (k === 'mouse') input.mouse = on;
