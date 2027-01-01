@@ -8,6 +8,7 @@ export const WALK_NOTES = {
   5: '{run}. Things look bluer ahead and redder behind.',
   8: '{watch} for your watch and ruler.',
   11: 'Leaves reflect a lot of infrared, and the Doppler shift makes it visible.',
+  12: '{watch} after a run. It has fallen behind the town clocks.',
   13: '{see} to leave out the time light takes to reach you, and see what rulers measure.',
   16: '{mesh} for the mesh and the metric.',
   19: 'Watch the tram. It looks longer as it approaches and shorter as it leaves.',

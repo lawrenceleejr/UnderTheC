@@ -20,6 +20,7 @@ import { BARN, BARN_LIGHT, LADDER, ladder, slam } from './barn.js';
 import { LAB, train } from './lab.js';
 import { LEVELS, OUTSIDE, INSIDE, ahead as nextLevel, keep, waits, way as path } from './levels.js';
 import { BELL, BELL_LIGHT, FRONT, REAR, along, last as wayEnd, measure } from './bell.js';
+import { review } from './review.js';
 import { BARN_NOTES, BELL_NOTES, LONG, TRACKS, WALK_NOTES, FLY_NOTES, HOLE, SIGN, THREAD, NEVER, FALLING, SAVED, BACK, BEWARE, SAY, SYNC, GLOW } from './notes.js';
 
 const $ = (id) => document.getElementById(id);
@@ -72,7 +73,7 @@ function say(text, { action = null, hold = 0, hint = false, formula = false, glo
   if (hint && !set.hints) return;
   if (asked && !action) return; // a question stays until it is answered
   const names = text.match(/\{(\w+)\}/)?.[1]; glow(on ?? GLOW[names]);
-  text = text.replace(/\{(\w+)\}/g, (_, k) => (k === 'light' && headset.session && !headset.grips?.left ? (game.mode === 'fly' ? 'Drag the slider on the dashboard' : 'Raise your left hand and drag the slider') : SAY[hands()][k]));
+  text = text.replace(/\{(\w+)\}/g, (_, k) => (k === 'light' && headset.session && !headset.grips?.left ? (game.mode === 'fly' ? 'Drag the slider on the dashboard' : 'Raise your left hand and drag the slider') : SAY[hands()][k])).replace(/(\d) (?=(?:m|km|s)\b)/g, '$1\u00a0'); // a number stays with its unit
   $('say').querySelector('p').textContent = text;
   $('where').hidden = !where; $('where').lastElementChild.textContent = where ?? ''; $('back').hidden = !action?.back;
   $('formula').hidden = !formula;
@@ -323,10 +324,10 @@ function pass(n) { if (((game.level.steps[n].frame ?? 0) === game.frame && !(hea
 function done() {
   const { level: l } = game, i = LEVELS.indexOf(l);
   if (!path.done.includes(l.id)) { path.done.push(l.id); keep(); sound.orb(12, 24); }
-  if (game.back) { const back = LEVELS.indexOf(game.back); quiet(); return cut(() => enter(back)); }
+  if (game.back) { const { i: at, s: light } = game.back; quiet(); return cut(() => { enter(at); tour(game.level.steps.length - 1); explore(); tune(light); }); } // free to play with, as it was
   explore(true);
   const n = i + 1, w = n < LEVELS.length && waits(n);
-  if (n >= LEVELS.length) return say(l.slider, { hold: 6000 });
+  if (n >= LEVELS.length) return review(say, () => say(l.slider, { hold: 6000 }));
   if (w && path.done.includes(LEVELS[n].id)) return;
   say(w ? `The next chapter needs slower light. Find ${orbsMore(w)}.` : 'Go on to the next chapter, or stay here.', { action: { on: true, label: w ? 'Find them' : 'Next chapter', stay: 'Stay here', run: () => cut(w ? (w.sky ? toSpace : toTown) : () => toLevel(n)), no: () => say(l.slider, { hint: true }) } });
 }
@@ -347,7 +348,7 @@ function readTable(back, from = 0) { // from 1: a chapter has said the first of 
   quiet(); go(from);
 }
 /** The diagram explained, wherever one is; and back to that level. */
-function readChart() { const back = game.level; quiet(); cut(() => { enter(0); game.back = back; }); }
+function readChart() { const back = game.level && { i: LEVELS.indexOf(game.level), s: game.s }; quiet(); cut(() => { enter(0); game.back = back; }); }
 /** To the ship, where one had stopped. */
 const goSky = () => { game.level = null; goFly(nearest()); };
 
@@ -653,7 +654,7 @@ headset.rows = () => {
     if (diagram() && game.step === null) rows.push({ title: 'Point of view' }, { cols: 3, buttons: [...$('frames').children].map((b, i) => ({ label: b.lastChild.textContent, on: i === game.frame, run: does(`to${i}`) })) });
     if (game.mode === 'fly' && !game.level) rows.push({ title: 'Fly to' }, { cols: 5, size: 34, buttons: [...ways.children].map((b, i) => ({ label: b.childNodes[touch ? 0 : 1].textContent, on: i === space.order[0], run: does(`to${i}`) })) });
     rows.push({ cols: 3, buttons: [{ label: 'Walk around town', run: go(toTown) }, { label: 'Fly in space', run: go(toSpace) }, { label: 'Auto ride', run: go(() => { title(); ride.begin(); }) }] }, { title: 'Chapters' });
-    rows.push({ cols: 2, size: 36, buttons: LEVELS.map((l, i) => { const w = set.open || path.done.includes(l.id) ? null : waits(i); return { left: 1, label: i ? `${i}  ${l.title}` : l.title, on: game.level === l, off: !!w, note: w ? (w.after ? 'After the one before' : `Find ${orbsMore(w)}`) : '', run: go(() => enter(i)) }; }) });
+    rows.push({ cols: 2, size: 36, buttons: LEVELS.map((l, i) => { const w = set.open || path.done.includes(l.id) ? null : waits(i); return { left: 1, label: i ? `${i}  ${l.title}` : l.title, on: game.level === l, off: !!w, note: w ? (w.after ? 'After the one before' : `Find ${orbsMore(w)}`) : '', run: go(() => begins(i)) }; }) });
     rows.push({ cols: 2, size: 36, buttons: [{ label: 'Synchronize clocks', run: does('sync') }, { label: 'Leave VR', run: () => headset.session.end() }] });
   } else if (page === 'reset') {
     return [{ title: 'Reset the whole game?', head: 1 }, { title: 'Nothing has been reset yet. If you go on, all your orbs, chapters and' }, { title: 'settings are lost, and you leave VR. This cannot be undone.' }, { cols: 1, high: 104, buttons: [{ label: 'Yes, reset everything', red: 1, run: reset }, { label: 'Cancel', run: () => { page = 'options'; } }] }];
@@ -1269,7 +1270,7 @@ function state() {
   const bell = game.mode === 'bell' && !(game.step < 2 && game.step !== null) /* it gives the answer away */ && { bell: true, c: game.c, b: walk.beta.x, x: at.x - BELL.x, ct: game.c * (town.time - r.at), see, away: Math.hypot(at.z - BELL.z, at.y - BELL.y), loose: r.loose, mine: game.frame > 0 };
   const lab = game.mode === 'lab' && { lab: true, c: game.c, b: walk.beta.x, x: at.x - LAB.x, late: town.time - town.train.at, see, away: Math.hypot(at.z - LAB.z, at.y - LAB.y - 1.5), show: game.show, ticks: town.train.ticks };
   const guide = { cone: game.cone, hyper: game.hyper };
-  if (onGround()) return { lit: game.lit, chart: lab && { ...lab, ...guide } || bell && { ...bell, ...guide } || game.mode === 'barn' && { ...guide, c: game.c, b: walk.beta.x, x: at.x - BARN.x, late: town.time - s.at, fits: s.now.fits, lad: s.now, see, away: Math.hypot(at.z - BARN.z, at.y - BARN.y - 1.2) }, kind: 'walk', plus, c: game.c, gamma: walk.gamma, alpha: 1, psi: 1, own: today(), far: today() + ahead() };
+  if (onGround()) return { lit: game.lit, chart: lab && { ...lab, ...guide } || bell && { ...bell, ...guide } || game.mode === 'barn' && { ...guide, c: game.c, b: walk.beta.x, x: at.x - BARN.x, late: town.time - s.at, fits: s.now.fits && !game.level?.steps[game.step]?.ask /* as above */, lad: s.now, see, away: Math.hypot(at.z - BARN.z, at.y - BARN.y - 1.2) }, kind: 'walk', plus, c: game.c, gamma: walk.gamma, alpha: 1, psi: 1, own: today(), far: today() + ahead() };
   const h = space.here(), p = space.probe, k = p.scale;
   return {
     inside: space.inside, drag: h.drag, beside: space.near < 10 && !space.dark && `${h.main.name.replace(/^the b/, 'B').replace(/^the /, 'The ')}, ${kg(h.main.M)}`, lit: game.lit, kind: 'fly', plus, c: game.c, ...(space.inside ? { gamma: 1, psi: 1 } : { gamma: h.g, psi: h.psi }), alpha: Math.max(h.alpha, 1e-3), own: space.own - zero.own, far: space.lab - zero.far,
@@ -1290,7 +1291,7 @@ function fit() {
 /** Twenty times a second is enough for reading. */
 function read() {
   const s = input.active ? state() : null;
-  const on = { chart: !!s?.chart, race: !!s?.race, fall: !!s?.fall, metric: !!s && set.mesh, watch: !!s && set.watch };
+  const on = { chart: !!s?.chart, race: !!s?.race, fall: !!s?.fall, metric: !!s && set.mesh && !game.level?.steps[game.step]?.alone, watch: !!s && set.watch };
   for (const k in on) { if ($(k).hidden === on[k]) $(k).hidden = !on[k]; if (on[k]) panels[k].draw(s); }
   if (s) { const t = `${innerWidth < 440 ? 'c=' : 'c = '}${speed(game.c)}`, el = $('count').firstElementChild; if (el.textContent !== t) el.textContent = t; }
   if (game.mode === 'fly') [...ways.children].forEach((b, i) => { b.classList.toggle('here', space.near < 10 && i === space.order[0]); b.classList.toggle('goal', i === fly.course); });
@@ -1329,6 +1330,7 @@ async function load() {
   $('load').hidden = true; $('start').hidden = false;
   if (await vr) $('vr').hidden = false;
   title(); if (kiosk) clean(); if (direct) { ride.first = Math.max(0, RIDE.findIndex((s) => s.place === direct[1])); ride.soon = !(await vr); } // with a headset it waits until one is in there
+  if (!kiosk && /[?&]chapter=\d\b/.test(location.search)) { show('open', true); enter(+/chapter=(\d)/.exec(location.search)[1]); for (const t of ['pointerup', 'keydown']) addEventListener(t, () => sound.start(), { once: true }); } // a link from a teacher
   game.loop = frame;
   renderer.setAnimationLoop(frame);
   game.ready = true;

@@ -505,6 +505,19 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     return page;
   },
 
+  async 'a link to a chapter, how to read its diagram, and the last questions'() {
+    const page = await open(small), says = () => page.textContent('#say p'), { keyboard: k } = page;
+    await page.goto(`${url}?chapter=4`); await page.waitForFunction('window.game?.ready'); await until(page, () => game.level?.id === 'barn' && game.step === 0);
+    await page.evaluate(() => { game.pace.level = 6; game.pace.tick = () => false; game.tour(4); }); await until(page, () => game.dark > 0.9); assert(await page.evaluate(() => !game.state().chart.fits), 'the diagram does not give the answer away');
+    await page.evaluate(() => { game.tour(6); game.explore(); game.tune(7); }); await page.frames(3); 
+    await page.click('#learn', { force: true }).catch(() => {}); if (!(await page.evaluate(() => game.level.id === 'diagram'))) await k.press('Slash'); await until(page, () => game.level.id === 'diagram' && game.step === 0 && game.dark > 0.9);
+    await page.evaluate(() => game.tour(game.level.steps.length - 1)); await k.press('Enter'); await until(page, () => game.level.id === 'barn' && game.step === null && game.dark > 0.9); assert.equal(await page.evaluate(() => game.s), 7, 'back to where one was'); assert(await page.isVisible('#frames'));
+    await page.evaluate(() => { game.enter(9); game.tour(6); }); await until(page, () => game.step === 6 && game.dark > 0.9); await k.press('Enter'); assert.match(await says(), /nine short questions/); await k.press('Enter');
+    for (let i = 0; i < 9; i++) { assert.equal(await page.textContent('#where span'), `${i + 1} of 9`); await k.press('Digit1'); assert.match(await says(), /^(Right\.|The answer is)/); await k.press('Enter'); }
+    assert.match(await says(), /You knew 6 of 9\. Chapters to look at again are 1, 4 and 6/); await k.press('Enter'); assert.match(await says(), /the same speed of light/); await k.press('Enter'); await until(page, () => /orbs/.test(document.querySelector('#say p').textContent));
+    return page;
+  },
+
   async 'the ring, and the credits'() {
     const page = await open(small), { keyboard: k } = page;
     await page.evaluate(() => { game.set('open', true); game.cut(() => { game.enter(8); game.tour(5); }); }); await until(page, () => game.step === 5 && game.dark > 0.9);

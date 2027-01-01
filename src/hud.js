@@ -223,7 +223,8 @@ function ships(g, s) {
 
 /** The railway: platform gold, train red, and what happens on them. */
 function rails(g, s) {
-  const { text, line } = pens(g), { c, b, x, late, see, away, show, ticks } = s.chart, [w, h] = [300, 232], k = w / 34, kt = (k * 7.5) / c, on = (n) => show.includes(n);
+  const { text, line } = pens(g), { c, b, x, see, away, show, ticks } = s.chart, [w, h] = [300, 232], k = w / 34, kt = (k * 7.5) / c, on = (n) => show.includes(n);
+  const late = on('axes') && !on('moving') ? (((s.chart.late + 1.6) % 3.2) + 3.2) % 3.2 - 1.6 : s.chart.late; // without a train to wait for, now is always on the paper
   const t = train(c), half = LAB.long / 2, at = (X, T) => { const [u, v] = seenBy(b, X, T); return [w / 2 + k * u, h / 2 - kt * v]; }, far = Math.max(90, 10 * c);
   const band = (edge, fill, stroke) => {
     const p = [edge(-1, -far), edge(-1, far), edge(1, far), edge(1, -far)].map(([X, T]) => at(X, T));
@@ -231,11 +232,11 @@ function rails(g, s) {
     line(stroke, 1.4, p[0], p[1]); line(stroke, 1.4, p[2], p[3]);
   };
   const dot = (p, r = 4.4, color = INK) => { g.fillStyle = color; g.beginPath(); g.arc(...p, r, 0, TAU); g.fill(); };
-  const e = strikes(c), clocks = on('ticks');
+  const e = strikes(c), clocks = on('ticks') || on('clocks'); // the latter before one has said how the ticks go
   g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip();
   if (clocks) { // here only the clocks count
     line(GOLD, 1.8, at(LAB.clock, -far), at(LAB.clock, far)); line(RED, 1.8, at(-t.b * far, -far), at(t.b * far, far));
-    if (kt * LAB.h > 3) for (let i = -60; i <= 60; i++) { const T = LAB.h * i; dot(at(LAB.clock, T), 2.6, GOLD); dot(at(t.b * t.g * T, t.g * T), 2.6, RED); }
+    if (on('ticks') && kt * LAB.h > 3) for (let i = -60; i <= 60; i++) { const T = LAB.h * i; dot(at(LAB.clock, T), 2.6, GOLD); dot(at(t.b * t.g * T, t.g * T), 2.6, RED); }
   } else {
     if (on('platform')) band((s_, T) => [s_ * half, T], 'rgba(255,196,107,0.20)', GOLD);
     if (on('train')) band((s_, T) => [t.b * T + (s_ * half) / t.g, T], 'rgba(255,122,98,0.22)', RED);
@@ -247,7 +248,7 @@ function rails(g, s) {
   if (on('light')) e.hit.forEach(([X, T], i) => line('rgba(245,238,230,0.75)', 1.1, at(X, T), at(X + (i ? -1 : 1) * 16, T + 16)));
   if (on('crests')) for (let i = -14; i <= 14; i++) { const T = LAB.crest * t.g * i, X = t.b * T; for (const d of [-1, 1]) line('rgba(255,196,107,0.5)', 1, at(X, T), at(X + d * 60, T + 60)); }
   if (on('ends')) for (const i of [-1, 1]) line(INK, 3, at(i * half, b * i * half), at(i * half, b * i * half + 0.01)), dot(at(i * half, b * i * half), 3.4);
-  if (on('now')) { const [mx, mt] = seenBy(b, x, c * late), p = []; for (let X = -20; X <= 20; X += 1) p.push([w / 2 + k * X, h / 2 - kt * (mt - see * Math.hypot(X - mx, away))]); line(INK, 1.2, ...p); }
+  if (on('now')) { const [mx, mt] = seenBy(b, x, c * late), p = []; for (let X = -20; X <= 20; X += 1) p.push([w / 2 + k * X, h / 2 - kt * (mt - see * Math.hypot(X - mx, away))]); line(INK, 1.2, ...p); if (on('axes')) pens(g).tag('now', w - 4, p[40][1] - 6, 'right'); }
   guides(g, { ...s.chart, cone: on('cone') || on('beam') ? 0 : s.chart.cone, spot: (u, v) => [w / 2 + k * u, h / 2 - kt * v] }, on('dots') ? e.hit.map(([X, T]) => seenBy(b, X, T)) : [], w);
   if (on('dots')) { e.hit.forEach(([X, T]) => dot(at(X, T))); }
   if (on('light') && on('dots')) { dot(at(0, e.stands[0]), 3.4, GOLD); for (const T of e.rides) dot(at(t.b * T, T), 3.4, RED); }
@@ -260,9 +261,9 @@ function rails(g, s) {
   else names(g, h);
   if (on('still')) text('stands still', 0, y, F, GOLD);
   if (on('moving')) text('moves', w, y, F, RED, 'right');
-  if (clocks) { const n = (k) => `${Math.floor(k)} ${Math.floor(k) === 1 ? 'tick' : 'ticks'}`; text(`platform ${n(ticks[0])}`, 0, y, F, GOLD); text(`train ${n(ticks[1])}`, w, y, F, RED, 'right'); return; }
-  if (on('platform')) text(`platform ${length(LAB.long / me)}`, 0, y, F, GOLD);
-  if (on('train')) text(`train ${length(LAB.long / own)}`, w, y, F, RED, 'right');
+  if (clocks) { const n = (k) => `${Math.floor(k)} ${Math.floor(k) === 1 ? 'tick' : 'ticks'}`; text(on('ticks') ? `platform ${n(ticks[0])}` : 'platform', 0, y, F, GOLD); text(on('ticks') ? `train ${n(ticks[1])}` : 'train', w, y, F, RED, 'right'); return; }
+  if (on('platform')) text(on('plain') ? 'platform' : `platform ${length(LAB.long / me)}`, 0, y, F, GOLD);
+  if (on('train')) text(on('plain') ? 'train' : `train ${length(LAB.long / own)}`, w, y, F, RED, 'right');
   if (on('dots')) { const apart = Math.abs(seenBy(b, ...e.hit[1])[1] - seenBy(b, ...e.hit[0])[1]) / c; pens(g).tag(apart < 0.03 ? 'at the same time' : `${digits(apart, 2)} s apart`, w, 14, 'right'); }
 }
 
