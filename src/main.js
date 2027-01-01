@@ -795,7 +795,7 @@ const RIDES = {
   dark() { goFly(0, 4); show('mesh', false); space.hide(true, sides()); },
   hole() { goFly(0, 4); },
   ball() { if (space.watch) wayOut(); goFly(4, 20); },
-  credits() { quiet(); toMode('end'); game.dip = 0; $('quick').hidden = !!headset.session; headset.cast = true; },
+  credits() { if (!space.turn) goFly(4, 20); quiet(); toMode('end'); game.dip = 0; $('quick').hidden = !!headset.session; headset.cast = true; },
 };
 /** From the beginning. What one had is put aside until it is over. */
 ride.begin = () => {
