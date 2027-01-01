@@ -486,6 +486,33 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     return page;
   },
 
+  async 'keys alone, and what has the focus'() {
+    const page = await open(small), { keyboard: k } = page, focus = () => page.evaluate(() => document.activeElement.id);
+    await k.press('Tab'); assert.equal(await focus(), 'walk'); await k.press('Enter'); await until(page, () => game.mode === 'walk' && game.dark > 0.9); assert.equal(await focus(), 'gl');
+    const yaw = await page.evaluate(() => game.walk.yaw); await k.down('ArrowRight'); await until(page, (y) => game.walk.yaw < y - 0.3, yaw); await k.up('ArrowRight');
+    const z = await page.evaluate(() => game.walk.x.z); await k.down('ArrowUp'); await until(page, (q) => Math.abs(game.walk.x.z - q) > 0.5, z); await k.up('ArrowUp');
+    // All that the focus comes to can be seen and has a name.
+    await page.evaluate(() => { game.set('watch', true); game.set('mesh', true); }); await page.frames(8);
+    for (let i = 0; i < 12; i++) { await k.press('Tab'); const [ok, what] = await page.evaluate(() => { const e = document.activeElement, r = e.getBoundingClientRect(), s = getComputedStyle(e); return [e === document.body || (r.width > 0 && s.visibility === 'visible' && !e.inert && !!(e.ariaLabel || e.textContent.trim())), e.outerHTML.slice(0, 120)]; }); assert(ok, what); }
+    await page.focus('#t-see'); const was = await page.getAttribute('#t-see', 'aria-pressed'); await k.press('Space'); assert.notEqual(await page.getAttribute('#t-see', 'aria-pressed'), was, 'the space bar presses what has the focus');
+    await page.focus('#light input'); const s = await page.evaluate(() => { game.set('open', true); return game.s; }); await k.press('ArrowRight'); await k.press('ArrowRight'); assert(await page.evaluate((q) => game.s > q && document.activeElement.type === 'range', s), 'the slider keeps the focus'); assert.match(await page.getAttribute('#light input', 'aria-valuetext'), /km\/s/);
+    await k.press('Tab'); await page.evaluate(() => document.getElementById('gl').focus()); await k.press('KeyO'); await until(page, () => game.options); assert.equal(await focus(), 'options'); await k.press('Tab'); assert.equal(await focus(), 'close');
+    await page.focus('#o-sign'); await k.press('ArrowDown'); assert.equal(await page.inputValue('#o-sign'), '-'); await page.waitForTimeout(400); await k.press('Escape'); await until(page, () => !game.options); assert.equal(await focus(), 'gl');
+    // The answers have the order that one sees.
+    for (const n of [1, 2, 7]) assert(await page.evaluate((l) => { game.enter(l); game.dark = 1; game.tour(game.levels[l].steps.findIndex((q) => q.ask)); const x = [...document.querySelectorAll('#say button')].filter((e) => !e.hidden).map((e) => [e.getBoundingClientRect().top, e.getBoundingClientRect().left]); return x.every((a, i) => !i || a[0] > x[i - 1][0] + 4 || a[1] > x[i - 1][1]); }, n), `chapter ${n}`);
+    return page;
+  },
+
+  async 'a gamepad alone'() {
+    const page = await open(small, (p) => p.addInitScript(() => { const b = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: b }; navigator.getGamepads = () => [window.pad = pad]; })), focus = () => page.evaluate(() => document.activeElement.id);
+    const press = async (i) => { await page.evaluate((n) => { pad.buttons[n].pressed = true; pad.buttons[n].value = 1; }, i); await page.frames(2); await page.evaluate((n) => { pad.buttons[n].pressed = false; pad.buttons[n].value = 0; }, i); await page.frames(2); };
+    await press(12); await page.focus('#walk'); await press(15); assert.equal(await focus(), 'fly'); await press(14); assert.equal(await focus(), 'walk'); await press(0); await until(page, () => game.mode === 'walk' && game.dark > 0.9); await page.frames(3);
+    assert.equal(await page.textContent('#t-options kbd'), 'Start'); await press(9); await until(page, () => game.options); await press(13); await page.focus('#o-hints'); await press(0); assert.equal(await page.isChecked('#o-hints'), false); await press(13); assert.equal(await focus(), 'o-open');
+    const v = await page.inputValue('#o-volume'); await page.focus('#o-volume'); await press(15); assert(+(await page.inputValue('#o-volume')) > +v); await press(1); await until(page, () => !game.options);
+    for (const l of [1, 2]) { await page.evaluate((q) => { game.enter(q); game.dark = 1; game.guess = null; game.tour(game.levels[q].steps.findIndex((s) => s.ask)); }, l); const right = await page.evaluate(() => (game.level.steps[game.step].second ? 1 : 0)); assert.equal(await page.textContent('#go b'), right ? 'B' : 'A'); await press(right); await until(page, () => game.guess !== null); assert.equal(await page.evaluate(() => game.guess), true); }
+    return page;
+  },
+
   async 'levels 2 to 4'() {
     const page = await open(small);
     for (let n = 2; n <= 4; n++) { await page.evaluate((k) => { game.path.done = game.levels.slice(0, k).map((l) => l.id); game.cut(() => game.enter(k)); }, n); await go(page, n); }

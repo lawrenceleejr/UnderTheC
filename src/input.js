@@ -1,8 +1,9 @@
 // Hands: keyboard and mouse, two thumbs on glass, or a gamepad. All of them end up as the same few numbers.
 const HELD = {
-  KeyW: ['z', -1], ArrowUp: ['z', -1], KeyS: ['z', 1], ArrowDown: ['z', 1], KeyA: ['x', -1], ArrowLeft: ['x', -1], KeyD: ['x', 1], ArrowRight: ['x', 1],
+  KeyW: ['z', -1], ArrowUp: ['z', -1], KeyS: ['z', 1], ArrowDown: ['z', 1], KeyA: ['x', -1], KeyD: ['x', 1],
   Space: ['y', 1], KeyC: ['y', -1], KeyQ: ['roll', 1], KeyE: ['roll', -1],
 };
+const TURN = { ArrowLeft: ['x', -1], ArrowRight: ['x', 1], PageUp: ['y', -1], PageDown: ['y', 1] }; // to look around without a mouse
 const PRESS = { Home: 'home', Backspace: 'anew', KeyM: 'mesh', KeyV: 'see', KeyF: 'assist', KeyT: 'watch', KeyR: 'sync', KeyL: 'launch', KeyK: 'stay', KeyH: 'home', KeyU: 'hud', Slash: 'how', Enter: 'go', KeyN: 'next', KeyB: 'back', Digit1: 'to0', Digit2: 'to1', Digit3: 'to2', Digit4: 'to3', Digit5: 'to4', KeyO: 'options', KeyG: 'full' };
 const LIGHT = { BracketLeft: -1, Minus: -1, BracketRight: 1, Equal: 1 };
 export const STICK = 58; // px, how far a stick goes
@@ -21,16 +22,20 @@ export class Input {
   mouse = 1.6; // how far the head turns with it: 1 is 0.12° for each pixel
   wanted = false; // whether we want the mouse held
   since = Infinity; // ms, when it was last given to us
+  turning = 0; // how long a key has turned the view: slowly at first, to aim
+  menu = null; // (pad, its buttons before): whether a menu is up, and takes them
   refused = false; tries = 0; raw = true; // without the acceleration of the system, where a browser can
 
   constructor(canvas, act) {
     this.canvas = canvas;
     this.act = act;
     addEventListener('keydown', (e) => {
-      if (e.target.closest?.('input, a') || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.code === 'Enter' && e.target.closest?.('button')) return;
+      const at = (q) => !!e.target.closest?.(q); // what has the focus hears its own keys first
+      if (at('input, select, summary, a') || e.metaKey || e.ctrlKey || e.altKey) return;
+      if ((e.code === 'Enter' || e.code === 'Space') && at('button')) return;
+      if (at('#options') ? HELD[e.code] || TURN[e.code] || /^(Enter|Digit|Key[BKLNR])/.test(e.code) : TURN[e.code] && at('[role=radio]')) return;
       if (LIGHT[e.code]) this.keys.add(e.code);
-      if (HELD[e.code] || e.code.startsWith('Shift')) { this.keys.add(e.code); this.used = 'keys'; if (this.active) e.preventDefault(); }
+      if (HELD[e.code] || TURN[e.code] || e.code.startsWith('Shift')) { this.keys.add(e.code); this.used = 'keys'; if (this.active) e.preventDefault(); }
       if (PRESS[e.code] && !e.repeat) act(PRESS[e.code]);
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
@@ -106,6 +111,8 @@ export class Input {
     for (const k of this.keys) if (HELD[k]) m[HELD[k][0]] += HELD[k][1];
     for (const k of this.keys) if (LIGHT[k]) this.light += LIGHT[k] * dt * 3;
     this.boost = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    const ways = [...this.keys].filter((k) => TURN[k]); this.turning = ways.length ? Math.min(1, this.turning + dt * 2) : 0;
+    for (const k of ways) this.look[TURN[k][0]] += TURN[k][1] * (0.4 + 1.5 * this.turning) * dt * this.stick;
     const [go, turn] = this.sticks;
     if (go) {
       const l = Math.hypot(go.dx, go.dy), k = l > 0.12 ? Math.min(1, (l - 0.12) / 0.63) / l : 0;
@@ -118,15 +125,16 @@ export class Input {
     }
     for (const g of navigator.getGamepads?.() ?? []) {
       if (!g?.connected || g.mapping !== 'standard') continue;
+      const was = this.pad ?? [], now = g.buttons.map((x) => x.pressed); this.pad = now;
+      if (now.some((x, i) => x && !was[i])) this.used = 'pad';
+      if (this.menu?.(g, was)) { m.x = m.y = m.z = m.roll = 0; continue; }
       const [a, b, c, d] = g.axes.map((v) => (Math.abs(v) < 0.14 ? 0 : (v - Math.sign(v) * 0.14) / 0.86));
       const on = (i) => g.buttons[i]?.value ?? 0;
       m.x += a; m.z += b; m.y += on(7) - on(6); m.roll += on(4) - on(5);
       this.look.x += c * Math.abs(c) * 2.6 * dt * this.stick; this.look.y += d * Math.abs(d) * 1.9 * dt * this.stick;
       if (on(10)) this.boost = true;
       this.light += (on(15) - on(14)) * dt * 3;
-      const was = this.pad ?? [], now = g.buttons.map((x) => x.pressed);
       [[0, 'go'], [2, 'see'], [3, 'mesh'], [1, 'assist'], [8, 'next'], [9, 'options'], [12, 'watch'], [13, 'sync']].forEach(([i, what]) => { if (now[i] && !was[i]) this.act(what); });
-      this.pad = now;
       if (a || b || c || d) this.used = 'pad';
     }
     const l = Math.hypot(m.x, m.z);
