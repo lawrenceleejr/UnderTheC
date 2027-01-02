@@ -52,7 +52,7 @@ vec4 four(highp sampler2D map, ivec2 i, vec2 f, out vec4 x, out vec4 y) {
   x = mix(b - a, e - c, f.y) / uCell; y = (to - up) / uCell; return mix(up, to, f.y);
 }
 /** Where gravity makes the sky small, a pixel holds more of it: stars are as wide there, and as much fainter, or they would twinkle. */
-float widest(vec3 x, vec3 y) { return clamp(sqrt(max(dot(x, x), dot(y, y))), pix, 0.003); }
+float widest(vec3 x, vec3 y) { return clamp(sqrt(max(dot(x, x), dot(y, y))), pix, 0.05); }
 /** How much of the sheet half a pixel covers: else lines that are closer together than pixels break into dots. */
 vec2 spread(vec4 m, vec4 x, vec4 y) { vec2 q = m.xy / m.z, a = x.xy - q * x.z, b = y.xy - q * y.z; return 0.5 * sqrt(a * a + b * b) / abs(m.z); }
 vec4 bent(uvec4 m, vec2 by) { return vec4(unpackHalf2x16(m.x), unpackHalf2x16(m.y)) * by.x + vec4(unpackHalf2x16(m.z), unpackHalf2x16(m.w)) * by.y; }
@@ -85,22 +85,23 @@ vec3 stars(vec3 d, float D) {
   int face = a.x > a.y && a.x > a.z ? (d.x > 0.0 ? 0 : 1) : a.y > a.z ? (d.y > 0.0 ? 2 : 3) : (d.z > 0.0 ? 4 : 5);
   vec2 q = face < 2 ? d.zy / a.x : face < 4 ? d.xz / a.y : d.xy / a.z;
   // In a headset a star is no finer than its screens: there it would twinkle whenever the head turns.
-  float s = uFilm > 0.5 ? max(pix * 0.70, 0.0007) : max(pix * 0.60, 0.0005), by = 1.0 / ((1.0 + dot(q, q)) * s * s);
+  // Where a pixel holds many of them they are gone, one after the other: what is left of their light is that of the Milky Way.
+  float one = smoothstep(0.014, 0.004, pix), many = smoothstep(0.0045, 0.0015, pix), w = min(pix, 0.004), s = uFilm > 0.5 ? max(w * 0.70, 0.0007) : max(w * 0.60, 0.0005), by = 1.0 / ((1.0 + dot(q, q)) * s * s);
   vec2 g = (q * 0.5 + 0.5) * 64.0;
   ivec2 i = ivec2(clamp(floor(g), 0.0, 63.0));
   vec4 st = texelFetch(uStars, ivec2(i.x + 64 * face, i.y), 0);
   vec2 e = (g - vec2(i) - st.rg) / 32.0;
   float r2 = dot(e, e) * by;
-  if (st.b > 0.0 && r2 < (st.b > 0.5 ? 250.0 : 14.0)) {
+  if (one > 0.0 && st.b > 0.0 && r2 < (st.b > 0.5 ? 250.0 : 14.0)) {
     float F = exp2(13.0 * st.b - 13.0) * smoothstep(0.05, 0.6, st.b);
     // Bright ones are wider, as on film.
-    c += thermal(exp2(11.0 + 4.0 * st.a), D) * F * (exp(-r2) + 0.02 * F * exp(-r2 * 0.05) * smoothstep(0.5, 0.3, max(abs(g.x - float(i.x) - 0.5), abs(g.y - float(i.y) - 0.5)))) * 0.75e-4 / (s * s);
+    c += thermal(exp2(11.0 + 4.0 * st.a), D) * F * (exp(-r2) + 0.02 * F * exp(-r2 * 0.05) * smoothstep(0.5, 0.3, max(abs(g.x - float(i.x) - 0.5), abs(g.y - float(i.y) - 0.5)))) * one * 0.75e-4 / (s * s);
   }
   // Beyond the catalog: many more, too faint for it. See load().
   vec2 h = q * 90.0, j = floor(h);
   st = texelFetch(uFaint, ivec2(j) + ivec2(90 + 180 * face, 90), 0);
   e = (h - j - st.rg) / 90.0; r2 = dot(e, e) * by;
-  if (st.a > 0.5 && r2 < 12.0) { float m3 = st.b * st.b * st.b; c += thermal(2700.0 + 26000.0 * m3, D) * (0.15 + 0.85 * m3) * exp(-r2) * 1.1e-8 / (s * s); }
+  if (many > 0.0 && st.a > 0.5 && r2 < 12.0) { float m3 = st.b * st.b * st.b; c += thermal(2700.0 + 26000.0 * m3, D) * (0.15 + 0.85 * m3) * exp(-r2) * many * 1.1e-8 / (s * s); }
   return c;
 }
 /** The Milky Way, as Gaia measured it. */
@@ -110,7 +111,7 @@ vec3 galaxy(vec3 d, float lod) {
 }
 vec3 galaxy(vec3 d, float D, float lod) { vec3 c = galaxy(d, lod); return shift(c, vec2(1.1 * c.r, 0.5 * c.b), D); }
 vec3 sky(vec3 d, float D, mat3 hue, vec3 sun) {
-  vec3 c = stars(uSky * d, D) + max(hue * galaxy(d, 0.0), 0.0);
+  vec3 c = stars(uSky * d, D) + max(hue * galaxy(d, max(log2(pix * float(textureSize(uWay, 0).x) / (2.0 * PI)), 0.0)), 0.0);
   float a = acos(clamp(dot(d, uSun), -1.0, 1.0));
   if (uLamp.w > 0.0) { float q = acos(clamp(dot(d, uLamp.xyz), -1.0, 1.0)); c += thermal(3000.0, D) * uLamp.w * (smoothstep(0.014, 0.008, q) * 7.0 + 0.12 * exp(-q * 45.0)); }
   return c + sun * (900.0 * smoothstep(0.0125, 0.0105, a) + 0.0016 / (a * a + 0.0009) + 0.012 * exp(-a * 5.0));
@@ -177,9 +178,9 @@ vec4 grain3(vec3 p, vec3 n) {
   return w.x * textureLod(uGrain, p.zy, 0.0) + w.y * textureLod(uGrain, p.xz, 0.0) + w.z * textureLod(uGrain, p.xy, 0.0);
 }
 /** Saturn's rings by their distance from its center, in Saturn's radii: C, B, Cassini, A, and
- *  beyond them the E ring, much brighter here than it is. */
-vec2 ringAt(float r) {
-  float fine = textureLod(uGrain, vec2(r * 1.7, 0.37), 0.0).r * 0.6 + textureLod(uGrain, vec2(r * 7.3, 0.71), 0.0).g * 0.4;
+ *  beyond them the E ring, much brighter here than it is; wide: how much of them a pixel holds. */
+vec2 ringAt(float r, float wide) {
+  float lod = log2(max(wide * float(textureSize(uGrain, 0).x), 1e-3)), fine = textureLod(uGrain, vec2(r * 1.7, 0.37), max(lod + 0.77, 0.0)).r * 0.6 + textureLod(uGrain, vec2(r * 7.3, 0.71), max(lod + 2.87, 0.0)).g * 0.4;
   float C = smoothstep(1.24, 1.28, r) * smoothstep(1.53, 1.51, r) * (0.16 + 0.25 * fine);
   float B = smoothstep(1.52, 1.55, r) * smoothstep(1.955, 1.94, r) * (0.70 + 0.5 * fine);
   float A = smoothstep(2.02, 2.04, r) * smoothstep(2.275, 2.265, r) * (0.42 + 0.35 * fine) * (1.0 - 0.9 * smoothstep(0.006, 0.003, abs(r - 2.214)));
@@ -191,7 +192,7 @@ vec2 ringAt(float r) {
 vec4 rings(vec3 z, vec3 v, int i, float D) {
   float r = length(z.xz), m = uMass[i], R_ = r * (1.0 + m / r) * (1.0 + m / r), rs = 4.0 * m;
   if (R_ > 6.0 || R_ < 1.0) return vec4(0.0);
-  vec2 ring = ringAt(R_);
+  vec2 ring = ringAt(R_, pix * length(z - uEye + uBody[i].xyz) * (1.0 + abs(dot(z.xz, v.xz)) / (r * max(length(v.xz) * abs(v.y), 0.02))));
   ring.x *= smoothstep(2.85 * rs, 3.15 * rs, R_); // closer in there are no stable orbits
   if (ring.x < 0.002) return vec4(0.0);
   float b = sqrt(min(0.5 * rs / max(R_ - rs, 1e-4), 0.98));
@@ -232,7 +233,7 @@ vec3 surface(int i, vec3 n, vec3 k, float D) {
     c = mix(c, vec3(0.40, 0.46, 0.50), 0.55 * smoothstep(0.72, 0.98, abs(q.y)));
     // The rings throw their shadow on it.
     float t = -n.y / (abs(uSun.y) < 1e-3 ? 1e-3 : uSun.y);
-    if (t > 0.0) c *= 1.0 - 0.85 * ringAt(length((n + uSun * t).xz)).x;
+    if (t > 0.0) c *= 1.0 - 0.85 * ringAt(length((n + uSun * t).xz), pix * length(uEye - uBody[i].xyz)).x;
   } else if (kind == 1) {
     c = texture(uEarth, uv, -1.0).rgb; c *= c;
     float ocean = smoothstep(0.02, 0.09, c.b - c.r) * smoothstep(0.30, 0.1, c.g);
@@ -640,7 +641,7 @@ void trace(vec3 q) {
     }
     d = normalize(d + turn);
 #ifndef EASY
-    vec3 right = dFdx(d), up = dFdy(d); pix = clamp(sqrt(max(dot(right, right), dot(up, up))), pix, 0.003); // see widest()
+    vec3 right = dFdx(d), up = dFdy(d); pix = clamp(sqrt(max(dot(right, right), dot(up, up))), pix, 0.05); // see widest()
 #endif
     if (T > 0.0) c += T * sky(d, D, hueOf(D), thermal(5800.0, D));
     if (uAura > 0.0 && !easy) c += T * air(low, dot(lowN, uSun), D);
