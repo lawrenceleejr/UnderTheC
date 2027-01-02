@@ -294,7 +294,7 @@ export class Headset {
     this.star.forEach((m, i) => { const d = this.twins?.[i]; m.visible = !!d && ship && !open && !this.clear; if (m.visible) { m.position.copy(this.head).addScaledVector(d, 12); face(m, this.head); } });
     for (const k in dash) { const m = dash[k], { x, y, z, yaw, tilt, roll } = SCREENS[k]; m.visible = ship && !state.eye && !(this.bare && state.gone > { left: 0.12, right: 0.25, mid: 0.4 }[k]) /* they go out one after the other */; m.position.copy(this.seat).add(_v.set(x, y, z)); m.rotation.set(tilt, yaw, roll, 'YXZ'); }
     // The slider of light, in front of you: all the time on the ride, where the dashboard has none, and for a moment when a trigger moves it. Not twice, though.
-    this.tuned = Math.max(0, (this.tuned ?? 0) - dt); const pops = !this.bare && this.tuned > 0 && !(this.tab.visible && this.up?.left) && !(ship && !state.eye && words.want), still = this.bare && (!ship || !!state.eye) && !(ship && state.gone > 0);
+    this.tuned = Math.max(0, (this.tuned ?? 0) - dt); const pops = !this.bare && this.tuned > 0 && !(this.tab.visible && this.up?.left) && !(ship && !state.eye && words.want), still = this.bare && (!ship || !!state.eye) && !(ship && state.gone > 0) && !this.actions?.length;
     const { material: glass } = this.bar; glass.opacity = still ? 1 : Math.max(0, Math.min(1, glass.opacity + (pops ? dt / 0.12 : -dt / 0.35))); this.bar.visible = !open && (still || pops || (!this.bare && glass.opacity > 0.02)); if (!this.bar.visible) glass.opacity = 0;
     this.names(dt);
     this.redraw(state, ship, dt);
