@@ -85,7 +85,8 @@ vec3 stars(vec3 d, float D) {
   int face = a.x > a.y && a.x > a.z ? (d.x > 0.0 ? 0 : 1) : a.y > a.z ? (d.y > 0.0 ? 2 : 3) : (d.z > 0.0 ? 4 : 5);
   vec2 q = face < 2 ? d.zy / a.x : face < 4 ? d.xz / a.y : d.xy / a.z;
   // In a headset a star is no finer than its screens: there it would twinkle whenever the head turns.
-  // Where a pixel holds many of them they are gone, one after the other, and their light is there as an even glow.
+  // Where a pixel holds many of them they are gone, one after the other, and only the Milky Way is left. Their mean light would be
+  // a blue haze far brighter than the points look, as a screen cannot show how bright those are.
   float one = smoothstep(0.014, 0.004, pix), many = smoothstep(0.0045, 0.0015, pix), w = min(pix, 0.004), s = uFilm > 0.5 ? max(w * 0.70, 0.0007) : max(w * 0.60, 0.0005), by = 1.0 / ((1.0 + dot(q, q)) * s * s);
   vec2 g = (q * 0.5 + 0.5) * 64.0;
   ivec2 i = ivec2(clamp(floor(g), 0.0, 63.0));
@@ -97,7 +98,6 @@ vec3 stars(vec3 d, float D) {
     // Bright ones are wider, as on film.
     c += thermal(exp2(11.0 + 4.0 * st.a), D) * F * (exp(-r2) + 0.02 * F * exp(-r2 * 0.05) * smoothstep(0.5, 0.3, max(abs(g.x - float(i.x) - 0.5), abs(g.y - float(i.y) - 0.5)))) * one * 0.75e-4 / (s * s);
   }
-  if (one < 1.0) c += (1.0 - one) * 0.045 * thermal(11000.0, D) / dot(blackbody(11000.0), vec3(0.2126, 0.7152, 0.0722)); // the mean of all of them over the sky
   // Beyond the catalog: many more, too faint for it. See load().
   vec2 h = q * 90.0, j = floor(h);
   st = texelFetch(uFaint, ivec2(j) + ivec2(90 + 180 * face, 90), 0);
