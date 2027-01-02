@@ -848,7 +848,7 @@ function dangle(run, head, vr) {
   if (!ride.ball) return;
   const first = ride.ball === 0.001, o = town.orbs[0]; if (first) { o.x.set(head.x, head.y - (vr ? 0.05 : 0), head.z - (vr ? 0.52 : 1.7)); o.left = true; }
   ride.ball = Math.min(1, ride.ball + run / 0.7); town.move(0, o.x, (vr ? 0.07 : 0.15) * ride.ball * (2 - ride.ball));
-  if (vr && headset.reaches(_v.copy(o.x), 0.07)) ride.touched = true;
+  if (vr && ride.ball === 1 && headset.reaches(_v.copy(o.x), 0.07)) ride.touched = true; // not before one has seen it
 }
 /** From the beginning. What one had is put aside until it is over. */
 ride.begin = () => {
