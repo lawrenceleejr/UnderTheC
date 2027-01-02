@@ -44,7 +44,7 @@ async function open({ new: fresh, every = 12, ...options }, before) {
   if (before) await before(page);
   await page.goto(url);
   await page.waitForFunction('window.game?.ready || document.getElementById("error").textContent', null, { timeout: 180000 });
-  page.frames = (n) => page.evaluate((k) => new Promise((r) => { const to = game.frames + k, f = () => (game.frames >= to ? r() : setTimeout(f, 8)); f(); }), n);
+  page.frames = (n) => page.evaluate((k) => new Promise((r, no) => { const from = game.frames, late = performance.now() + 120000, f = () => (game.frames >= from + k ? r() : performance.now() > late ? no(new Error(`${game.frames - from} of ${k} pictures in 2 minutes`)) : setTimeout(f, 8)); f(); }), n);
   return page;
 }
 /** Into VR, also for the second time: the emulator puts the canvas back above the buttons, and a mouse would hit that. */
@@ -903,11 +903,12 @@ let failed = 0;
 const scene = () => { const g = window.game; return g && { mode: g.mode, chapter: g.level?.id, step: g.step, tutorial: g.lesson?.n, ride: g.ride?.on && g.ride.n, dark: g.dark, frames: g.frames, options: g.options, light: g.s, orbs: g.orbs, said: document.querySelector('#say p').textContent, vr: !!g.headset?.session, seconds: Math.round(performance.now() / 1000) }; };
 const run = ([name, f]) => opened.run([], async () => {
   const t = Date.now(), took = () => `${((Date.now() - t) / 1000).toFixed(0)} s`, mine = opened.getStore();
-  try { const page = await f(); assert.deepEqual(page.bad, []); console.log(`ok    ${name} (${took()})`); } catch (e) {
+  let late; // a page that no longer answers would never let go of a call into it
+  try { const page = await Promise.race([f(), new Promise((_, no) => { late = setTimeout(no, 420000, new Error('not done after 7 minutes')); })]); assert.deepEqual(page.bad, []); console.log(`ok    ${name} (${took()})`); } catch (e) {
     failed++; console.log(`FAIL  ${name} (${took()})\n${e.stack}`);
     for (const { page } of mine) if (page && !page.isClosed()) console.log('     ', JSON.stringify(await Promise.race([page.evaluate(scene), new Promise((r) => setTimeout(r, 15000, 'no answer'))]).catch((x) => x.message)), page.bad.slice(0, 5).join('\n      '));
   }
-  await Promise.all(mine.map((b) => b.close().catch(() => {})));
+  clearTimeout(late); await Promise.all(mine.map((b) => b.close().catch(() => {})));
 });
 // As many at a time as there are processors for.
 const queue = [...list], lanes = +process.env.LANES || Math.max(1, Math.min(4, Math.floor((await import('node:os')).availableParallelism() / 2)));
