@@ -1,4 +1,5 @@
 // What a headset needs that can be checked without one: dark edges, sticks in the air, and the way over uneven ground.
+import { make } from '../src/piazza.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Vector3 } from 'three';
@@ -51,3 +52,4 @@ test('the motion of the head counts within two frames, and trembling does not', 
     n.forget(); x.x += 5; assert.equal(go(0, 0), 0, 'put somewhere else, it has not moved');
   }
 });
+test('the twin of a material for a headset has all that its original has', () => { const m = make('', '', { defines: { FLAT: 1, BITS: 1 } }); assert.deepEqual(m.twin.defines, { FLAT: 1, BITS: 1, WORN: 1 }); assert.equal(m.defines.WORN, undefined); });

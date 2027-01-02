@@ -55,5 +55,6 @@ void main() {
   mesh.frustumCulled = false; const scene = new Scene(); scene.add(mesh);
   renderer.setRenderTarget(target); renderer.clear(); renderer.render(scene, new OrthographicCamera());
   mesh.material.dispose();
-  return target.texture;
+  const map = target.texture; renderer.setRenderTarget(null); target.textures = []; target.dispose(); // the map stays, and the 32 MB of depth go
+  return map;
 }

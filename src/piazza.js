@@ -46,7 +46,7 @@ const maps = { uMirror: { value: null }, uAir: { value: null }, uClouds: { value
 /** Each material has a twin for a headset, with the same uniforms: its program has nothing in it that is switched off in there, and looks up what it can. */
 export const make = (vertex, fragment, extra = {}, uniforms = {}) => {
   const o = { uniforms: { ...day, ...uniforms, ...maps }, vertexShader: VERT + vertex, fragmentShader: FRAG + fragment, ...extra }, m = new ShaderMaterial(o);
-  m.twin = new ShaderMaterial({ ...o, defines: { WORN: 1 } }); m.twin.twin = m; return m;
+  m.twin = new ShaderMaterial({ ...o, defines: { ...extra.defines, WORN: 1 } }); m.twin.twin = m; return m;
 };
 
 /* ---------- all that stands still ---------- */

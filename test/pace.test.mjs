@@ -27,6 +27,9 @@ test('on foot the picture is not finer than 45 frames a second allow, where ther
   for (const full of [14, 22, 30, 45, 70]) { const r = stroll(full), best = LEVELS.findIndex((l) => full * l.cost <= 1000 / 45); assert(r.level >= best - 1 && r.level <= best + 1 && r.ms <= 1000 / 40 && r.slow < 0.1, `${full} ms: level ${r.level}, best ${best}, slow ${r.slow}`); }
   const r = stroll(110); assert(r.level === 5 && r.ms < 1000 / 24, `and not coarser than level 5 for more than 24: ${JSON.stringify(r)}`);
 });
+test('a telephone that saved power for a while is as quick as others after that', () => {
+  const p = new Pace(3); p.at('ground'); let t = 0; while (t < 240000) { p.at('ground'); const ms = Math.max(t < 60000 ? 33.3 : 16.7, 50 * p.now.cost); p.tick(ms); t += ms; } assert(50 * p.now.cost < 1000 / 44, `level ${p.level}`);
+});
 test('and where a coarser one comes no sooner it stays fine', () => { const r = stroll(20, 33.3); assert(r.level <= 3, JSON.stringify(r)); });
 
 /** The town in a headset: `pixels` ms for all of them without a coarse edge, `green` ms for all leaves and grass, `other` ms for the rest. */

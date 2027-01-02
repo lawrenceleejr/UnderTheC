@@ -71,15 +71,16 @@ export function awake(wanted) {
   document.addEventListener('visibilitychange', look); setInterval(look, 5000);
 }
 
-/** The back button of a phone, and a swipe from the edge: one step back in the game, and not out of it. Call what it returns with each picture: `inside` is whether there is something to go back from. */
+/** The back button of a phone, and a swipe from the edge: one step back in the game, and not out of it. Call what it returns with each picture: `inside` is whether there is something to go back from.
+ *  There are two entries for that, so that one can go back twice. Browsers skip those that were made without a touch, so the second waits for one. */
 export function backs(step) {
-  let deep = false;
-  try { if (history.state?.inside) history.back(); } catch { /* not allowed here */ }
-  addEventListener('popstate', () => { if (!deep || history.state?.inside) return; deep = false; step(); });
+  let deep = 0;
+  const go = (n) => { try { if (n < 0) history.go(n); else history.pushState({ inside: n }, ''); return true; } catch { return false; /* not allowed here */ } };
+  if (history.state?.inside) go(-history.state.inside);
+  addEventListener('popstate', () => { const at = +(history.state?.inside ?? 0), was = deep; deep = at; if (at < was) step(); });
   return (inside) => {
-    if (inside === deep) return;
-    deep = inside;
-    try { if (inside) history.pushState({ inside: true }, ''); else if (history.state?.inside) history.back(); } catch { /* not allowed here */ }
+    if (!inside) { if (deep) { const n = deep; deep = 0; go(-n); } return; }
+    if (deep < 2 && navigator.userActivation?.isActive !== false || !deep) { deep++; go(deep); }
   };
 }
 

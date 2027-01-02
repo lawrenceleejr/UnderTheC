@@ -211,7 +211,7 @@ export class Headset {
     this.hand = hand; this.point(); const zone = this.helm.held[hand] ? null : this.on?.zone; // what the other hand points at is not for this one
     if (zone?.run) { this.knock(0.3, 20, hand); zone.run(); this.drawn = null; return true; }
     if (zone) return true;
-    if (!this.menu.visible && !this.must && (!pad || this.actions?.some((z) => z.yes))) { this.act('go'); return true; } // with one way on, one need not aim
+    if (!this.menu.visible && !this.must && !this.actions?.some((z) => z.leaves) && (!pad || this.actions?.some((z) => z.yes))) { this.act('go'); return true; } // with one way on, one need not aim
   }
   /** Follows the laser. */
   point() {

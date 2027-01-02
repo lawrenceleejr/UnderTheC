@@ -736,6 +736,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     const pick = (label) => vr.evaluate((l) => { const h = game.headset; h.toggle(true); h.rows().flatMap((r) => r.buttons ?? []).find((b) => b.label === l).run(); }, label), stays = async () => { await vr.evaluate(() => { window.t0 = performance.now(); }); await until(vr, () => performance.now() - t0 > 5000); };
     await vr.evaluate(() => { game.exhibit(true, true); game.ride.free = false; }); await pick('Fly in space'); await until(vr, () => game.mode === 'fly' && game.dark > 0.9); await stays(); assert(await vr.evaluate(() => game.mode === 'fly' && !game.ride.on), 'in space');
     await pick('Walk around town'); await until(vr, () => game.mode === 'walk' && game.dark > 0.9); await stays(); assert(await vr.evaluate(() => !game.ride.on), 'and in the town'); await vr.evaluate(() => { game.exhibit(false); });
+    await vr.evaluate(() => { game.goFly(0, 25); game.end(); }); await pick('Walk around town'); await until(vr, () => game.mode === 'walk' && game.dark > 0.9); await pick('Fly in space'); await until(vr, () => game.mode === 'fly' && game.dark > 0.9); assert(await vr.evaluate(() => game.s === 0), 'who has collapsed does not fall in again at once');
     return vr;
   },
   async 'the ride, on a phone'() {

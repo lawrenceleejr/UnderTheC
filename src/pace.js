@@ -25,9 +25,9 @@ export class Pace {
 
   /** Each place has a level of its own: what the ground leaves time for is too much in space. */
   at(place) {
-    this.brisk = place === 'ground' && !this.stuck;
+    this.brisk = place === 'ground' && !(this.stuck > 0);
     if (place === this.place) return;
-    if (this.place) { (this.levels ??= {})[this.place] = this.level; this.level = this.levels[place] ?? Math.max(this.level, 3); this.window = none(); this.strikes = this.easy = 0; this.wait = 1200; this.since = Infinity; }
+    if (this.place) { (this.levels ??= {})[this.place] = this.level; this.level = this.levels[place] ?? Math.max(this.level, 3); this.window = none(); this.strikes = this.easy = 0; this.wait = 1200; this.since = Infinity; this.before = null; }
     this.place = place;
   }
   /** After each frame, which took `ms`. True when the level has changed. */
@@ -35,7 +35,7 @@ export class Pace {
     this.slow = ms > 400 && ms < 5000 ? (this.slow ?? 0) + 1 : 0;
     if (this.slow > 2) { this.slow = 0; this.window = none(); if (this.level >= LEVELS.length - 1) return false; this.level = Math.min(LEVELS.length - 1, this.level + 3); this.since = Infinity; return true; } // one after the other: it is not asleep but far too slow
     if (ms > 400) { this.window = none(); return false; } // it slept
-    this.since += ms;
+    this.since += ms; if (this.stuck > 0) this.stuck -= ms;
     const w = this.window;
     w.t += ms; w.n++; w.worst = Math.max(w.worst, ms);
     if (w.t - w.worst < 600 || w.n < 5) return false;
@@ -43,7 +43,7 @@ export class Pace {
     this.window = none();
     const capped = Math.abs(mean - 1000 / 30) < 1.2 && w.worst < 45; // a telephone that saves power shows 30 a second, however little there is to do
     // Where a coarser picture comes no sooner, something else holds it up, and it may as well be fine.
-    if (this.before) { const { level, mean: was } = this.before; this.before = null; if (mean > 0.9 * was && mean < SLOWEST) { this.stuck = true; this.brisk = false; this.level = level; this.strikes = this.easy = 0; return true; } }
+    if (this.before) { const { level, mean: was } = this.before; this.before = null; if (mean > 0.9 * was && mean < SLOWEST) { this.stuck = this.rest = Math.min(600000, (this.rest ?? 15000) * 2); /* ms, and then it tries again */ this.brisk = false; this.level = level; this.strikes = this.easy = 0; return true; } }
     const keen = this.brisk && this.level < GOOD;
     this.strikes = mean > (keen ? LATE : SLOWEST) ? this.strikes + 1 : 0;
     if (this.level < LEVELS.length - 1 && (this.strikes > 1 || mean > AWFUL)) {
