@@ -55,13 +55,13 @@ export class Ride {
     if (!this.here) { const { n } = this; drives.place(scene.place, () => { if (this.n === n) { this.here = true; this.t = 0; } }); return; }
     if (this.wait > 0) { this.wait = drives.happened('touch') ? 0 : this.wait - dt; return; }
     this.t += dt;
-    while (this.next < scene.cues.length && scene.cues[this.next].at <= this.t) this.cue(scene.cues[this.next++]);
+    while (!(this.wait > 0) && this.next < scene.cues.length && scene.cues[this.next].at <= this.t) this.cue(scene.cues[this.next++]);
     if (this.slide) { const { from, s, over, t } = this.slide, k = Math.min(1, (this.t - t) / over); drives.light(from + (s - from) * k); if (k >= 1) this.slide = null; }
     if (this.t < scene.long && !(scene.until && drives.happened(scene.until))) return;
     if (RIDE[this.n + 1]) this.to(this.n + 1); else { this.here = false; this.t = 0; drives.over(); }
   }
   cue(c) {
-    if (c.wait) this.wait = c.wait;
+    if (c.wait) { this.wait = c.wait; this.t = c.at; } // what comes after waits too, however long this picture took
     if (c.s !== undefined) { if (c.slide) this.slide = { from: this.drives.light(), s: c.s, over: c.slide, t: this.t }; else this.drives.light(c.s, true); }
     this.drives.cue(c);
   }
