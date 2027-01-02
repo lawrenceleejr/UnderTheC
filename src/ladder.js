@@ -21,7 +21,7 @@ export const FLAT = /* glsl */ `
 float late_(float y) { return (y - ${f(BARN.y + 0.015)}) / SUN_.y; }
 void lay(inout vec3 X, float b) { float l = late_(X.y); X -= (SUN_ + vec3(b, 0.0, 0.0)) * l; }
 #endif`;
-export const DARK = /* glsl */ 'varying vec3 vN, vL; void main() { vec3 p = eyeAt() + vR; gl_FragColor = vec4(0.0, 0.0, 0.0, 0.62 * shadow(p + vec3(0.0, 0.02, 0.0))); }';
+export const DARK = /* glsl */ 'varying vec3 vN, vL; void main() { vec3 p = eyeAt() + vR; gl_FragColor = vec4(0.0, 0.0, 0.0, 0.58 * floorSun(p)); }';
 
 const LADDER_V = (sun) => `
 #define SUN_ ${sun}

@@ -170,7 +170,7 @@ live link.
 |---|---|
 | `src/relativity.js`, `src/probe.js` | the physics, free of three.js |
 | `src/spectrum.js` | spectra and the Doppler shift of colors |
-| `src/piazza.js`, `src/glsl.js` | the town and its relativistic shaders |
+| `src/piazza.js`, `src/glsl.js`, `src/floor.js` | the town and its relativistic shaders; the soft shadows on its ground |
 | `src/leaves.js`, `src/sparks.js` | leaves on its trees, and what flies out of an orb |
 | `scripts/pack.mjs`, `src/unpack.js`, `src/parts.js` | the town as one small file, and only the parts of it in view |
 | `src/ready.js`, `src/files.js`, `public/sw.js` | what is loaded and built when, and what the browser keeps for the next time |

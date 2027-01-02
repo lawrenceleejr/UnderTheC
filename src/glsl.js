@@ -76,9 +76,10 @@ export const rel = {
 };
 export const day = {
   ...rel,
-  uShadow: { value: null },
-  uToSun: { value: new Matrix4() },
+  uShadow: { value: null }, // what the sun sees: in its lower half the town, in its upper half the field with the barn
+  uToSun: { value: new Matrix4() }, uField: { value: new Vector3() }, uTexels: { value: 4096 },
   uShadow2: { value: null }, uToSun2: { value: new Matrix4() },
+  uFloor: { value: null }, // how much of the sun the ground sees
   uGrain: { value: GRAIN },
   uSlope: { value: SLOPE },
   uFlash: { value: Array.from({ length: FLASHES }, () => new Vector4(0, 0, 0, -1e9)) },
@@ -171,10 +172,22 @@ vec4 develop(vec3 c) {
 }
 `;
 
+/** Shared with the one who draws the ground's share of the sun (floor.js). onMap: where p is on the near map of shadows, or false. */
+export const ON_MAP = /* glsl */ `
+const float FIELD = 66.0; // m: from this z on the field has the other half of the map
+bool onMap(vec3 p, out vec3 s) {
+  float up = step(FIELD, p.z); s = (uToSun * vec4(p, 1.0)).xyz + up * uField;
+  bool on = max(abs(s.x - 0.5), abs(s.y - 0.5)) < 0.495; s.y = 0.5 * (s.y + up); return on;
+}`;
+/** Where a point x, z of the ground is on its own map: fine along the avenue and around the plaza, less so at the barn, coarse far out. */
+export const ON_FLOOR = /* glsl */ `
+vec2 onFloor(vec2 p) { return vec2(0.5 + 0.554 * p.x / (26.0 + abs(p.x)), (1.95 * (p.y + 242.0) + dot(max(p.y - vec4(-66.0, 38.0, 82.0, 124.0), 0.0), vec4(24.05, -22.0, 12.0, -14.2))) / 4096.0); }`;
+
 export const DAY = /* glsl */ `
 uniform sampler2DShadow uShadow, uShadow2;
-uniform sampler2D uGrain, uSlope;
+uniform sampler2D uGrain, uSlope, uFloor;
 uniform mat4 uToSun, uToSun2;
+uniform vec3 uField; uniform float uTexels;
 uniform vec4 uFlash[${FLASHES}];
 #ifdef WORN
 const int uShafts = 0; const float uFine = 0.0;
@@ -234,14 +247,19 @@ vec3 firmament(vec3 d) {
 
 /** Further out, on the coarser map. */
 float shadow2(vec3 p) { vec3 s = (uToSun2 * vec4(p, 1.0)).xyz; return max(abs(s.x - 0.5), abs(s.y - 0.5)) > 0.499 ? 1.0 : texture(uShadow2, s - vec3(0.0, 0.0, 0.0009)); }
-float shade1(vec3 p) { vec3 s = (uToSun * vec4(p, 1.0)).xyz; return max(abs(s.x - 0.5), abs(s.y - 0.5)) > 0.499 ? shadow2(p) : texture(uShadow, s); }
+${ON_MAP}
+float shade1(vec3 p) { vec3 s; return onMap(p, s) ? texture(uShadow, s) : shadow2(p); }
+/** With an edge three texels wide and without steps: four reads stand for nine. Far away one will do where time is short. */
 float shadow(vec3 p) {
-  vec3 s = (uToSun * vec4(p, 1.0)).xyz;
-  if (max(abs(s.x - 0.5), abs(s.y - 0.5)) > 0.495) return shadow2(p);
-  if (uFine < 0.5) return texture(uShadow, s);
-  vec4 o = vec4(0.38, 0.92, -0.92, 0.38) * 0.00036;
-  return 0.25 * (texture(uShadow, vec3(s.xy + o.xy, s.z)) + texture(uShadow, vec3(s.xy + o.zw, s.z)) + texture(uShadow, vec3(s.xy - o.xy, s.z)) + texture(uShadow, vec3(s.xy - o.zw, s.z)));
+  vec3 s; if (!onMap(p, s)) return shadow2(p);
+  vec3 off = p - uHead; if (uFine < 0.5 && dot(off, off) > 250.0) return texture(uShadow, s);
+  vec2 q = s.xy * uTexels + 0.5, a = floor(q), w = q - a, g = 3.0 - 2.0 * w, h = 1.0 + 2.0 * w; a -= 0.5;
+  vec2 u = (a + (2.0 - w) / g - 1.0) / uTexels, v = (a + w / h + 1.0) / uTexels;
+  return (g.x * g.y * texture(uShadow, vec3(u, s.z)) + h.x * g.y * texture(uShadow, vec3(v.x, u.y, s.z)) + g.x * h.y * texture(uShadow, vec3(u.x, v.y, s.z)) + h.x * h.y * texture(uShadow, vec3(v, s.z))) / 16.0;
 }
+${ON_FLOOR}
+/** The sun on the ground at p, worked out once with soft edges (floor.js): a single read, and smooth at any distance. */
+float floorSun(vec3 p) { return texture2D(uFloor, onFloor(p.xz)).r; }
 
 /** A flash goes out at the speed of light. A surface shows it once the light has got there,
  *  and I see that once it has come back: an echo that spreads at half of c. */
@@ -256,12 +274,6 @@ vec3 echo(vec3 p, vec3 n, float t) {
     sum += vec3(1.0, 0.66, 0.30) * smoothstep(0.0, 0.05, a) * exp(-a * 2.6) * (0.4 + 0.6 * max(dot(n, d / l), 0.0)) * 60.0 / (2.0 + 0.30 * l * l);
   }
   return sum;
-}
-
-/** Light on a surface at p, facing n; gi is what the bake found. */
-vec3 light(vec3 p, vec3 n, float t, vec3 gi) {
-  float k = max(dot(n, SUN), 0.0);
-  return gi + echo(p, n, t) + (k > 0.0 ? KEY * k * shadow(p + n * 0.03) : vec3(0.0));
 }
 
 /** What the air in a direction adds: its own light, and how much of that of the sun. */
@@ -282,9 +294,9 @@ void through(inout vec3 c, inout vec2 x, vec3 eye, vec3 d, float len) {
 #ifndef WORN
   if (uShafts > 0) {
     float reach = min(len, 60.0), dt = reach / float(uShafts), at = dt * dither();
-    vec3 a = (uToSun * vec4(eye, 1.0)).xyz, da = mat3(uToSun) * d, b = (uToSun2 * vec4(eye, 1.0)).xyz, db = mat3(uToSun2) * d; // a straight line is one on the maps of shadows, too
+    float up = step(FIELD, eye.z); vec3 a = (uToSun * vec4(eye, 1.0)).xyz + up * uField, da = mat3(uToSun) * d, b = (uToSun2 * vec4(eye, 1.0)).xyz, db = mat3(uToSun2) * d; // a straight line is one on the maps of shadows, too
     for (int i = 0; i < uShafts; i++) {
-      vec3 s = a + da * at; bool out_ = max(abs(s.x - 0.5), abs(s.y - 0.5)) > 0.499; if (out_) s = b + db * at;
+      vec3 s = a + da * at; bool out_ = max(abs(s.x - 0.5), abs(s.y - 0.5)) > 0.499; if (out_) s = b + db * at; else s.y = 0.5 * (s.y + up);
       sum += !out_ ? texture(uShadow, s) : max(abs(s.x - 0.5), abs(s.y - 0.5)) > 0.499 ? 1.0 : texture(uShadow2, s - vec3(0.0, 0.0, 0.0009)); at += dt;
     }
     sum *= dt;

@@ -1,7 +1,7 @@
 // The light of the piazza, as numbers that the bake (scripts/bake.mjs) and the shaders share:
-// an hour before sunset, after rain.
+// the last hours of an afternoon, after rain.
 const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
-export const SUN = unit([-0.78, 0.42, 0.44]); // toward the sun: long shadows across the avenue
+export const SUN = unit([-0.78, 0.60, 0.44]); // toward the sun, 34° up: the shadows of the columns reach halfway across the avenue
 export const KEY = [5.4, 3.75, 2.05]; // what a white surface that faces the sun gives back
 export const SIGMA = [0.0034, 0.0042, 0.0058]; // haze, per meter
 export const ZENITH = [0.050, 0.205, 0.66];

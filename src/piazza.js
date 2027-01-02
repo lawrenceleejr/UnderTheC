@@ -8,12 +8,13 @@ import { trolley } from './trolley.js';
 import { Train } from './train.js';
 import {
   AdditiveBlending, BackSide, BoxGeometry, Camera, CubeCamera, CustomBlending, HalfFloatType, LinearMipmapLinearFilter, OneFactor, SrcAlphaFactor, WebGLCubeRenderTarget, ZeroFactor, BufferAttribute, BufferGeometry, DepthTexture, DoubleSide, Group, IcosahedronGeometry, InstancedBufferAttribute,
-  InstancedBufferGeometry, LessEqualCompare, LinearFilter, Matrix4, Mesh, OrthographicCamera, Points, RedFormat, Scene, ShaderMaterial, Sphere, SphereGeometry, UnsignedShortType,
+  InstancedBufferGeometry, LessEqualCompare, LinearFilter, Matrix4, Mesh, NearestFilter, OrthographicCamera, Points, RedFormat, Scene, ShaderMaterial, Sphere, SphereGeometry, UnsignedShortType,
   Vector2, Vector3, WebGLRenderTarget,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { day, rel, REL, COLOUR, DAY, FACE, PLACE } from './glsl.js';
 import { file } from './files.js';
+import { FLOOR, sunOnFloor } from './floor.js';
 import { coarser, inParts, inView, inViewMoving, sight } from './parts.js';
 import { unpack } from './unpack.js';
 import * as S from './daylight.js';
@@ -83,8 +84,8 @@ vec4 tri(vec3 p, vec3 n, float s) {
 void main() {
   vec3 eye = eyeAt(), p = eye + vR, n = normalize(vN), m = n;
   float dist = length(vR), t = eyeTime() - dist / uC;
-  vec3 view = vR / dist, c = vC, gi = vGi.rgb;
-  float metal = 0.0, thin = 0.0, gloss = 0.0, wet = 0.0, near = 1.0 - smoothstep(9.0, 28.0, dist);
+  vec3 view = vR / dist, c = vC, gi = vGi.rgb * (1.1 + 0.4 * vGi.a); // under an open sky the shadows are a little lighter than they would be
+  float metal = 0.0, thin = 0.0, gloss = 0.0, near = 1.0 - smoothstep(9.0, 28.0, dist);
 #ifdef WORN
   beside = smoothstep(16.0, 8.0, dist);
 #endif
@@ -101,17 +102,17 @@ void main() {
     c *= mix(0.60 + 0.52 * straw + 0.35 * smoothstep(0.55, 0.75, straw) * (1.0 - smoothstep(12.0, 50.0, dist)), 0.70 + 0.55 * e.b, gravel);
   } else if (vMat == 1) { // travertine: veins, holes and weather
     vec4 a = tri(p, n, 0.11), b = tri(p * vec3(1.0, 1.9, 1.0), n, 0.73); // its beds lie flat, and so do its holes
-    float some = smoothstep(0.46, 0.66, a.r + 0.25 * (b.a - 0.5)), pits = smoothstep(0.40, 0.08, b.b) * some;
-    m = bump(n, relief(p * vec3(1.0, 1.9, 1.0), n, 0.73, near * vec2(0.0045, 0.0105 * some * smoothstep(0.75, 0.35, b.b))));
-    wet = smoothstep(0.50, 0.62, a.r + 0.16 * (b.r - 0.5) + 0.05 * (b.b - 0.5)) * smoothstep(0.985, 0.998, n.y) * step(p.y, 0.6); // it has rained
-    c *= 0.72 + 0.36 * a.g + 0.34 * a.r - 0.42 * pits * (1.0 - wet);
+    float some = smoothstep(0.46, 0.66, a.r + 0.25 * (b.a - 0.5)) * (p.y < 0.6 ? 0.45 : 1.0), pits = smoothstep(0.40, 0.08, b.b) * some;
+    m = bump(n, relief(p * vec3(1.0, 1.9, 1.0), n, 0.73, near * vec2(0.0045, 0.0080 * some * smoothstep(0.75, 0.35, b.b))));
+    float wet = smoothstep(0.58, 0.72, a.r + 0.16 * (b.r - 0.5) + 0.05 * (b.b - 0.5)) * smoothstep(0.985, 0.998, n.y) * step(p.y, 0.6); // it has rained: a few stones are still damp, and shine a little more
+    c *= 0.72 + 0.36 * a.g + 0.34 * a.r - 0.36 * pits * (1.0 - wet);
     c *= mix(vec3(1.0), vec3(0.82, 0.72, 0.60), smoothstep(0.72, 0.9, b.a) * 0.5);
     // Rain runs down it and leaves it dark; lichen likes what faces the sky.
     float run = smoothstep(0.52, 0.80, texture2D(uGrain, vec2(p.x + p.z, p.y * 0.07) * 0.55).r + 0.10 * (b.r - 0.5)) * (1.0 - abs(n.y));
     c *= 1.0 - 0.42 * run;
     c = mix(c, vec3(0.30, 0.27, 0.15), (p.y < 0.6 ? 0.12 : 0.55) * smoothstep(0.58, 0.74, a.r * 0.75 + 0.25 * b.g + 0.10 * n.y));
-    gloss = 0.35 * smoothstep(0.8, 1.0, n.y);
-    c *= mix(vec3(1.0), vec3(0.66, 0.69, 0.74), wet); m = normalize(mix(m, n, 0.93 * wet));
+    gloss = 0.35 * smoothstep(0.8, 1.0, n.y) + 0.30 * wet;
+    c *= mix(vec3(1.0), vec3(0.82, 0.84, 0.87), wet); m = normalize(mix(m, n, 0.7 * wet));
   } else if (vMat == 2) {
     vec4 a = tri(p, n, 0.16), b = tri(p, n, 0.9);
     m = bump(n, relief(p, n, 0.16, near * vec2(0.12, 0.05)) + relief(p, n, 0.9, near * vec2(0.02, 0.0)));
@@ -151,8 +152,9 @@ void main() {
     thin = 0.50;
   }
   gi *= 1.0 + 0.5 * (m.y - n.y);
-  vec3 e = light(p, m, t, gi);
-  if (thin > 0.0) e += KEY * thin * max(0.15 - dot(m, SUN), 0.0) * (vMat == 5 ? shadow(p + SUN * 0.10) : 0.5 * vGi.a);
+  float k = dot(m, SUN), sun = k <= 0.0 ? 0.0 : ${FLOOR('vMat', 'p', 'n')} ? floorSun(p) : shadow(p + n * 0.03);
+  vec3 e = gi + echo(p, m, t) + KEY * max(k, 0.0) * sun;
+  if (thin > 0.0) e += KEY * thin * max(0.15 - k, 0.0) * (vMat == 5 ? shadow(p + SUN * 0.10) : 0.5 * vGi.a);
   vec3 L = c * e * (1.0 - 0.85 * metal);
   vec3 r = reflect(view, m);
   if (metal > 0.0) {
@@ -160,14 +162,7 @@ void main() {
     L += metal * c * s * 1.25;
   } else if (gloss > 0.0 || vMat == 3) { // worn stone shines at a glance
     float f = 0.03 + 0.5 * pow(1.0 - max(dot(-view, m), 0.0), 5.0);
-    L += (vMat == 3 ? 0.35 : gloss) * f * (mirror(r) * vGi.a + KEY * 3.0 * pow(max(dot(r, SUN), 0.0), 14.0) * shadow(p + n * 0.05));
-  }
-  if (wet > 0.0) { // what stands along the avenue is in the water, too: columns four meters apart, and the beam on them
-    float cosine = max(dot(-view, m), 0.0), f = 0.02 + 0.98 * pow(1.0 - cosine, 5.0), away = (sign(r.x) * 6.3 - p.x) / (abs(r.x) < 1e-3 ? 1e-3 : r.x), up = p.y + away * r.y, z = p.z + away * r.z;
-    vec3 s = mirror(vec3(r.x, abs(r.y), r.z)) + KEY * 30.0 * pow(max(dot(r, SUN), 0.0), 900.0) * shadow(p + n * 0.05);
-    float stone = abs(p.x) < 6.0 && z > -30.0 && z < 34.0 ? smoothstep(0.62, 0.50, abs(z - 4.0 * floor(z / 4.0 + 0.5))) * step(up, 6.2) + step(5.6, up) * step(up, 6.5) : 0.0;
-    s = mix(s, vec3(0.62, 0.50, 0.37) * (r.x > 0.0 ? 1.9 : 0.6), min(stone, 1.0) * 0.8);
-    L = mix(L, s * (0.35 + 0.65 * vGi.a), wet * f);
+    L += (vMat == 3 ? 0.35 : gloss) * f * (mirror(r) * vGi.a + KEY * 3.0 * pow(max(dot(r, SUN), 0.0), 14.0) * sun);
   }
   vec2 x = vec2(vIr, 0.35 * c.b + 0.04) * dot(e, LUM);
   gl_FragColor = finish(L, x, metric(p, n, uGamma * (dist + dot(uBeta, vR)) / uC));
@@ -582,31 +577,39 @@ export class Piazza {
     const xr = renderer.xr.enabled;
     renderer.xr.enabled = false;
     const mesh = new Mesh(this.solid.geometry, new ShaderMaterial({
+      uniforms: { uAway: { value: 1 } },
       vertexShader: `attribute vec4 aPos; void main() { gl_Position = projectionMatrix * viewMatrix * vec4(aPos.xyz * (aPos.w * 32767.0 > 50.0 ? ${(2 * S.HALF).toFixed(1)} : ${S.HALF.toFixed(1)}), 1.0); }`,
-      fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }', side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 2.5, polygonOffsetUnits: 4,
+      fragmentShader: 'uniform float uAway; void main() { gl_FragColor = vec4((0.5 - gl_FragCoord.z) * uAway); }', /* m toward the sun from the middle */ side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 2.5, polygonOffsetUnits: 4,
     }));
     mesh.frustumCulled = false;
     const scene = new Scene();
     scene.add(mesh);
-    /** What the sun sees of `w` × `h` m around the town. */
-    const cast = (size, w, h, away) => {
-      const target = new WebGLRenderTarget(size, size, { format: RedFormat });
+    /** What the sun sees of `w` × `h` m around each of these places, one above the other on the map. */
+    const cast = (size, w, h, away, ...places) => {
+      const n = places.length, target = new WebGLRenderTarget(size, size, { format: RedFormat, type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter }), to = [];
       target.depthTexture = new DepthTexture(size, size, UnsignedShortType); // steps of 3.5 mm near the town
       target.depthTexture.compareFunction = LessEqualCompare;
       target.depthTexture.minFilter = target.depthTexture.magFilter = LinearFilter;
-      const camera = new OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 1, 2 * away);
-      camera.position.set(...S.SUN).multiplyScalar(away).add(new Vector3(0, 4, -14));
-      camera.lookAt(0, 4, -14);
-      camera.updateMatrixWorld();
-      camera.updateProjectionMatrix();
-      renderer.setRenderTarget(target);
-      renderer.clear();
-      renderer.render(scene, camera);
-      const depth = target.depthTexture; target.depthTexture = null; target.dispose(); // only the depth is needed any more
-      return [depth, new Matrix4().makeTranslation(0.5, 0.5, 0.5).scale(new Vector3(0.5, 0.5, 0.5)).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse)];
+      mesh.material.uniforms.uAway.value = 2 * away - 1;
+      places.forEach((at, i) => {
+        const camera = new OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 1, 2 * away);
+        camera.position.set(...S.SUN).multiplyScalar(away).add(at);
+        camera.lookAt(at);
+        camera.updateMatrixWorld();
+        camera.updateProjectionMatrix();
+        target.viewport.set(0, (i * size) / n, size, size / n); target.scissor.copy(target.viewport); target.scissorTest = true;
+        renderer.setRenderTarget(target);
+        renderer.clear();
+        renderer.render(scene, camera);
+        to.push(new Matrix4().makeTranslation(0.5, 0.5, 0.5).scale(new Vector3(0.5, 0.5, 0.5)).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse));
+      });
+      return { map: target.depthTexture, high: target, to };
     };
-    [day.uShadow.value, day.uToSun.value] = cast(small ? 2048 : 4096, 112, 88, 115);
-    [day.uShadow2.value, day.uToSun2.value] = cast(2048, 470, 300, 330); // and of the country
+    const size = small ? 2048 : 4096, near = cast(size, 112, 56, 115, new Vector3(0, 4, -14), new Vector3(-22, 4, 104)), far = cast(2048, 470, 300, 330, new Vector3(0, 4, -14)); // the town, and the field with the barn; and the country
+    [day.uShadow.value, day.uShadow2.value, day.uToSun.value, day.uToSun2.value, day.uTexels.value] = [near.map, far.map, near.to[0], far.to[0], size];
+    day.uField.value.setFromMatrixPosition(near.to[1]).sub(new Vector3().setFromMatrixPosition(near.to[0]));
+    day.uFloor.value = sunOnFloor(renderer, this.solid.geometry, near, far);
+    for (const { high } of [near, far]) { high.depthTexture = null; high.dispose(); } // only the depth is needed any more
 
     renderer.setRenderTarget(null);
     renderer.xr.enabled = xr;
