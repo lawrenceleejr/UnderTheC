@@ -65,7 +65,7 @@ $('frames').addEventListener('keydown', (e) => {
 /** What the drawings say, for who does not see them. Once a second is enough. */
 const WORDS = {
   watch: (s) => `Your clock: ${reading(s.own, s.kind)}. ${s.kind === 'walk' ? 'Town' : 'Flat lab frame'}: ${reading(s.far, s.kind)}.`,
-  metric: (s) => `The metric, in rows for c t, x, y and z: ${metric(s, s.plus).map((r) => r.join(', ')).join('; ')}.`,
+  metric: (s) => `The metric, in rows for t, x, y and z: ${metric(s, s.plus).map((r) => r.join(', ')).join('; ')}.`,
   race: (s) => `You: ${reading(s.race.mine, s.kind)}. The launched clock: ${reading(s.race.tau, s.kind)}.`,
   fall: (s) => `Flat lab frame: ${reading(s.fall.lab * s.fall.tick, s.kind)}. You: ${reading(s.fall.own * s.fall.tick, s.kind)}.`,
   chart: () => 'Spacetime diagram. Space goes to the right and time goes up.',

@@ -9,7 +9,7 @@ const SPOTS = ['high', 'low', 'stick', 'trigger', 'grip'];
 /** What to write: { spot: [name, and with a click] }. */
 export function names(hand, { ship, eye, ride }) {
   if (ride) return hand === 'left' ? { high: ['Menu'] } : {}; // it goes by itself
-  if (hand === 'left') return { high: ['Menu'], low: ship ? null : ['Light travel time'], stick: [ship ? 'Fly' : 'Walk', 'click: clear view'], trigger: ['Faster light'] };
+  if (hand === 'left') return { high: ['Menu'], low: ship ? null : ['Light travel time'], stick: [ship ? 'Fly' : 'Walk', 'click: clear view'], trigger: ['Faster light'], grip: [ship ? 'Fly faster' : 'Run'] };
   return { high: ['Mesh'], low: [ship ? 'Fly faster' : 'Run'], stick: [ship ? 'Look around' : 'Turn'], trigger: ['Slower light'], grip: ship && !eye ? ['Throw a clock'] : null };
 }
 

@@ -6,7 +6,7 @@ export const BASICS = {
     { of: 'turned', need: 1.1, show: '#right', keys: 'Move the mouse to look around, or press the left and right arrows.', touch: 'Slide the right stick to look around.', pad: 'Push the right stick to look around.', xr: 'Turn your head to look around.' },
     { of: 'spun', need: 0.6, at: ['right', 'stick'], xr: 'Push the right stick left or right to turn around.' },
     { of: 'gone', need: 3, show: '#left', at: ['left', 'stick'], keys: 'Press W, A, S and D to walk, or the up and down arrows.', touch: 'Slide the left stick to walk.', pad: 'Push the left stick to walk.', xr: 'Push the left stick to walk.' },
-    { more: 1, of: 'ran', need: 0.8, show: '#left', at: ['right', 'low'], keys: 'Hold Shift while you walk to run.', touch: 'Push the left stick all the way to run.', pad: 'Press the left stick in while you walk to run.', xr: 'Hold A while you walk to run.' },
+    { more: 1, of: 'ran', need: 0.8, show: '#left', at: ['left', 'grip'], keys: 'Hold Shift while you walk to run.', touch: 'Push the left stick all the way to run.', pad: 'Press the left stick in while you walk to run.', xr: 'Squeeze the left grip while you walk to run.' },
     { more: 1, of: 'orbs', need: 1, all: 'Walk into a gold orb. Each one unlocks more of the slider.' },
     { more: 1, of: 'light', need: 0.5, show: '#light', at: ['both', 'trigger'], all: 'The slider sets the speed of light. {light} to move it.', xr: 'Pull the right trigger to slow light down, and the left one to speed it up.' },
     { of: 'lever', need: 1, rest: 1.2, xr: 'Raise your left hand to your face to see how fast light is.' },
@@ -22,7 +22,7 @@ export const BASICS = {
   fly: [
     { of: 'turned', need: 0.7, show: '#right', at: ['right', 'stick'], keys: 'Move the mouse to steer, or press the left and right arrows.', touch: 'Slide the right stick to steer.', pad: 'Push the right stick to steer.', xr: 'Push the right stick to steer.' },
     { of: 'gone', need: 0.9, show: '#left', at: ['left', 'stick'], keys: 'Hold W to fly forward.', touch: 'Slide the left stick up to fly forward.', pad: 'Push the left stick forward to fly.', xr: 'Push the left stick forward to fly.' },
-    { of: 'ran', need: 0.7, show: '#left', at: ['right', 'low'], keys: 'Hold Shift as well to fly faster.', touch: 'Push the left stick all the way to fly faster.', pad: 'Press the left stick in to fly faster.', xr: 'Hold A as well to fly faster.' },
+    { of: 'ran', need: 0.7, show: '#left', at: ['left', 'grip'], keys: 'Hold Shift as well to fly faster.', touch: 'Push the left stick all the way to fly faster.', pad: 'Press the left stick in to fly faster.', xr: 'Squeeze the left grip as well to fly faster.' },
     { of: 'rose', need: 0.7, keys: 'Hold Space to go up and C to go down.', pad: 'Hold the right trigger to go up and the left one to go down.' },
     { of: 'rolled', need: 0.5, keys: 'Hold Q or E to roll.', pad: 'Hold a shoulder button to roll.' },
     { more: 1, of: 'sailed', need: 1, rest: 2, show: '#ways', at: ['left', 'high'], keys: 'Press a number from 1 to 5 to fly to that place.', touch: 'Tap a name at the top to fly there.', pad: 'Press Back to fly to the next place.', xr: 'Hit Y and pick a place to fly to.' },

@@ -30,20 +30,18 @@ export function length(m) {
 }
 
 const sup = (e) => String(e).replace(/[-0-9]/g, (k) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[k] ?? '⁻');
-/** Three figures, and no exponent as long as that is short. */
-const figure = (x) => { const e = Math.floor(Math.log10(x)); return e >= 5 || e < -3 ? `${(x / 10 ** e).toFixed(2)}·10${sup(e)}` : digits(x); };
-/** The metric g of ds² = g dx dx, for ct, x, y and z, all in meters: 4 × 4 numbers, as they are written.
- *  `plus`: time counts as +, as particle physicists have it, or space does. */
+/** The metric g of ds² = g dx dx, for t in seconds and x, y and z in meters: 4 × 4 numbers, as they are written. So time has c² times the
+ *  slowness of clocks, and what mixes time and space has one c. `plus`: time counts as +, as particle physicists have it, or space does. */
 export function metric(s, plus = true) {
+  const k = plus ? 1 : -1, { c } = s, sign = (x) => (x < 0 ? '−' : ''), all = (f) => [0, 1, 2, 3].map((i) => [0, 1, 2, 3].map((j) => f(i, j)));
+  /** With a power of ten where a number is very large or small, and then with `more` decimals. */
+  const put = (x, more) => { const a = Math.abs(x), e = Math.floor(Math.log10(a)), m = (a / 10 ** e).toFixed(more); return sign(x) + (a < 1e-3 || a >= 1e4 ? (+m === 10 ? `${(1).toFixed(more)}·10${sup(e + 1)}` : `${m}·10${sup(e)}`) : a < 0.1 ? a.toFixed(4) : digits(a)); };
   if (s.inside) { // of someone who falls in: time and space mix, and inside time has the sign of space
-    const { n, R } = s.inside, v = R ** -0.5, k = plus ? 1 : -1;
-    const put = (x) => { const a = Math.abs(x), e = Math.floor(Math.log10(a)); return a < 5e-3 ? '0' : `${x < 0 ? '−' : ''}${a === 1 ? 1 : e >= 4 ? `${(a / 10 ** e).toFixed(1)}·10${sup(e)}` : digits(a)}`; };
-    return [0, 1, 2, 3].map((i) => [0, 1, 2, 3].map((j) => put(k * (i && j ? -(i === j) : i || j ? -v * n[i + j - 1] : 1 - v * v))));
+    const { n, R } = s.inside, v = R ** -0.5;
+    return all((i, j) => { if (i && j) return i === j ? `${sign(-k)}1` : '0'; if (!i && !j) return put(k * (1 - v * v) * c * c, 1); const x = -v * n[i + j - 1]; return Math.abs(x) < 5e-3 ? '0' : put(k * x * c, 1); });
   }
-  const k = plus ? 1 : -1, w = s.drag ?? [0, 0, 0]; // over c: how space is dragged along by what spins
-  const mix = (v) => { const x = k * v * s.psi ** 4, a = Math.abs(x), e = Math.floor(Math.log10(a)); return a < 1e-9 ? '0' : `${x < 0 ? '−' : ''}${a < 1e-3 ? `${Math.round(a / 10 ** e)}·10${sup(e)}` : a < 0.1 ? a.toFixed(4) : digits(a)}`; };
-  const time = `${plus ? '' : '−'}${s.alpha ** 2 > 0.9995 ? '1' : s.alpha ** 2 < 1e-3 ? figure(s.alpha ** 2) : digits(s.alpha ** 2, s.alpha ** 2 < 0.1 ? 2 : 3)}`, space = `${plus ? '−' : ''}${s.psi ** 4 < 1.0005 ? '1' : digits(s.psi ** 4, 4)}`;
-  return [0, 1, 2, 3].map((i) => [0, 1, 2, 3].map((j) => (i !== j ? (i && j ? '0' : mix(w[i + j - 1])) : i ? space : time)));
+  const w = s.drag ?? [0, 0, 0], space = `${sign(-k)}${s.psi ** 4 < 1.0005 ? '1' : digits(s.psi ** 4, 4)}`; // w over c: how space is dragged along by what spins
+  return all((i, j) => { if (i && j) return i === j ? space : '0'; if (!i && !j) return put(k * (s.alpha * c) ** 2, 2); const x = w[i + j - 1] * s.psi ** 4; return Math.abs(x) < 1e-9 ? '0' : put(k * x * c, 0); });
 }
 /** By a watch: with tenths in the town; without them in a ship, where time is sped up. */
 export function reading(t, kind) {
@@ -65,7 +63,7 @@ const pens = (g) => ({
 /** The metric where I am, as a matrix. What is not zero stands out. */
 export function matrix(g, s) {
   const { text, line } = pens(g), right = [168, 240, 312, 384], top = 16; // rows and columns have names
-  ['ct', 'x', 'y', 'z'].forEach((n, i) => { const f = `italic 400 14px ${SANS}`; text(n, right[i] - 14, 11, f, DIM, 'center'); text(n, 62, top + 15 + i * 20, f, DIM, 'center'); });
+  ['t', 'x', 'y', 'z'].forEach((n, i) => { const f = `italic 400 14px ${SANS}`; text(n, right[i] - 14, 11, f, DIM, 'center'); text(n, 62, top + 15 + i * 20, f, DIM, 'center'); });
   text('g', 0, top + 46, `400 22px ${MONO}`, TEAL); text('μν', 14, top + 52, `400 12px ${SANS}`, TEAL); text('=', 32, top + 47, `400 20px ${MONO}`, TEAL);
   metric(s, s.plus).forEach((r, i) => r.forEach((v, j) => text(v, right[j], top + 15 + i * 20, `${s.lit?.includes(`${i}${j}`) ? 600 : 400} ${s.inside ? 12 : 14}px ${MONO}`, s.lit?.length ? (s.lit.includes(`${i}${j}`) ? GOLD : FAINT) : v === '0' ? FAINT : TEAL, 'right')));
   for (const [x, k] of [[76, 1], [394, -1]]) line(TEAL, 1.2, [x + 5 * k, top + 1], [x, top + 1], [x, top + 83], [x + 5 * k, top + 83]);

@@ -226,6 +226,11 @@ export class Sound {
     (all ? [0, 7, 11, 14, 19, 23, 26] : [7, 11, 14, 19]).forEach((d, i) => this.bell(t + i * (all ? 0.13 : 0.09), r + d, 0.085));
     if (all) for (const d of [-24, -12, -5]) this.note(t + 0.1, r + d, 0.10, { attack: 0.5, hold: 0.8, release: 3, wet: 0.6 });
   }
+  /** The chord that is played just now, all at once, and it fades: `up` half tones higher. */
+  swell(up) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime + 0.02, r = (this.root ?? 2) + 60 + up; [0, 7, 11, 14].forEach((d, i) => this.note(t + 0.05 * i, r + d, up < 0 ? 0.13 : 0.07, { attack: 0.35, hold: 0.6, release: 3.5, pan: [0, -0.4, 0.4, 0][i], wet: 0.7 }));
+  }
   /** The dark between two places: a breath in, and out on the other side. `short`: only to another point of view. */
   away(short) { this.burst(short ? 0.22 : 0.35, 260, 620, short ? 1.1 : 1.9, { type: 'bandpass', Q: 0.8, attack: short ? 0.33 : 0.55, wet: 0.7 }); }
   /** A sound that is made already, `rate` times as fast. */

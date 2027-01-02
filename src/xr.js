@@ -120,7 +120,7 @@ export class Headset {
       // The triggers are for light: the right one slows it down, the left one speeds it up. The first thing a trigger does is press what the laser is on.
       const trigger = (way) => { if (on(0) < 0.1) this.busy[s.handedness] = false; else if (!this.busy[s.handedness] && !this.menu.visible && !this.must) this.light += (way * (on(0) - 0.1)) / 0.9; };
       if (s.handedness === 'left') {
-        this.move.x += x; this.move.z += y;
+        this.move.x += x; this.move.z += y; this.boost ||= on(1) > 0.4; // the grip of the hand that walks, or A
         press(0, () => { if (this.menu.visible || this.hits('left')?.run /* a slider is for the hand with the laser */) { this.busy.left = true; this.pick('left'); } }); trigger(-1);
         press(3, () => { this.clear = !this.clear; this.tick = 1; this.knock(0.3, 20); }); press(4, 'see'); press(5, 'menu');
       } else {
@@ -231,7 +231,7 @@ export class Headset {
     const lit = !!aim && (open || !!this.on);
     this.ray.visible = lit; this.dot.visible = lit && !!this.on;
     if (lit) { this.ray.position.copy(aim[0]); this.ray.quaternion.setFromUnitVectors(_v.set(0, 0, -1), aim[1]); this.ray.scale.set(1, 1, this.on?.d ?? 2.5); if (this.on) this.dot.position.copy(aim[0]).addScaledVector(aim[1], this.on.d); }
-    for (const k of ['left', 'right']) { const h = this.hands[k], t = this.grips[k]; h.visible = !!t && (!this.clear || open); this.own[k].show(dt, !t, this.around ?? [1, 1, 1]); if (!h.visible || this.bare) { h.label.visible = false; continue; } h.position.copy(t.position); h.quaternion.copy(t.orientation); h.label.visible = true; this.at(h.label, t, 0, -0.10); }
+    for (const k of ['left', 'right']) { const h = this.hands[k], t = this.grips[k]; h.visible = !!t && (!this.clear || open); this.own[k].show(dt, !t && !(this.gone > 0.5), this.around ?? [1, 1, 1]); if (!h.visible || this.bare) { h.label.visible = false; continue; } h.position.copy(t.position); h.quaternion.copy(t.orientation); h.label.visible = true; this.at(h.label, t, 0, -0.10); }
     for (const k of ['left', 'right']) this.tips[k].show(dt, this.up[k] > 0 && !open && (!this.bare || k === 'left'), this.head, { ship: this.ship, eye: this.eye, ride: this.bare });
     if (this.air && !lit && !this.bare) { // the stick in the air
       const { from, to } = this.air, l = from.distanceTo(to); this.ray.visible = this.dot.visible = true; this.dot.position.copy(from); this.ray.position.copy(from); this.ray.quaternion.setFromUnitVectors(_v.set(0, 0, -1), _w.copy(to).sub(from).divideScalar(l || 1)); this.ray.scale.set(1, 1, Math.max(0.001, l));
@@ -268,13 +268,18 @@ export class Headset {
     m.shows = now; draw(); m.map.needsUpdate = true;
   }
 
+  /** Whether a hand is at x, in the world, or `r` m from it. Two hands with fingers, or two controllers. */
+  reaches(x, r) {
+    const rig = this.tools.parent; rig.worldToLocal(x);
+    return ['left', 'right'].some((k) => { const t = this[k], tip = this.own[k].seen && this.own[k].model?.getObjectByName('index-finger-tip'); return (tip && rig.worldToLocal(tip.getWorldPosition(_w)).distanceTo(x) < r + 0.05) || (t && _w.copy(t.position).distanceTo(x) < r + (this.grips[k] ? 0.14 : 0.11)); });
+  }
   /** Who made it, straight ahead. */
   names(dt) {
     const { credits: m, cast } = this; m.visible = cast && !this.menu.visible; if (!m.visible) { m.drawn = false; return; }
     m.position.copy(this.head).add(_v.set(-Math.sin(this.yaw) * 1.9, 0.20, -Math.cos(this.yaw) * 1.9)); m.rotation.set(0, this.yaw, 0, 'YXZ');
     m.material.opacity = m.drawn ? Math.min(1, m.material.opacity + dt / 1.2) : 0; if (m.drawn) return; m.drawn = true;
     const { g, map } = m, line = (t, y, size, color = '#f5eee6', face = '400') => { g.font = `${face} ${size}px Inter, sans-serif`; g.fillStyle = color; g.fillText(t, 700, y); };
-    const draw = () => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 1400, 1120); g.textAlign = 'center'; line('Under the c', 130, 104, '#ffc46b', '500'); line('Made by Lawrence Lee', 270, 52); line('Professor of Physics & Astronomy, UTK', 336, 40, '#c9bfb2'); line('Inspired by A Slower Speed of Light', 454, 44); line('from the MIT Game Lab', 514, 40, '#c9bfb2'); line('Written with Claude, drawn with three.js', 620, 44); if (logo.complete && logo.naturalWidth) g.drawImage(logo, 595, 700, 210, 210); map.needsUpdate = true; };
+    const draw = () => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 1400, 1120); g.fillStyle = 'rgba(14,12,11,0.84)'; g.beginPath(); g.roundRect(150, 0, 1100, 980, 40); g.fill(); g.textAlign = 'center'; line('Under the c', 130, 104, '#ffc46b', '500'); line('Made by Lawrence Lee', 270, 52); line('Professor of Physics & Astronomy, UTK', 336, 40, '#c9bfb2'); line('Inspired by A Slower Speed of Light', 454, 44); line('from the MIT Game Lab', 514, 40, '#c9bfb2'); line('Written with Claude, drawn with three.js', 620, 44); if (logo.complete && logo.naturalWidth) g.drawImage(logo, 595, 700, 210, 210); map.needsUpdate = true; };
     const logo = this.logo ??= Object.assign(new Image(), { src: './logos/nsf.png' }); draw(); if (!logo.complete) logo.onload = draw;
   }
   /** The tools live in the frame of the floor one stands on, as the head does. */
@@ -284,13 +289,13 @@ export class Headset {
     this.show(dt);
     const { words, pointer, dash, menu: { visible: open } } = this;
     this.tick = (this.tick ?? 0) + dt;
-    const ship = this.ship = state.kind === 'fly'; this.beside = state.beside; this.eye = state.eye;
+    const ship = this.ship = state.kind === 'fly'; this.beside = state.beside; this.eye = state.eye; this.gone = state.gone ?? 0;
     const bare = open || this.clear || this.bare;
     this.star.forEach((m, i) => { const d = this.twins?.[i]; m.visible = !!d && ship && !open && !this.clear; if (m.visible) { m.position.copy(this.head).addScaledVector(d, 12); face(m, this.head); } });
-    for (const k in dash) { const m = dash[k], { x, y, z, yaw, tilt, roll } = SCREENS[k]; m.visible = ship && !state.eye && !this.cast; m.position.copy(this.seat).add(_v.set(x, y, z)); m.rotation.set(tilt, yaw, roll, 'YXZ'); }
+    for (const k in dash) { const m = dash[k], { x, y, z, yaw, tilt, roll } = SCREENS[k]; m.visible = ship && !state.eye && !(this.bare && state.gone > { left: 0.12, right: 0.25, mid: 0.4 }[k]) /* they go out one after the other */; m.position.copy(this.seat).add(_v.set(x, y, z)); m.rotation.set(tilt, yaw, roll, 'YXZ'); }
     // The slider of light, in front of you: all the time on the ride, where the dashboard has none, and for a moment when a trigger moves it. Not twice, though.
-    this.tuned = Math.max(0, (this.tuned ?? 0) - dt); const pops = !this.bare && this.tuned > 0 && !(this.tab.visible && this.up?.left) && !(ship && !state.eye && words.want), still = this.bare && (!ship || !!state.eye);
-    const { material: glass } = this.bar; glass.opacity = still ? 1 : Math.max(0, Math.min(1, glass.opacity + (pops ? dt / 0.12 : -dt / 0.35))); this.bar.visible = !open && !this.cast && (still || pops || (!this.bare && glass.opacity > 0.02)); if (!this.bar.visible) glass.opacity = 0;
+    this.tuned = Math.max(0, (this.tuned ?? 0) - dt); const pops = !this.bare && this.tuned > 0 && !(this.tab.visible && this.up?.left) && !(ship && !state.eye && words.want), still = this.bare && (!ship || !!state.eye) && !(ship && state.gone > 0);
+    const { material: glass } = this.bar; glass.opacity = still ? 1 : Math.max(0, Math.min(1, glass.opacity + (pops ? dt / 0.12 : -dt / 0.35))); this.bar.visible = !open && (still || pops || (!this.bare && glass.opacity > 0.02)); if (!this.bar.visible) glass.opacity = 0;
     this.names(dt);
     this.redraw(state, ship, dt);
     // Words follow the head, but late, and stay level.

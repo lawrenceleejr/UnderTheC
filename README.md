@@ -17,7 +17,7 @@ The first time you play, a short tutorial shows how to look and move. Later cont
 |---|---|---|---|---|
 | Move | W A S D, or up and down | left stick | left stick | left stick |
 | Look, steer | mouse, or left and right, Page Up, Page Down | right stick | head; right stick left, right turns | right stick |
-| Run, boost | Shift | left stick to its edge | hold A | press left stick |
+| Run, boost | Shift | left stick to its edge | squeeze the left grip, or hold A | press left stick |
 | Change the speed of light | scroll, or [ and ] | slider | right trigger: slower; left trigger: faster | cross left, right |
 | Fly to a thing (space) | 1 to 5, or N | its name | menu | Back |
 | Home | H, or the house | house | menu: Y | |
@@ -62,7 +62,7 @@ unlocks everything.
 Most chapters ask what you expect, let you try it with the slider or a clock, and then explain the result. Each one begins with a question about the chapter before it.
 After each chapter you can keep playing with the slider and the frames. The ? on the diagram and on the metric explains how to read them. After the last chapter there are nine short questions about all of them.
 
-Everything can be done with the keyboard alone or with a gamepad alone. With less motion asked for in the system, nothing sways and there is no motion blur at first. On a large screen the type grows. U hides everything but the picture. The signs of the metric are (+ − − −); (− + + +) is in the options.
+Everything can be done with the keyboard alone or with a gamepad alone. With less motion asked for in the system, nothing sways and there is no motion blur at first. On a large screen the type grows. U hides everything but the picture. The signs of the metric are (+ − − −); (− + + +) is in the options. Its time is in seconds and its space in meters, so far from any mass the time entry is c², and it changes with the slider.
 
 ## What is in space
 
@@ -138,9 +138,9 @@ The nine questions after the last chapter use the same ideas in new situations, 
 
 Turn on *Kiosk mode* in the options, or add `?kiosk` to the address. Every visitor then starts from the beginning, with the settings you had when you turned it on. On a screen there is a small *Start over* button in the corner (or Backspace), which has to be pressed twice. This loads the page again, unless the network is down, when it starts over in place. A headset starts over by itself when it has been off for more than 2 seconds, and stays in VR without loading the page again. If the headset has left VR in the meantime, *Enter VR* has to be pressed once, as browsers do not let a page do this alone.
 
-*Auto ride* on the title screen, or in the menu of a headset, shows everything in four minutes on a computer, a phone or a headset. Drag to look around, and press twice to stop it. Add `?ride` to the address to start with it, or `?ride=hole` to start at one of its scenes: `town`, `earth`, `saturn`, `dark`, `hole`, `ball`, `credits`. In a headset it then starts after *Enter VR*.
+*Auto ride* on the title screen, or in the menu of a headset, shows everything in about four minutes on a computer, a phone or a headset. Drag to look around, and press twice to stop it. Add `?ride` to the address to start with it, or `?ride=saturn` to start at one of its scenes: `town`, `saturn`, `earth`, `ball`, `home`. In a headset it then starts after *Enter VR*.
 
-For an exhibition, where visitors may never have held a controller, the ride can also start again for each of them: turn it on in the options, or add `?kiosk=ride` to the address. Press *Enter VR* once. From then on a visitor only puts the headset on. After a moment the ride starts, and short subtitles say what there is to see: the town as light slows down, the Earth, Saturn, a star seen twice around something dark, and the way into a black hole and out of it. At the end light is so slow that the visitor becomes a black hole. It takes about four minutes, turns nobody around, and ignores the other buttons of the controllers. Visitors without controllers see their own hands. Short credits follow. Whoever presses any button then can go on and play; otherwise the ride starts again. With a controller, Y brings up the menu at any time, and the ride waits until it is closed or stopped. On a screen it starts when nobody has touched it for a while, and ends when somebody does.
+For an exhibition, where visitors may never have held a controller, the ride can also start again for each of them: turn it on in the options, or add `?kiosk=ride` to the address. Press *Enter VR* once. From then on a visitor only puts the headset on. After a moment the ride starts, and short subtitles say what there is to see: the town as light slows down, then Saturn. Saturn becomes invisible and a star is seen twice around it, then it falls in and the visitor flies into the black hole. Out again, the Earth falls in as well, and at the end light is so slow that the visitor becomes a black hole. The ride ends back in the town. The first gold ball waits a few seconds for a hand, a tap or a click, and goes off by itself if nobody touches it. It takes about four minutes, turns nobody around, and ignores the other buttons of the controllers. Visitors without controllers see their own hands. Whoever presses any button then can go on and play; otherwise the ride starts again. With a controller, Y brings up the menu at any time, and the ride waits until it is closed or stopped. On a screen it starts when nobody has touched it for a while, and ends when somebody does.
 
 The scenes are in `src/ride.js` and the words in `src/words.json`. `src/steer.js` flies the ship on the ride; `npm test` flies it on four kinds of screen and checks that what the words speak of stays in view.
 

@@ -615,6 +615,8 @@ export class Piazza {
   show(i, size) {
     for (const m of [this.orbMesh, this.haloMesh]) { const a = m.geometry.attributes.iOrb; a.setW(i, size); a.needsUpdate = true; }
   }
+  /** One of them, somewhere else. */
+  move(i, x, size) { this.orbs[i].x.copy(x); for (const m of [this.orbMesh, this.haloMesh]) m.geometry.attributes.iOrb.setXYZ(i, x.x, x.y, x.z); this.show(i, size); }
   reset() { this.orbs.forEach((o, i) => { o.left = true; this.show(i, 0.15); }); }
   /** For a while only these orbs, at [x, z]; or all of them again where they were. */
   lay(places) {

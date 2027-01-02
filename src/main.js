@@ -16,7 +16,7 @@ import { Headset } from './xr.js';
 import { metric, Panel, chart, fall, matrix, race, reading, speed, watch } from './hud.js';
 import { rel, day } from './glsl.js';
 import { cap, caps, describe, dialog, steer, still as calmed } from './access.js';
-import { GOLD, LANE, reads, Ride, RIDE, WORDS } from './ride.js';
+import { GOLD, LANE, reads, Ride, RIDE, scene, WORDS } from './ride.js';
 import { Glide, Steer } from './steer.js';
 import { Peek } from './watcher.js';
 import * as R from './relativity.js';
@@ -696,7 +696,7 @@ headset.rows = () => {
   } else if (page === 'controls') {
     const ship = game.mode === 'fly';
     if (!headset.grips?.left) rows.push({ title: 'With bare hands, pinch with thumb and index finger' }, { pairs: [['Pinch a button', 'Press it'], ['Pinch a slider', 'Drag it'], ['Left pinch, and push', ship ? 'Fly. Push further to go faster' : 'Walk. Push further to run'], ['Right pinch, and push', ship ? 'Steer' : 'Turn'], ...(ship ? [['Short right pinch', 'Launch a clock']] : [['Raise your left hand', 'Speed of light, menu'], ['Raise your right hand', 'Watch, ruler, metric']])] }, { title: 'The mesh, the engines and light travel time are under Options.' });
-    else rows.push({ title: 'Left hand' }, { pairs: [['Stick', ship ? 'Fly' : 'Walk'], ['Trigger', 'Faster light'], ...(ship ? [] : [['X', 'Light travel time on, off']]), ['Y', 'Menu'], ['Click the stick', 'Clear view'], ...(ship ? [] : [['Raise it to your face', 'Speed of light']])] },
+    else rows.push({ title: 'Left hand' }, { pairs: [['Stick', ship ? 'Fly' : 'Walk'], ['Trigger', 'Faster light'], ['Grip', ship ? 'Squeeze it to fly faster' : 'Squeeze it to run'], ...(ship ? [] : [['X', 'Light travel time on, off']]), ['Y', 'Menu'], ['Click the stick', 'Clear view'], ...(ship ? [] : [['Raise it to your face', 'Speed of light']])] },
       { title: 'Right hand' }, { pairs: [['Stick', ship ? 'Steer' : 'Turn'], ['Trigger', 'Press a button, or slower light'], ...(ship ? [['Grip', 'Launch a clock']] : []), ['A', ship ? 'Hold it to fly faster' : 'Hold it to run'], ['B', 'Mesh on, off'], ...(ship ? [] : [['Raise it to your face', 'Watch, ruler, metric']])] });
   } else {
     rows.push({ cols: 2, size: 36, buttons: [tick('Mesh', 'mesh'), tick('Light travel time', 'see'), tick('Doppler shift of colors', 'color'), tick('Doppler shift of brightness', 'beam'), tick('Hints', 'hints'), tick('Engines cancel gravity', 'assist'), tick('Turn in steps of 30°', 'steps'), tick('Darker edges while you move', 'tunnel'), tick('My head\'s own motion counts', 'head'), tick('All chapters, all of light', 'open'), { label: 'Kiosk mode', tick: 1, on: !!kiosk, run: () => { exhibit(!kiosk); sound.click(); } }, { label: 'Ride for each visitor', tick: 1, on: !!kiosk?.tour, run: () => { exhibit(true, !kiosk?.tour); sound.click(); } }, tick('Always draw space finely', 'fine'),
@@ -793,19 +793,26 @@ ride.drives = {
   /** Goes there in the dark, and calls `there`. */
   place(name, there) { if (!turning) cut(upward(() => { ride.steer = ride.tilt = null; RIDES[name](); if (game.mode === 'fly') ride.steer = new Steer(space, room(), lift()); there(); })); },
   light(s, now) { if (s !== undefined) tune(s, now); return game.s; },
-  happened: (what) => !turning && (what === 'inside' ? !!space.inside : what === 'outside' ? !!space.watch : space.fallen.me >= 1),
-  cue({ say: line, screen, go, turn, mesh, near, over, orbit, behind, dive, tilt, swing, stars, offer }) {
+  happened: (what) => !turning && (what === 'inside' ? !!space.inside : what === 'touch' ? ride.touched : space.fallen.me >= 1),
+  cue({ say: line, screen, go, turn, mesh, near, far, over, orbit, behind, dive, tilt, swing, stars, offer, hide, ball, take: picks, sound: plays, hush, cast }) {
     const { steer } = ride;
     if (line) { const name = (!headset.session && screen) || line; sound.read(); ride.speaks = true; say(WORDS[name], offer ? { action: { on: true, label: 'Keep exploring', run: () => ride.stay() } } : { hold: reads(WORDS[name]) * 1000 + 1200 }); ride.offer = !!offer; ride.speaks = false; }
     if (go !== undefined) ride.go = go;
     if (turn !== undefined) ride.turnTo(turn);
     if (mesh !== undefined) show('mesh', mesh);
     if (near) steer.near(near, over);
+    if (far) steer.apart(far, over);
     if (orbit !== undefined) steer.orbit(orbit);
     if (behind) steer.behind(behind);
     if (dive) steer?.dive();
     if (tilt) ride.tilt = new Glide(0, tilt, over);
     if (stars !== undefined) ride.stars = stars;
+    if (hide !== undefined) space.hide(hide, 1, camera.aspect < 0.8 && !headset.session);
+    if (ball) { ride.ball = 0.001; ride.touched = false; }
+    if (picks) { ride.ball = 0; if (!game.orbs) take(0); }
+    if (hush !== undefined) { ride.quiet = hush; sound.pauseMusic(hush ? 1e4 : 0.3); }
+    if (plays) PLAYS[plays]();
+    if (cast) { $('quick').hidden = !!headset.session; headset.cast = true; }
     if (swing && headset.session) cut(() => {
       if (!space.inside) return;
       const n = _v.set(...space.inside.n).applyQuaternion(_q.copy(space.turn).invert()); // in the ship: where all light comes from
@@ -815,20 +822,34 @@ ride.drives = {
   over() { cut(() => { const vr = !!headset.session; if (kiosk) clean(); else title(); if (!vr) return; goWalk(); if (kiosk) { greet(); ride.pause = 6; } else headset.toggle(true); }); }, // who still wears it may ride again
 };
 game.ride = ride;
-Object.assign(ride, { steer: null, tilt: null, speaks: false, pause: 0, stars: false, offer: false, free: false });
+Object.assign(ride, { ball: 0 /* how much of the first one is there */, touched: false, quiet: false, steer: null, tilt: null, speaks: false, pause: 0, stars: false, offer: false, free: false });
+/** What one hears when something happens. The chord is the one that is played, or would be. */
+const PLAYS = {
+  left() { sound.strike((sound.root ?? 2) + 72, 0.10, 1, [-0.9, 0, -0.4]); },
+  tower() { const at = ears.of(ears.posts[0].x); sound.strike((sound.root ?? 2) + 60, 0.16, 1, ears.from(at.r)); },
+  low() { sound.swell(-24); }, full() { sound.swell(0); sound.well(); }, chime() { sound.orb(1, GOLD.length); }, gone() { sound.away(false); },
+  pair() { [-0.8, 0.8].forEach((x, i) => sound.strike((sound.root ?? 2) + 72 + 7 * i, 0.09, 1, [x, 0, -0.6], 0.45 * i)); },
+};
 /** rad: how far above the middle the thing stands, as there are words under it; and what one sees to the side, and up or down. */
 const lift = () => (headset.session ? 0.13 : camera.aspect < 1 ? 0 : 0.11), room = () => (headset.session ? [1, 0.8] : [sides(), (camera.fov * Math.PI) / 360]);
 /** Somebody wants to play: now everything is as in the game. */
 ride.stay = () => { if (!headset.session) return void (ride.quit = 'play'); cut(() => { title(); ride.free = true; goWalk(); if (!knows('walk-xr') && headset.grips.left) teach('walk'); else headset.toggle(true); }); };
 const RIDES = {
-  town() { if (headset.session) headset.center(); goWalk(); town.way[0] = 61; /* the tram crosses well ahead, and is far away when one gets there */ ride.go = ride.going = ride.rate = 0; ride.turnTo(0, true); town.lay(GOLD.map(([z]) => [LANE.x, z])); tune(0, true); walk.x.set(LANE.x, town.ground(LANE.x, LANE.from), LANE.from); },
-  earth() { goFly(1, 0); show('mesh', false); },
+  town() { onLane(LANE.from); town.way[0] = -14; /* the tram crosses at once, while nothing else happens */ town.lay(GOLD.map(([z]) => [LANE.x, z])); town.orbs[0].left = false; town.show(0, 0); ride.ball = 0; ride.touched = false; },
   saturn() { goFly(0, 0); show('mesh', false); },
-  dark() { goFly(0, 4); show('mesh', false); space.hide(true, sides()); },
-  hole() { goFly(0, 4); },
-  ball() { if (space.watch) wayOut(); goFly(4, 20); },
-  credits() { if (!space.turn) goFly(4, 20); quiet(); toMode('end'); game.dip = 0; $('quick').hidden = !!headset.session; headset.cast = true; },
+  earth() { goFly(1, 5); show('mesh', false); },
+  ball() { goFly(4, 20); show('mesh', false); },
+  home() { onLane(-30); town.way[0] = 20; town.lay([]); },
 };
+/** On the avenue, and looking at the tower. */
+function onLane(z) { if (headset.session) headset.center(); goWalk(); ride.go = ride.going = ride.rate = 0; ride.turnTo(0, true); tune(0, true); walk.x.set(LANE.x, town.ground(LANE.x, z), z); }
+/** The first ball hangs in front of one's eyes: in a headset within reach of a hand. */
+function dangle(run, head, vr) {
+  if (!ride.ball) return;
+  const first = ride.ball === 0.001, o = town.orbs[0]; if (first) { o.x.set(head.x, head.y - (vr ? 0.05 : 0), head.z - (vr ? 0.52 : 1.7)); o.left = true; }
+  ride.ball = Math.min(1, ride.ball + run / 0.7); town.move(0, o.x, (vr ? 0.07 : 0.15) * ride.ball * (2 - ride.ball));
+  if (vr && headset.reaches(_v.copy(o.x), 0.07)) ride.touched = true;
+}
 /** From the beginning. What one had is put aside until it is over. */
 ride.begin = () => {
   if (ride.on || game.failed) return; // an impatient second tap
@@ -840,7 +861,7 @@ ride.end = () => {
   ride.stop(); input.free = false; $('again').hidden = true; tapped = -Infinity; ride.stars = ride.offer = walk.glide = headset.cast = false; $('quick').hidden = true; space.fallen.me = 0; headset.bare = false; document.body.classList.remove('ride'); town.lay(null);
   if (game.saw) { for (const k in game.saw) show(k, game.saw[k]); game.saw = null; }
   for (const k in ride.had) if (set[k] !== ride.had[k]) show(k, ride.had[k]);
-  peek.clear(); ride.tilt = null;
+  peek.clear(); ride.tilt = null; ride.ball = 0; if (ride.quiet) { ride.quiet = false; sound.pauseMusic(0.3); }
   game.flown = false; // what one has found in space counts again
 };
 /** A few words at the top of the screen, for `ms`. */
@@ -865,6 +886,7 @@ for (const t of ['pointerup', 'touchend', 'keydown']) addEventListener(t, () => 
 const peek = new Peek();
 const stops = (finger) => {
   if (ride.quit) return; // it ends already
+  if (ride.ball) { ride.touched = true; return; } // it was meant for the gold ball
   if (performance.now() - ride.since < 700) return; // still the tap that began it
   if (ride.offer) return ride.stay();
   if ((finger || !kiosk) && touched - tapped > 4000) { tapped = touched; chip(`${finger ? 'Tap' : 'Press'} again to ${kiosk ? 'play' : 'stop the ride'}`, 4000); } else ride.quit = true;
@@ -1151,17 +1173,14 @@ function onFoot(run, dt, look, vr) {
   hear(head, dt);
 
   // Orbs.
+  dangle(run, head, vr);
   let near = null, best = 1e9;
   town.orbs.forEach((o, i) => {
-    if (!o.left || game.mode !== 'walk') return;
+    if (!o.left || game.mode !== 'walk' || ride.ball && !i) return;
     const d = Math.hypot(o.x.x - walk.x.x, o.x.z - walk.x.z);
     if (d < 1.15 && run) {
-      town.take(i); town.flash(o.x, town.time);
-      game.orbs++; game.since = 0;
-      sound.orb(game.orbs, WALK.orbs); headset.knock(); navigator.vibrate?.(18);
-      count(true);
+      take(i); if (ride.on) return;
       const done = game.orbs === town.orbs.length;
-      if (ride.on) { tune(GOLD[i][1]); return; }
       path.town.push(i); keep();
       const open = opens(false);
       if (open) say(open.text, open);
@@ -1179,6 +1198,12 @@ function onFoot(run, dt, look, vr) {
   } else { picture(scenes.walk, dt, { iris: 0.0085, focus: 0, most: 3 }); }
 }
 
+/** Orb i of the town. */
+function take(i) {
+  town.take(i); town.flash(town.orbs[i].x, town.time); game.orbs++; game.since = 0;
+  sound.orb(game.orbs, ride.on ? GOLD.length : WALK.orbs); headset.knock(); navigator.vibrate?.(18); count(true);
+  if (ride.on) tune(GOLD[i][1]);
+}
 /** A push of the stick is one step. */
 let pushed = false;
 function step(x) { const on = Math.abs(x) > 0.6, s = on && !pushed ? Math.sign(x) : 0; pushed = on || (pushed && Math.abs(x) > 0.3); return s; }
@@ -1190,16 +1215,16 @@ function aboard(run, dt, look, vr, was) {
   const engines = fly.assist || fly.course !== null;
   space.pace(game.c, engines);
   if (run && !ending) {
-    if (space.watch) space.outside(run, vr || calm.matches, ride.on);
+    if (space.watch) space.outside(run, vr || calm.matches);
     const w = space.watch, { x, y, z } = input.move; if (w && (w.t > 9 || (w.t > 1 && Math.hypot(x, y, z) > 0.2))) w.free = true;
     const event = w && !w.free ? null : ride.on ? ride.steer?.sail(run, fly, !vr) : fly.step(run, look, input.move, input.boost, !vr);
-    if (event === 'horizon') { quiet(); sound.collapse(1.6); headset.knock(1, 300); navigator.vibrate?.(200); fly.course = null; game.sunk = false; space.shuttle.build(renderer); }
+    if (event === 'horizon') { quiet(); sound.collapse(1.6); headset.knock(1, 300); navigator.vibrate?.(200); fly.course = null; game.sunk = false; if (!ride.on) space.shuttle.build(renderer); }
     if (space.inside && space.inside.t > 4.5 && !game.sunk && !game.lit && !turning) {
       game.sunk = true; say(HOLE, { hold: 5000 });
     }
     // Then one sees oneself from outside, and only then there is a way out.
     if (space.inside && space.inside.t > 8.5 && game.sunk === true && !game.lit && (set.mesh || vr)) { game.sunk = 2; say(SIGN, { hold: 4500 }); }
-    if (space.inside && space.inside.t > (ride.on ? 9 : game.sunk === 2 ? 13.5 : 10.5) && !game.lit /* someone reads the metric */ && !turning && (space.shuttle.done || space.inside.t > 25)) cut(() => { space.leave(); for (const v of [fly.spin, fly.push, fly.lean, fly.leanV]) v.set(0, 0, 0); game.sunk = false; say(THREAD, { hold: 9000 }); });
+    if (space.inside && !ride.on && space.inside.t > (game.sunk === 2 ? 13.5 : 10.5) && !game.lit /* someone reads the metric */ && !turning && (space.shuttle.done || space.inside.t > 25)) cut(() => { space.leave(); for (const v of [fly.spin, fly.push, fly.lean, fly.leanV]) v.set(0, 0, 0); game.sunk = false; say(THREAD, { hold: 9000 }); });
     if (space.watch && space.watch.t > 8 && !game.sunk && !turning) { game.sunk = true; say(NEVER, { action: { label: 'Magic Way Out', run: () => cut(wayOut) } }); }
     if (event === 'ground' && game.bump !== true) { sound.thud(); headset.knock(0.8, 80); }
     game.bump = event === 'ground';
@@ -1325,7 +1350,7 @@ function state() {
   const h = space.here(), p = space.probe, k = p.scale;
   return {
     inside: space.inside, drag: h.drag, beside: space.near < 10 && !space.dark && `${h.main.name.replace(/^the b/, 'B').replace(/^the /, 'The ')}, ${kg(h.main.M)}`, lit: game.lit, kind: 'fly', plus, c: game.c, ...(space.inside ? { gamma: 1, psi: 1 } : { gamma: h.g, psi: h.psi }), alpha: Math.max(h.alpha, 1e-3), own: space.own - zero.own, far: space.lab - zero.far,
-    fall: space.fall, eye: !!space.watch, race: !space.lost && p.seen && { mine: p.mine * k, tau: p.seen.tau * k, full: Math.max(6, p.mine) * k },
+    fall: space.fall, eye: !!space.watch, gone: space.fallen.me, race: !space.lost && p.seen && { mine: p.mine * k, tau: p.seen.tau * k, full: Math.max(6, p.mine) * k },
   };
 }
 /** On a phone: how large the panels may be, so that all of them find room above the words and the thumbs. */
@@ -1387,7 +1412,7 @@ async function load() {
   const [later] = await Promise.all([everything(game, scenes, worn, bar), document.fonts?.ready, ...['Inter', 'IBM Plex Mono'].map((f) => document.fonts?.load(`16px '${f}'`, '⁵').catch(() => {}))]);
   if (!phone.draws(renderer, space.map)) space.quick = false;
   if (worn) $('vr').hidden = false; fly.dawn(renderer, worn);
-  if (direct && !ride.soon && !ride.on && !turning && game.mode === 'title') { ride.first = Math.max(0, RIDE.findIndex((s) => s.place === (direct[1] ?? 'town'))); ride.soon = !worn || phone.HANDHELD; } // with a headset it waits until one is in there; phones with Android also say that they can do that
+  if (direct && !ride.soon && !ride.on && !turning && game.mode === 'title') { ride.first = scene(direct[1] ?? 'town'); ride.soon = !worn || phone.HANDHELD; } // with a headset it waits until one is in there; phones with Android also say that they can do that
   $('load').hidden = true; game.ready = true;
   keepGame(); later?.();
 }

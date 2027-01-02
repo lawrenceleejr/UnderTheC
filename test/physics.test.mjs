@@ -370,11 +370,13 @@ test('inside a hole the shader sees what plunge() says', () => {
 });
 
 test('the numbers of the metric, in both conventions', () => {
-  const num = (s) => +s.replace('−', '-'), at = (s, plus) => metric(s, plus).map((r) => r.map(num));
-  const u = 0.4, RR = 1 / u, S0 = 0.25 / R.isotropic(RR, 0.25), s = { alpha: (1 - S0) / (1 + S0), psi: 1 + S0, drag: [0, 0, 0] }, k = (S0 + 1) ** 4;
+  const num = (s) => { const [m, e] = s.replace('−', '-').split('·10'); return m * 10 ** (e ? [...e].reduce((t, k) => t + (k === '⁻' ? '-' : '⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(k)), '') : 0); }, at = (s, plus) => metric(s, plus).map((r) => r.map(num));
+  const u = 0.4, RR = 1 / u, S0 = 0.25 / R.isotropic(RR, 0.25), s = { alpha: (1 - S0) / (1 + S0), psi: 1 + S0, drag: [0, 0, 0], c: 1 }, k = (S0 + 1) ** 4;
   for (const [plus, sign] of [[true, 1], [false, -1]]) { const g = at(s, plus); near(g[0][0], sign * (1 - u), 1e-3, 'g_tt = 1 − rs/R'); for (const i of [1, 2, 3]) near(g[i][i], -sign * k, 2e-3 * k); near(g[0][1], 0, 1e-12); }
+  // Time is in seconds: far from everything it has c², whatever that is, and what mixes time and space has one c.
+  for (const c of [299792458, 46600, 3.6, 2e-4]) { const g = at({ alpha: 1, psi: 1, drag: [0.01, 0, 0], c }, true); near(g[0][0] / c ** 2, 1, 6e-3); near(g[0][1] / (0.01 * c), 1, 0.4); assert.equal(g[0][1], g[1][0]); near(g[1][1], -1, 1e-9); }
   for (const RR of [0.25, 0.81]) for (const plus of [true, false]) { // inside, of someone who falls: the determinant is −1, and light falls in on both sides
-    const n = [0.6, 0, 0.8], g = at({ inside: { n, R: RR } }, plus), v = RR ** -0.5, q = plus ? 1 : -1, ds = (d) => d.reduce((a, x, i) => a + d.reduce((b, y, j) => b + x * y * g[i][j], 0), 0);
+    const n = [0.6, 0, 0.8], g = at({ inside: { n, R: RR }, c: 1 }, plus), v = RR ** -0.5, q = plus ? 1 : -1, ds = (d) => d.reduce((a, x, i) => a + d.reduce((b, y, j) => b + x * y * g[i][j], 0), 0);
     near(q * g[0][0], 1 - 1 / RR, 0.01 / RR); for (const out of [1, -1]) near(ds([1, ...R.mul(n, out - v)]), 0, 0.03, 'light along the radius'); near(q * ds([1, ...R.mul(n, -v)]), 1, 0.02, 'their own clock');
   }
 });

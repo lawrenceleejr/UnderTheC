@@ -30,9 +30,11 @@ export class Steer {
   orbit(rate, over = 5) { this.rate.go(rate, over); }
   /** To where it reaches `size` rad from its middle, or as much as there is room for. */
   near(size, over) {
-    const { thing: b, room: [side, up] } = this, r = Math.max(b.r, 2.6 * b.rs), fits = Math.min(size, 0.58 * Math.min(side, up)); this.far.now = this.away;
+    this.goal = undefined; const { thing: b, room: [side, up] } = this, r = Math.max(b.r, 2.6 * b.rs), fits = Math.min(size, 0.58 * Math.min(side, up)); this.far.now = this.away;
     this.far.go(Math.max(r / Math.sin(fits), b.kind === 0 && !b.gone ? RINGS / Math.tan(0.86 * side) : 0), over);
   }
+  /** To so far from its middle, on the map. */
+  apart(far, over) { this.goal = undefined; this.far.now = this.away; this.far.go(far, over); }
   /** To where the lamp is right behind it, in about `over` s. */
   behind(over) { const { space } = this, b = this.thing.x; this.goal = R.add(b, space.lamp, -this.away); this.way = R.add(this.goal, space.x, -1); this.to = new Glide(0, 1, over); }
   /** Into it, ever faster. */

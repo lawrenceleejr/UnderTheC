@@ -4,7 +4,7 @@ import { RIDE, WORDS, reads } from '../src/ride.js';
 
 test('the ride takes less than five minutes, and there is time to read every line', () => {
   const change = 1.5; // s, dark and back
-  assert(RIDE.reduce((t, s) => t + s.long + (s.place ? change : 0), 0) < 300);
+  assert(RIDE.reduce((t, s) => t + s.long + s.cues.reduce((w, c) => w + (c.wait ?? 0), 0) + (s.place ? change : 0), 0) < 270);
   for (const { cues, long } of RIDE) {
     assert(cues.every((c, i) => !i || c.at >= cues[i - 1].at), 'cues are in order');
     const said = cues.filter((c) => c.say);
