@@ -39,7 +39,7 @@ async function run(device) {
   const { safe, ...view } = DEVICES[device], page = await browser.newPage(view); page.setDefaultTimeout(40000);
   page.on('pageerror', (e) => console.log(device, e.stack)); page.on('console', (m) => { if (m.type() === 'error') console.log(device, m.text().slice(0, 400)); });
   if (safe) { const c = await page.context().newCDPSession(page); await c.send('Emulation.setSafeAreaInsetsOverride', { insets: safe }); }
-  await page.goto(server.resolvedUrls.local[0]); await page.waitForFunction('window.game?.ready', null, { timeout: 60000 });
+  await page.goto(server.resolvedUrls.local[0]); await page.waitForFunction('window.game?.ready', null, { timeout: 180000 }); // three at once, and one of them very large, without a graphics chip
   await page.evaluate((shots) => { game.pace.level = 8; game.pace.tick = () => false; if (!shots) game.renderer.render = () => {}; const s = document.createElement('style'); s.textContent = '*, *::before { transition: none !important; } .glass { animation: none !important; }'; document.head.append(s); }, SHOTS);
   const check = async (name, wait = 260) => {
     if (ONLY && !ONLY.includes(name)) return;
