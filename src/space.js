@@ -841,7 +841,7 @@ void main() { vec3 c = texture2D(uMap, vAt).rgb; gl_FragColor = uWarp > 0.5 ? ve
   async load() {
     const loader = new TextureLoader();
     const get = async (url) => { const t = await loader.loadAsync(url); t.wrapS = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.anisotropy = 4; return t; };
-    const [a, b, c, way, cloud, bytes] = await Promise.all([...['earth', 'earth-night', 'moon', 'milkyway', 'clouds'].map((n) => get(file(`sky/${n}.jpg`))), fetch(file('sky/stars.bin')).then((r) => r.arrayBuffer())]);
+    const [a, b, c, way, cloud, bytes] = await Promise.all([...['earth', 'earth-night', 'moon', 'milkyway', 'clouds'].map((n) => get(file(`sky/${n}.jpg`))), fetch(file('sky/stars.bin')).then((r) => { if (!r.ok) throw new Error('stars.bin'); return r.arrayBuffer(); })]);
     const stars = new DataTexture(new Uint8Array(bytes), 384, 64);
     stars.needsUpdate = true; this.pictures = [a, b, c, way, cloud, stars];
     this.uniforms.uFaint.value = faint(way.image); this.uniforms.uWay.value = way; this.uniforms.uCloud.value = cloud; this.uniforms.uStars.value = stars;

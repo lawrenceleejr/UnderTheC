@@ -262,7 +262,7 @@ export class Sound {
   }
   /** Something that goes on sounding while it is near, and has to be told of in every frame. Far away it costs nothing. */
   voice(name, loud, rate = 1, at = 0) {
-    if (!this.ctx || loud < 1e-3) return;
+    if (!this.ctx || !(loud >= 1e-3) || ![rate].concat(at).every(Number.isFinite)) return;
     const { ctx } = this, t = ctx.currentTime; let v = this.voices[name];
     if (v && v.worn !== this.worn) { this.end(v); v = null; }
     if (!v) { const s = new AudioBufferSourceNode(ctx, { buffer: this.sample(name), loop: true, playbackRate: rate }), g = new GainNode(ctx, { gain: 0 }), p = this.side(at, this.mix); s.connect(g).connect(p); s.start(); v = this.voices[name] = { s, g, p, worn: this.worn }; }

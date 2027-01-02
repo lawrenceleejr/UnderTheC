@@ -101,7 +101,7 @@ function say(text, { action = null, hold = 0, hint = false, formula = false, glo
   { const [a, b] = action?.ask && !action.swap ? [$('go'), $('stay')] : [$('stay'), $('go')]; if (a.nextElementSibling !== b) a.after(b); } // the focus goes the way the eye does
   asked = action; document.body.classList.toggle('asks', !!action && (!action.lesson || !!action.still)); // `still`: nobody has to move
   $('say').classList.add('up'); fit();
-  const answers = action ? [action.back && { label: '', arrow: -1, w: 120, run: () => act('back', true) }, action.stay && { label: action.stay, run: () => act('stay', true) }, action.label && { label: onward && action.label === 'Go on' ? '' : action.label, arrow: onward ? 1 : 0, yes: !action.ask, run: () => act('go', true) }].filter(Boolean) : [];
+  const answers = action ? [action.back && { label: '', arrow: -1, w: 120, run: () => act('back', true) }, action.stay && { label: action.stay, run: () => act('stay', true) }, action.label && { label: onward && action.label === 'Go on' ? '' : action.label, arrow: onward ? 1 : 0, yes: !action.ask && !action.leaves, /* the trigger that slows light must not send one away */ run: () => act('go', true) }].filter(Boolean) : [];
   if (action?.ask && !action.swap) answers.push(answers.splice(-2, 1)[0]);
   headset.say(text, answers, !!action?.ask, formula);
   hush = action ? Infinity : performance.now() + (hold || 1900 + text.length * 55 + (names ? 3000 : 0)); // time to try it
@@ -111,7 +111,7 @@ function quiet() { glow(); $('say').classList.remove('up'); fit(); headset.say('
 /* ---------- places ---------- */
 /** Go dark, change over, and come back. */
 let turning = null;
-function cut(change, slow = 1) { if (!turning || turning.waits) turning = { change, slow }; }
+function cut(change, slow = 1) { const soft = turning?.change.soft && turning.change; if (!turning || turning.waits) turning = { change, slow }; else if (soft && !change.soft) turning.change = Object.assign(() => { soft(); change(); }, { sky: change.sky }); /* to sit down is no reason not to go somewhere */ }
 /** Marks a change that leads to space, for which the sky has to be there. */
 const upward = (change) => Object.assign(change, { sky: true });
 function changeOver(dt) {
@@ -348,7 +348,7 @@ function done() {
   const n = i + 1, w = n < LEVELS.length && waits(n);
   if (n >= LEVELS.length) return review(say, () => say(l.slider, { hold: 6000 }));
   if (w && path.done.includes(LEVELS[n].id)) return;
-  say(w ? `The next chapter needs slower light. Find ${orbsMore(w)}.` : 'Go on to the next chapter, or stay here.', { action: { on: true, label: w ? 'Find them' : 'Next chapter', stay: 'Stay here', run: () => cut(w ? (w.sky ? toSpace : toTown) : chapter(n)), no: () => say(l.slider, { hint: true }) } });
+  say(w ? `The next chapter needs slower light. Find ${orbsMore(w)}.` : 'Go on to the next chapter, or stay here.', { action: { on: true, leaves: true, label: w ? 'Find them' : 'Next chapter', stay: 'Stay here', run: () => cut(w ? (w.sky ? toSpace : toTown) : chapter(n)), no: () => say(l.slider, { hint: true }) } });
 }
 const orbsMore = (w) => `${w.orbs} more ${w.orbs === 1 ? 'orb' : 'orbs'} from ${w.sky ? 'space' : 'the town'}`;
 /** Free to look around: all frames, the slider, one's own feet. */
@@ -431,7 +431,7 @@ const nearest = () => Math.max(0, space.left.findIndex((l) => l.some(Boolean)));
 function opens(sky) {
   const i = nextLevel(), l = LEVELS[i];
   if (lesson || i < 0 || !!l.sky !== sky || l.need !== (sky ? path.sky : path.town).length) return null;
-  return { action: { on: true, label: 'Go', stay: 'Later', run: () => cut(chapter(i)) }, text: `Light is slow enough now for chapter ${i}, ${l.title}.` };
+  return { action: { on: true, leaves: true, label: 'Go', stay: 'Later', run: () => cut(chapter(i)) }, text: `Light is slow enough now for chapter ${i}, ${l.title}.` };
 }
 /** From where to where the ladder runs. In its own frame the slams are apart in time, and one waits for both. */
 /** m: in a chapter a thing of this length comes back as soon as it is out of sight. */
@@ -448,7 +448,8 @@ function reach() {
   s.from = Math.max(-84, LADDER.w * Math.min(-1.6 + mid, late - t - 1.3)); s.to = Math.min(84, LADDER.w * Math.max(1.6 + mid, late + t + 1.4));
 }
 /** To thing i, all at once. What one has found in space stays found until the end of the game. */
-function goFly(i, s = game.flown ? game.sky ?? 0 : 0) {
+function goFly(i, s = game.flown && game.mode !== 'end' ? game.sky ?? 0 : 0) {
+  if (game.mode === 'end') game.sky = space.fallen.me = 0; // or one would fall in again at once
   quiet(); game.falls = null; // who left while collapsing is asked again
   if (!game.flown) { game.flown = true; space.left.forEach((l, i) => l.forEach((_, k) => { l[k] = !path.sky.includes(i * 5 + k); })); space.own = space.far = 0; game.zero = { own: 0, far: 0 }; }
   game.zero = { own: space.own, far: space.far };
@@ -917,7 +918,7 @@ function flat() {
   if (lesson) { restore(lesson); lesson = game.lesson = null; quiet(); }
   if (game.level && game.step !== null) tour(game.step); else if (!asked || asked.sit) quiet();
 }
-$('vr').onclick = async () => {
+$('vr').onclick = $('o-enter').onclick = async () => {
   if (headset.session) return;
   $('error').textContent = '';
   sound.start(); $('vr').disabled = true; /* a second press would only bring an error */ if (direct) ride.soon = true;
@@ -972,7 +973,7 @@ function frame(now, xrFrame) {
   if (game.mode !== 'fly') headset.aboard = false;
   game.frames++; if (inside) inside(game.mode !== 'title' && !kiosk);
   const dt = Math.min(ride.on ? 0.15 /* the words and the ship keep real time, also where pictures are slow */ : 0.05, Math.max(0.001, ms / 1000)), run = vr ? (headset.menu.visible || headset.paused ? 0 : dt) : game.options ? 0 : dt;
-  if (vr && headset.moved(dt)) cut(() => { headset.fresh = true; }); // sat down, or stood up
+  if (vr && headset.moved(dt)) cut(Object.assign(() => { headset.fresh = true; }, { soft: true })); // sat down, or stood up
   if (!vr) { resize(); pace.at(game.mode === 'fly' ? 'space' : 'ground'); if (game.ready && pace.tick(ms)) resize(); }
   if (vr && game.mode === 'fly') {
     const stir = space.inside ? 1 : space.watch || space.probe.on || Math.abs(Math.log(game.aim / game.c)) > 2e-3 || Object.values(space.fallen).some((f) => f > 0 && f < 1) ? 0.2 : 0;
@@ -1190,7 +1191,7 @@ function onFoot(run, dt, look, vr) {
       path.town.push(i); keep();
       const open = opens(false);
       if (open) say(open.text, open);
-      else if (WALK_NOTES[game.orbs]) say(WALK_NOTES[game.orbs], done ? { action: { on: true, label: 'Fly', stay: 'Keep walking', run: () => cut(toSpace) } } : { hint: true });
+      else if (WALK_NOTES[game.orbs]) say(WALK_NOTES[game.orbs], done ? { action: { on: true, leaves: true, label: 'Fly', stay: 'Keep walking', run: () => cut(toSpace) } } : { hint: true });
     } else if (d < best) { best = d; near = o; }
   });
   const to = near && _v.set(...R.seen([near.x.x - head.x, near.x.y - head.y, near.x.z - head.z], walk.beta.toArray())).normalize();
@@ -1415,7 +1416,7 @@ async function load() {
   game.loop = steady(frame, (e) => { renderer.setRenderTarget(null); turning = null; const text = `Something went wrong there: ${e?.message ?? e}`.slice(0, 180); title(); if (headset.session) { goWalk(); say(text, { hold: 15000 }); } else $('error').textContent = text; game.dark = 1; }, () => broken('Something went wrong. Reload the page to continue.'));
   renderer.setAnimationLoop(game.loop);
   // One can walk now. The sky, and all programs that are not needed yet, are made ready behind the title.
-  const worn = await vr; $('o-vr').hidden = !worn;
+  const worn = await vr; $('o-vr').hidden = $('o-enter').hidden = !worn;
   const [later] = await Promise.all([everything(game, scenes, worn, bar), document.fonts?.ready, ...['Inter', 'IBM Plex Mono'].map((f) => document.fonts?.load(`16px '${f}'`, '⁵').catch(() => {}))]);
   if (!phone.draws(renderer, space.map)) space.quick = false;
   if (worn) $('vr').hidden = false; fly.dawn(renderer, worn);
@@ -1424,9 +1425,10 @@ async function load() {
   keepGame(); later?.();
 }
 /* ---------- a phone in the hand ---------- */
+let asides = -Infinity;
 phone.still(); phone.fingers(); phone.insets((px) => { input.inset = px; });
 phone.awake(() => !headset.session && (ride.on || !!kiosk || (touch && input.active && performance.now() - touched < 240000)));
-const inside = phone.HANDHELD && phone.backs(() => { if (game.options) openOptions(false); else goHome(); });
+const inside = phone.HANDHELD && phone.backs(() => { const now = performance.now(); if (game.options) openOptions(false); else if (ride.on || now - asides < 4000) goHome(); else { asides = now; chip('Go back once more for the home screen', 4000); } }); // a thumb at the edge of the screen may do it by accident
 const lost = phone.survive($('gl'), () => (kiosk || !game.ready || game.mode === 'title' ? null : ride.on ? { ride: ride.n } : { mode: game.mode, level: game.level && LEVELS.indexOf(game.level), step: game.step, s: game.s, at: space.order[0], open: set.open, vr: !!headset.session }),
   () => { $('error').textContent = 'The graphics stopped working. Reload the page to continue.'; document.body.classList.add('title'); });
 /** Back to where one was when the graphics were lost. */
