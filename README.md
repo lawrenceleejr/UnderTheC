@@ -22,7 +22,7 @@ The first time you play, a short tutorial shows how to look and move. Later cont
 | Fly to a thing (space) | 1 to 5, or N | its name | menu | Back |
 | Home | H, or the house | house | menu: Y | |
 | Frame (chapters) | 1, 2, 3, or N | its name | menu | Back |
-| Launch a clock (space) | click or L | clock button | right grip | A |
+| Launch a clock (space) | click or L | clock button | right grip, or click the right stick | A |
 | Watch and ruler | T | watch | raise your right hand to your face; dashboard of the ship | cross up |
 | Synchronize clocks (at rest) | R | button on the watch | menu: Y | cross down |
 | Mesh and metric | M | net | B | Y |
@@ -100,7 +100,7 @@ Approximations:
 - Time in space is sped up, and the clock and orbs are drawn larger than they could be.
 - Infrared and ultraviolet colors are guesses.
 
-In a headset, sit down. Hold a controller up to your face to see what each button does. Point with a controller or a hand, and use the trigger or a pinch to press what the laser is on. Y opens the menu. On foot, raise your right hand to your face for the watch, the ruler and the local metric, and your left hand for the speed of light. In the ship they are on the dashboard. The game puts your eyes at standing height, and does so again if you sit down or get up later. When you run or turn with the sticks, the edges of the view go dark against nausea. This can be turned off in the options. *Recenter* in the options, or the headset's own button for it, puts the seat where you are.
+In a headset, sit down. In the ship there is a lever at your left and a stick at your right: hold a controller there and squeeze its grip, and your hand closes around it. Tilt the left one to fly forward or back, and the right one to steer, as in an airplane: forward is down. Let go of the grip to let go of it. Hold a controller up to your face to see what each button does. Point with a controller or a hand, and use the trigger or a pinch to press what the laser is on. Y opens the menu. On foot, raise your right hand to your face for the watch, the ruler and the local metric, and your left hand for the speed of light. In the ship they are on the dashboard. The game puts your eyes at standing height, and does so again if you sit down or get up later. When you run or turn with the sticks, the edges of the view go dark against nausea. This can be turned off in the options. *Recenter* in the options, or the headset's own button for it, puts the seat where you are.
 
 You can also play without controllers. Pinch a button to press it, and pinch a slider to drag it. To walk or fly, pinch with your left hand and push it the way you want to go, and do the same with your right hand to turn. A short pinch of the right hand launches a clock in space.
 
