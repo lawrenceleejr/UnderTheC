@@ -10,7 +10,7 @@ const HANDLE = {
   right: { mid: new Vector3(0, 0.083, 0).applyAxisAngle(new Vector3(1, 0, 0), -0.12), along: new Vector3(0, Math.cos(0.12), -Math.sin(0.12)), r: 0.0180, ahead: new Vector3(-0.42, 0, -0.91) },
 };
 const NEAR = 0.11, FULL = 0.40, PUSH = 0.11, DEAD = 0.08; // m; rad and m of a hand for all there is; and how much of that is not meant
-const clamp = (x) => Math.max(-1, Math.min(1, x)), sure = (x) => clamp((Math.sign(x) * Math.max(0, Math.abs(x) - DEAD)) / (1 - DEAD));
+const clamp = (x) => Math.max(-1, Math.min(1, x)), sure = (x) => clamp((Math.sign(x) * Math.max(0, Math.abs(x) - DEAD)) / (1 - DEAD)) + 0;
 
 export const LEAN = 0.38; // rad: as far as they go
 export class Helm {
