@@ -6,8 +6,8 @@ import { HALF, SUN } from './daylight.js';
 import { day, ON_FLOOR, ON_MAP, v3 } from './glsl.js';
 
 const [WIDE, LONG] = [2048, 4096];
-/** What counts as ground, in a shader: the field, and stone that one can walk on. */
-export const FLOOR = (mat, p, n) => `(${mat} == 0 || ${mat} == 1 && ${n}.y > 0.8 && ${p}.y < 0.6)`;
+/** What counts as ground, in a shader: the field, and stone and boards that one can walk on. */
+export const FLOOR = (mat, p, n) => `(${mat} == 0 || (${mat} == 1 || ${mat} == 8) && ${n}.y > 0.8 && ${p}.y < 0.6)`;
 
 /** `near` and `far`: the maps of shadows of the town and of the country, each with how far toward the sun what casts them is. */
 export function sunOnFloor(renderer, geometry, near, far) {

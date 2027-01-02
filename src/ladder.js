@@ -21,7 +21,7 @@ export const FLAT = /* glsl */ `
 float late_(float y) { return (y - ${f(BARN.y + 0.015)}) / SUN_.y; }
 void lay(inout vec3 X, float b) { float l = late_(X.y); X -= (SUN_ + vec3(b, 0.0, 0.0)) * l; }
 #endif`;
-export const DARK = /* glsl */ 'varying vec3 vN, vL; void main() { vec3 p = eyeAt() + vR; gl_FragColor = vec4(0.0, 0.0, 0.0, 0.58 * floorSun(p)); }';
+export const DARK = /* glsl */ 'varying vec3 vN, vL; void main() { vec3 p = eyeAt() + vR; gl_FragColor = vec4(0.0, 0.0, 0.0, 0.66 * floorSun(p)); }';
 
 const LADDER_V = (sun) => `
 #define SUN_ ${sun}
@@ -186,7 +186,7 @@ export class Show {
   /** `make`: the maker of materials of the town. `sun`: as it is written in a shader. */
   constructor(make, sun) {
     const add = (geometry, v, fr, extra = {}, order = 0) => { const m = new Mesh(geometry, make(v, fr, extra, uniforms)); m.frustumCulled = false; m.renderOrder = order; this.group.add(m); };
-    const flat = { defines: { FLAT: 1 }, side: DoubleSide, transparent: true, depthFunc: LessDepth };
+    const flat = { defines: { FLAT: 1 }, transparent: true, depthFunc: LessDepth }; // of a box laid flat, the faces that look up cover its shadow just once
     const rungs = ladderShape(), leaf = new BoxGeometry(BARN.door - 0.012, BARN.tall - 0.03, 0.05, 5, 8, 1).translate(BARN.door / 2, BARN.tall / 2, 0);
     const leaves = many(leaf, 'iDoor', [-1, -1, -1, 1, 1, -1, 1, 1], 2);
     add(rungs, LADDER_V(sun), LADDER_F); add(leaves, DOORS_V(sun), DOORS_F, { side: DoubleSide });
