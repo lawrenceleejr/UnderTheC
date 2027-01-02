@@ -1154,8 +1154,8 @@ function onFoot(run, dt, look, vr) {
     walk.sway(run, !set.sway || calm.matches);
     yaw = walk.yaw;
   }
-  walk.yaw = yaw;
-  _d.set(m.x, 0, m.z).applyAxisAngle(UP, yaw);
+  walk.yaw = yaw; walk.way = vr ? rig.rotation.y : null; // in a headset one walks straight on while one looks to the side
+  _d.set(m.x, 0, m.z).applyAxisAngle(UP, walk.way ?? yaw);
   if (ride.on) _d.set(Math.max(-0.1, Math.min(0.1, (LANE.x - walk.x.x) * 0.2)), 0, -ride.roll(run)).multiplyScalar(1 / STROLL);
   if (run) { walk.step(run, _d, input.boost, game.c); if (game.mode === 'walk' && !game.tracks && !asked && game.orbs > 0 && Math.abs(walk.x.z - town.info.track) < 3.2 && Math.abs(walk.x.x) > 8) { game.tracks = true; say(TRACKS, { hint: true, hold: 7500 }); } }
   if (walk.foot && !ride.on) sound.step(Math.min(1, walk.w.length() / 8), ears.floor(walk.x.x, walk.x.z));

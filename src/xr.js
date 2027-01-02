@@ -144,7 +144,7 @@ export class Headset {
   grasp(k, p) {
     if (this.pinched[k] && k === this.hand) this.held = true;
     if (!p || !this.pinches[k]?.held) return;
-    const f = _v.set(0, 0, -1).applyQuaternion(this.look), now = performance.now(), was = (this.stirred ??= {})[k] ?? 0, s = this.pinches[k].stick(_w.set(p.x, p.y, p.z), Math.atan2(-f.x, -f.z), now - was < 400 ? (now - was) / 1000 : 0); this.stirred[k] = now;
+    const f = _v.set(0, 0, -1).applyQuaternion(this.look), now = performance.now(), was = (this.stirred ??= {})[k] ?? 0, s = this.pinches[k].stick(_w.set(p.x, p.y, p.z), k === 'left' ? 0 /* ahead is the same wherever one looks */ : Math.atan2(-f.x, -f.z), now - was < 400 ? (now - was) / 1000 : 0); this.stirred[k] = now;
     this.air = s; if (k === 'left') { this.move.x += s.x; this.move.z += s.z; this.boost ||= s.fast; } else { this.turn.x += s.x; if (this.ship) this.turn.y -= s.y; }
   }
   /** What the laser of a hand would press. */

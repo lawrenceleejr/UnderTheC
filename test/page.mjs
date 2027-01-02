@@ -864,6 +864,11 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     assert(await page.evaluate(() => !game.headset.menu.visible), 'Y closes the menu');
     await until(page, () => /Hit Y/.test(document.querySelector('#say p').textContent) && game.dark > 0.9);
     const was = await page.evaluate(() => [game.walk.x.z, game.rig.rotation.y]);
+    { // who walks and looks to the side goes straight on
+      const go = (a) => page.evaluate((q) => { device.quaternion.set(0, Math.sin(q / 2), 0, Math.cos(q / 2)); device.controllers.left.updateAxes('thumbstick', 0, -1); }, a), way = () => page.evaluate(() => { const { w, yaw } = game.walk, r = game.rig.rotation.y, v = Math.hypot(w.x, w.z); return [v, (-w.x * Math.sin(r) - w.z * Math.cos(r)) / v, Math.cos(yaw - r)]; });
+      for (const a of [1.2, -1.2]) { await go(a); await until(page, () => Math.hypot(game.walk.w.x, game.walk.w.z) > 2 && Math.abs(Math.cos(game.walk.yaw - game.rig.rotation.y)) < 0.45); await page.frames(4); const [v, on, look] = await way(); assert(v > 1 && on > 0.97 && look < 0.45, `forward is ahead of the seat: ${[v, on, look]}`); }
+      await page.evaluate(() => { device.quaternion.set(0, 0, 0, 1); }); await page.frames(3);
+    }
     await page.evaluate(() => { device.controllers.left.updateAxes('thumbstick', 0, -1); }); await page.frames(18);
     await page.evaluate(() => { device.controllers.left.updateAxes('thumbstick', 0, 0); device.controllers.right.updateAxes('thumbstick', 1, 0); }); await page.frames(4);
     const now = await page.evaluate(() => [game.walk.x.z, game.rig.rotation.y, game.rel.uHead.value.y]);

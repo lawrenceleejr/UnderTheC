@@ -26,7 +26,7 @@ export class Walk {
   x = new Vector3(0, 0, 34); // feet
   w = new Vector3();
   neck = new Vector3(); // what the head does beside that, in a headset: it is the eye's motion that counts for what one sees
-  yaw = 0; pitch = 0; faced = null; // where one looks, and looked a step ago
+  yaw = 0; pitch = 0; way = null; faced = null; // where one looks; where forward is, if that is somewhere else; and where it was a step ago
   own = 0; // s, by my clock
   stride = 0;
   eye = new Vector3(); // in the head's frame: sway of the head
@@ -48,8 +48,9 @@ export class Walk {
   /** dt: seconds of mine. `dir`: where to, in the world, at most 1 long. */
   step(dt, dir, fast, c) {
     const { x, w, town } = this;
-    // Who turns while walking goes where the eyes go, at once: only how fast one is takes time. A turn by more than half a radian is none, but a look straight up or down.
-    let turn = this.faced === null ? 0 : this.yaw - this.faced; this.faced = this.yaw; turn -= Math.round(turn / (2 * Math.PI)) * 2 * Math.PI;
+    // Who turns while walking goes the new way at once: only how fast one is takes time. In a headset only the stick turns one, and the head is free to look around.
+    // A turn by more than half a radian is none, but a look straight up or down.
+    const ahead = this.way ?? this.yaw; let turn = this.faced === null ? 0 : ahead - this.faced; this.faced = ahead; turn -= Math.round(turn / (2 * Math.PI)) * 2 * Math.PI;
     if (turn && Math.abs(turn) < 0.6 && dir.lengthSq() && !this.glide) w.applyAxisAngle(UP, turn);
     const want = _a.copy(dir).multiplyScalar(fast ? RUN : STROLL);
     const k = 1 - Math.exp(-dt / (want.lengthSq() > w.lengthSq() ? (fast ? 0.42 : 0.28) : 0.20));
