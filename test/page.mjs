@@ -810,6 +810,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     return vr;
   },
   async 'comfort in a headset, and bare hands'() {
+    const old = await open(small, (p) => p.addInitScript(() => localStorage.setItem('under-the-c', JSON.stringify({ head: false, steps: true, tunnel: false })))); assert(await old.evaluate(() => document.getElementById('o-neck').checked && !document.getElementById('o-snap').checked && !document.getElementById('o-tunnel').checked), 'what was kept before these two were changed'); await old.context().browser().close();
     const page = await open({ ...small, every: 0 }, async (p) => { await p.addInitScript({ path: IWER }); await p.addInitScript(() => { const d = window.device = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.stereoEnabled = false; d.position.set(0.4, 1.18, 0.3); d.quaternion.set(0, Math.sin(0.5), 0, Math.cos(0.5)); }); });
     await page.click('#vr'); await until(page, () => game.renderer.xr.isPresenting && game.mode === 'walk' && game.dark > 0.9 && /sit down/.test(game.headset.text));
     await page.evaluate(() => { game.act('go', true); }); await until(page, () => game.headset.menu.visible && game.dark > 0.9);
@@ -869,9 +870,9 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     assert(now[0] < was[0] - 0.3, 'the left stick walks'); assert(now[1] < -0.02, 'the right stick turns');
     const eye = () => page.evaluate(() => game.rel.uHead.value.y - game.walk.x.y); assert(Math.abs(await eye() - 1.65) < 0.05, `eyes at ${await eye()} m, sitting`);
     await page.evaluate(() => { device.controllers.right.updateAxes('thumbstick', 0, 0); device.position.set(0, 1.66, 0); }); await until(page, () => Math.abs(game.headset.seat.y - 1.66) < 0.02 && game.dark > 0.9); assert(Math.abs(await eye() - 1.65) < 0.05, 'and standing');
-    await page.evaluate(() => { game.set('steps', true); device.controllers.right.updateAxes('thumbstick', 0, 0); }); await page.frames(3); const from = await page.evaluate(() => game.rig.rotation.y);
+    await page.evaluate(() => { game.set('snap', true); device.controllers.right.updateAxes('thumbstick', 0, 0); }); await page.frames(3); const from = await page.evaluate(() => game.rig.rotation.y);
     await page.evaluate(() => { device.controllers.right.updateAxes('thumbstick', 1, 0); }); await page.frames(6); assert(Math.abs(await page.evaluate(() => game.rig.rotation.y) - from + Math.PI / 6) < 1e-6, 'or in steps of 30°');
-    await page.evaluate(() => { game.set('steps', false); device.controllers.right.updateAxes('thumbstick', 0, 0); }); await page.frames(2); await hitY();
+    await page.evaluate(() => { game.set('snap', false); device.controllers.right.updateAxes('thumbstick', 0, 0); }); await page.frames(2); await hitY();
     const press = async (id) => { // with the laser
       await until(page, (q) => game.headset.menu.visible && game.headset.menu.zones.some((z) => z.id === q), id);
       await page.evaluate((q) => { const { menu: m } = game.headset, z = m.zones.find((v) => v.id === q), c = device.controllers.right, V = m.position.constructor, from = new V(0.2, 1.2, -0.3), to = new V(((z.x + z.w / 2) / m.canvas.width - 0.5) * m.wide, (0.5 - (z.y + z.h / 2) / m.canvas.height) * m.high, 0).applyQuaternion(m.quaternion).add(m.position); const t = m.quaternion.clone().setFromUnitVectors(new V(0, 0, -1), to.sub(from).normalize()); c.position.set(from.x, from.y, from.z); c.quaternion.set(t.x, t.y, t.z, t.w); }, id);
