@@ -1427,7 +1427,7 @@ async function load() {
 let asides = -Infinity;
 phone.still(); phone.fingers(); phone.insets((px) => { input.inset = px; });
 phone.awake(() => !headset.session && (ride.on || !!kiosk || (touch && input.active && performance.now() - touched < 240000)));
-const inside = phone.HANDHELD && phone.backs(() => { const now = performance.now(); if (game.options) openOptions(false); else if (ride.on || now - asides < 4000) goHome(); else { asides = now; chip('Go back once more for the home screen', 4000); } }); // a thumb at the edge of the screen may do it by accident
+const inside = phone.HANDHELD && phone.backs((left) => { const now = performance.now(); if (game.options) openOptions(false); else if (ride.on || !left || now - asides < 4000) goHome(); else { asides = now; chip('Go back once more for the home screen', 4000); } }); // a thumb at the edge of the screen may do it by accident
 const lost = phone.survive($('gl'), () => (kiosk ? null : game.mode === 'title' ? (!game.ready && !game.failed && turning && lost?.place) || null /* still on the way there */ : ride.on ? { ride: ride.n } : { mode: game.mode, level: game.level && LEVELS.indexOf(game.level), step: game.step, s: game.s, at: space.order[0], open: set.open, vr: !!headset.session }),
   () => { $('error').textContent = 'The graphics stopped working. Reload the page to continue.'; document.body.classList.add('title'); });
 /** Back to where one was when the graphics were lost. */
