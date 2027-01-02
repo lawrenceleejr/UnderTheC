@@ -956,7 +956,7 @@ let mesh = 0, see = 1;
 const smooth = { x: 0, y: 0 }, _size = new Vector2();
 
 function frame(now, xrFrame) {
-  if (!game.ready && game.mode === 'title' && !(turning && game.dark) && crowded(renderer.getContext())) { if (turning || game.dark === 1) return; game.dark = 1; } // one more, as bright as it gets
+  if (!game.ready && !game.failed && game.mode === 'title' && !(turning && game.dark) && crowded(renderer.getContext())) { if (turning || game.dark === 1) return; game.dark = 1; } // one more, as bright as it gets
   const ms = now - last; last = now;
   const vr = !!headset.session && renderer.xr.isPresenting;
   if (vr) puton(now, ms);
