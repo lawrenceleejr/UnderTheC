@@ -60,9 +60,9 @@ const game = window.game = {
   options: false, fade: 1, dark: 0, // 1: seen, 0: black; and what it goes to
   renderer, lens, pace, eyes, street, walk, fly, town, space, rig, camera, sound, rel, frames: 0,
 };
-const set = { open: false, see: true, color: true, beam: true, mesh: false, watch: false, hints: true, sign: '+', shutter: !calm.matches, dof: true, flare: true, sway: !calm.matches, assist: true, head: false, steps: false, tunnel: true, fine: false, turn: 1, mouse: 1.6 };
+const set = { open: false, see: true, color: true, beam: true, mesh: false, watch: false, hints: true, sign: '+', shutter: !calm.matches, dof: true, flare: true, sway: !calm.matches, assist: true, neck: true, steps: false, tunnel: true, fine: false, turn: 1, mouse: 1.6 };
 const FIRST = { ...set }; // as it all is for someone new
-const KEPT = ['hints', 'sign', 'shutter', 'dof', 'flare', 'sway', 'turn', 'mouse', 'steps', 'tunnel', 'head', 'fine'];
+const KEPT = ['hints', 'sign', 'shutter', 'dof', 'flare', 'sway', 'turn', 'mouse', 'steps', 'tunnel', 'neck', 'fine'];
 try { const old = JSON.parse(localStorage.getItem('under-the-c')); for (const k of KEPT) if (k in (old ?? {})) set[k] = old[k]; } catch { /* private window */ }
 
 /* ---------- words ---------- */
@@ -703,7 +703,7 @@ headset.rows = () => {
     else rows.push({ title: 'Left hand' }, { pairs: [['Stick', ship ? 'Fly' : 'Walk'], ['Trigger', 'Faster light'], ['Grip', ship ? 'Squeeze it to fly faster' : 'Squeeze it to run'], ...(ship ? [['Grip, at the lever of the ship', 'Hold it, and push it to fly']] : []), ...(ship ? [] : [['X', 'Light travel time on, off']]), ['Y', 'Menu'], ['Click the stick', 'Clear view'], ...(ship ? [] : [['Raise it to your face', 'Speed of light']])] },
       { title: 'Right hand' }, { pairs: [['Stick', ship ? 'Steer' : 'Turn'], ['Trigger', 'Press a button, or slower light'], ...(ship ? [['Grip, or click the stick', 'Launch a clock'], ['Grip, at the stick of the ship', 'Hold it, and tilt it to steer']] : []), ['A', ship ? 'Hold it to fly faster' : 'Hold it to run'], ['B', 'Mesh on, off'], ...(ship ? [] : [['Raise it to your face', 'Watch, ruler, metric']])] });
   } else {
-    rows.push({ cols: 2, size: 36, buttons: [tick('Mesh', 'mesh'), tick('Light travel time', 'see'), tick('Doppler shift of colors', 'color'), tick('Doppler shift of brightness', 'beam'), tick('Hints', 'hints'), tick('Engines cancel gravity', 'assist'), tick('Turn in steps of 30°', 'steps'), tick('Darker edges while you move', 'tunnel'), tick('My head\'s own motion counts', 'head'), tick('All chapters, all of light', 'open'), { label: 'Kiosk mode', tick: 1, on: !!kiosk, run: () => { exhibit(!kiosk); sound.click(); } }, { label: 'Ride for each visitor', tick: 1, on: !!kiosk?.tour, run: () => { exhibit(true, !kiosk?.tour); sound.click(); } }, tick('Always draw space finely', 'fine'),
+    rows.push({ cols: 2, size: 36, buttons: [tick('Mesh', 'mesh'), tick('Light travel time', 'see'), tick('Doppler shift of colors', 'color'), tick('Doppler shift of brightness', 'beam'), tick('Hints', 'hints'), tick('Engines cancel gravity', 'assist'), tick('Turn in steps of 30°', 'steps'), tick('Darker edges while you move', 'tunnel'), tick('My head\'s own motion counts', 'neck'), tick('All chapters, all of light', 'open'), { label: 'Kiosk mode', tick: 1, on: !!kiosk, run: () => { exhibit(!kiosk); sound.click(); } }, { label: 'Ride for each visitor', tick: 1, on: !!kiosk?.tour, run: () => { exhibit(true, !kiosk?.tour); sound.click(); } }, tick('Always draw space finely', 'fine'),
       { label: `Metric signs ${set.sign === '+' ? '+ − − −' : '− + + +'}`, run: () => { show('sign', set.sign === '+' ? '-' : '+'); sound.click(); } }] });
     if (game.mode === 'fly') rows.push({ title: `Space is drawn ${space.target.width} × ${space.target.height}, at ${Math.round(eyes.fps) || '…'} frames a second.` }); else if (game.mode !== 'end') rows.push({ title: `The town is drawn at ${Math.round(street.size * 100)}% of its size, at ${Math.round(street.fps) || '…'} frames a second.` });
     rows.push({ slider: { label: 'Volume', text: `${Math.round(sound.volume * 100)}%`, v: sound.volume, set: (v) => { sound.set(v); $('o-volume').value = v; } } }, { slider: { label: 'Turning speed', text: `${set.turn.toFixed(1)}×`, v: (set.turn - 0.4) / 1.6, set: (v) => { show('turn', 0.4 + 1.6 * v); $('o-turn').value = set.turn; } } });
@@ -1141,7 +1141,9 @@ function onFoot(run, dt, look, vr) {
     walk.x.x = rig.position.x + h.x; walk.x.z = rig.position.z + h.z;
     _v.set(0, 0, -1).applyQuaternion(headset.look).applyAxisAngle(UP, rig.rotation.y);
     yaw = Math.atan2(-_v.x, -_v.z);
+    if (set.neck) walk.neck.copy(headset.neck.v).applyAxisAngle(UP, rig.rotation.y); else walk.neck.set(0, 0, 0);
   } else {
+    walk.neck.set(0, 0, 0);
     // A mouse moves in jerks, a head does not.
     const k = input.held && input.raw ? 1 : 1 - Math.exp(-dt * 115); // one that comes as the hand moves it stays as it is
     smooth.x += look.x; smooth.y += look.y;
@@ -1164,10 +1166,7 @@ function onFoot(run, dt, look, vr) {
     rig.position.set(walk.x.x - h.x, walk.x.y + EYE - headset.seat.y, walk.x.z - h.z); // one sits, and sees what one would see standing
     rig.updateMatrixWorld();
     head = _h.copy(headset.head).applyMatrix4(rig.matrixWorld);
-    if (set.head) { // the neck moves, too
-      const w = _v.copy(headset.neck.v).applyAxisAngle(UP, rig.rotation.y).add(walk.w), s = w.length() / game.c;
-      walk.gamma = Math.sqrt(1 + s * s); walk.beta.copy(w).divideScalar(game.c * walk.gamma);
-    }
+    if (!run) walk.feel(game.c); // the world waits, and one may still look around
   } else {
     camera.rotation.set(walk.pitch, walk.yaw, walk.roll, 'YXZ');
     camera.position.copy(walk.eye).applyAxisAngle(UP, walk.yaw).add(walk.x); camera.position.y += EYE;

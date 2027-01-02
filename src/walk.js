@@ -25,6 +25,7 @@ export class Neck {
 export class Walk {
   x = new Vector3(0, 0, 34); // feet
   w = new Vector3();
+  neck = new Vector3(); // what the head does beside that, in a headset: it is the eye's motion that counts for what one sees
   yaw = 0; pitch = 0; faced = null; // where one looks, and looked a step ago
   own = 0; // s, by my clock
   stride = 0;
@@ -42,6 +43,8 @@ export class Walk {
     this.w.set(0, 0, 0); this.yaw = this.pitch = this.own = 0; this.faced = null; this.trail = [];
   }
 
+  /** How fast the eye is, from w and the neck: gamma and v/c. */
+  feel(c) { const { beta } = this, s = beta.copy(this.w).add(this.neck).length() / c; this.gamma = Math.sqrt(1 + s * s); beta.divideScalar(c * this.gamma); }
   /** dt: seconds of mine. `dir`: where to, in the world, at most 1 long. */
   step(dt, dir, fast, c) {
     const { x, w, town } = this;
@@ -74,10 +77,7 @@ export class Walk {
     if (this.soft && !this.glide) { // in a headset, where every jolt is felt: as on good springs
       const k = 5, off = floor - x.y; this.lift = (this.lift + k * k * off * dt) / (1 + k * dt) ** 2; x.y += Math.abs(off) > 1 ? off : this.lift * dt;
     } else { this.lift = 0; x.y += (floor - x.y) * (1 - Math.exp(-dt * (this.glide ? 2 : 11))); }
-    const s = w.length() / c;
-    this.gamma = Math.sqrt(1 + s * s);
-    this.beta.copy(w).divideScalar(c * this.gamma);
-    this.own += dt;
+    this.feel(c); this.own += dt;
     town.update(dt * this.gamma, c); // the town's clocks run on while I run
 
     const speed = w.length(), was = this.stride;

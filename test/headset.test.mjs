@@ -53,3 +53,8 @@ test('the motion of the head counts within two frames, and trembling does not', 
   }
 });
 test('the twin of a material for a headset has all that its original has', () => { const m = make('', '', { defines: { FLAT: 1, BITS: 1 } }); assert.deepEqual(m.twin.defines, { FLAT: 1, BITS: 1, WORN: 1 }); assert.equal(m.defines.WORN, undefined); });
+test('the eye moves with the legs and the neck, and the clocks of the town run on for both', () => {
+  let ran = 0; const w = new Walk({ ground: () => 0, room: () => 99, time: 0, update: (dt) => { ran += dt; } }); w.neck.set(0, 0, -1); w.faced = 0;
+  for (let i = 0; i < 200; i++) w.step(0.01, new Vector3(0, 0, -1), false, 4); ran = 0; w.step(0.01, new Vector3(0, 0, -1), false, 4);
+  const s = (w.w.length() + 1) / 4, g = Math.sqrt(1 + s * s); assert(Math.abs(w.gamma - g) < 1e-9 && Math.abs(w.beta.z + s / g) < 1e-9 && Math.abs(ran - 0.01 * g) < 1e-9);
+});
