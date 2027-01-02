@@ -264,7 +264,7 @@ ${SHADE}
 /** The stick and the lever lean around their feet, as in helm.js. Their boot gives on the way, and their plates stay. */
 vec3 leans(vec3 p) {
   vec3 o = p - vec3(sign(p.x) * ${f4(HELM.x)}, ${f4(HELM.y)}, ${f4(HELM.z)}); if (abs(o.x) > 0.06 || abs(o.z) > 0.11 || o.y < 0.0030 || o.y > 0.17) return p;
-  vec3 a = uHelm; if (p.x > 0.0) a *= smoothstep(0.006, 0.034, o.y); else if (o.y < 0.0115 && o.y > 0.0095) return p;
+  vec3 a = uHelm; if (p.x > 0.0) a *= smoothstep(0.006, 0.034, o.y); else if (o.y < 0.0115) return p;
   if (p.x > 0.0) { float c = cos(a.y), s = sin(a.y); o.xy = vec2(c * o.x + s * o.y, c * o.y - s * o.x); } else a.x = a.z;
   float c = cos(a.x), s = sin(a.x); o.yz = vec2(c * o.y + s * o.z, c * o.z - s * o.y); return p - (p - vec3(sign(p.x) * ${f4(HELM.x)}, ${f4(HELM.y)}, ${f4(HELM.z)})) + o;
 }

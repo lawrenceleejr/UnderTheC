@@ -238,7 +238,7 @@ select { font: 400 16px 'IBM Plex Mono', monospace; color: inherit; background: 
 @media (max-width: 720px) and (min-height: 481px) { .ride #count { bottom: 44px; } .ride #say { bottom: 136px; } }
 @media (max-height: 480px) { .ride #count { bottom: 8px; } .ride #say { bottom: 72px; } }
 /* Who made it, at the end of the ride, above its words. Where one is asked whether to go on, the slider gives way. */
-.ride:has(#say.up button) #count { visibility: hidden; } .ride:has(#say.up button) #say { bottom: max(20px, env(safe-area-inset-bottom)); }
+.ride.asks #count { visibility: hidden; } .ride.asks #say { bottom: max(20px, env(safe-area-inset-bottom)); }
 #quick { background: rgba(20, 17, 15, 0.84); border-radius: 16px; padding: 18px 24px; position: fixed; left: 50%; top: calc((100vh - 220px) / 2); transform: translate(-50%, -50%); width: max-content; max-width: calc(100% - 48px); text-align: center; font-size: 15px; line-height: 1.4; pointer-events: none; animation: dawn 1.5s; } #quick p { margin: 10px 0 0; } #quick img { margin: 12px auto 0; display: block; width: 60px; height: 60px; } #quick h1 { font-size: 34px; white-space: nowrap; }
 @media (max-height: 480px) { #quick { top: calc((100vh - 128px) / 2); font-size: 13px; padding: 12px 20px; } #quick h1 { font-size: 24px; } #quick p { margin-top: 4px; } #quick br { display: none; } #quick img { width: 36px; height: 36px; margin-top: 6px; } }
 .ride #anew kbd { display: none; }

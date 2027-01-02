@@ -60,13 +60,13 @@ export const BEWARE = 'A black hole! Don\'t fall in!';
 export const SYNC = { done: 'Clocks synchronized in the lab frame.', not: 'Stand still to synchronize clocks.' };
 /** What lights up with them: on the screen, and on a controller. */
 export const GLOW = {
-  light: ['#light', ['both', 'trigger']], next: ['#ways', ['left', 'high']], launch: ['#launch', ['right', 'grip']], watch: ['#t-watch'], assist: ['#t-assist', ['left', 'high']],
+  light: ['#light', ['both', 'trigger']], next: ['#ways', ['left', 'high']], launch: ['#launch', ['right', 'stick']], watch: ['#t-watch'], assist: ['#t-assist', ['left', 'high']],
   mesh: ['#t-mesh', ['right', 'high']], see: ['#t-see', ['left', 'low']], run: ['#left', ['left', 'grip']],
 };
 export const SAY = {
   keys: { light: 'Scroll (or press [ and ])', next: 'Press a number', launch: 'Click', watch: 'Press T', assist: 'Press F', mesh: 'Press M', see: 'Press V', run: 'Hold Shift to run', go: 'Press Enter' },
   touch: { light: 'Drag the gold knob', next: 'Tap it, or its name', launch: 'Tap the clock', watch: 'Tap the watch', assist: 'Tap the rocket', mesh: 'Tap the net', see: 'Tap the eye', run: 'Push the left stick to its edge to run', go: 'Tap' },
   pad: { light: 'Press left and right on the cross', next: 'Press Back', launch: 'Press A', watch: 'Press up on the cross', assist: 'Press B', mesh: 'Press Y', see: 'Press X', run: 'Press the left stick to run', go: 'Press A' },
-  xr: { light: 'Pull the triggers', next: 'Hit Y and pick it', launch: 'Squeeze the right grip', watch: 'Raise your right hand to your face', assist: 'Hit Y and go to Options', mesh: 'Press B', see: 'Press X', run: 'Squeeze the left grip to run', go: 'Pull the right trigger' },
+  xr: { light: 'Pull the triggers', next: 'Hit Y and pick it', launch: 'Click the right thumbstick', watch: 'Raise your right hand to your face', assist: 'Hit Y and go to Options', mesh: 'Press B', see: 'Press X', run: 'Squeeze the left grip to run', go: 'Pull the right trigger' },
   bare: { light: 'Raise your left hand and drag the slider', next: 'Use the menu', launch: 'Make a short pinch with your right hand', watch: 'Raise your right hand to your face', assist: 'Use the menu', mesh: 'Use the menu', see: 'Use the menu', run: 'Push your left hand further to run', go: 'Pinch with your right hand' }, // a headset without controllers
 };

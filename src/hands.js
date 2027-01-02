@@ -30,7 +30,7 @@ export function hand(side) {
     h.add(scene); h.model = scene;
     rest = {}; scene.traverse((o) => { if (o.isBone || /wrist|thumb|finger/.test(o.name)) rest[o.name] = { p: o.position.clone(), q: o.quaternion.clone() }; });
   };
-  h.load = () => { if (!asked) load().catch(() => { asked = false; }); };
+  h.load = () => { if (!asked) load().catch(() => setTimeout(() => { asked = false; }, 10000)); };
   h.follow = (input, frame, space) => {
     h.seen = false; if (!input) return; h.load(); if (!h.model) return;
     const joints = [...input.values()]; poses ??= new Float32Array(16 * joints.length);

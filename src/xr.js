@@ -60,7 +60,7 @@ export class Headset {
 
   async start(ended) {
     const session = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'layers'] });
-    this.session = session; this.fresh = true; this.was = {}; this.aims = {}; this.hand = 'right'; this.clear = false; this.toggle(false);
+    this.session = session; this.fresh = true; this.was = {}; this.aims = {}; this.hand = 'right'; this.clear = false; this.helm.drop(); this.toggle(false);
     this.renderer.xr.setReferenceSpaceType('local-floor'); this.renderer.xr.setReferenceSpace(null);
     this.off = this.seen = 0; this.done = false; this.paused = false; session.addEventListener('visibilitychange', () => { const now = session.visibilityState; this.paused = now !== 'visible'; if (now === 'hidden') this.off = performance.now(); this.onlook?.(now !== 'hidden'); }); // hidden: nobody wears it; blurred: the menu of the headset itself is in front
     session.addEventListener('end', () => { this.session = null; ended(); });
@@ -93,7 +93,7 @@ export class Headset {
     if (!pose) return false;
     const { position: p, orientation: o } = pose.transform;
     this.head.set(p.x, p.y, p.z); this.look.set(o.x, o.y, o.z, o.w);
-    if (this.moving) { this.moving = false; this.fresh = true; this.placed = null; this.yaw = undefined; this.tunnel.before = null; if (this.menu.visible) this.toggle(true); } else this.heading = null;
+    if (this.moving) { this.helm.drop(); /* where it was taken is somewhere else now */ this.moving = false; this.fresh = true; this.placed = null; this.yaw = undefined; this.tunnel.before = null; if (this.menu.visible) this.toggle(true); } else this.heading = null;
     if (this.fresh) { this.seat.copy(this.head); this.fresh = false; }
     if (this.size !== this.sized) { this.sized = this.size; for (const v of pose.views) v.requestViewportScale?.(this.size); }
     // One view that holds those of both eyes, with some room to turn before it is drawn.
@@ -118,21 +118,23 @@ export class Headset {
       this.hands[s.handedness]?.load(s.profiles).catch(() => {}); this.hands[s.handedness]?.feel(pad);
       const on = (i) => pad.buttons[i]?.value ?? 0, x = dead(pad.axes[2]), y = dead(pad.axes[3]);
       const press = (i, what) => { const k = `${s.handedness}${i}`, now = !!pad.buttons[i]?.pressed; if (now && !this.was[k]) { if (typeof what === 'string') this.act(what); else what(); } this.was[k] = now; };
-      if (s.handedness === this.hand && on(0) > 0.5) this.held = true;
+      if (s.handedness === this.hand && !this.helm.held[this.hand] && on(0) > 0.5) this.held = true;
       // The triggers are for light: the right one slows it down, the left one speeds it up. The first thing a trigger does is press what the laser is on.
       const trigger = (way) => { if (on(0) < 0.1) this.busy[s.handedness] = false; else if (!this.busy[s.handedness] && !this.menu.visible && !this.must) this.light += (way * (on(0) - 0.1)) / 0.9; };
       const k = s.handedness, { helm } = this, did = grip && helm.hand(k, this.seat, _v.copy(grip.transform.position), _q.copy(grip.transform.orientation), on(1), this.aboard && !this.bare && !this.menu.visible);
       if (did) this.knock(did === 'take' ? 0.5 : 0.2, 30, k); else if (helm.near[k] && !this.close?.[k]) this.knock(0.15, 12, k); (this.close ??= {})[k] = helm.near[k];
-      const has = helm.held[k]; if (has) { delete this.aims[k]; const a = helm.at; if (k === 'left') { this.move.z -= a.left; this.boost ||= a.left > 0.97; } else { this.turn.x += a.x; this.turn.y += a.y; } }
+      const has = !!grip && helm.held[k]; if (has) { delete this.aims[k]; const a = helm.at; if (k === 'left') { this.move.z -= a.left; this.boost ||= a.left > 0.97; } else { this.turn.x += a.x; this.turn.y += a.y; } }
       if (s.handedness === 'left') {
-        this.move.x += x; this.move.z += y; this.boost ||= !has && on(1) > 0.4; // the grip of the hand that walks, or A
+        this.move.x += x; this.move.z += y; this.boost ||= on(1) > 0.4 && (!has || Math.hypot(x, y) > 0.3); // the grip of the hand that walks, or A
         press(0, () => { if (this.menu.visible || this.hits('left')?.run /* a slider is for the hand with the laser */) { this.busy.left = true; this.pick('left'); } }); trigger(-1);
-        press(3, () => { this.clear = !this.clear; this.tick = 1; this.knock(0.3, 20); }); press(4, 'see'); press(5, 'menu');
+        press(3, () => { if (this.bare) return; /* on the ride there are only words */ this.clear = !this.clear; this.tick = 1; this.knock(0.3, 20); }); press(4, 'see'); press(5, 'menu');
       } else {
-        this.turn.x += x; if (this.ship) { this.turn.y += y; press(1, () => { if (!has) this.act('launch'); }); press(3, 'launch'); }
+        this.turn.x += x; if (this.ship) { this.turn.y += y; press(1, () => { if (!has && !helm.near.right) this.act('launch'); }); press(3, 'launch'); }
         press(0, () => { if (this.pick('right', true)) this.busy.right = true; }); trigger(1); this.boost ||= !!pad.buttons[4]?.pressed; press(5, 'mesh');
       }
     }
+    for (const k of ['left', 'right']) if (!this.grips[k]) { if (this.helm.held[k]) this.helm.free(k); this.helm.near[k] = false; } // it is out of sight, or was put down
+    const most = (o, ...ks) => { for (const k of ks) o[k] = Math.max(-1, Math.min(1, o[k])); }; most(this.move, 'x', 'z'); most(this.turn, 'x', 'y'); // a lever and a thumbstick together are no stronger
     for (const k of ['left', 'right']) if (this.pinches[k].held && ![...this.session.inputSources].some((s) => s.hand && s.handedness === k)) this.pinches[k].hold(false); // it has taken up a controller
     return true;
   }
@@ -190,7 +192,7 @@ export class Headset {
   }
 
   /** A gold ring round the thing on a controller that one is to use: [hand, 'stick', 'low', 'high', 'trigger' or 'grip'], or null. The hand can be 'both'. */
-  ringAt(at) { this.ringed = at; for (const k of ['left', 'right']) this.hands[k].point(this.helm.near[k] ? 'grip' : at?.[0] === k || at?.[0] === 'both' ? at[1] : null); }
+  ringAt(at) { this.ringed = at; for (const k of ['left', 'right']) this.hands[k].point(at?.[0] === k || at?.[0] === 'both' ? at[1] : this.helm.near[k] ? 'grip' : null); }
 
   /** How coarse the edge of the view may be, 0 to 1; and how long each side of the pictures is, beside the usual.
    *  The cockpit costs the most, and much of it is at the edge. */
@@ -204,7 +206,7 @@ export class Headset {
   }
   /** A trigger: what the laser is on, or else what a trigger does. */
   pick(hand, pad = false) {
-    this.hand = hand; this.point(); const zone = this.on?.zone;
+    this.hand = hand; this.point(); const zone = this.helm.held[hand] ? null : this.on?.zone; // what the other hand points at is not for this one
     if (zone?.run) { this.knock(0.3, 20, hand); zone.run(); this.drawn = null; return true; }
     if (zone) return true;
     if (!this.menu.visible && !this.must && (!pad || this.actions?.some((z) => z.yes))) { this.act('go'); return true; } // with one way on, one need not aim

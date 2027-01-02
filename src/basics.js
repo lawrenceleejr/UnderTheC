@@ -27,7 +27,7 @@ export const BASICS = {
     { of: 'rose', need: 0.7, keys: 'Hold Space to go up and C to go down.', pad: 'Hold the right trigger to go up and the left one to go down.' },
     { of: 'rolled', need: 0.5, keys: 'Hold Q or E to roll.', pad: 'Hold a shoulder button to roll.' },
     { more: 1, of: 'sailed', need: 1, rest: 2, show: '#ways', at: ['left', 'high'], keys: 'Press a number from 1 to 5 to fly to that place.', touch: 'Tap a name at the top to fly there.', pad: 'Press Back to fly to the next place.', xr: 'Hit Y and pick a place to fly to.' },
-    { more: 1, of: 'launched', need: 1, rest: 2.6, show: '#launch', at: ['right', 'grip'], all: '{launch} to launch a clock.' },
+    { more: 1, of: 'launched', need: 1, rest: 2.6, show: '#launch', at: ['right', 'stick'], all: '{launch} to launch a clock.' },
     { more: 1, of: 'light', need: 0.5, show: '#light', at: ['both', 'trigger'], all: '{light} to change the speed of light.', xr: 'Pull the right trigger to slow light down, and the left one to speed it up.' },
     { more: 1, of: 'watch', need: 1, rest: 2.6, show: '#t-watch', keys: '{watch} for your watch.', touch: '{watch} for your watch.', pad: '{watch} for your watch.' },
     { more: 1, of: 'mesh', need: 1, rest: 2.6, show: '#t-mesh', at: ['right', 'high'], all: '{mesh} for the shape of space.' },
