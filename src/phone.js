@@ -90,10 +90,11 @@ export function survive(canvas, where, sorry) {
   const note = (k, v) => { try { if (v) sessionStorage.setItem(k, JSON.stringify(v)); else sessionStorage.removeItem(k); } catch { /* private window */ } };
   let was = null, here = null; try { was = JSON.parse(sessionStorage.getItem(LOST)); here = JSON.parse(sessionStorage.getItem(HERE)); } catch { /* private window */ }
   // A page that ends as it should takes this note away. One that finds it was ended by the browser.
-  const write = (away = false) => { const place = where(); note(HERE, place && { at: Date.now(), place, away }); };
-  note(HERE); setInterval(() => { if (!document.hidden) write(); }, 1000); addEventListener('pagehide', () => note(HERE)); document.addEventListener('visibilitychange', () => write(document.hidden));
-  if (here?.away) return Date.now() - here.at < 1800000 ? { place: here.place, lean: !!was } : null; // nobody looked at it, and it was put away to save room
-  if (here) { const again = was && here.at - was.at < 60000; was = { at: here.at, place: again ? null : here.place }; note(LOST, was); if (again) was.twice = true; }
+  let over = false;
+  const write = (away = false) => { if (over) return; const place = where(); note(HERE, place && { at: Date.now(), place, away }); };
+  note(HERE); setInterval(() => { if (!document.hidden) write(); }, 1000); addEventListener('pagehide', () => { over = true; note(HERE); }); addEventListener('pageshow', () => { over = false; }); document.addEventListener('visibilitychange', () => write(document.hidden));
+  const back = here?.away && Date.now() - here.at < 1800000 ? here.place : null; // nobody looked at it, and it was put away to save room
+  if (here && !here.away) { const again = was && here.at - was.at < 60000; was = { at: here.at, place: again ? null : here.place }; note(LOST, was); if (again) was.twice = true; }
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     const now = Date.now(); let kept = false;
@@ -102,9 +103,9 @@ export function survive(canvas, where, sorry) {
     const again = () => { if (!document.hidden) location.reload(); };
     document.addEventListener('visibilitychange', again); setTimeout(again, 600);
   });
-  if (!was) return null;
+  if (!was) return back && { place: back, lean: false };
   const { place, twice } = was; if (place) { was = { ...was, place: null }; try { sessionStorage.setItem(LOST, JSON.stringify(was)); } catch { /* private window */ } } // the place once; that it happened, for as long as the page is open
-  return { place, twice, lean: true };
+  return { place: place ?? back, twice, lean: true };
 }
 
 /** Whether this chip can draw into `target`. Older ones (an iPad with an A10) have no room for four pictures of 32-bit numbers at a time. */
