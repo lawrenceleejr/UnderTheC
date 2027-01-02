@@ -83,11 +83,17 @@ export function backs(step) {
   };
 }
 
-/** When a phone is short of memory it takes the graphics away. Then the page loads again, goes on where it was, and draws less.
- *  `where()`: what to remember. `sorry()`: it happened twice in a short time. Returns what was remembered, or nothing. */
-const LOST = 'under-the-c-lost';
+/** When a phone is short of memory it takes the graphics away, or ends the page and loads it again without a word. Then the game goes on
+ *  where it was, and draws less. `where()`: what to remember. `sorry()`: it happened twice in a short time. Returns what was remembered, or nothing. */
+const LOST = 'under-the-c-lost', HERE = 'under-the-c-here';
 export function survive(canvas, where, sorry) {
-  let was = null; try { was = JSON.parse(sessionStorage.getItem(LOST)); } catch { /* private window */ }
+  const note = (k, v) => { try { if (v) sessionStorage.setItem(k, JSON.stringify(v)); else sessionStorage.removeItem(k); } catch { /* private window */ } };
+  let was = null, here = null; try { was = JSON.parse(sessionStorage.getItem(LOST)); here = JSON.parse(sessionStorage.getItem(HERE)); } catch { /* private window */ }
+  // A page that ends as it should takes this note away. One that finds it was ended by the browser.
+  const write = (away = false) => { const place = where(); note(HERE, place && { at: Date.now(), place, away }); };
+  note(HERE); setInterval(() => { if (!document.hidden) write(); }, 1000); addEventListener('pagehide', () => note(HERE)); document.addEventListener('visibilitychange', () => write(document.hidden));
+  if (here?.away) return Date.now() - here.at < 1800000 ? { place: here.place, lean: !!was } : null; // nobody looked at it, and it was put away to save room
+  if (here) { const again = was && here.at - was.at < 60000; was = { at: here.at, place: again ? null : here.place }; note(LOST, was); if (again) was.twice = true; }
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     const now = Date.now(); let kept = false;
@@ -97,8 +103,8 @@ export function survive(canvas, where, sorry) {
     document.addEventListener('visibilitychange', again); setTimeout(again, 600);
   });
   if (!was) return null;
-  const { place } = was; if (place) { was = { ...was, place: null }; try { sessionStorage.setItem(LOST, JSON.stringify(was)); } catch { /* private window */ } } // the place once; that it happened, for as long as the page is open
-  return { place, lean: true };
+  const { place, twice } = was; if (place) { was = { ...was, place: null }; try { sessionStorage.setItem(LOST, JSON.stringify(was)); } catch { /* private window */ } } // the place once; that it happened, for as long as the page is open
+  return { place, twice, lean: true };
 }
 
 /** Whether this chip can draw into `target`. Older ones (an iPad with an A10) have no room for four pictures of 32-bit numbers at a time. */

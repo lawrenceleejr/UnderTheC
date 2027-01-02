@@ -636,6 +636,8 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await until(page, () => game.sound.ctx.state === 'suspended'); await js(() => { away(false); dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch' })); away(true); }); await page.waitForTimeout(600); assert.equal(await js(() => sounds.join()), 'suspended'); await js(() => away(false)); await until(page, () => game.sound.ctx.state === 'running' && game.sound.out.gain.value > 0.4);
     const lose = () => js(() => { window.old = true; game.renderer.getContext().getExtension('WEBGL_lose_context').loseContext(); });
     await js(() => { game.goFly(2, 7); game.dark = 1; }); await page.frames(3); await lose(); await until(page, () => !window.old && window.game?.ready && game.mode === 'fly'); assert(await js(() => game.space.place.id === 'moon' && game.s === 7), 'it goes on where it was');
+    await js(() => { game.goFly(1, 3); game.dark = 1; addEventListener('pagehide', () => sessionStorage.setItem('under-the-c-here', JSON.stringify({ at: Date.now(), away: true, place: { mode: 'fly', level: null, step: null, s: 3, at: 1, open: true } }))); }); // put away by the browser, to save room
+    await page.reload(); await page.waitForFunction('window.game?.ready'); await until(page, () => game.mode === 'fly' && game.space.place.id === 'earth' && game.s === 3);
     await js(() => { game.pace.level = 8; }); await lose(); await until(page, () => /stopped working/.test(document.getElementById('error').textContent)); page.bad = page.bad.filter((t) => !/context/i.test(t)); // twice in a minute: it says so
     return page;
   },
@@ -729,6 +731,10 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await vr.click('#vr'); await until(vr, () => game.renderer.xr.isPresenting && game.mode === 'walk' && game.dark > 0.9); assert(await vr.evaluate(() => !game.ride.on));
     await vr.evaluate(() => { const h = game.headset; h.toggle(true); h.rows().flatMap((r) => r.buttons ?? []).find((b) => b.label === 'Auto ride').run(); }); await until(vr, () => game.ride.on && game.ride.here && game.mode === 'walk' && game.headset.bare && !game.headset.menu.visible);
     await vr.evaluate(() => { game.ride.to(9); }); await until(vr, () => game.ride.here && game.mode === 'walk' && game.ride.n === 9); await vr.evaluate(() => { game.ride.t = 27.8; }); await until(vr, () => !game.ride.on && game.mode === 'walk' && game.headset.menu.visible && game.dark > 0.9); // then the menu, and not the ride again
+    // With a ride for each visitor: who picks a place to play in stays there.
+    const pick = (label) => vr.evaluate((l) => { const h = game.headset; h.toggle(true); h.rows().flatMap((r) => r.buttons ?? []).find((b) => b.label === l).run(); }, label), stays = async () => { await vr.evaluate(() => { window.t0 = performance.now(); }); await until(vr, () => performance.now() - t0 > 5000); };
+    await vr.evaluate(() => { game.exhibit(true, true); game.ride.free = false; }); await pick('Fly in space'); await until(vr, () => game.mode === 'fly' && game.dark > 0.9); await stays(); assert(await vr.evaluate(() => game.mode === 'fly' && !game.ride.on), 'in space');
+    await pick('Walk around town'); await until(vr, () => game.mode === 'walk' && game.dark > 0.9); await stays(); assert(await vr.evaluate(() => !game.ride.on), 'and in the town'); await vr.evaluate(() => { game.exhibit(false); });
     return vr;
   },
   async 'the ride, on a phone'() {
@@ -790,7 +796,7 @@ const hold = async (n, ...keys) => { for (const q of keys) await k.down(q); awai
     await page.evaluate(() => { game.set('open', true); game.keep(); game.exhibit(true); game.exhibit(false); }); await page.click('#walk'); await until(page, () => game.mode === 'walk' && game.dark > 0.9); assert.deepEqual(page.bad, []);
     await page.evaluate(() => { const { step } = game.walk; let n = 0; game.walk.step = function (...a) { if (n++ < 3) throw new Error('a mistake'); return step.apply(this, a); }; }); await page.frames(12); // it goes on after it
     assert(page.bad.length === 1 && /a mistake/.test(page.bad[0]), `said once: ${page.bad}`); page.bad.length = 0;
-    await page.evaluate(() => { game.walk.step = () => { throw new Error('always'); }; }); await until(page, () => game.mode === 'title' && game.dark > 0.9); assert(await page.isVisible('#walk'), 'home, where it works'); page.bad.length = 0;
+    await page.evaluate(() => { game.walk.step = () => { throw new Error('always'); }; }); await until(page, () => game.mode === 'title' && game.dark > 0.9); assert(await page.isVisible('#walk'), 'home, where it works'); assert.match(await page.textContent('#error'), /went wrong there: always/); page.bad.length = 0;
     return page;
   },
   async 'out of VR at the end, and in the tutorial'() {

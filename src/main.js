@@ -681,7 +681,7 @@ let page = 'play', told = null;
 const shut = () => { headset.toggle(false); if (!ride.on && told !== headset.session && !asked) { told = headset.session; say(headset.grips?.left ? 'Left stick to move, right stick to turn. Hit Y for a menu. Raise a hand to your face to see what its buttons do.' : 'Pinch with your left hand and push it to move. Do the same with your right hand to turn. The menu is on your left hand when you raise it to your face.', { hold: 9000 }); } };
 headset.lamp = () => { const n = list().length - 1; return { label: 'Speed of light, c', text: speed(game.aim), v: game.s / n, max: limit() / n, n, set: (v) => tune(v * n) }; };
 headset.rows = () => {
-  const go = (f) => () => { headset.toggle(false); quiet(); cut(f); }, does = (what) => () => { headset.toggle(false); act(what); };
+  const go = (f) => () => { headset.toggle(false); quiet(); ride.free = true; ride.soon = false; /* who picks a place wants to stay there */ cut(f); }, does = (what) => () => { headset.toggle(false); act(what); };
   const tick = (label, k, on = set[k]) => ({ label, tick: 1, on, run: () => { show(k, !set[k]); sound.click(); } });
   const rows = [{ cols: 4, buttons: [{ label: 'Home', on: page === 'play', run: () => { page = 'play'; } }, { label: 'Options', on: page === 'options', run: () => { page = 'options'; } }, { label: 'Controls', on: page === 'controls', run: () => { page = 'controls'; } }, { label: 'Close', run: shut }] }];
   if (page === 'play' && ride.on) {
@@ -772,12 +772,13 @@ let unseen = 0;
 document.addEventListener('visibilitychange', () => { if (document.hidden) unseen = performance.now(); else if (kiosk && !headset.session && unseen && performance.now() - unseen > 3000) anew(); });
 /** A headset that nobody has worn for 2 s is ready for the next one. Some say when it is taken off; others only stop asking for pictures. */
 const OFF = 2000;
-let beat = 0;
+let beat = 0, moved = 0;
 const ready = () => { headset.done = true; anew(); game.dark = 0; }; // the next one sees nothing of the last
 setInterval(() => {
   const now = performance.now(), slept = now - beat > 1600; beat = now; // the page was asleep itself, or busy: then no picture says nothing
   if (!kiosk || headset.done || !headset.session || !headset.seen) return;
-  if (headset.off ? now - headset.off > OFF : !slept && now - headset.seen > (game.dark < 1 ? 4 * OFF : OFF)) ready(); // a new place may take long to load
+  if (turning || game.dark < 1) moved = now;
+  if (headset.off ? now - headset.off > OFF : !slept && now - headset.seen > (now - moved < 15000 ? 5 * OFF : OFF)) ready(); // a new place may take long to load, and its first pictures long to draw
 }, 250);
 /** With each picture in a headset. */
 function puton(now, ms) {
@@ -880,7 +881,7 @@ function idle(dt, vr) {
   if (vr && ride.offer && !open && headset.any) act('go');
   if (!vr && ride.soon && game.options && still > 6) openOptions(false); // turned on, and now somebody waits for it with the options still open
   if (ride.soon && !open && !game.options && !turning && game.dark > 0.9) { ride.soon = false; if (!ride.on) { ride.begin(); return; } } // just turned on in the options, or asked for in the address
-  if (!game.ready || !kiosk?.tour || ride.free || (ride.on && !open) || turning || game.dark < 0.9) { worn = 0; return; }
+  if (!game.ready || !kiosk?.tour || ride.free || (vr && !ride.on && (game.mode !== 'walk' || game.level)) /* somebody plays */ || (ride.on && !open) || turning || game.dark < 0.9) { worn = 0; return; }
   worn = vr && open && headset.any ? 0 : worn + dt;
   if (vr) { if (open) { if (worn > 25) { headset.toggle(false); worn = 0; } } else if (worn > Math.max(2.5, ride.pause)) ride.begin(); return; }
   if (game.mode === 'title' && !game.options && worn > 3 && still > 12) ride.begin();
@@ -1409,9 +1410,9 @@ async function load() {
   scenes.walk.add(rig);
   await firstPicture(game, scenes.walk).catch(() => {});
   $('load').hidden = true; $('start').hidden = false; bar(0);
-  title(); if (kiosk) clean(); else if (lost?.place) { const p = lost.place, go = () => back(p); if (p.mode === 'fly' || LEVELS[p.level]?.sky) cut(upward(go)); else go(); }
+  title(); if (lost?.twice) $('error').textContent = 'The browser ran out of memory. Close other tabs and apps, and try again.'; if (kiosk) clean(); else if (lost?.place) { const p = lost.place, go = () => back(p); if (p.mode === 'fly' || LEVELS[p.level]?.sky) cut(upward(go)); else go(); }
   if (!kiosk && /[?&]chapter=\d\b/.test(location.search)) { const n = +/chapter=(\d)/.exec(location.search)[1]; show('open', true); if (LEVELS[n]?.sky) cut(chapter(n, () => enter(n))); else enter(n); for (const t of ['pointerup', 'keydown']) addEventListener(t, () => sound.start(), { once: true }); } // a link from a teacher
-  game.loop = steady(frame, () => { renderer.setRenderTarget(null); turning = null; title(); if (headset.session) goWalk(); game.dark = 1; }, () => broken('Something went wrong. Reload the page to continue.'));
+  game.loop = steady(frame, (e) => { renderer.setRenderTarget(null); turning = null; const text = `Something went wrong there: ${e?.message ?? e}`.slice(0, 180); title(); if (headset.session) { goWalk(); say(text, { hold: 15000 }); } else $('error').textContent = text; game.dark = 1; }, () => broken('Something went wrong. Reload the page to continue.'));
   renderer.setAnimationLoop(game.loop);
   // One can walk now. The sky, and all programs that are not needed yet, are made ready behind the title.
   const worn = await vr; $('o-vr').hidden = !worn;
@@ -1426,10 +1427,11 @@ async function load() {
 phone.still(); phone.fingers(); phone.insets((px) => { input.inset = px; });
 phone.awake(() => !headset.session && (ride.on || !!kiosk || (touch && input.active && performance.now() - touched < 240000)));
 const inside = phone.HANDHELD && phone.backs(() => { if (game.options) openOptions(false); else goHome(); });
-const lost = phone.survive($('gl'), () => (kiosk || headset.session ? null : ride.on ? { ride: ride.n } : { mode: game.mode, level: game.level && LEVELS.indexOf(game.level), step: game.step, s: game.s, at: space.order[0], open: set.open }),
+const lost = phone.survive($('gl'), () => (kiosk || !game.ready || game.mode === 'title' ? null : ride.on ? { ride: ride.n } : { mode: game.mode, level: game.level && LEVELS.indexOf(game.level), step: game.step, s: game.s, at: space.order[0], open: set.open, vr: !!headset.session }),
   () => { $('error').textContent = 'The graphics stopped working. Reload the page to continue.'; document.body.classList.add('title'); });
 /** Back to where one was when the graphics were lost. */
-function back({ mode, level, step, s, at, open, ride: n }) {
+function back({ mode, level, step, s, at, open, ride: n, vr }) {
+  if (vr) setTimeout(() => { if (input.active) openOptions(true); }, 900); // there one finds the way back into VR
   if (n !== undefined) { while (n && !RIDE[n].place) n--; ride.first = n; ride.soon = true; return; } // the ride goes on with the scene it was in
   if (open) show('open', true);
   if (level !== null) { enter(level); if (step) tour(Math.min(step, game.level.steps.length - 1)); else if (step === null) explore(true); } else if (mode === 'walk') goWalk(); else if (mode === 'fly') goFly(at, s); else return;
