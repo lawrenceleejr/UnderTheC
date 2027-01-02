@@ -4,6 +4,7 @@
 import { BufferAttribute, BufferGeometry, Camera, Color, DataTexture, DepthTexture, FloatType, GLSL3, HalfFloatType, LessEqualCompare, LinearFilter, LinearMipmapNearestFilter, Matrix4, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, Scene, ShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COLOUR, rel } from './glsl.js';
+import { HELM } from './helm.js';
 import { BLANK, DRIVE, FLICK, LAMP, METAL, PULSE, WEAR, gloss, surfaces, worn } from './wear.js';
 
 /* ---------- the hull ---------- */
@@ -49,7 +50,7 @@ export const BOXES = [
   ...along((z) => ({ at: [1.05, 0.50, z], b: [0.15, 0.13, 0.172], r: 0.030, c: PALE, two: 1, row: 1 })), // lockers
   ...along((z) => ({ at: [0.896, 0.43, z], b: [0.006, 0.010, 0.050], c: ORANGE, two: 1, small: 1 })),
   { at: [0, -0.80, 0.10], b: [0.25, 0.055, 0.25], r: 0.05, c: CLOTH, soft: 1 }, { at: [0, -0.52, 0.37], b: [0.22, 0.27, 0.05], r: 0.046, c: CLOTH, soft: 1 }, // your seat
-  { at: [0.30, -0.575, 0.13], b: [0.034, 0.019, 0.17], r: 0.017, c: DARK, two: 1 }, { at: [0.30, -0.71, 0.22], b: [0.016, 0.13, 0.030], c: STEEL, two: 1, flat: 1 }, { at: [0, -1.01, 0.12], b: [0.11, 0.17, 0.13], r: 0.03, c: DARK },
+  { at: [0.30, -0.575, (0.30 + HELM.z - 0.035) / 2], b: [0.034, 0.019, (0.335 - HELM.z) / 2], r: 0.017, c: DARK, two: 1 }, { at: [0.30, -0.71, 0.22], b: [0.016, 0.13, 0.030], c: STEEL, two: 1, flat: 1 }, { at: [0, -1.01, 0.12], b: [0.11, 0.17, 0.13], r: 0.03, c: DARK },
   { at: [0, 0.905, 0.62], b: [0.17, 0.035, 0.52], r: 0.028, c: PALE }, // a duct
   ...[0.30, 0.38, 0.46, 0.54].map((z) => ({ at: [0, 0.870, z + 0.52], b: [0.115, 0.006, 0.022], c: DARK, small: 1 })),
   { at: [0.44, 0.885, 0.63], b: [0.042, 0.022, 0.49], c: STEEL, two: 1, small: 1 }, { at: [0.44, 0.866, 0.63], b: [0.016, 0.012, 0.465], c: [0.02, 0.021, 0.022], two: 1, small: 1 }, // these are out
@@ -89,7 +90,7 @@ float things(vec3 p) {
   float d = 9.0; vec3 a = vec3(abs(p.x), p.yz), row = vec3(a.xy, p.z - 0.36 * clamp(floor((p.z - 0.52) / 0.36), -1.0, 1.0));
 ${solid.map(({ at, b, r = 0.004, two, row }) => `  d = min(d, block(${row ? 'row' : two ? 'a' : 'p'} - ${v3(at)}, ${v3(b)}, ${f4(r)}));`).join('\n')}
   vec3 o = p - vec3(0.0, ${f4(OVER.y)}, ${f4(OVER.z)}); d = min(d, block(vec3(o.x, 0.5570 * o.y + 0.8305 * o.z, -0.8305 * o.y + 0.5570 * o.z + 0.008), vec3(0.203, 0.103, 0.018), 0.01)); // overhead
-  vec3 s = a - vec3(0.30, -0.55, -0.005); s -= vec3(0.0, 0.99, -0.12) * clamp(dot(s, vec3(0.0, 0.99, -0.12)), 0.0, 0.11); d = min(d, length(s) - 0.014); // what the hands hold
+  vec3 s = a - vec3(${f4(HELM.x)}, ${f4(HELM.y + 0.006)}, ${f4(HELM.z)}); s -= vec3(0.0, 0.99, -0.12) * clamp(dot(s, vec3(0.0, 0.99, -0.12)), 0.0, 0.11); d = min(d, length(s) - 0.014); // what the hands hold
 #ifdef SCREEN
   return d; // there, one sees no more of the dashboard than its top
 #endif
@@ -237,7 +238,7 @@ export const shine = {
   uKey: { value: new Vector4(0, 0, 1, 1000) }, uKeyC: { value: new Vector3() }, uSoft: { value: 1 }, // what falls in: from where, how sharp its mirror image is, how bright, and how blurred its shadows are (cells, 1 m from the window)
   uBlades: { value: 0 }, // 1 for the sun, which the glass holds back
   uSky: { value: new Vector3() }, // what comes in from all over the window
-  uThrust: { value: 0 },
+  uThrust: { value: 0 }, uHelm: { value: new Vector3() }, // how far the stick leans forward and to the right, and the lever forward (rad)
   uE: { value: 1 }, // when the eye opens up for a dark sky or closes for a bright one, the lamps follow halfway, so that one can always read the dashboard
   uFlick: { value: new Vector3() }, uPulse: { value: 1 }, uTime: { value: 0 }, // the lamp over the hatch, and the small ones that swell
   uShade: { value: null }, uKeyM: { value: new Matrix4() },
@@ -258,8 +259,15 @@ export const look = () => new ShaderMaterial({
   uniforms: { ...shine, uLight: { value: null }, uWay: { value: null }, uA: { value: null }, uB: { value: null }, uC: { value: null }, uBlank: { value: new Vector2() } },
   // What has a chart finds all in its maps; for a small thing the corners say it, and the maps add nothing.
   vertexShader: /* glsl */ `
-uniform highp sampler2D uLight, uWay; uniform mat4 uKeyM; uniform vec2 uBlank; uniform float uThrust, uPulse; uniform vec3 uFlick; uniform vec4 uKey; attribute vec2 aMap; attribute vec4 aCol; varying vec2 vM; varying vec3 vV, vS, vH; varying vec4 vL, vC, vN, vD;
+uniform highp sampler2D uLight, uWay; uniform mat4 uKeyM; uniform vec2 uBlank; uniform float uThrust, uPulse; uniform vec3 uFlick, uHelm; uniform vec4 uKey; attribute vec2 aMap; attribute vec4 aCol; varying vec2 vM; varying vec3 vV, vS, vH; varying vec4 vL, vC, vN, vD;
 ${SHADE}
+/** The stick and the lever lean around their feet, as in helm.js. Their boot gives on the way, and their plates stay. */
+vec3 leans(vec3 p) {
+  vec3 o = p - vec3(sign(p.x) * ${f4(HELM.x)}, ${f4(HELM.y)}, ${f4(HELM.z)}); if (abs(o.x) > 0.06 || abs(o.z) > 0.11 || o.y < 0.0030 || o.y > 0.17) return p;
+  vec3 a = uHelm; if (p.x > 0.0) a *= smoothstep(0.006, 0.034, o.y); else if (o.y < 0.0115 && o.y > 0.0095) return p;
+  if (p.x > 0.0) { float c = cos(a.y), s = sin(a.y); o.xy = vec2(c * o.x + s * o.y, c * o.y - s * o.x); } else a.x = a.z;
+  float c = cos(a.x), s = sin(a.x); o.yz = vec2(c * o.y + s * o.z, c * o.z - s * o.y); return p - (p - vec3(sign(p.x) * ${f4(HELM.x)}, ${f4(HELM.y)}, ${f4(HELM.z)})) + o;
+}
 void main() {
   ivec2 at = ivec2(gl_VertexID % ${WIDE}, gl_VertexID / ${WIDE}); vec4 way = texelFetch(uWay, at, 0); vD = vec4(way.xyz, length(way.xyz)); vM = aMap; vL = vC = vN = vec4(0.0);
   if (aMap.x < 0.0) {
@@ -267,7 +275,7 @@ void main() {
     if (k > 3.5) { vL.rgb = aCol.rgb * (k > 15.5 ? uFlick.g : k > 11.5 ? uPulse : k > 7.5 ? 0.12 + 1.2 * uThrust : 1.0); vC.rgb = vec3(1.0); vN.z = 1.0; vD = vec4(0.0); } // a lamp
     else { float m = step(1.5, k); vL = texelFetch(uLight, at, 0); vL.rgb += uFlick * way.w; vC = vec4(aCol.rgb, m); vN = vec4(normal, k - 2.0 * m); }
   }
-  vV = cameraPosition - position; vS = (uKeyM * vec4(position + normal * 0.008, 1.0)).xyz * 0.5 + 0.5; vH = through(position, uKey.xyz); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vV = cameraPosition - position; vS = (uKeyM * vec4(position + normal * 0.008, 1.0)).xyz * 0.5 + 0.5; vH = through(position, uKey.xyz); gl_Position = projectionMatrix * modelViewMatrix * vec4(leans(position), 1.0);
 }`,
   fragmentShader: /* glsl */ `${COLOUR}
 uniform sampler2D uA, uB, uC; uniform vec4 uKey; uniform vec3 uKeyC, uSky, uFlick; uniform float uE; varying vec2 vM; varying vec3 vV, vS, vH; varying vec4 vL, vC, vN, vD;

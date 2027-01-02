@@ -1,4 +1,5 @@
 // Your own hands, as the cameras of the headset see them: the model of the WebXR input profiles (MIT license, see public/controllers), moved by the 25 joints of each hand.
+import { grasp } from './helm.js';
 import { CanvasTexture, Group, MeshMatcapMaterial, SRGBColorSpace, Vector3 } from 'three';
 
 const _a = new Vector3();
@@ -13,7 +14,7 @@ function glove() {
 }
 /** One hand. `follow` puts each joint where the headset finds it, and hides the hand while it finds none. */
 export function hand(side) {
-  const h = new Group(), bones = [], wrist = { value: new Vector3() }, along = { value: new Vector3(0, 0, -1) }; let asked = false, poses = null;
+  const h = new Group(), bones = [], wrist = { value: new Vector3() }, along = { value: new Vector3(0, 0, -1) }; let asked = false, poses = null, rest = null;
   h.visible = false; h.on = 0;
   const skin = new MeshMatcapMaterial({ toneMapped: false, transparent: true });
   // The model ends at the wrist. There it fades, so that no stump is seen.
@@ -27,14 +28,21 @@ export function hand(side) {
     const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), { scene } = await new GLTFLoader().loadAsync(`./controllers/hand-${side}.glb`);
     skin.matcap = glove(); scene.traverse((o) => { if (o.isSkinnedMesh) { o.material = skin; o.frustumCulled = false; o.renderOrder = 45; /* nearer than all there is to read, so in front of it */ h.mesh = o; } });
     h.add(scene); h.model = scene;
+    rest = {}; scene.traverse((o) => { if (o.isBone || /wrist|thumb|finger/.test(o.name)) rest[o.name] = { p: o.position.clone(), q: o.quaternion.clone() }; });
   };
+  h.load = () => { if (!asked) load().catch(() => { asked = false; }); };
   h.follow = (input, frame, space) => {
-    h.seen = false; if (!input) return; if (!asked) load().catch(() => { asked = false; }); if (!h.model) return;
+    h.seen = false; if (!input) return; h.load(); if (!h.model) return;
     const joints = [...input.values()]; poses ??= new Float32Array(16 * joints.length);
     if (!frame.fillPoses?.(joints, space, poses)) return;
     if (!bones.length) for (const k of input.keys()) bones.push(h.model.getObjectByName(k));
     bones.forEach((b, i) => { if (b) { b.matrix.fromArray(poses, 16 * i); b.matrix.decompose(b.position, b.quaternion, _a); } });
-    h.seen = true;
+    h.seen = true; h.closed = false; h.position.set(0, 0, 0); h.quaternion.identity();
+  };
+  /** Closed around what it holds in the ship, whose foot is at `p` and which leans by `q`. */
+  h.hold = (p, q) => {
+    h.load(); if (!h.model) return; h.seen = true; h.position.copy(p); h.quaternion.copy(q); if (h.closed) return; h.closed = true;
+    for (const [n, o] of Object.entries(grasp(side, rest).joints)) { const b = h.model.getObjectByName(n); b.position.copy(o.p); b.quaternion.copy(o.q); }
   };
   /** `bright`: how light it is around you. */
   h.show = (dt, on, bright) => {

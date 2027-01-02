@@ -2,13 +2,14 @@
 import { Group, Matrix4, Quaternion, Vector3 } from 'three';
 import { dashboard, ledge } from './cabin.js';
 import { dust, haze } from './haze.js';
+import { LEAN } from './helm.js';
 import { bake, COLD, shadow, shine } from './lamps.js';
 import * as R from './relativity.js';
 import { STOPS, SUNWARD } from './stops.js';
 import { pod } from './pod.js';
 import { SUN, table, TEMP, WIDTH } from './spectrum.js';
 
-const THRUST = 1.25; // L/s²
+const THRUST = 1.25, clamp1 = (x) => Math.max(-1, Math.min(1, x)); // L/s²
 
 export class Fly {
   board = dashboard();
@@ -82,6 +83,13 @@ export class Fly {
     this.lean.addScaledVector(this.leanV, dt);
     this.thrust = Math.min(1, this.push.length() / (THRUST * 2.2));
     return e;
+  }
+
+  /** The stick and the lever go the way the ship does, or lie in your hands: `helm` of helm.js, or null. */
+  lever(dt, helm) {
+    const u = shine.uHelm.value, { spin, push } = this, k = 1 - Math.exp(-dt * 9), held = helm?.held, at = helm?.at;
+    const to = (is, mine, x) => (mine === undefined ? is + (clamp1(x) * LEAN - is) * k : is + (mine * LEAN - is) * (1 - Math.exp(-dt * 40)));
+    u.x = to(u.x, held?.right ? at.y : undefined, -spin.x / 1.6); u.y = to(u.y, held?.right ? at.x : undefined, -spin.y / 1.6); u.z = to(u.z, held?.left ? at.left : undefined, -push.z / (THRUST * 1.6));
   }
 
   /** The light in the cockpit. */

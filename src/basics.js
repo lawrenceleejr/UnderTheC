@@ -23,6 +23,7 @@ export const BASICS = {
     { of: 'turned', need: 0.7, show: '#right', at: ['right', 'stick'], keys: 'Move the mouse to steer, or press the left and right arrows.', touch: 'Slide the right stick to steer.', pad: 'Push the right stick to steer.', xr: 'Push the right stick to steer.' },
     { of: 'gone', need: 0.9, show: '#left', at: ['left', 'stick'], keys: 'Hold W to fly forward.', touch: 'Slide the left stick up to fly forward.', pad: 'Push the left stick forward to fly.', xr: 'Push the left stick forward to fly.' },
     { of: 'ran', need: 0.7, show: '#left', at: ['left', 'grip'], keys: 'Hold Shift as well to fly faster.', touch: 'Push the left stick all the way to fly faster.', pad: 'Press the left stick in to fly faster.', xr: 'Squeeze the left grip as well to fly faster.' },
+    { of: 'held', need: 2.5, xr: 'There is a lever at your left and a stick at your right. Hold a controller there and squeeze its grip. Then tilt it to fly.' },
     { of: 'rose', need: 0.7, keys: 'Hold Space to go up and C to go down.', pad: 'Hold the right trigger to go up and the left one to go down.' },
     { of: 'rolled', need: 0.5, keys: 'Hold Q or E to roll.', pad: 'Hold a shoulder button to roll.' },
     { more: 1, of: 'sailed', need: 1, rest: 2, show: '#ways', at: ['left', 'high'], keys: 'Press a number from 1 to 5 to fly to that place.', touch: 'Tap a name at the top to fly there.', pad: 'Press Back to fly to the next place.', xr: 'Hit Y and pick a place to fly to.' },

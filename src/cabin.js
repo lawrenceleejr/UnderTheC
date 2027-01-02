@@ -2,6 +2,7 @@
 // you; only the light that falls into it has gone through your motion and through gravity. Here are the shapes;
 // what they are made of is in wear.js, and the light in lamps.js.
 import { BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CatmullRomCurve3, CylinderGeometry, Euler, LatheGeometry, Matrix4, PlaneGeometry, Quaternion, SphereGeometry, TubeGeometry, Vector2, Vector3 } from 'three';
+import { HELM } from './helm.js';
 import { assemble, chart, DASH, HALF, MID, model, OVER, paint, rise, SPOTS } from './lamps.js';
 import { BEAM, DRIVE, KEYS, LAMP, LEATHER, METAL, OVERHEAD, PAINT, PULSE, RUBBER, SHELL, SWITCHES } from './wear.js';
 
@@ -153,11 +154,11 @@ export const dashboard = () => model(() => {
     parts.push(tube([[x, y + 0.020, z - 0.012], [x, y + 0.040, z - 0.004], [x, y + 0.062, z + 0.020]], 0.006, STEEL, METAL, 5));
   }
   // At the ends of the arms of the seat: a stick to steer, and a lever for the engines.
-  const arm = (x) => (g, c, of) => parts.push(paint(g.translate(x, -0.556, -0.005), c, of)), stick = arm(0.30), lever = arm(-0.30);
+  const arm = (x) => (g, c, of) => parts.push(paint(g.translate(x, HELM.y, HELM.z), c, of)), stick = arm(HELM.x), lever = arm(-HELM.x);
   const sewn = (g, cols, round, long) => { const { uv } = g.attributes, at = Array.from({ length: uv.count }, (_, i) => [uv.getX(i), uv.getY(i)]); return [chart(g, cols, long / 0.001, round / 0.001, (i) => [at[i][1], at[i][0]]), (i) => [at[i][1] * long, at[i][0] * round, (at[i][0] - 0.25) * round, 0]]; };
-  const grip = (add, g, cols, round, long, move, c) => { const [h, uv] = sewn(g, cols, round, long); parts.push(paint(move(h).translate(add, -0.556, -0.005), c, LEATHER, uv)); };
+  const grip = (add, g, cols, round, long, move, c) => { const [h, uv] = sewn(g, cols, round, long); parts.push(paint(move(h).translate(add, HELM.y, HELM.z), c, LEATHER, uv)); };
   stick(lathe([[0.033, -0.005], [0.030, 0.005], [0.0001, 0.005]], 20), DARK, PAINT); stick(lathe([[0.027, 0.005], [0.026, 0.010], [0.020, 0.013], [0.0225, 0.018], [0.016, 0.022], [0.018, 0.026], [0.012, 0.030], [0.009, 0.036]], 16), BLACK, RUBBER);
-  grip(0.30, lathe([[0.009, 0.034], [0.019, 0.038], [0.0200, 0.044], [0.0155, 0.052], [0.0172, 0.072], [0.0160, 0.090], [0.0176, 0.108], [0.0190, 0.124], [0.0160, 0.136], [0.0001, 0.140]], 18), 10, 0.11, 0.13, (g) => g.scale(0.92, 1, 1.15).rotateX(-0.12), DARK);
+  grip(HELM.x, lathe([[0.009, 0.034], [0.019, 0.038], [0.0200, 0.044], [0.0155, 0.052], [0.0172, 0.072], [0.0160, 0.090], [0.0176, 0.108], [0.0190, 0.124], [0.0160, 0.136], [0.0001, 0.140]], 18), 10, 0.11, 0.13, (g) => g.scale(0.92, 1, 1.15).rotateX(-0.12), DARK);
   stick(new CylinderGeometry(0.0062, 0.0062, 0.006, 12).rotateX(0.5).translate(0.004, 0.139, -0.008), [0.30, 0.025, 0.012], PAINT); stick(new CylinderGeometry(0.0045, 0.0052, 0.007, 10).rotateX(0.5).translate(-0.009, 0.137, -0.008), STEEL, METAL);
   lever(rim(0.031, 0.060, 0.008, [[0, -0.006], [0, 0.007], [0.003, 0.010], [0.0305, 0.010]]).rotateX(-Math.PI / 2), DARK, PAINT); lever(new BoxGeometry(0.008, 0.0015, 0.086).translate(0, 0.0102, 0), BLACK, RUBBER);
   lever(new BoxGeometry(0.0055, 0.082, 0.014).translate(0, 0.045, 0).rotateX(-0.42), STEEL, METAL); lever(new CapsuleGeometry(0.0125, 0.048, 4, 14).rotateZ(Math.PI / 2).translate(0, 0.088, 0).rotateX(-0.42), DARK, LEATHER);

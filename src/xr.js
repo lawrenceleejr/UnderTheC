@@ -6,7 +6,9 @@ import { chart, fall, matrix, metric, paint, race, watch } from './hud.js';
 import { SCREENS } from './cabin.js';
 import { controller } from './controller.js';
 import { hand } from './hands.js';
+import { Helm, leaning } from './helm.js';
 import { Tips } from './tips.js';
+import { shine } from './lamps.js';
 import { Tunnel } from './comfort.js';
 import { Pinch } from './pinch.js';
 import { numbers, times } from './screens.js';
@@ -24,7 +26,7 @@ export class Headset {
   view = new Vector4(-1, 1, -1, 1);
   move = { x: 0, y: 0, z: 0, roll: 0 }; turn = { x: 0, y: 0 }; boost = false; light = 0;
   tools = new Group();
-  was = {};
+  was = {}; helm = new Helm(); aboard = false; // whether one sits in the ship, where there is a stick and a lever
   clear = false; // nothing but the speed of light
   bare = false; // nothing but words: on the ride
 
@@ -119,12 +121,15 @@ export class Headset {
       if (s.handedness === this.hand && on(0) > 0.5) this.held = true;
       // The triggers are for light: the right one slows it down, the left one speeds it up. The first thing a trigger does is press what the laser is on.
       const trigger = (way) => { if (on(0) < 0.1) this.busy[s.handedness] = false; else if (!this.busy[s.handedness] && !this.menu.visible && !this.must) this.light += (way * (on(0) - 0.1)) / 0.9; };
+      const k = s.handedness, { helm } = this, did = grip && helm.hand(k, this.seat, _v.copy(grip.transform.position), _q.copy(grip.transform.orientation), on(1), this.aboard && !this.bare && !this.menu.visible);
+      if (did) this.knock(did === 'take' ? 0.5 : 0.2, 30, k); else if (helm.near[k] && !this.close?.[k]) this.knock(0.15, 12, k); (this.close ??= {})[k] = helm.near[k];
+      const has = helm.held[k]; if (has) { delete this.aims[k]; const a = helm.at; if (k === 'left') { this.move.z -= a.left; this.boost ||= a.left > 0.97; } else { this.turn.x += a.x; this.turn.y += a.y; } }
       if (s.handedness === 'left') {
-        this.move.x += x; this.move.z += y; this.boost ||= on(1) > 0.4; // the grip of the hand that walks, or A
+        this.move.x += x; this.move.z += y; this.boost ||= !has && on(1) > 0.4; // the grip of the hand that walks, or A
         press(0, () => { if (this.menu.visible || this.hits('left')?.run /* a slider is for the hand with the laser */) { this.busy.left = true; this.pick('left'); } }); trigger(-1);
         press(3, () => { this.clear = !this.clear; this.tick = 1; this.knock(0.3, 20); }); press(4, 'see'); press(5, 'menu');
       } else {
-        this.turn.x += x; if (this.ship) { this.turn.y += y; press(1, 'launch'); }
+        this.turn.x += x; if (this.ship) { this.turn.y += y; press(1, () => { if (!has) this.act('launch'); }); press(3, 'launch'); }
         press(0, () => { if (this.pick('right', true)) this.busy.right = true; }); trigger(1); this.boost ||= !!pad.buttons[4]?.pressed; press(5, 'mesh');
       }
     }
@@ -185,7 +190,7 @@ export class Headset {
   }
 
   /** A gold ring round the thing on a controller that one is to use: [hand, 'stick', 'low', 'high', 'trigger' or 'grip'], or null. The hand can be 'both'. */
-  ringAt(at) { for (const k of ['left', 'right']) this.hands[k].point(at?.[0] === k || at?.[0] === 'both' ? at[1] : null); }
+  ringAt(at) { this.ringed = at; for (const k of ['left', 'right']) this.hands[k].point(this.helm.near[k] ? 'grip' : at?.[0] === k || at?.[0] === 'both' ? at[1] : null); }
 
   /** How coarse the edge of the view may be, 0 to 1; and how long each side of the pictures is, beside the usual.
    *  The cockpit costs the most, and much of it is at the edge. */
@@ -231,8 +236,12 @@ export class Headset {
     const lit = !!aim && (open || !!this.on);
     this.ray.visible = lit; this.dot.visible = lit && !!this.on;
     if (lit) { this.ray.position.copy(aim[0]); this.ray.quaternion.setFromUnitVectors(_v.set(0, 0, -1), aim[1]); this.ray.scale.set(1, 1, this.on?.d ?? 2.5); if (this.on) this.dot.position.copy(aim[0]).addScaledVector(aim[1], this.on.d); }
-    for (const k of ['left', 'right']) { const h = this.hands[k], t = this.grips[k]; h.visible = !!t && (!this.clear || open); this.own[k].show(dt, !t && !(this.gone > 0.5), this.around ?? [1, 1, 1]); if (!h.visible || this.bare) { h.label.visible = false; continue; } h.position.copy(t.position); h.quaternion.copy(t.orientation); h.label.visible = true; this.at(h.label, t, 0, -0.10); }
-    for (const k of ['left', 'right']) this.tips[k].show(dt, this.up[k] > 0 && !open && (!this.bare || k === 'left'), this.head, { ship: this.ship, eye: this.eye, ride: this.bare });
+    const { helm } = this, near = `${helm.near.left}${helm.near.right}`; if (near !== this.nears) { this.nears = near; this.ringAt(this.ringed); }
+    for (const k of ['left', 'right']) {
+      const h = this.hands[k], t = this.grips[k], has = helm.held[k] && !!t; if (has) this.own[k].hold(helm.foot(k, this.seat, _v), leaning(k, shine.uHelm.value, _q)); else if (t && !this.own[k].on) this.own[k].seen = false;
+      if (this.ship && t) this.own[k].load(); h.visible = !!t && !(has && this.own[k].model) && (!this.clear || open); this.own[k].show(dt, (!t || has) && !(this.gone > 0.5), this.around ?? [1, 1, 1]); if (!h.visible || this.bare) { h.label.visible = false; continue; } h.position.copy(t.position); h.quaternion.copy(t.orientation); h.label.visible = true; this.at(h.label, t, 0, -0.10);
+    }
+    for (const k of ['left', 'right']) this.tips[k].show(dt, this.up[k] > 0 && !open && !helm.held[k] && (!this.bare || k === 'left'), this.head, { ship: this.ship, eye: this.eye, ride: this.bare });
     if (this.air && !lit && !this.bare) { // the stick in the air
       const { from, to } = this.air, l = from.distanceTo(to); this.ray.visible = this.dot.visible = true; this.dot.position.copy(from); this.ray.position.copy(from); this.ray.quaternion.setFromUnitVectors(_v.set(0, 0, -1), _w.copy(to).sub(from).divideScalar(l || 1)); this.ray.scale.set(1, 1, Math.max(0.001, l));
     }

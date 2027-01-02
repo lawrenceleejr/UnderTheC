@@ -412,7 +412,7 @@ function learn(dt) {
     if (now.clear !== was.clear) add('clear', 1);
     add('turned', sky || vr ? was.look.angleTo(now.look) : Math.abs(now.yaw - was.yaw) + Math.abs(now.pitch - was.pitch)); add('spun', Math.abs(now.rig - was.rig));
     add('gone', sky ? (m.z < -0.3 ? dt : 0) : Math.hypot(now.x.x - was.x.x, now.x.z - was.x.z)); add('ran', input.boost && Math.hypot(m.x, m.z) > 0.3 ? dt : 0); add('rose', Math.abs(m.y) > 0.3 ? dt : 0); add('rolled', Math.abs(m.roll) > 0.3 ? dt : 0);
-    add('lever', headset.up?.left ? dt : 0); add('orbs', now.orbs - was.orbs); add('light', Math.abs(now.s - was.s));
+    add('held', headset.helm.held.left || headset.helm.held.right ? dt : 0); add('lever', headset.up?.left ? dt : 0); add('orbs', now.orbs - was.orbs); add('light', Math.abs(now.s - was.s));
     if (fly.course !== null) add('sailed', 1);
     if (now.probe && !was.probe) add('launched', 1);
     if (now.zero !== was.zero) add('sync', 1);
@@ -696,8 +696,8 @@ headset.rows = () => {
   } else if (page === 'controls') {
     const ship = game.mode === 'fly';
     if (!headset.grips?.left) rows.push({ title: 'With bare hands, pinch with thumb and index finger' }, { pairs: [['Pinch a button', 'Press it'], ['Pinch a slider', 'Drag it'], ['Left pinch, and push', ship ? 'Fly. Push further to go faster' : 'Walk. Push further to run'], ['Right pinch, and push', ship ? 'Steer' : 'Turn'], ...(ship ? [['Short right pinch', 'Launch a clock']] : [['Raise your left hand', 'Speed of light, menu'], ['Raise your right hand', 'Watch, ruler, metric']])] }, { title: 'The mesh, the engines and light travel time are under Options.' });
-    else rows.push({ title: 'Left hand' }, { pairs: [['Stick', ship ? 'Fly' : 'Walk'], ['Trigger', 'Faster light'], ['Grip', ship ? 'Squeeze it to fly faster' : 'Squeeze it to run'], ...(ship ? [] : [['X', 'Light travel time on, off']]), ['Y', 'Menu'], ['Click the stick', 'Clear view'], ...(ship ? [] : [['Raise it to your face', 'Speed of light']])] },
-      { title: 'Right hand' }, { pairs: [['Stick', ship ? 'Steer' : 'Turn'], ['Trigger', 'Press a button, or slower light'], ...(ship ? [['Grip', 'Launch a clock']] : []), ['A', ship ? 'Hold it to fly faster' : 'Hold it to run'], ['B', 'Mesh on, off'], ...(ship ? [] : [['Raise it to your face', 'Watch, ruler, metric']])] });
+    else rows.push({ title: 'Left hand' }, { pairs: [['Stick', ship ? 'Fly' : 'Walk'], ['Trigger', 'Faster light'], ['Grip', ship ? 'Squeeze it to fly faster' : 'Squeeze it to run'], ...(ship ? [['Grip, at the lever of the ship', 'Hold it, and push it to fly']] : []), ...(ship ? [] : [['X', 'Light travel time on, off']]), ['Y', 'Menu'], ['Click the stick', 'Clear view'], ...(ship ? [] : [['Raise it to your face', 'Speed of light']])] },
+      { title: 'Right hand' }, { pairs: [['Stick', ship ? 'Steer' : 'Turn'], ['Trigger', 'Press a button, or slower light'], ...(ship ? [['Grip, or click the stick', 'Launch a clock'], ['Grip, at the stick of the ship', 'Hold it, and tilt it to steer']] : []), ['A', ship ? 'Hold it to fly faster' : 'Hold it to run'], ['B', 'Mesh on, off'], ...(ship ? [] : [['Raise it to your face', 'Watch, ruler, metric']])] });
   } else {
     rows.push({ cols: 2, size: 36, buttons: [tick('Mesh', 'mesh'), tick('Light travel time', 'see'), tick('Doppler shift of colors', 'color'), tick('Doppler shift of brightness', 'beam'), tick('Hints', 'hints'), tick('Engines cancel gravity', 'assist'), tick('Turn in steps of 30°', 'steps'), tick('Darker edges while you move', 'tunnel'), tick('My head\'s own motion counts', 'head'), tick('All chapters, all of light', 'open'), { label: 'Kiosk mode', tick: 1, on: !!kiosk, run: () => { exhibit(!kiosk); sound.click(); } }, { label: 'Ride for each visitor', tick: 1, on: !!kiosk?.tour, run: () => { exhibit(true, !kiosk?.tour); sound.click(); } }, tick('Always draw space finely', 'fine'),
       { label: `Metric signs ${set.sign === '+' ? '+ − − −' : '− + + +'}`, run: () => { show('sign', set.sign === '+' ? '-' : '+'); sound.click(); } }] });
@@ -962,6 +962,7 @@ function frame(now, xrFrame) {
   if (vr) puton(now, ms);
   if (vr && !headset.read(xrFrame)) return;
   if (vr) { if (!headset.tools.visible) headset.tools.visible = true; renderer.getDrawingBufferSize(_size); town.setScreen(_size.x / 2, _size.y); }
+  if (game.mode !== 'fly') headset.aboard = false;
   game.frames++; if (inside) inside(game.mode !== 'title' && !kiosk);
   const dt = Math.min(ride.on ? 0.15 /* the words and the ship keep real time, also where pictures are slow */ : 0.05, Math.max(0.001, ms / 1000)), run = vr ? (headset.menu.visible || headset.paused ? 0 : dt) : game.options ? 0 : dt;
   if (vr && headset.moved(dt)) cut(() => { headset.fresh = true; }); // sat down, or stood up
@@ -1268,7 +1269,8 @@ function aboard(run, dt, look, vr, was) {
   if (probe.done && probe.after > 1.5) probe.clear();
   if ($('launch').hidden !== !!(ending || space.lost)) $('launch').hidden = !!(ending || space.lost);
   if (!vr) fly.light(renderer); // at once if it is made already
-  fly.shine(); fly.board.visible = vr && !space.watch; fly.plain.visible = !vr; fly.pod.visible = vr; if (space.watch) fly.cabin.visible = false; // only an eye is left
+  fly.lever(run, vr ? headset.helm : null); fly.shine(); fly.board.visible = vr && !space.watch; fly.plain.visible = !vr; fly.pod.visible = vr; if (space.watch) fly.cabin.visible = false; // only an eye is left
+  headset.aboard = vr && fly.cabin.visible && !ride.on && !space.watch;
   space.grid = set.mesh ? 1 : 0;
   rel.uBeta.value.set(0, 0, 0); rel.uGamma.value = 1; rel.uSee.value = 1; rel.uMesh.value = 0;
 
