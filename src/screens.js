@@ -39,8 +39,8 @@ export function times(g, s) {
 /** The metric where the ship is. 1380 × 522. */
 export function numbers(g, s) {
   const right = (j) => 512 + j * 272, row = (i) => 152 + i * 100, f = `italic 400 48px ${SANS}`;
-  ['t', 'x', 'y', 'z'].forEach((n, i) => { text(g, n, right(i) - 62, 66, f, DIM, 'center'); text(g, n, 214, row(i), f, DIM, 'center'); });
+  ['t', 'x', 'y', 'z'].forEach((n, i) => { text(g, n, right(i) - 62, 66, f, DIM, 'center'); text(g, n, 202, row(i), f, DIM, 'center'); });
   text(g, 'g', 30, 316, `400 84px ${MONO}`, TEAL); text(g, 'μν', 82, 338, `400 42px ${SANS}`, TEAL); text(g, '=', 130, 318, `400 62px ${MONO}`, TEAL);
   metric(s, s.plus).forEach((r, i) => r.forEach((v, j) => { const lit = s.lit?.includes(`${i}${j}`); text(g, v, right(j), row(i) + 4, `${lit ? 600 : 400} 62px ${MONO}`, s.lit?.length ? (lit ? GOLD : FAINT) : v === '0' ? FAINT : TEAL, 'right', 250); }));
-  for (const [x, k] of [[252, 1], [1350, -1]]) line(g, TEAL, 4, [x + 18 * k, 92], [x, 92], [x, 480], [x + 18 * k, 480]);
+  for (const [x, k] of [[238, 1], [1350, -1]]) line(g, TEAL, 4, [x + 18 * k, 92], [x, 92], [x, 480], [x + 18 * k, 480]);
 }

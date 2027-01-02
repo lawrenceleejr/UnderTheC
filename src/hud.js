@@ -41,7 +41,7 @@ export function metric(s, plus = true) {
     return all((i, j) => { if (i && j) return i === j ? `${sign(-k)}1` : '0'; if (!i && !j) return put(k * (1 - v * v) * c * c, 1); const x = -v * n[i + j - 1]; return Math.abs(x) < 5e-3 ? '0' : put(k * x * c, 1); });
   }
   const w = s.drag ?? [0, 0, 0], space = `${sign(-k)}${s.psi ** 4 < 1.0005 ? '1' : digits(s.psi ** 4, 4)}`; // w over c: how space is dragged along by what spins
-  return all((i, j) => { if (i && j) return i === j ? space : '0'; if (!i && !j) return put(k * (s.alpha * c) ** 2, 2); const x = w[i + j - 1] * s.psi ** 4; return Math.abs(x) < 1e-9 ? '0' : put(k * x * c, 0); });
+  return all((i, j) => { if (i && j) return i === j ? space : '0'; if (!i && !j) return put(k * (s.alpha * c) ** 2, 2); const x = w[i + j - 1] * s.psi ** 4; return Math.abs(x) < 1e-6 ? '0' : put(k * x * c, 0); });
 }
 /** By a watch: with tenths in the town; without them in a ship, where time is sped up. */
 export function reading(t, kind) {
