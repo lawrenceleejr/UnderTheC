@@ -7,14 +7,14 @@ import { Rockets } from './rockets.js';
 import { trolley } from './trolley.js';
 import { Train } from './train.js';
 import {
-  AdditiveBlending, CustomBlending, OneFactor, SrcAlphaFactor, ZeroFactor, BufferAttribute, BufferGeometry, DepthTexture, DoubleSide, Group, IcosahedronGeometry, InstancedBufferAttribute,
+  AdditiveBlending, BackSide, BoxGeometry, Camera, CubeCamera, CustomBlending, HalfFloatType, LinearMipmapLinearFilter, OneFactor, SrcAlphaFactor, WebGLCubeRenderTarget, ZeroFactor, BufferAttribute, BufferGeometry, DepthTexture, DoubleSide, Group, IcosahedronGeometry, InstancedBufferAttribute,
   InstancedBufferGeometry, LessEqualCompare, LinearFilter, Matrix4, Mesh, OrthographicCamera, Points, RedFormat, Scene, ShaderMaterial, Sphere, SphereGeometry, UnsignedShortType,
   Vector2, Vector3, WebGLRenderTarget,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { day, rel, REL, COLOUR, DAY, FACE, PLACE } from './glsl.js';
 import { file } from './files.js';
-import { inParts, inView, inViewMoving } from './parts.js';
+import { coarser, inParts, inView, inViewMoving, sight } from './parts.js';
 import { unpack } from './unpack.js';
 import * as S from './daylight.js';
 import { lit, relight, LIT_BY } from './sunlit.js';
@@ -34,9 +34,19 @@ vec4 finish(vec3 c, vec2 x, vec4 ink) {
 vec4 finish(vec3 c, vec2 x) { return finish(c, x, vec4(0.0)); }
 /** Light from all around, for things that move or are many and so are not in the bake. */
 vec3 ambient(vec3 n) { return mix(vec3(0.34, 0.27, 0.17), vec3(0.40, 0.47, 0.62), 0.5 + 0.5 * n.y); }
-vec3 mirror(vec3 r) { return r.y > 0.0 ? heaven(r) : mix(heaven(vec3(r.x, 0.0, r.z)), vec3(0.32, 0.25, 0.15), smoothstep(0.0, -0.12, r.y)); }
+vec3 reflection(vec3 r) { return r.y > 0.0 ? heaven(r) : mix(heaven(vec3(r.x, 0.0, r.z)), vec3(0.32, 0.25, 0.15), smoothstep(0.0, -0.12, r.y)); }
+#ifdef WORN
+vec3 mirror(vec3 r) { return textureCube(uMirror, r).rgb; }
+#else
+vec3 mirror(vec3 r) { return reflection(r); }
+#endif
 `;
-export const make = (vertex, fragment, extra = {}, uniforms = {}) => new ShaderMaterial({ uniforms: { ...day, ...uniforms }, vertexShader: VERT + vertex, fragmentShader: FRAG + fragment, ...extra });
+const maps = { uMirror: { value: null }, uAir: { value: null }, uClouds: { value: null } };
+/** Each material has a twin for a headset, with the same uniforms: its program has nothing in it that is switched off in there, and looks up what it can. */
+export const make = (vertex, fragment, extra = {}, uniforms = {}) => {
+  const o = { uniforms: { ...day, ...uniforms, ...maps }, vertexShader: VERT + vertex, fragmentShader: FRAG + fragment, ...extra }, m = new ShaderMaterial(o);
+  m.twin = new ShaderMaterial({ ...o, defines: { WORN: 1 } }); m.twin.twin = m; return m;
+};
 
 /* ---------- all that stands still ---------- */
 const STATIC = make(/* glsl */ `
@@ -62,15 +72,22 @@ varying vec4 vGi;
 varying float vIr;
 flat varying int vMat;
 vec4 tri(vec3 p, vec3 n, float s) {
+#ifdef WORN
+  vec3 k = n * n; k *= k; return k.y > k.x + k.z ? texture2D(uGrain, p.xz * s) : k.x > k.z ? texture2D(uGrain, p.zy * s) : texture2D(uGrain, p.xy * s);
+#else
   vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z;
   if (uFine < 0.5) { return w.y > 0.5 ? texture2D(uGrain, p.xz * s) : w.x > w.z ? texture2D(uGrain, p.zy * s) : texture2D(uGrain, p.xy * s); }
   return w.x * texture2D(uGrain, p.zy * s) + w.y * texture2D(uGrain, p.xz * s) + w.z * texture2D(uGrain, p.xy * s);
+#endif
 }
 void main() {
   vec3 eye = eyeAt(), p = eye + vR, n = normalize(vN), m = n;
   float dist = length(vR), t = eyeTime() - dist / uC;
   vec3 view = vR / dist, c = vC, gi = vGi.rgb;
   float metal = 0.0, thin = 0.0, gloss = 0.0, wet = 0.0, near = 1.0 - smoothstep(9.0, 28.0, dist);
+#ifdef WORN
+  beside = smoothstep(16.0, 8.0, dist);
+#endif
   if (vMat == 6) { gl_FragColor = develop(thermal(2700.0, dopplerOf(view)) * 700.0); return; }
   if (vMat == 0) { // a field at the end of summer, and gravel along the rails
     vec4 a = texture2D(uGrain, p.xz * 0.031), b = texture2D(uGrain, p.xz * 0.47), e = texture2D(uGrain, p.xz * 2.7);
@@ -512,6 +529,7 @@ export class Piazza {
     const patch = (l, blades, cut) => {
       const ends = [0, 1, 2].map((c) => l.reduce(([a, b], i) => [Math.min(a, ka[i + c]), Math.max(b, ka[i + c])], [1e9, -1e9])), mid = ends.map(([a, b]) => (a + b) / 2);
       if (l.length > 450) { const c = ends[0][1] - ends[0][0] > ends[2][1] - ends[2][0] ? 0 : 2; l.sort((p, q) => ka[p + c] - ka[q + c]); patch(l.slice(0, l.length >> 1), blades, cut); patch(l.slice(l.length >> 1), blades, cut); return; }
+      l.sort((p, q) => ((p * 0.1545085) % 1) - ((q * 0.1545085) % 1)); // in no order, so that any share of them is spread evenly
       const of = (a) => l.flatMap((i) => a.slice(i, i + 4));
       inView(add(instanced(blades, { iAt: [of(ka), 4], iShape: [of(ks), 4] }, l.length), GRASS), [...mid, Math.hypot(...ends.map(([a, b], c) => b - mid[c])) + 1.4], cut, 40); // a blade reaches 1.4 m at most
     };
@@ -523,7 +541,9 @@ export class Piazza {
     const [fa, fp] = [[], []];
     for (let k = 1; k < PATHS; k++) for (let i = 0; i < [0, 22, 34, 16][k]; i++) { fa.push(span(-6, 6), span(-1.5, 1.5), span(-5, 5), rnd()); fp.push(k); }
     add(instanced(bird(), { iBird: [fa, 4], iPath: [fp, 1] }, fp.length), BIRD);
-    for (const m of [add(car.body, TRAM), add(car.panes, PANES, 3)]) inViewMoving(m, paths.uPathAt.value[0], paths.uPathB.value[0], 5.9); // m, from its middle
+    const ride = [paths.uPathAt.value[0], paths.uPathB.value[0], 5.9]; // m, from its middle
+    inViewMoving(add(car.body, TRAM), ...ride, -1e8, 30); inViewMoving(add(car.panes, PANES, 3), ...ride);
+    this.distant = () => inViewMoving(add(coarser(car.body, 0.05), TRAM), ...ride, 30);
     this.group.add(this.train.group, this.ladder.group, this.rockets.group);
 
     const cs = info.clocks;
@@ -591,6 +611,25 @@ export class Piazza {
     renderer.setRenderTarget(null);
     renderer.xr.enabled = xr;
     inParts(this.solid, this.parts); // from now on
+  }
+
+  /** Made for a headset: what its shaders look up by a direction of the world. None of it depends on the time. */
+  warm(renderer) {
+    if (maps.uClouds.value) return;
+    const xr = renderer.xr.enabled, was = renderer.getRenderTarget(), fine = day.uFine.value, scene = new Scene(), box = new Mesh(new BoxGeometry(2, 2, 2)), flat = new Mesh(this.dome.geometry); box.frustumCulled = flat.frustumCulled = false;
+    renderer.xr.enabled = false; day.uFine.value = 1;
+    const SIDE = { side: BackSide, depthTest: false, depthWrite: false }, at = 'varying vec3 vD; void main() { vD = position; vR = position; vOwn = 1.0; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }';
+    for (const [k, what] of [['uMirror', 'vec4(reflection(d), 1.0)'], ['uAir', 'air(d)']]) {
+      const to = new WebGLCubeRenderTarget(128, { type: HalfFloatType }), m = make(at, `varying vec3 vD; void main() { vec3 d = normalize(vD); gl_FragColor = ${what}; }`, SIDE);
+      box.material = m; scene.add(box); new CubeCamera(0.1, 10, to).update(renderer, scene); scene.remove(box); maps[k].value = to.texture; m.dispose();
+    }
+    const to = new WebGLRenderTarget(2048, 2048, { depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, anisotropy: 2 }), m = flat.material = make('varying vec2 vU; void main() { vU = position.xy * 0.5 + 0.5; vR = position; vOwn = 1.0; gl_Position = vec4(position.xy, 0.0, 1.0); }', 'varying vec2 vU; void main() { gl_FragColor = clouds(upward(vU)); }', { depthTest: false, depthWrite: false });
+    scene.add(flat); renderer.setRenderTarget(to); renderer.render(scene, new Camera()); maps.uClouds.value = to.texture; m.dispose(); box.geometry.dispose();
+    renderer.setRenderTarget(was); renderer.xr.enabled = xr; day.uFine.value = fine; this.distant(); this.far = this.group.children.at(-1); this.far.visible = false;
+  }
+  /** Whether it is seen in a headset from now on. */
+  wear(on) { if (on === !!this.worn) return; this.worn = sight.worn = this.far.visible = on; this.group.traverse((m) => { if (m.material?.twin) m.material = m.material.twin; });
+    for (const [t, n] of [[day.uGrain.value, 2], [day.uSlope.value, 1]]) { t.anisotropy = on ? n : 4; t.needsUpdate = true; } // looks at the texture along a slanted ground: they are a quarter of the work
   }
 
   /** Move on by dt seconds of the world. */

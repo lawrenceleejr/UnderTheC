@@ -10,6 +10,7 @@ import { Helm, leaning } from './helm.js';
 import { Tips } from './tips.js';
 import { shine } from './lamps.js';
 import { Tunnel } from './comfort.js';
+import { Neck } from './walk.js';
 import { Pinch } from './pinch.js';
 import { numbers, times } from './screens.js';
 import { covers, face, meets, menu, overlap, pane, sheet as plane, words as write } from './sheet.js';
@@ -22,7 +23,7 @@ function back({ g, canvas }, h) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(
 export class Headset {
   session = null;
   seat = new Vector3(0, 1.2, 0); // where the head is while one sits still
-  head = new Vector3(); look = new Quaternion();
+  head = new Vector3(); look = new Quaternion(); neck = new Neck();
   view = new Vector4(-1, 1, -1, 1);
   move = { x: 0, y: 0, z: 0, roll: 0 }; turn = { x: 0, y: 0 }; boost = false; light = 0;
   tools = new Group();
@@ -93,6 +94,7 @@ export class Headset {
     if (!pose) return false;
     const { position: p, orientation: o } = pose.transform;
     this.head.set(p.x, p.y, p.z); this.look.set(o.x, o.y, o.z, o.w);
+    if (this.moving) this.neck.forget(); this.neck.read(this.head, frame.predictedDisplayTime ?? performance.now(), pose.linearVelocity);
     if (this.moving) { this.helm.drop(); /* where it was taken is somewhere else now */ this.moving = false; this.fresh = true; this.placed = null; this.yaw = undefined; this.tunnel.before = null; if (this.menu.visible) this.toggle(true); } else this.heading = null;
     if (this.fresh) { this.seat.copy(this.head); this.fresh = false; }
     if (this.size !== this.sized) { this.sized = this.size; for (const v of pose.views) v.requestViewportScale?.(this.size); }
@@ -264,7 +266,7 @@ export class Headset {
       [this.chart, 0.12, !!state.chart, null, () => { back(this.chart, 903); paint(this.chart.g, chart, state, 2.9, 65, 56, false); }],
       [left, 0.25, ship && left.visible, null, () => { pane(left); times(left.g, state); }],
       [right, 0.2, ship && right.visible, table, () => { pane(right); numbers(right.g, state); }],
-      [wrist, 0.12, wrist.visible, null, () => {
+      [wrist, 0.25 /* each time a whole sheet goes to the graphics */, wrist.visible, null, () => {
         const { g } = wrist;
         back(wrist, 920); g.font = '400 40px Inter, sans-serif'; g.textAlign = 'left'; g.fillStyle = '#ffc46b'; g.fillText('speed of light', 60, 84); g.textAlign = 'right'; g.font = '400 54px "IBM Plex Mono", monospace'; g.fillText(light.text, 1320, 88);
         paint(g, watch, state, 3, 60, 150, false); paint(g, matrix, state, 3.14, 60, 565, false);

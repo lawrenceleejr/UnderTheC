@@ -116,13 +116,24 @@ float dopplerOf(vec3 d) { return uGamma * (1.0 + dot(uBeta, d)); }
 
 export const COLOUR = /* glsl */ `
 uniform highp sampler2D uSpec;
-uniform float uColor, uBeam, uExposure, uPost;
+uniform float uColor, uBeam, uExposure;
+#ifdef WORN
+const float uPost = 0.0; // a headset has no lens
+#else
+uniform float uPost;
+#endif
 vec3 spectrum(float x, float row) { return texture(uSpec, vec2((clamp(x, 0.0, 1.0) * ${f(WIDTH - 1)} + 0.5) / ${f(WIDTH)}, (row + 0.5) / ${f(ROWS)})).rgb; }
 
 /** The color c, with x.x of infrared and x.y of ultraviolet beside it, shifted by D. */
 vec3 shift(vec3 c, vec2 x, float D) {
   float s = log2(max(D, 1e-4)) / ${f(2 * SPAN)} + 0.5;
+#ifdef WORN
+  // Between two rows the graphics chip mixes them by itself, so two of them take one look.
+  vec2 k = vec2(c.r + c.g, c.b + x.x) + 1e-6;
+  vec3 a = k.x * spectrum(s, c.g / k.x) + k.y * spectrum(s, 2.0 + x.x / k.y) + x.y * spectrum(s, 4.0);
+#else
   vec3 a = c.r * spectrum(s, 0.0) + c.g * spectrum(s, 1.0) + c.b * spectrum(s, 2.0) + x.x * spectrum(s, 3.0) + x.y * spectrum(s, 4.0);
+#endif
   float D3 = D * D * D;
   // Past the ends of the table a hot body goes as D, and a cold one is dark.
   a *= D > ${f(2 ** SPAN)} ? D / ${f(2 ** SPAN)} : 1.0;
@@ -165,8 +176,12 @@ uniform sampler2DShadow uShadow, uShadow2;
 uniform sampler2D uGrain, uSlope;
 uniform mat4 uToSun, uToSun2;
 uniform vec4 uFlash[${FLASHES}];
-uniform int uShafts;
-uniform float uFine;
+#ifdef WORN
+const int uShafts = 0; const float uFine = 0.0;
+uniform samplerCube uMirror, uAir; uniform sampler2D uClouds; // what only depends on a direction of the world (piazza.js, warm)
+#else
+uniform int uShafts; uniform float uFine;
+#endif
 const vec3 SUN = ${v3(S.SUN)};
 const vec3 KEY = ${v3(S.KEY)};
 const vec3 SIGMA = ${v3(S.SIGMA)};
@@ -179,21 +194,33 @@ vec3 heaven(vec3 d) {
   c += (0.34 * s * s * s * s * low + 0.22 * pow(s, 14.0) + 0.10 * low) * vec3(1.9, 1.05, 0.42);
   return mix(c, ${v3(S.EARTH)}, smoothstep(0.02, -0.10, d.y));
 }
+/** Two layers of clouds: how much ice there is far up, and how much of a torn cloud after the rain; how much light gets to that, and how deep it is. */
+vec4 clouds(vec3 d) {
+  // How thick a cloud is a little nearer to the sun says how much light gets to it.
+  vec2 q = d.xz / (d.y + 0.15), to = normalize(SUN.xz) * 0.16;
+  vec4 a = texture2D(uGrain, q * 0.057 + vec2(0.18, 0.43)), b = texture2D(uGrain, q * 0.21 + 0.10 * a.rg);
+  float n = a.r * 0.60 + b.r * 0.26, fine = texture2D(uGrain, q * 0.90 + 0.25 * b.rg).r;
+  float thick = n + 0.15 * fine + 0.05 * b.b, toSun = texture2D(uGrain, (q + to) * 0.057 + vec2(0.18, 0.43)).r * 0.60 + (uFine > 0.5 ? texture2D(uGrain, (q + to) * 0.21 + 0.10 * a.rg).r : b.r) * 0.26 + 0.10;
+  float low = smoothstep(0.03, 0.17, d.y), w = smoothstep(0.545, 0.66, thick) * low, deep = smoothstep(0.58, 0.80, thick);
+  float ice = smoothstep(0.50, 0.95, texture2D(uGrain, vec2(q.x * 0.55 + 0.9 * q.y, q.y * 0.16 - 0.1 * q.x) * 0.42 + 0.1 * a.ra).r * 0.7 + 0.45 * a.a) * low;
+  return vec4(ice, w, clamp(0.62 + 5.0 * (thick - toSun) - 0.45 * deep, 0.0, 1.0), deep);
+}
+/** The upper half of all directions on a square, and back. */
+vec2 flatten(vec3 d) { vec2 q = d.xz / (abs(d.x) + abs(d.y) + abs(d.z)); return vec2(q.x + q.y, q.x - q.y) * 0.5 + 0.5; }
+vec3 upward(vec2 u) { u = u * 2.0 - 1.0; vec2 q = vec2(u.x + u.y, u.x - u.y) * 0.5; return normalize(vec3(q.x, 1.0 - abs(q.x) - abs(q.y), q.y)); }
 /** With the sun itself, clouds, and hills too far away to be anywhere in particular. */
 vec3 firmament(vec3 d) {
   float s = max(dot(d, SUN), 0.0);
   vec3 c = heaven(vec3(d.x, max(d.y, 0.0), d.z));
   if (d.y > 0.0) {
-    // Two layers: torn clouds after the rain, and ice far above them. How thick a cloud is a little nearer to the sun says how much light gets to it.
-    vec2 q = d.xz / (d.y + 0.15), to = normalize(SUN.xz) * 0.16;
-    vec4 a = texture2D(uGrain, q * 0.057 + vec2(0.18, 0.43)), b = texture2D(uGrain, q * 0.21 + 0.10 * a.rg);
-    float n = a.r * 0.60 + b.r * 0.26, fine = texture2D(uGrain, q * 0.90 + 0.25 * b.rg).r;
-    float thick = n + 0.15 * fine + 0.05 * b.b, toSun = texture2D(uGrain, (q + to) * 0.057 + vec2(0.18, 0.43)).r * 0.60 + (uFine > 0.5 ? texture2D(uGrain, (q + to) * 0.21 + 0.10 * a.rg).r : b.r) * 0.26 + 0.10;
-    float low = smoothstep(0.03, 0.17, d.y), w = smoothstep(0.545, 0.66, thick) * low, deep = smoothstep(0.58, 0.80, thick);
-    float lit = clamp(0.62 + 5.0 * (thick - toSun) - 0.45 * deep, 0.0, 1.0), rim = (0.25 * s * s * s + pow(s, 10.0)) * (1.0 - 0.8 * deep);
-    vec3 cloud = mix(vec3(0.36, 0.38, 0.47), vec3(1.95, 1.42, 0.98), lit) + rim * vec3(3.4, 2.1, 1.1);
-    float ice = smoothstep(0.50, 0.95, texture2D(uGrain, vec2(q.x * 0.55 + 0.9 * q.y, q.y * 0.16 - 0.1 * q.x) * 0.42 + 0.1 * a.ra).r * 0.7 + 0.45 * a.a) * low;
-    c = mix(c, vec3(1.15, 1.02, 0.92) + 1.2 * rim * vec3(1.0, 0.7, 0.45), ice * 0.40);
+#ifdef WORN
+    vec4 k = texture2D(uClouds, flatten(d)); // they stand still, so they are drawn once
+#else
+    vec4 k = clouds(d);
+#endif
+    float w = k.y, rim = (0.25 * s * s * s + pow(s, 10.0)) * (1.0 - 0.8 * k.w);
+    vec3 cloud = mix(vec3(0.36, 0.38, 0.47), vec3(1.95, 1.42, 0.98), k.z) + rim * vec3(3.4, 2.1, 1.1);
+    c = mix(c, vec3(1.15, 1.02, 0.92) + 1.2 * rim * vec3(1.0, 0.7, 0.45), k.x * 0.40);
     c = mix(c, cloud, w * 0.94);
     c += vec3(1.0, 0.80, 0.52) * ((smoothstep(0.99995, 0.99998, s) * 900.0 + 7.0 * pow(s, 2200.0)) * (1.0 - 0.9 * w) + 0.9 * pow(s, 160.0));
   }
@@ -237,12 +264,22 @@ vec3 light(vec3 p, vec3 n, float t, vec3 gi) {
   return gi + echo(p, n, t) + (k > 0.0 ? KEY * k * shadow(p + n * 0.03) : vec3(0.0));
 }
 
+/** What the air in a direction adds: its own light, and how much of that of the sun. */
+vec4 air(vec3 d) {
+  float s = max(dot(d, SUN), 0.0);
+  return vec4(mix(heaven(vec3(d.x, 0.04, d.z)), heaven(vec3(d.x, 0.35, d.z)), 0.4), 0.10 + 0.9 * s * s * s * s + 1.6 * pow(s, 24.0));
+}
 /** The air between p and me: haze, with the sun in it wherever nothing stands before it. */
 void through(inout vec3 c, inout vec2 x, vec3 eye, vec3 d, float len) {
   vec3 T = exp(-SIGMA * len);
-  float s = max(dot(d, SUN), 0.0), g = 0.10 + 0.9 * s * s * s * s + 1.6 * pow(s, 24.0);
-  vec3 w = mix(heaven(vec3(d.x, 0.04, d.z)), heaven(vec3(d.x, 0.35, d.z)), 0.4);
+#ifdef WORN
+  vec4 v = textureCube(uAir, d);
+#else
+  vec4 v = air(d);
+#endif
+  vec3 w = v.rgb;
   float sum = 0.0;
+#ifndef WORN
   if (uShafts > 0) {
     float reach = min(len, 60.0), dt = reach / float(uShafts), at = dt * dither();
     vec3 a = (uToSun * vec4(eye, 1.0)).xyz, da = mat3(uToSun) * d, b = (uToSun2 * vec4(eye, 1.0)).xyz, db = mat3(uToSun2) * d; // a straight line is one on the maps of shadows, too
@@ -251,8 +288,10 @@ void through(inout vec3 c, inout vec2 x, vec3 eye, vec3 d, float len) {
       sum += !out_ ? texture(uShadow, s) : max(abs(s.x - 0.5), abs(s.y - 0.5)) > 0.499 ? 1.0 : texture(uShadow2, s - vec3(0.0, 0.0, 0.0009)); at += dt;
     }
     sum *= dt;
-  } else sum = min(len, 60.0) * 0.7;
-  vec3 rays = KEY * g * 0.0030 * sum;
+  } else
+#endif
+  sum = min(len, 60.0) * 0.7;
+  vec3 rays = KEY * v.a * 0.0030 * sum;
   c = c * T + w * (1.0 - T) + rays;
   x = x * T.r + vec2(0.7, 0.4) * (dot(w, LUM) * (1.0 - T.g) + dot(rays, LUM));
 }
@@ -267,8 +306,18 @@ vec4 metric(vec3 p, vec3 n, float back) {
   float b = back < 0.5 ? 0.0 : (1.0 - smoothstep(0.8, 2.0, abs(fract(back - 0.5) - 0.5) / v)) * min(1.0, 0.12 / v);
   return vec4(mix(vec3(0.10, 1.05, 0.98), vec3(1.7, 0.95, 0.25), b), max(a, b) * uMesh);
 }
+#ifdef WORN
+float beside = 1.0; // 0: so far away that a headset has too few pixels for any relief
+#endif
 /** The gradient of a relief: h.x meters of fine grain and h.y of pits, in tiles of 1/s meters. */
 vec3 relief(vec3 p, vec3 n, float s, vec2 h) {
+#ifdef WORN
+  h *= beside; if (h.x + h.y <= 0.0) return vec3(0.0);
+  h *= 128.0 * s; vec3 k = n * n; k *= k; vec4 e; // only on the side it faces most
+  if (k.y > k.x + k.z) { e = texture2D(uSlope, p.xz * s) - 0.502; return vec3(e.x, 0.0, e.y) * h.x + vec3(e.z, 0.0, e.w) * h.y; }
+  if (k.x > k.z) { e = texture2D(uSlope, p.zy * s) - 0.502; return vec3(0.0, e.y, e.x) * h.x + vec3(0.0, e.w, e.z) * h.y; }
+  e = texture2D(uSlope, p.xy * s) - 0.502; return vec3(e.xy, 0.0) * h.x + vec3(e.zw, 0.0) * h.y;
+#else
   if (h.x + h.y <= 0.0) return vec3(0.0); // too far away to see any
   vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z;
   h *= 128.0 * s;
@@ -278,6 +327,7 @@ vec3 relief(vec3 p, vec3 n, float s, vec2 h) {
   if (w.z > 0.1) c = (texture2D(uSlope, p.xy * s) - 0.502) * w.z;
   vec3 f = vec3(b.x + c.x, a.y + c.y, a.x + b.y), t = vec3(b.z + c.z, a.w + c.w, a.z + b.w);
   return f * h.x + t * h.y;
+#endif
 }
 vec3 bump(vec3 n, vec3 g) { return normalize(n - g + n * dot(g, n)); }
 `;

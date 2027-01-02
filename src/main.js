@@ -6,7 +6,8 @@ import { Lens } from './lens.js';
 import { STROLL, Walk } from './walk.js';
 import { Fly } from './fly.js';
 import { Input, STICK } from './input.js';
-import { Eyes, Pace } from './pace.js';
+import { Eyes, Pace, STREET } from './pace.js';
+import { sight } from './parts.js';
 import { Sound } from './audio.js';
 import * as phone from './phone.js';
 import { graphics, steady } from './guard.js';
@@ -38,7 +39,7 @@ const broken = (text) => { $('load').hidden = true; $('error').textContent = tex
 const renderer = graphics(() => new WebGLRenderer({ canvas: $('gl'), context: context($('gl')), antialias: !phone.FLAT /* only a headset draws straight to the screen; elsewhere that is memory for nothing */, powerPreference: 'high-performance' }), broken);
 renderer.xr.enabled = true;
 renderer.info.autoReset = true;
-const lens = new Lens(renderer), pace = new Pace(3), eyes = new Eyes(), sound = new Sound();
+const lens = new Lens(renderer), pace = new Pace(3), eyes = new Eyes(), street = new Eyes(STREET, 2), sound = new Sound();
 const panels = { fall: new Panel($('fall').firstChild, fall), race: new Panel($('race').firstChild, race), metric: new Panel($('metric').firstChild, matrix), chart: new Panel($('chart').firstChild, chart), watch: new Panel($('watch').firstChild, watch) };
 const camera = new PerspectiveCamera(66, 1, 0.05, 2500), rig = new Group();
 rig.add(camera);
@@ -57,7 +58,7 @@ const game = window.game = {
   goal: 0, // the thing one is shown the way to
   orbs: 0, zero: { own: 0, far: 0 }, /* when clocks were set */ since: 0, on: null, // s since the last orb, and since the last one of a place
   options: false, fade: 1, dark: 0, // 1: seen, 0: black; and what it goes to
-  renderer, lens, pace, eyes, walk, fly, town, space, rig, camera, sound, rel, frames: 0,
+  renderer, lens, pace, eyes, street, walk, fly, town, space, rig, camera, sound, rel, frames: 0,
 };
 const set = { open: false, see: true, color: true, beam: true, mesh: false, watch: false, hints: true, sign: '+', shutter: !calm.matches, dof: true, flare: true, sway: !calm.matches, assist: true, head: false, steps: false, tunnel: true, fine: false, turn: 1, mouse: 1.6 };
 const FIRST = { ...set }; // as it all is for someone new
@@ -704,7 +705,7 @@ headset.rows = () => {
   } else {
     rows.push({ cols: 2, size: 36, buttons: [tick('Mesh', 'mesh'), tick('Light travel time', 'see'), tick('Doppler shift of colors', 'color'), tick('Doppler shift of brightness', 'beam'), tick('Hints', 'hints'), tick('Engines cancel gravity', 'assist'), tick('Turn in steps of 30°', 'steps'), tick('Darker edges while you move', 'tunnel'), tick('My head\'s own motion counts', 'head'), tick('All chapters, all of light', 'open'), { label: 'Kiosk mode', tick: 1, on: !!kiosk, run: () => { exhibit(!kiosk); sound.click(); } }, { label: 'Ride for each visitor', tick: 1, on: !!kiosk?.tour, run: () => { exhibit(true, !kiosk?.tour); sound.click(); } }, tick('Always draw space finely', 'fine'),
       { label: `Metric signs ${set.sign === '+' ? '+ − − −' : '− + + +'}`, run: () => { show('sign', set.sign === '+' ? '-' : '+'); sound.click(); } }] });
-    if (game.mode === 'fly') rows.push({ title: `Space is drawn ${space.target.width} × ${space.target.height}, at ${Math.round(eyes.fps) || '…'} frames a second.` });
+    if (game.mode === 'fly') rows.push({ title: `Space is drawn ${space.target.width} × ${space.target.height}, at ${Math.round(eyes.fps) || '…'} frames a second.` }); else if (game.mode !== 'end') rows.push({ title: `The town is drawn at ${Math.round(street.size * 100)}% of its size, at ${Math.round(street.fps) || '…'} frames a second.` });
     rows.push({ slider: { label: 'Volume', text: `${Math.round(sound.volume * 100)}%`, v: sound.volume, set: (v) => { sound.set(v); $('o-volume').value = v; } } }, { slider: { label: 'Turning speed', text: `${set.turn.toFixed(1)}×`, v: (set.turn - 0.4) / 1.6, set: (v) => { show('turn', 0.4 + 1.6 * v); $('o-turn').value = set.turn; } } });
     rows.push({ cols: 2, buttons: [{ label: 'Recenter', run: () => { headset.toggle(false); cut(() => headset.recenter()); } }, ...(headset.grips?.left ? [{ label: 'Tutorial', run: () => { headset.toggle(false); again(); } }] : []) /* it is about controllers */, { label: kiosk ? 'Start over' : 'Reset game', run: () => { if (kiosk) anew(); else page = 'reset'; } }] });
   }
@@ -921,7 +922,7 @@ $('vr').onclick = async () => {
   $('error').textContent = '';
   sound.start(); $('vr').disabled = true; /* a second press would only bring an error */ if (direct) ride.soon = true;
   try {
-    space.warm(renderer); fly.light(renderer, true);
+    space.warm(renderer); town.warm(renderer); fly.light(renderer, true);
     await headset.start(() => { if (kiosk) anew(); else if (!ride.on) flat(); headset.tools.visible = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); lens.cut(); resize(true); if (input.active && !kiosk) openOptions(true); });
     headset.tools.visible = true;
     if (game.options) openOptions(false);
@@ -951,7 +952,8 @@ function resize(force) {
 }
 function quality(vr) {
   const l = pace.now;
-  if (vr) headset.edge(...(game.mode === 'fly' ? [eyes.edge, eyes.size] : [0.67, 1]));
+  if (vr) { const e = game.mode === 'fly' ? eyes : game.mode === 'end' ? null : street; headset.edge(...(e ? [e.edge, e.size] : [0.67, 1])); sight.green = street.green; }
+  town.wear(vr);
   day.uShafts.value = vr ? 0 : l.shafts; day.uFine.value = vr ? 0 : l.fine;
   space.uniforms.uSteps.value = vr ? 64 : l.steps; space.uniforms.uStride.value = vr ? 0.19 : l.steps > 85 ? 0.15 : 0.19;
   lens.taps = Math.max(5, l.taps); lens.bokeh = l.bokeh; lens.samples = devicePixelRatio > 2.5 && l.size > 0.8 ? Math.min(2, l.msaa) : l.msaa; /* on a phone the pixels are too small for more, which would take 100 MB */
@@ -977,6 +979,7 @@ function frame(now, xrFrame) {
     eyes.full = set.fine && !ride.on; eyes.move(Math.max(stir, (R.len(space.u) * space.speed) / Math.max(space.near ?? 1, 0.3)), dt);
   }
   if (vr && game.mode === 'fly') eyes.tick(ms, headset.session.frameRate || 72, _d.set(0, 0, -1).applyQuaternion(headset.look).z < -0.75);
+  else if (vr && game.mode !== 'end' && !turning && game.dark > 0.9 /* in the dark between two places other things take time */) street.tick(ms, headset.session.frameRate || 72, Math.abs(_d.set(0, 0, -1).applyQuaternion(headset.look).y) < 0.5); // the sky alone, or the ground alone, says little
   quality(vr);
   changeOver(dt);
   if ((vr ? headset.menu.visible || headset.paused : game.options) && hush < Infinity) hush += ms; // one is reading something else
@@ -1140,13 +1143,13 @@ function onFoot(run, dt, look, vr) {
     yaw = Math.atan2(-_v.x, -_v.z);
   } else {
     // A mouse moves in jerks, a head does not.
-    const k = 1 - Math.exp(-dt * 38);
+    const k = input.held && input.raw ? 1 : 1 - Math.exp(-dt * 115); // one that comes as the hand moves it stays as it is
     smooth.x += look.x; smooth.y += look.y;
     const [dx, dy] = [smooth.x * k, smooth.y * k];
     smooth.x -= dx; smooth.y -= dy;
     if (ride.on) { walk.yaw = ride.face(run) + peek.yaw; walk.pitch = peek.pitch; }
     if (run) { walk.yaw -= dx; walk.pitch = Math.max(-1.45, Math.min(1.45, walk.pitch - dy)); }
-    walk.sway(run, -dx / dt, !set.sway || calm.matches);
+    walk.sway(run, !set.sway || calm.matches);
     yaw = walk.yaw;
   }
   walk.yaw = yaw;
@@ -1162,10 +1165,7 @@ function onFoot(run, dt, look, vr) {
     rig.updateMatrixWorld();
     head = _h.copy(headset.head).applyMatrix4(rig.matrixWorld);
     if (set.head) { // the neck moves, too
-      const own = (game.neck ??= new Vector3()), p = (game.wasHead ??= headset.head.clone());
-      own.lerp(_v.copy(headset.head).sub(p).divideScalar(dt).clampLength(0, 2).applyAxisAngle(UP, rig.rotation.y), 1 - Math.exp(-dt * 9));
-      p.copy(headset.head);
-      const w = _v.copy(walk.w).add(own), s = w.length() / game.c;
+      const w = _v.copy(headset.neck.v).applyAxisAngle(UP, rig.rotation.y).add(walk.w), s = w.length() / game.c;
       walk.gamma = Math.sqrt(1 + s * s); walk.beta.copy(w).divideScalar(game.c * walk.gamma);
     }
   } else {

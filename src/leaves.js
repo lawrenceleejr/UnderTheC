@@ -3,6 +3,7 @@
 // and their bounced light from there, so nothing more has to be loaded.
 import { BufferAttribute, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh } from 'three';
 import { HALF, GI_MAX } from './daylight.js';
+import { inView } from './parts.js';
 
 const VERT = (broad) => /* glsl */ `
 attribute vec3 aK; // along 0..1, side, which leaf
@@ -38,7 +39,7 @@ void main() {
 ${broad ? `
   c *= 0.78 + 0.5 * vK.y * vK.y + 0.9 * smoothstep(0.10, 0.02, abs(vK.y)) * (1.0 - vK.x); // a pale rib
   vec3 r = reflect(d, n); float f = 0.035 + 0.5 * pow(1.0 - max(dot(-d, n), 0.0), 5.0);
-  vec3 L = c * e + f * (heaven(vec3(r.x, abs(r.y), r.z)) * vK.w * (0.4 + 0.6 * step(0.0, r.y)) + KEY * 4.0 * pow(max(dot(r, SUN), 0.0), 22.0) * sh);` : `
+  vec3 L = c * e + f * (mirror(vec3(r.x, abs(r.y), r.z)) * vK.w * (0.4 + 0.6 * step(0.0, r.y)) + KEY * 4.0 * pow(max(dot(r, SUN), 0.0), 22.0) * sh);` : `
   vec3 L = c * e;`}
   gl_FragColor = finish(L, vec2(0.95, 0.35 * c.b + 0.03) * dot(e, LUM));
 }`;
@@ -53,14 +54,23 @@ export function leaves(make, solid) {
     const orange = C[i + 1] / C[i] > 1.4; // their greens differ
     if (orange || (i * 0.1545085) % 1 < 0.5) lists[orange ? 0 : 1].push(i, x, y, z);
   }
-  return lists.map((l, kind) => {
+  return lists.flatMap((l, kind) => {
     const broad = kind === 0, [p, q] = [[], []], each = 3;
     for (let b = 0; b < each; b++) { const at = p.length / 3; if (broad) { p.push(0, 0, b, 0.45, -1, b, 0.45, 1, b, 1, 0, b); q.push(at, at + 3, at + 1, at, at + 2, at + 3); } else { p.push(0, -1, b, 0, 1, b, 1, 0, b); q.push(at, at + 1, at + 2); } }
-    const g = new InstancedBufferGeometry(), n = l.length / 4, at = new Float32Array(n * 4), up = new Int8Array(n * 4), tone = new Uint8Array(n * 4), gi = new Uint8Array(n * 4);
-    for (let j = 0; j < n; j++) { const i = l[j * 4]; at.set([l[j * 4 + 1], l[j * 4 + 2], l[j * 4 + 3], (j * 0.618034) % 1], j * 4); for (let k = 0; k < 4; k++) { up[j * 4 + k] = N[i + k]; tone[j * 4 + k] = C[i + k]; gi[j * 4 + k] = G[i + k]; } }
-    g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('aK', g.attributes.position); g.setIndex(q);
-    g.setAttribute('iAt', new InstancedBufferAttribute(at, 4)); g.setAttribute('iUp', new InstancedBufferAttribute(up, 4, true)); g.setAttribute('iTone', new InstancedBufferAttribute(tone, 4, true)); g.setAttribute('iGi', new InstancedBufferAttribute(gi, 4, true));
-    g.instanceCount = n;
-    const m = new Mesh(g, make(VERT(broad), FRAG(broad), { side: DoubleSide })); m.frustumCulled = false; m.renderOrder = -1; return m; // first, so that nothing behind them is worked out for nothing
+    const material = make(VERT(broad), FRAG(broad), { side: DoubleSide }), all = Array.from({ length: l.length / 4 }, (_, j) => 4 * j);
+    // In patches, so that only what is in view is drawn; in each of them they lie in no order, so that any share of them is spread evenly.
+    const patch = (some) => {
+      const ends = [1, 2, 3].map((c) => some.reduce(([a, b], j) => [Math.min(a, l[j + c]), Math.max(b, l[j + c])], [1e9, -1e9]));
+      if (some.length > 1800) { const c = ends[0][1] - ends[0][0] > ends[2][1] - ends[2][0] ? 1 : 3; some.sort((a, b) => l[a + c] - l[b + c]); const h = some.length >> 1; return [...patch(some.slice(0, h)), ...patch(some.slice(h))]; }
+      some.sort((a, b) => ((a * 0.1887194) % 1) - ((b * 0.1887194) % 1));
+      const g = new InstancedBufferGeometry(), n = some.length, at = new Float32Array(n * 4), up = new Int8Array(n * 4), tone = new Uint8Array(n * 4), gi = new Uint8Array(n * 4);
+      for (let j = 0; j < n; j++) { const o = some[j], i = l[o]; at.set([l[o + 1], l[o + 2], l[o + 3], (o * 0.1545085) % 1], j * 4); for (let k = 0; k < 4; k++) { up[j * 4 + k] = N[i + k]; tone[j * 4 + k] = C[i + k]; gi[j * 4 + k] = G[i + k]; } }
+      g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('aK', g.attributes.position); g.setIndex(q);
+      g.setAttribute('iAt', new InstancedBufferAttribute(at, 4)); g.setAttribute('iUp', new InstancedBufferAttribute(up, 4, true)); g.setAttribute('iTone', new InstancedBufferAttribute(tone, 4, true)); g.setAttribute('iGi', new InstancedBufferAttribute(gi, 4, true));
+      g.instanceCount = n;
+      const m = new Mesh(g, material); m.frustumCulled = false; m.renderOrder = -1; // first, so that nothing behind them is worked out for nothing
+      inView(m, [...ends.map(([a, b]) => (a + b) / 2), Math.hypot(...ends.map(([a, b]) => (b - a) / 2)) + 0.8], q.length, 1e9); return [m]; // a leaf reaches 0.8 m at most
+    };
+    return patch(all);
   });
 }

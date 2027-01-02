@@ -13,6 +13,9 @@ export const LEVELS = [
   { size: 0.23, taps: 0, bokeh: 0, shafts: 0, fine: 0, steps: 50, trace: 0.8, msaa: 0, cost: 0.07 },
 ];
 const [SLOWEST, AWFUL, ROOM] = [1000 / 24, 75, 36]; // ms a frame: the limit, what cannot wait, and what a new level may cost
+// On foot the whole town bends with every step and turn, and a picture that comes late spoils that. So there it is finer only
+// where that leaves 45 frames a second, and down to a level that still looks good it rather shows more than 40 of them.
+const [BRISK, LATE, GOOD] = [1000 / 45, 1000 / 40, 5];
 const none = () => ({ t: 0, n: 0, worst: 0 });
 
 export class Pace {
@@ -22,6 +25,7 @@ export class Pace {
 
   /** Each place has a level of its own: what the ground leaves time for is too much in space. */
   at(place) {
+    this.brisk = place === 'ground' && !this.stuck;
     if (place === this.place) return;
     if (this.place) { (this.levels ??= {})[this.place] = this.level; this.level = this.levels[place] ?? Math.max(this.level, 3); this.window = none(); this.strikes = this.easy = 0; this.wait = 1200; this.since = Infinity; }
     this.place = place;
@@ -37,18 +41,22 @@ export class Pace {
     if (w.t - w.worst < 600 || w.n < 5) return false;
     const mean = (w.t - w.worst) / (w.n - 1), cost = (l) => (mean * l.cost) / this.now.cost;
     this.window = none();
-    this.strikes = mean > SLOWEST ? this.strikes + 1 : 0;
+    const capped = Math.abs(mean - 1000 / 30) < 1.2 && w.worst < 45; // a telephone that saves power shows 30 a second, however little there is to do
+    // Where a coarser picture comes no sooner, something else holds it up, and it may as well be fine.
+    if (this.before) { const { level, mean: was } = this.before; this.before = null; if (mean > 0.9 * was && mean < SLOWEST) { this.stuck = true; this.brisk = false; this.level = level; this.strikes = this.easy = 0; return true; } }
+    const keen = this.brisk && this.level < GOOD;
+    this.strikes = mean > (keen ? LATE : SLOWEST) ? this.strikes + 1 : 0;
     if (this.level < LEVELS.length - 1 && (this.strikes > 1 || mean > AWFUL)) {
       if (this.since < 20000) this.wait = Math.min(60000, this.wait * 4); // it had climbed too high
       this.since = Infinity; this.strikes = this.easy = 0;
-      const fits = LEVELS.findIndex((l, i) => i > this.level && cost(l) < ROOM);
+      const fits = LEVELS.findIndex((l, i) => i > this.level && (keen && i < GOOD ? cost(l) < BRISK : cost(l) < ROOM));
+      if (keen && mean < SLOWEST) this.before = { level: this.level, mean };
       this.level = fits < 0 ? LEVELS.length - 1 : fits;
       return true;
     }
     // At the rate of the screen nobody can tell how much time is left; then it just tries.
     const next = LEVELS[this.level - 1];
-    const capped = Math.abs(mean - 1000 / 30) < 1.2 && w.worst < 45; // a telephone that saves power shows 30 a second, however little there is to do
-    this.easy = next && (mean < 18 || capped || cost(next) < ROOM) ? this.easy + w.t || 600 : 0;
+    this.easy = next && (mean < 18 || capped || cost(next) < (this.brisk ? BRISK : ROOM)) ? this.easy + w.t || 600 : 0;
     if (!next || this.easy < this.wait) return false;
     this.easy = this.since = 0;
     this.level--;
@@ -68,11 +76,13 @@ export function shape(level, haste, flat = 0.9) {
 /** Of a headset not only the sky costs time: the cockpit costs more. So all that can give way does so together, from the
  *  worst to the best: [level of the sky, how coarse the edge of the view is, 0 to 1, and how long each side of both pictures is]. */
 export const STEPS = [[0, 1, 0.8], [1, 1, 0.9], [2, 1, 1], [3, 1, 1], [4, 0.67, 1], [5, 0.67, 1], [5, 0.34, 1], [6, 0.34, 1], [7, 0.34, 1]];
-const START = 5;
+/** And in the town, where nothing is drawn in parts: [nothing, the edge, the size, how much of the grass and the leaves]. */
+export const STREET = [[0, 1, 0.65, 0.35], [0, 1, 0.75, 0.5], [0, 1, 0.85, 0.7], [0, 1, 0.93, 0.85], [0, 1, 1, 1], [0, 0.67, 1, 1], [0, 0.34, 1, 1]];
 export class Eyes {
-  step = START; haste = 2; calm = 0; n = 0; t = 0; late = 0; good = 0; wait = 3; // s
+  constructor(steps = STEPS, start = 5) { this.steps = steps; this.start = this.step = start; }
+  haste = 2; calm = 0; n = 0; t = 0; late = 0; good = 0; wait = 3; // s
   before = null; rest = 0; pause = 30; fps = 0; full = false;
-  get level() { return STEPS[this.step][0]; } get edge() { return STEPS[this.step][1]; } get size() { return STEPS[this.step][2]; }
+  get level() { return this.steps[this.step][0]; } get edge() { return this.steps[this.step][1]; } get size() { return this.steps[this.step][2]; } get green() { return this.steps[this.step][3] ?? 1; }
   get now() { return shape(this.full ? Math.max(this.level, 6) : this.level, this.haste); }
   /** `rate`: rad/s that things move across the view. Hurries at once, and calms down after a while. */
   move(rate, dt) { const h = rate > 0.10 ? 2 : rate > 0.012 ? 1 : 0; if (h >= this.haste) { this.haste = h; this.calm = 0; } else if ((this.calm += dt) > 0.6) { this.haste--; this.calm = 0; } }
@@ -88,12 +98,12 @@ export class Eyes {
     if ((this.rest -= s) > 0) return;
     if (late > 0.25) {
       this.before ??= mean;
-      if (this.step === 0) { if (mean > 0.88 * this.before) { this.step = START; this.rest = this.pause = Math.min(600, this.pause * 2); } this.before = null; this.good = 0; return; }
+      if (this.step === 0) { if (mean > 0.88 * this.before) { this.step = this.start; this.rest = this.pause = Math.min(600, this.pause * 2); } this.before = null; this.good = 0; return; }
       if (this.good < 12) this.wait = Math.min(90, this.wait * (this.climbed ? 3 : 1)); // it had climbed too high
       this.step = Math.max(0, this.step - (this.climbed || late < 0.6 ? 1 : 3)); this.climbed = false; this.good = 0;
     } else {
       this.before = null;
-      if (late < 0.1 && ahead && (this.good += s) > this.wait && this.step < STEPS.length - 1) { this.step++; this.good = 0; this.climbed = true; }
+      if (late < 0.1 && ahead && (this.good += s) > this.wait && this.step < this.steps.length - 1) { this.step++; this.good = 0; this.climbed = true; }
     }
   }
 }

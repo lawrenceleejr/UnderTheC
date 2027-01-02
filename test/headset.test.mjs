@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Group, Vector3 } from 'three';
 import { needed, opening, Tunnel } from '../src/comfort.js';
 import { Pinch } from '../src/pinch.js';
-import { Walk } from '../src/walk.js';
+import { Neck, Walk } from '../src/walk.js';
 
 const near = (a, b, e = 1e-6) => assert(Math.abs(a - b) < e, `${a} is not ${b}`), dt = 1 / 72;
 
@@ -30,4 +30,24 @@ test('a pinch is a stick in the air', () => {
 test('in a headset a curb is no jolt', () => {
   const town = { time: 0, ground: (x) => (x > 2 ? 0.16 : 0), room: () => 9, update() {} }, most = (soft) => { const w = new Walk(town); w.x.set(0, 0, 0); w.soft = soft; let [y, v, a] = [0, 0, 0]; for (let i = 0; i < 180; i++) { w.step(dt, new Vector3(1, 0, 0), false, 1e9); const u = (w.x.y - y) / dt; a = Math.max(a, Math.abs(u - v) / dt); y = w.x.y; v = u; } near(y, 0.16, 0.01); return a; };
   const [hard, soft] = [most(false), most(true)]; assert(hard > 50 && soft < 5, `${hard} and ${soft} m/s²`);
+});
+/** Out of a walk straight ahead one looks `turn` rad to the left within 0.3 s: how far the way one goes is behind the eyes, at most, in rad, and how much the speed changes. */
+function about(turn, change = {}) {
+  const w = new Walk({ time: 0, ground: () => 0, room: () => 9, update() {} }), up = new Vector3(0, 1, 0), dir = new Vector3(); Object.assign(w, change); w.x.set(0, 0, 0); let [behind, low] = [0, 9];
+  for (let t = 0; t < 2.5; t += dt) { w.yaw = Math.min(1, Math.max(0, (t - 1.5) / 0.3)) * turn; w.step(dt, dir.set(0, 0, -1).applyAxisAngle(up, w.yaw), false, 5); if (t > 1.4) { behind = Math.max(behind, dir.angleTo(w.w)); low = Math.min(low, w.w.length()); } }
+  return [behind, low];
+}
+test('one goes where one looks, at once', () => {
+  const [behind, low] = about(1.4); assert(behind < 0.02 && low > 4, `${behind} rad behind, ${low} m/s`);
+  assert(about(1.4, { glide: true })[0] > 0.3, 'but not on the ride, where a look to the side is none to go there');
+  const w = new Walk({ time: 0, ground: () => 0, room: () => 9, update() {} }); w.x.set(0, 0, 0); for (let i = 0; i < 90; i++) w.step(dt, new Vector3(0, 0, -1), false, 5);
+  w.yaw = Math.PI; w.step(dt, new Vector3(0, 0, 1), false, 5); assert(w.w.z < -3, 'what flips by looking straight down is no turn'); w.yaw += 0.3; const x = w.w.x; w.step(dt, new Vector3(), false, 5); assert(Math.abs(w.w.x - x) < 1e-9, 'and whoever lets go just slows down');
+});
+test('the motion of the head counts within two frames, and trembling does not', () => {
+  for (const said of [true, false]) {
+    const n = new Neck(), x = new Vector3(); let s = 3, t = 0, worst = 0; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647 - 0.5) * 2, go = (v, noise) => { t += 1000 * dt; x.x += v * dt; return n.read(new Vector3(x.x + noise * rnd(), 1.2, 0), t, said ? { x: v + 30 * noise * rnd(), y: 0, z: 0 } : null).x; };
+    for (let i = 0; i < 200; i++) { const v = go(0, 0.0002); if (i > 20) worst = Math.max(worst, Math.abs(v)); } assert(worst < 0.006, `${worst} m/s at rest`);
+    go(0.6, 0); assert(go(0.6, 0) > 0.55, 'there within two frames'); go(0, 0); assert(Math.abs(go(0, 0)) < 0.05);
+    n.forget(); x.x += 5; assert.equal(go(0, 0), 0, 'put somewhere else, it has not moved');
+  }
 });

@@ -32,6 +32,8 @@ async function programs(renderer, target, objects, camera, scene, few = objects.
   }
 }
 const parts = (scene) => { const all = []; scene.traverse((o) => { if (o.material) all.push(o); }); return all; };
+/** The same thing as it is drawn in a headset (piazza.js, make). */
+const donned = (o) => (o.material.twin ? Object.create(o, { material: { value: o.material.twin } }) : o);
 const alone = (o) => Object.assign(new Group(), { traverse: (f) => f(o) }); // without what hangs on it
 
 /** For the first picture: what stands in the town, and the lens. */
@@ -44,7 +46,7 @@ export function firstPicture({ renderer, lens, camera }, scene) {
 /** Everything else. `worn`: there is a headset, and its pictures come first; the others then may take their time. */
 export async function everything({ renderer, lens, camera, space }, scenes, worn, progress) {
   for (let left = 3; ; await breath(1500)) try { await space.load(); break; } catch (e) { if (!--left) throw e; } // a bad net gets another chance
-  progress(0.5); const all = [scenes.walk, scenes.fly].map((s) => [s, parts(s).map(alone)]), into = async (target) => { for (const [s, l] of all) await programs(renderer, target, l, camera, s, 6); };
+  progress(0.5); const all = [scenes.walk, scenes.fly].map((s) => [s, parts(s)]), into = async (target) => { for (const [s, l] of all) await programs(renderer, target, l.map((o) => alone(target ? o : donned(o))), camera, s, 6); };
   for (const t of space.pictures) { renderer.initTexture(t); await breath(30); }
   await into(worn ? null : lens.sharp); progress(0.8); await space.build(renderer);
   if (worn) return () => into(lens.sharp);

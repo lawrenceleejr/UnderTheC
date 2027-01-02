@@ -1,7 +1,7 @@
 // The picture must be as fine as a machine can draw at 24 a second or more, and settle there.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Eyes, EYES, STEPS, Pace, LEVELS, shape } from '../src/pace.js';
+import { Eyes, EYES, STEPS, STREET, Pace, LEVELS, shape } from '../src/pace.js';
 /** A machine that needs `full` ms for the level of cost 1. */
 function run(full, s = 90) {
   const p = new Pace(3); let t = 0, slow = 0, changes = 0;
@@ -15,6 +15,31 @@ test('slower ones the finest picture that keeps 24 frames a second', () => {
     assert(r.level >= best && r.level <= best + 1, `${full} ms: level ${r.level}, best ${best}`);
     assert(r.slow < 0.08, `${full} ms: too slow for ${r.slow} of the time`); assert(r.changes < 6, `${r.changes} changes`);
   }
+});
+
+/** On foot: a screen of 60 Hz, a machine that needs `full` ms for the level of cost 1, and `other` ms whatever the level. */
+function stroll(full, other = 0, s = 120) {
+  const p = new Pace(3); let t = 0, slow = 0, n = 0;
+  while (t < s * 1000) { p.at('ground'); const ms = Math.max(16.7, other, full * p.now.cost); p.tick(ms); if (t > 60000) { n += ms; if (ms > 1000 / 39) slow += ms; } t += ms; }
+  return { level: p.level, slow: slow / n, ms: Math.max(other, full * p.now.cost) };
+}
+test('on foot the picture is not finer than 45 frames a second allow, where there is a choice', () => {
+  for (const full of [14, 22, 30, 45, 70]) { const r = stroll(full), best = LEVELS.findIndex((l) => full * l.cost <= 1000 / 45); assert(r.level >= best - 1 && r.level <= best + 1 && r.ms <= 1000 / 40 && r.slow < 0.1, `${full} ms: level ${r.level}, best ${best}, slow ${r.slow}`); }
+  const r = stroll(110); assert(r.level === 5 && r.ms < 1000 / 24, `and not coarser than level 5 for more than 24: ${JSON.stringify(r)}`);
+});
+test('and where a coarser one comes no sooner it stays fine', () => { const r = stroll(20, 33.3); assert(r.level <= 3, JSON.stringify(r)); });
+
+/** The town in a headset: `pixels` ms for all of them without a coarse edge, `green` ms for all leaves and grass, `other` ms for the rest. */
+function street({ pixels, green = 2, other = 2, s = 240 }) {
+  const e = new Eyes(STREET, 2), T = 1000 / 72; let t = 0, late = 0, n = 0, most = 0;
+  while (t < s * 1000) { const ms = Math.ceil((other + pixels * (1 - 0.3 * e.edge) * e.size ** 2 + green * e.green) / T - 1e-9) * T; e.tick(ms); t += ms; if (t < 5000) most = Math.max(most, ms > 1.5 * T ? t : 0); if (t > 60000) { n++; late += ms > 1.5 * T; } }
+  return { step: e.step, late: late / n, most };
+}
+test('the town of a headset keeps up with the head, and is as fine as that allows', () => {
+  assert.equal(street({ pixels: 8 }).step, STREET.length - 1);
+  for (const pixels of [11, 14, 18, 24]) { const r = street({ pixels }); assert(r.late < 0.08 && r.most < 4000, `${pixels}: ${JSON.stringify(r)}`); }
+  assert(street({ pixels: 14 }).step > street({ pixels: 22 }).step);
+  for (let i = 1; i < STREET.length; i++) assert(STREET[i][1] <= STREET[i - 1][1] && STREET[i][2] >= STREET[i - 1][2] && STREET[i][3] >= STREET[i - 1][3]);
 });
 
 /** A headset at 72 Hz: `sky` ms for each 100 000 pixels, `other` ms for the rest, and every `each`-th frame is held up by something else. */
